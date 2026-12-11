@@ -3,7 +3,9 @@
 namespace App\Models\Finance;
 
 use App\Enums\DiscountType;
+use App\Enums\FeederFinancingCode;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -76,5 +78,34 @@ class Scholarship extends Model
         };
 
         return min($grossAmount, max(0.0, $discount));
+    }
+
+    /**
+     * Resolve the Neo Feeder financing enum representation for this scholarship.
+     */
+    public function financingCodeEnum(): FeederFinancingCode
+    {
+        return FeederFinancingCode::tryFrom((string) $this->feeder_financing_code)
+            ?? FeederFinancingCode::PartialScholarship;
+    }
+
+    /**
+     * Get student scholarship assignments linked to this scheme.
+     *
+     * @return HasMany<StudentScholarship, $this>
+     */
+    public function studentScholarships(): HasMany
+    {
+        return $this->hasMany(StudentScholarship::class, 'scholarship_id');
+    }
+
+    /**
+     * Get invoices where this scholarship was applied.
+     *
+     * @return HasMany<Invoice, $this>
+     */
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class, 'scholarship_id');
     }
 }

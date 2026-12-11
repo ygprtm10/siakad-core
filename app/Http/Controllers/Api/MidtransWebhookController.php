@@ -3,23 +3,24 @@
 namespace App\Http\Controllers\Api;
 
 use App\Exceptions\AdmissionException;
+use App\Exceptions\FinanceException;
 use App\Http\Controllers\Controller;
-use App\Services\Admission\AdmissionPaymentService;
+use App\Services\Finance\MidtransSnapService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * Receives and processes Midtrans payment notification webhooks.
+ * Receives and processes Midtrans Snap payment notification webhooks for Admission and Student Finance invoices.
  */
 class MidtransWebhookController extends Controller
 {
     /**
-     * Handle an incoming Midtrans Snap webhook notification.
+     * Handle an incoming Midtrans Snap webhook notification with SHA512 signature verification.
      */
-    public function __invoke(Request $request, AdmissionPaymentService $paymentService): JsonResponse
+    public function __invoke(Request $request, MidtransSnapService $midtransSnapService): JsonResponse
     {
         try {
-            $payment = $paymentService->handleMidtransWebhook($request->all());
+            $payment = $midtransSnapService->handleWebhook($request->all());
 
             return response()->json([
                 'status' => 'ok',
@@ -27,8 +28,10 @@ class MidtransWebhookController extends Controller
                 'payment_status' => $payment->status->value,
                 'invoice_status' => $payment->invoice->status->value,
             ]);
-        } catch (AdmissionException $exception) {
-            $statusCode = $exception->getMessage() === __('admission.errors.invalid_midtrans_signature')
+        } catch (FinanceException|AdmissionException $exception) {
+            $statusCode = $exception->getCode() === 403
+                || $exception->getMessage() === __('finance.errors.invalid_midtrans_signature')
+                || $exception->getMessage() === __('admission.errors.invalid_midtrans_signature')
                 ? 403
                 : 422;
 

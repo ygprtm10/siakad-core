@@ -13,6 +13,7 @@ return [
         'settings' => 'Pengaturan Sistem',
         'reference' => 'Master Referensi',
         'admission' => 'Penerimaan Mahasiswa Baru (PMB)',
+        'finance' => 'Keuangan',
         'academic' => 'Akademik',
     ],
 

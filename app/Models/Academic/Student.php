@@ -7,6 +7,7 @@ use App\Enums\StudentStatus;
 use App\Models\Admission\Applicant;
 use App\Models\Concerns\HasUnitScope;
 use App\Models\Finance\Invoice;
+use App\Models\Finance\StudentScholarship;
 use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\Region;
 use App\Models\Reference\RegistrationType;
@@ -206,5 +207,35 @@ class Student extends Model
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class, 'student_id');
+    }
+
+    /**
+     * Get scholarship assignments linked to this student.
+     *
+     * @return HasMany<StudentScholarship, $this>
+     */
+    public function studentScholarships(): HasMany
+    {
+        return $this->hasMany(StudentScholarship::class, 'student_id');
+    }
+
+    /**
+     * Resolve the student's 4-digit cohort entry year from their entry academic period.
+     */
+    public function getCohortYear(): int
+    {
+        $this->loadMissing('entryPeriod');
+
+        if ($this->entryPeriod !== null) {
+            if (preg_match('/^(\d{4})/', (string) $this->entryPeriod->code, $matches) === 1) {
+                return (int) $matches[1];
+            }
+
+            if (preg_match('/^(\d{4})/', (string) $this->entryPeriod->academic_year, $matches) === 1) {
+                return (int) $matches[1];
+            }
+        }
+
+        return (int) now()->format('Y');
     }
 }

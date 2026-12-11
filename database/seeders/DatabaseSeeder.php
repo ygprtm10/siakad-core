@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             ReferenceSeeder::class,
             RegionSeeder::class,
             AdmissionSeeder::class,
+            FinanceSeeder::class,
         ]);
     }
 }

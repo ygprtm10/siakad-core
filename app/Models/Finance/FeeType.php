@@ -66,4 +66,14 @@ class FeeType extends Model
     {
         return $this->hasMany(Invoice::class, 'fee_type_id');
     }
+
+    /**
+     * Get tariff schedules defined for this fee type.
+     *
+     * @return HasMany<FeeSchedule, $this>
+     */
+    public function feeSchedules(): HasMany
+    {
+        return $this->hasMany(FeeSchedule::class, 'fee_type_id');
+    }
 }

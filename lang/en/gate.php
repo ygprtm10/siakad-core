@@ -13,6 +13,7 @@ return [
         'settings' => 'System Settings',
         'reference' => 'Master References',
         'admission' => 'Admission (PMB)',
+        'finance' => 'Finance',
         'academic' => 'Academic',
     ],
 

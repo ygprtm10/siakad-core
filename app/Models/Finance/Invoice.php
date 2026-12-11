@@ -8,6 +8,7 @@ use App\Models\Academic\Student;
 use App\Models\Admission\Applicant;
 use App\Models\Reference\AcademicPeriod;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -174,5 +175,48 @@ class Invoice extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class, 'invoice_id');
+    }
+
+    /**
+     * Scope query to invoices belonging to a given academic period.
+     *
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
+    public function scopeForPeriod(Builder $query, int $academicPeriodId): Builder
+    {
+        return $query->where('academic_period_id', $academicPeriodId);
+    }
+
+    /**
+     * Scope query to unpaid or expired invoices that still block academic clearance.
+     *
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
+    public function scopeBlockingUnsettled(Builder $query): Builder
+    {
+        return $query->whereIn('status', [
+            InvoiceStatus::Unpaid->value,
+            InvoiceStatus::Expired->value,
+        ]);
+    }
+
+    /**
+     * Determine whether this invoice is a child installment of a split parent invoice.
+     */
+    public function isInstallment(): bool
+    {
+        return $this->parent_invoice_id !== null;
+    }
+
+    /**
+     * Determine whether this invoice is eligible to be split into installments.
+     */
+    public function canBeSplit(): bool
+    {
+        return $this->status === InvoiceStatus::Unpaid
+            && $this->parent_invoice_id === null
+            && (float) $this->net_amount > 0.0;
     }
 }
