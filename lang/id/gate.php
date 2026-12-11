@@ -182,6 +182,7 @@ return [
                 'identity' => 'Identitas Institusi',
                 'contact' => 'Kontak & Alamat',
                 'letterhead' => 'Kop Surat & Penandatangan',
+                'pmb_storefront' => 'Portal PMB Publik & Bantuan',
             ],
             'fields' => [
                 'institution_name' => 'Nama Perguruan Tinggi',
@@ -198,6 +199,11 @@ return [
                 'signatory_title' => 'Jabatan Penandatangan',
                 'signatory_id_number' => 'NIDN / NIP Penandatangan',
                 'default_locale' => 'Bahasa Bawaan Aplikasi',
+                'pmb_hero_headline' => 'Judul Utama Hero PMB',
+                'pmb_hero_subheadline' => 'Subjudul Hero PMB',
+                'pmb_brochure_url' => 'URL Brosur Resmi PMB',
+                'pmb_whatsapp_number' => 'Nomor WhatsApp Bantuan PMB',
+                'pmb_whatsapp_number_helper' => 'Gunakan format internasional tanpa tanda + (contoh: 6281200008899).',
             ],
         ],
 

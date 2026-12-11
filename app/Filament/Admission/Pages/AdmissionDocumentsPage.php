@@ -36,6 +36,8 @@ class AdmissionDocumentsPage extends Page implements HasTable
 
     protected static ?int $navigationSort = 2;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     public static function getNavigationLabel(): string
     {
         return __('admission.portal.documents.navigation_label');

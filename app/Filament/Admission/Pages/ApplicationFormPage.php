@@ -43,6 +43,8 @@ class ApplicationFormPage extends Page
 
     protected static ?int $navigationSort = 1;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     /**
      * @var array<string, mixed>|null
      */

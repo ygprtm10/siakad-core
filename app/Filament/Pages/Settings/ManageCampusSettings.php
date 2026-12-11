@@ -120,6 +120,26 @@ class ManageCampusSettings extends SettingsPage
                         ->label(__('gate.settings.campus.fields.signatory_id_number'))
                         ->maxLength(50),
                 ]),
+            Section::make(__('gate.settings.campus.sections.pmb_storefront'))
+                ->columns(2)
+                ->schema([
+                    TextInput::make('pmb_hero_headline')
+                        ->label(__('gate.settings.campus.fields.pmb_hero_headline'))
+                        ->maxLength(200)
+                        ->columnSpanFull(),
+                    Textarea::make('pmb_hero_subheadline')
+                        ->label(__('gate.settings.campus.fields.pmb_hero_subheadline'))
+                        ->rows(3)
+                        ->columnSpanFull(),
+                    TextInput::make('pmb_brochure_url')
+                        ->label(__('gate.settings.campus.fields.pmb_brochure_url'))
+                        ->url()
+                        ->maxLength(255),
+                    TextInput::make('pmb_whatsapp_number')
+                        ->label(__('gate.settings.campus.fields.pmb_whatsapp_number'))
+                        ->helperText(__('gate.settings.campus.fields.pmb_whatsapp_number_helper'))
+                        ->maxLength(30),
+                ]),
         ]);
     }
 }

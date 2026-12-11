@@ -57,7 +57,9 @@ class AdmissionPaymentService
             $feeType = $this->ensureFeeType($stage);
 
             $grossAmount = $overrideGrossAmount ?? match ($stage) {
-                FeeBlockingStage::AdmissionForm => (float) $applicant->wave->registration_fee,
+                FeeBlockingStage::AdmissionForm => $applicant->track?->form_fee_override !== null
+                    ? (float) $applicant->track->form_fee_override
+                    : (float) $applicant->wave->registration_fee,
                 FeeBlockingStage::Reregistration => (float) $applicant->wave->reregistration_fee,
                 default => 0.0,
             };

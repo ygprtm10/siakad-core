@@ -33,10 +33,14 @@ class AdmissionTrack extends Model
         'code',
         'name',
         'type',
+        'degree_level',
+        'short_summary',
         'default_scholarship_id',
         'registration_type_id',
         'is_fee_waived',
+        'form_fee_override',
         'description',
+        'brochure_url',
         'is_active',
     ];
 
@@ -50,8 +54,34 @@ class AdmissionTrack extends Model
         return [
             'type' => AdmissionTrackType::class,
             'is_fee_waived' => 'boolean',
+            'form_fee_override' => 'decimal:2',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * Resolve the effective registration form fee for this track in a given admission wave.
+     */
+    public function resolveEffectiveFormFee(AdmissionWave $wave): float
+    {
+        if ($this->is_fee_waived) {
+            return 0.0;
+        }
+
+        $gross = $this->form_fee_override !== null
+            ? (float) $this->form_fee_override
+            : (float) $wave->registration_fee;
+
+        $gross = max(0.0, round($gross, 2));
+        $scholarship = $this->defaultScholarship;
+
+        if ($scholarship !== null && $scholarship->is_active) {
+            $discount = $scholarship->calculateDiscount($gross);
+
+            return max(0.0, round($gross - $discount, 2));
+        }
+
+        return $gross;
     }
 
     /**

@@ -1,10 +1,43 @@
 <?php
 
 use App\Http\Controllers\AcademicDocumentPdfController;
+use App\Http\Middleware\SetPublicLocale;
+use App\Livewire\Pmb\PmbHome;
+use App\Livewire\Pmb\ProgramCatalog;
+use App\Livewire\Pmb\ProgramDetail;
+use App\Livewire\Pmb\RegistrationWizard;
+use App\Livewire\Pmb\TracksDirectory;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
+// Redirect root domain cleanly to the public PMB storefront.
+Route::redirect('/', '/pmb');
+
+// Public PMB storefront routes (Blade + Livewire 4, bilingual ID/EN).
+Route::middleware([SetPublicLocale::class])->prefix('pmb')->name('pmb.')->group(function (): void {
+    Route::get('/', PmbHome::class)->name('home');
+    Route::get('/programs', ProgramCatalog::class)->name('programs');
+    Route::get('/programs/{slug}', ProgramDetail::class)->name('programs.show');
+    Route::get('/tracks', TracksDirectory::class)->name('tracks');
+    Route::get('/register', RegistrationWizard::class)->name('register');
+
+    Route::get('/locale/{locale}', function (Request $request, string $locale): RedirectResponse {
+        if (in_array($locale, ['id', 'en'], true)) {
+            $request->session()->put('locale', $locale);
+
+            $user = Auth::user();
+            if ($user instanceof User) {
+                $user->disableLogging();
+                $user->forceFill(['locale' => $locale])->save();
+                $user->enableLogging();
+            }
+        }
+
+        return redirect()->back(fallback: route('pmb.home'));
+    })->whereIn('locale', ['id', 'en'])->name('locale');
 });
 
 // Centralized Single Sign-On login entry and legacy panel login redirects.

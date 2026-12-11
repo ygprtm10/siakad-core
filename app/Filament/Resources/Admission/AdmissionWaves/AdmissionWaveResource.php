@@ -13,6 +13,7 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
@@ -80,12 +81,32 @@ class AdmissionWaveResource extends Resource
                         ->numeric()
                         ->default(1)
                         ->required(),
+                    Select::make('degree_level')
+                        ->label(__('admission.waves.fields.degree_level'))
+                        ->options([
+                            'D3' => __('reference.degree_levels.D3'),
+                            'D4' => __('reference.degree_levels.D4'),
+                            'S1' => __('reference.degree_levels.S1'),
+                            'S2' => __('reference.degree_levels.S2'),
+                            'S3' => __('reference.degree_levels.S3'),
+                            'Profesi' => __('reference.degree_levels.Profesi'),
+                        ])
+                        ->placeholder(__('admission.waves.fields.all_degrees')),
                     DatePicker::make('start_date')
                         ->label(__('admission.waves.fields.start_date'))
                         ->required(),
                     DatePicker::make('end_date')
                         ->label(__('admission.waves.fields.end_date'))
                         ->required(),
+                    TextInput::make('brochure_url')
+                        ->label(__('admission.waves.fields.brochure_url'))
+                        ->url()
+                        ->maxLength(255)
+                        ->columnSpanFull(),
+                    Textarea::make('short_summary')
+                        ->label(__('admission.waves.fields.short_summary'))
+                        ->rows(2)
+                        ->columnSpanFull(),
                     Toggle::make('is_active')
                         ->label(__('admission.waves.fields.is_active'))
                         ->default(true),

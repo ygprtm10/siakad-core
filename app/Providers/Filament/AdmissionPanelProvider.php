@@ -2,18 +2,16 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Admission\Pages\ApplicantJourneyPage;
 use App\Filament\Admission\Pages\Auth\RegisterApplicant;
-use App\Filament\Admission\Widgets\AdmissionStatusWidget;
 use App\Http\Middleware\AuthenticateToGate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\View\PanelsRenderHook;
-use Filament\Widgets\AccountWidget;
 use Illuminate\Contracts\View\View;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -38,16 +36,12 @@ class AdmissionPanelProvider extends PanelProvider
                 PanelsRenderHook::USER_MENU_BEFORE,
                 static fn (): View => view('filament.components.switch-module-action'),
             )
-            ->discoverResources(in: app_path('Filament/Admission/Resources'), for: 'App\Filament\Admission\Resources')
+            ->navigation(false)
             ->discoverPages(in: app_path('Filament/Admission/Pages'), for: 'App\Filament\Admission\Pages')
             ->pages([
-                Dashboard::class,
+                ApplicantJourneyPage::class,
             ])
-            ->discoverWidgets(in: app_path('Filament/Admission/Widgets'), for: 'App\Filament\Admission\Widgets')
-            ->widgets([
-                AccountWidget::class,
-                AdmissionStatusWidget::class,
-            ])
+            ->widgets([])
             ->middleware([
                 DisableBladeIconComponents::class,
                 EncryptCookies::class,

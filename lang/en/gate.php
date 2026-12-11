@@ -182,6 +182,7 @@ return [
                 'identity' => 'Institution Identity',
                 'contact' => 'Contact & Address',
                 'letterhead' => 'Letterhead & Signatory',
+                'pmb_storefront' => 'Public PMB Storefront & Support',
             ],
             'fields' => [
                 'institution_name' => 'Institution Name',
@@ -198,6 +199,11 @@ return [
                 'signatory_title' => 'Signatory Title',
                 'signatory_id_number' => 'Signatory National / Staff ID',
                 'default_locale' => 'Default Application Locale',
+                'pmb_hero_headline' => 'PMB Hero Headline',
+                'pmb_hero_subheadline' => 'PMB Hero Subheadline',
+                'pmb_brochure_url' => 'PMB Official Brochure URL',
+                'pmb_whatsapp_number' => 'PMB WhatsApp Support Number',
+                'pmb_whatsapp_number_helper' => 'Use international format without leading + (e.g. 6281200008899).',
             ],
         ],
 

@@ -52,6 +52,7 @@ use App\Models\Reference\StudyProgram;
 use App\Models\User;
 use App\Services\Academic\GradeCalculationService;
 use App\Services\Gate\UnitScopeService;
+use App\Settings\CampusSettings;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -102,8 +103,22 @@ class UatDemoSeeder extends Seeder
         );
 
         $this->seedApplicants($admins['admission'], $programA, $programB);
+        $this->seedStorefrontSettings();
 
         $this->printCredentialsSummary($programA);
+    }
+
+    /**
+     * Ensure public PMB storefront settings have rich demo copy, brochure URL, and WhatsApp support contact.
+     */
+    private function seedStorefrontSettings(): void
+    {
+        $settings = app(CampusSettings::class);
+        $settings->pmb_hero_headline = 'Build a Future-Ready Career with Accredited Degree Programs';
+        $settings->pmb_hero_subheadline = 'Discover Undergraduate (S1) and Master (S2) programs, compare flexible scholarship and KIP-Kuliah admission tracks, and complete your online registration in 3 simple steps.';
+        $settings->pmb_brochure_url = 'https://siakad.test/brochure/pmb-2026-2027.pdf';
+        $settings->pmb_whatsapp_number = '6281200008899';
+        $settings->save();
     }
 
     /**

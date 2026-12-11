@@ -37,6 +37,14 @@ class CampusSettings extends Settings
 
     public string $default_locale;
 
+    public ?string $pmb_hero_headline;
+
+    public ?string $pmb_hero_subheadline;
+
+    public ?string $pmb_brochure_url;
+
+    public ?string $pmb_whatsapp_number;
+
     /**
      * Get the settings group identifier.
      */

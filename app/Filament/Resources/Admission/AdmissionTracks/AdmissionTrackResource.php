@@ -70,6 +70,17 @@ class AdmissionTrackResource extends Resource
                 ->label(__('admission.tracks.fields.type'))
                 ->options(AdmissionTrackType::class)
                 ->required(),
+            Select::make('degree_level')
+                ->label(__('admission.tracks.fields.degree_level'))
+                ->options([
+                    'D3' => __('reference.degree_levels.D3'),
+                    'D4' => __('reference.degree_levels.D4'),
+                    'S1' => __('reference.degree_levels.S1'),
+                    'S2' => __('reference.degree_levels.S2'),
+                    'S3' => __('reference.degree_levels.S3'),
+                    'Profesi' => __('reference.degree_levels.Profesi'),
+                ])
+                ->placeholder(__('admission.waves.fields.all_degrees')),
             Select::make('default_scholarship_id')
                 ->label(__('admission.tracks.fields.default_scholarship'))
                 ->relationship('defaultScholarship', 'name')
@@ -80,12 +91,24 @@ class AdmissionTrackResource extends Resource
                 ->relationship('registrationType', 'name')
                 ->searchable()
                 ->preload(),
+            TextInput::make('form_fee_override')
+                ->label(__('admission.tracks.fields.form_fee_override'))
+                ->numeric()
+                ->prefix('Rp'),
+            TextInput::make('brochure_url')
+                ->label(__('admission.tracks.fields.brochure_url'))
+                ->url()
+                ->maxLength(255),
             Toggle::make('is_fee_waived')
                 ->label(__('admission.tracks.fields.is_fee_waived'))
                 ->default(false),
             Toggle::make('is_active')
                 ->label(__('admission.tracks.fields.is_active'))
                 ->default(true),
+            Textarea::make('short_summary')
+                ->label(__('admission.tracks.fields.short_summary'))
+                ->rows(2)
+                ->columnSpanFull(),
             Textarea::make('description')
                 ->label(__('admission.tracks.fields.description'))
                 ->rows(3)

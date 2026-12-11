@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -26,6 +27,17 @@ class StudyProgram extends Model
     protected $table = 'ref_study_programs';
 
     /**
+     * Default attribute values for storefront metadata fields.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'degree_level' => 'S1',
+        'total_credits' => 144,
+        'is_featured' => true,
+    ];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
@@ -34,8 +46,21 @@ class StudyProgram extends Model
         'faculty_id',
         'code',
         'name',
+        'slug',
         'degree_level',
+        'degree_title',
+        'study_duration',
+        'total_credits',
         'accreditation',
+        'learning_system',
+        'short_career_summary',
+        'description',
+        'curriculum_overview',
+        'career_prospects',
+        'admission_requirements',
+        'tuition_overview',
+        'hero_image_path',
+        'is_featured',
         'feeder_id',
         'feeder_synced_at',
         'is_active',
@@ -49,9 +74,42 @@ class StudyProgram extends Model
     protected function casts(): array
     {
         return [
+            'total_credits' => 'integer',
+            'is_featured' => 'boolean',
             'feeder_synced_at' => 'datetime',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * Auto-generate a unique URL slug when creating or updating a study program without one.
+     */
+    protected static function booted(): void
+    {
+        static::saving(static function (self $program): void {
+            if (filled($program->slug)) {
+                $program->slug = Str::slug((string) $program->slug);
+
+                return;
+            }
+
+            $base = Str::slug($program->name ?: $program->code ?: 'program');
+            $candidate = $base;
+            $counter = 2;
+
+            while (
+                static::query()
+                    ->withoutUnitScope()
+                    ->where('slug', $candidate)
+                    ->when($program->exists, static fn ($q) => $q->whereKeyNot($program->getKey()))
+                    ->exists()
+            ) {
+                $candidate = sprintf('%s-%d', $base, $counter);
+                $counter++;
+            }
+
+            $program->slug = $candidate;
+        });
     }
 
     /**

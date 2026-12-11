@@ -36,6 +36,8 @@ class AdmissionPaymentsPage extends Page implements HasTable
 
     protected static ?int $navigationSort = 3;
 
+    protected static bool $shouldRegisterNavigation = false;
+
     public static function getNavigationLabel(): string
     {
         return __('admission.portal.payments.navigation_label');
