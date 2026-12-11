@@ -7,6 +7,7 @@ use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\StudyProgram;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
@@ -98,5 +99,33 @@ class Curriculum extends Model
     public function students(): HasMany
     {
         return $this->hasMany(Student::class, 'curriculum_id');
+    }
+
+    /**
+     * Get curriculum-course mapping entries.
+     *
+     * @return HasMany<CurriculumCourse, $this>
+     */
+    public function curriculumCourses(): HasMany
+    {
+        return $this->hasMany(CurriculumCourse::class, 'curriculum_id');
+    }
+
+    /**
+     * Get courses included in this curriculum.
+     *
+     * @return BelongsToMany<Course, $this>
+     */
+    public function courses(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Course::class,
+            'academic_curriculum_courses',
+            'curriculum_id',
+            'course_id',
+        )
+            ->withoutUnitScope()
+            ->withPivot(['semester_number', 'is_mandatory'])
+            ->withTimestamps();
     }
 }

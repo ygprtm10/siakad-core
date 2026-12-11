@@ -44,6 +44,7 @@ class Student extends Model
         'study_program_id',
         'curriculum_id',
         'entry_period_id',
+        'advisor_lecturer_id',
         'nim',
         'full_name',
         'national_id_number',
@@ -140,6 +141,16 @@ class Student extends Model
     }
 
     /**
+     * Get the assigned Academic Advisor (Dosen PA) for this student.
+     *
+     * @return BelongsTo<Lecturer, $this>
+     */
+    public function advisorLecturer(): BelongsTo
+    {
+        return $this->belongsTo(Lecturer::class, 'advisor_lecturer_id')->withoutUnitScope();
+    }
+
+    /**
      * Get the student's religion reference.
      *
      * @return BelongsTo<Religion, $this>
@@ -217,6 +228,46 @@ class Student extends Model
     public function studentScholarships(): HasMany
     {
         return $this->hasMany(StudentScholarship::class, 'student_id');
+    }
+
+    /**
+     * Get all study plans (KRS) belonging to this student.
+     *
+     * @return HasMany<StudyPlan, $this>
+     */
+    public function studyPlans(): HasMany
+    {
+        return $this->hasMany(StudyPlan::class, 'student_id');
+    }
+
+    /**
+     * Get all semester activity (AKM) records for this student.
+     *
+     * @return HasMany<StudentActivity, $this>
+     */
+    public function studentActivities(): HasMany
+    {
+        return $this->hasMany(StudentActivity::class, 'student_id');
+    }
+
+    /**
+     * Get all attendance records for this student.
+     *
+     * @return HasMany<Attendance, $this>
+     */
+    public function attendances(): HasMany
+    {
+        return $this->hasMany(Attendance::class, 'student_id');
+    }
+
+    /**
+     * Get all EDOM evaluation responses submitted by this student.
+     *
+     * @return HasMany<EvaluationResponse, $this>
+     */
+    public function evaluationResponses(): HasMany
+    {
+        return $this->hasMany(EvaluationResponse::class, 'student_id');
     }
 
     /**

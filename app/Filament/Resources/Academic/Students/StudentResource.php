@@ -3,10 +3,13 @@
 namespace App\Filament\Resources\Academic\Students;
 
 use App\Enums\StudentStatus;
+use App\Filament\Resources\Academic\Students\Pages\EditStudent;
 use App\Filament\Resources\Academic\Students\Pages\ListStudents;
 use App\Filament\Resources\Academic\Students\Pages\ViewStudent;
+use App\Models\Academic\Lecturer;
 use App\Models\Academic\Student;
 use BackedEnum;
+use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -75,10 +78,23 @@ class StudentResource extends Resource
                         ->label(__('admission.students.fields.entry_period'))
                         ->relationship('entryPeriod', 'name')
                         ->disabled(),
+                    Select::make('advisor_lecturer_id')
+                        ->label(__('academic.students.fields.advisor_lecturer'))
+                        ->options(static fn (): array => Lecturer::query()
+                            ->withoutUnitScope()
+                            ->where('is_active', true)
+                            ->orderBy('full_name')
+                            ->get()
+                            ->mapWithKeys(static fn (Lecturer $lecturer): array => [
+                                $lecturer->getKey() => $lecturer->display_name,
+                            ])
+                            ->all())
+                        ->searchable()
+                        ->nullable(),
                     Select::make('status')
                         ->label(__('admission.applicants.fields.status'))
                         ->options(StudentStatus::class)
-                        ->disabled(),
+                        ->required(),
                 ]),
             Section::make(__('admission.students.sections.biodata'))
                 ->columns(2)
@@ -126,6 +142,9 @@ class StudentResource extends Resource
                 TextColumn::make('entryPeriod.name')
                     ->label(__('admission.students.fields.entry_period'))
                     ->sortable(),
+                TextColumn::make('advisorLecturer.full_name')
+                    ->label(__('academic.students.fields.advisor_lecturer'))
+                    ->placeholder('-'),
                 TextColumn::make('status')
                     ->label(__('admission.applicants.fields.status'))
                     ->badge(),
@@ -141,6 +160,7 @@ class StudentResource extends Resource
             ])
             ->recordActions([
                 ViewAction::make(),
+                EditAction::make(),
             ]);
     }
 
@@ -149,6 +169,7 @@ class StudentResource extends Resource
         return [
             'index' => ListStudents::route('/'),
             'view' => ViewStudent::route('/{record}'),
+            'edit' => EditStudent::route('/{record}/edit'),
         ];
     }
 }

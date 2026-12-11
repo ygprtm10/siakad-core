@@ -11,7 +11,9 @@ use App\Enums\StudentStatus;
 use App\Enums\UserRole;
 use App\Exceptions\AdmissionException;
 use App\Filament\Resources\Admission\Applicants\Pages\ListApplicants;
+use App\Enums\StudyPlanStatus;
 use App\Models\Academic\Student;
+use App\Models\Academic\StudyPlan;
 use App\Models\Academic\StudyProgramSetting;
 use App\Models\Admission\AdmissionTrack;
 use App\Models\Admission\AdmissionWave;
@@ -167,30 +169,22 @@ class StudentEnrollmentAndCancellationTest extends TestCase
         $krsApplicant = $this->createApplicantWithDraftNim('Active KRS Student');
         $krsStudent = $enrollmentService->enroll($krsApplicant);
 
-        Schema::create('academic_study_plans', function (Blueprint $table): void {
-            $table->id();
-            $table->unsignedBigInteger('student_id');
-            $table->timestamps();
-        });
+        StudyPlan::query()->create([
+            'student_id' => $krsStudent->id,
+            'academic_period_id' => $krsStudent->entry_period_id,
+            'max_credits_allowed' => 20,
+            'total_credits' => 0,
+            'status' => StudyPlanStatus::Draft,
+        ]);
 
         try {
-            DB::table('academic_study_plans')->insert([
-                'student_id' => $krsStudent->id,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-
-            try {
-                $enrollmentService->cancelEnrollment($krsApplicant->fresh());
-                $this->fail('Expected AdmissionException when student has academic KRS transactions.');
-            } catch (AdmissionException $exception) {
-                $this->assertStringContainsString(__('admission.errors.cancel_enrollment_has_academic_records'), $exception->getMessage());
-            }
-
-            $this->assertDatabaseHas('academic_students', ['id' => $krsStudent->id]);
-        } finally {
-            Schema::dropIfExists('academic_study_plans');
+            $enrollmentService->cancelEnrollment($krsApplicant->fresh());
+            $this->fail('Expected AdmissionException when student has academic KRS transactions.');
+        } catch (AdmissionException $exception) {
+            $this->assertStringContainsString(__('admission.errors.cancel_enrollment_has_academic_records'), $exception->getMessage());
         }
+
+        $this->assertDatabaseHas('academic_students', ['id' => $krsStudent->id]);
     }
 
     public function test_admin_filament_table_actions_execute_two_stage_enrollment_and_cancel(): void

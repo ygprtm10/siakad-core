@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Academic\Curriculums;
 use App\Filament\Resources\Academic\Curriculums\Pages\CreateCurriculum;
 use App\Filament\Resources\Academic\Curriculums\Pages\EditCurriculum;
 use App\Filament\Resources\Academic\Curriculums\Pages\ListCurriculums;
+use App\Filament\Resources\Academic\Curriculums\RelationManagers\CoursesRelationManager;
 use App\Models\Academic\Curriculum;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
@@ -139,6 +140,13 @@ class CurriculumResource extends Resource
                     DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            CoursesRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\UserRole;
+use App\Models\Academic\Lecturer;
 use App\Models\Academic\Student;
 use App\Models\Admission\Applicant;
 use App\Models\Gate\UserUnitScope;
@@ -197,5 +198,15 @@ class User extends Authenticatable implements FilamentUser
     public function student(): HasOne
     {
         return $this->hasOne(Student::class, 'user_id')->withoutUnitScope();
+    }
+
+    /**
+     * Get the lecturer profile linked to this user account.
+     *
+     * @return HasOne<Lecturer, $this>
+     */
+    public function lecturer(): HasOne
+    {
+        return $this->hasOne(Lecturer::class, 'user_id')->withoutUnitScope();
     }
 }

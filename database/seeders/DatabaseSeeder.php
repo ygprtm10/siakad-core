@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             RegionSeeder::class,
             AdmissionSeeder::class,
             FinanceSeeder::class,
+            AcademicSeeder::class,
         ]);
     }
 }
