@@ -2,10 +2,80 @@
 
 return [
     'panels' => [
+        'gate' => 'SIAKAD Core — Application Gate',
         'admin' => 'SIAKAD Core — Admin',
         'lecturer' => 'SIAKAD Core — Lecturer Portal',
         'student' => 'SIAKAD Core — Student Portal',
         'admission' => 'SIAKAD Core — Admission Portal',
+    ],
+
+    'auth' => [
+        'title' => 'Sign in to SIAKAD Core',
+        'heading' => 'Single Sign-On (SSO)',
+        'subheading' => 'Use your email or username / Student ID / Lecturer ID to access your modules.',
+        'fields' => [
+            'login' => 'Email or Username / Student ID',
+            'login_placeholder' => 'email@campus.ac.id or Student / Lecturer ID',
+        ],
+    ],
+
+    'launcher' => [
+        'title' => 'Module Launcher',
+        'heading' => 'Welcome, :name',
+        'subheading' => 'Select a module to open based on your assigned roles and unit scopes.',
+        'switch_module' => 'Switch Module',
+        'open_module' => 'Open Module',
+        'active_period' => 'Active Period: :period',
+        'roles_label' => 'Assigned Roles',
+        'unit_scopes_label' => 'Unit Scopes',
+        'all_units' => 'All Study Programs (Full Access)',
+        'no_unit_scope' => 'Personal Scope',
+        'available_modules_heading' => 'Available Modules',
+        'available_modules_description' => 'Choose any module below to enter directly without signing in again.',
+        'empty_heading' => 'No Modules Available',
+        'empty_description' => 'Your account does not currently have an active role linked to any module. Please contact your campus administrator.',
+        'modules' => [
+            'gate_admin' => [
+                'title' => 'Administration & Settings (Gate)',
+                'description' => 'Manage users, roles, unit scopes, activity logs, and campus system settings.',
+                'badge' => 'Admin',
+            ],
+            'academic_admin' => [
+                'title' => 'Academic Management',
+                'description' => 'Manage curriculums, courses, classes, study plans, grades, final projects, and graduation.',
+                'badge' => 'Academic',
+            ],
+            'admission_admin' => [
+                'title' => 'Admission Management (PMB)',
+                'description' => 'Manage admission waves, tracks, applicant verification, student numbers, and enrollment.',
+                'badge' => 'Admission',
+            ],
+            'finance_admin' => [
+                'title' => 'Finance & Billing',
+                'description' => 'Manage fee schedules, mass invoicing, scholarships, installments, and payment verification.',
+                'badge' => 'Finance',
+            ],
+            'feeder' => [
+                'title' => 'Profeeder & Neo Feeder',
+                'description' => 'Run PDDikti Pre-Flight Checks, pull national references, and push data to Neo Feeder.',
+                'badge' => 'PDDikti',
+            ],
+            'lecturer' => [
+                'title' => 'Lecturer Portal',
+                'description' => 'Teaching schedules, attendance & BAP, class grading, academic advising, and thesis supervision.',
+                'badge' => 'Lecturer',
+            ],
+            'student' => [
+                'title' => 'Student Portal',
+                'description' => 'Study plan (KRS), schedule & attendance, EDOM, grade reports, transcripts, billing, and thesis.',
+                'badge' => 'Student',
+            ],
+            'admission' => [
+                'title' => 'Applicant Portal (PMB)',
+                'description' => 'Complete application biodata, upload documents, pay admission fees, and track admission status.',
+                'badge' => 'Applicant',
+            ],
+        ],
     ],
 
     'navigation' => [

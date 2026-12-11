@@ -2,16 +2,15 @@
 
 namespace App\Providers\Filament;
 
-use Filament\Http\Middleware\Authenticate;
+use App\Filament\Gate\Pages\Auth\GateLogin;
+use App\Filament\Gate\Pages\GateDashboard;
+use App\Http\Middleware\AuthenticateToGate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
-use Filament\Widgets\AccountWidget;
-use Filament\Widgets\FilamentInfoWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -19,6 +18,10 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
+/**
+ * Native Filament 5 Gate panel hosting centralized Single Sign-On login (/gate/login)
+ * and the full-width role-filtered Module Launcher (/gate).
+ */
 class GatePanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
@@ -26,19 +29,19 @@ class GatePanelProvider extends PanelProvider
         return $panel
             ->id('gate')
             ->path('gate')
+            ->login(GateLogin::class)
+            ->brandName(fn (): string => __('gate.panels.gate'))
             ->colors([
                 'primary' => Color::Amber,
             ])
+            ->navigation(false)
             ->discoverResources(in: app_path('Filament/Gate/Resources'), for: 'App\Filament\Gate\Resources')
             ->discoverPages(in: app_path('Filament/Gate/Pages'), for: 'App\Filament\Gate\Pages')
             ->pages([
-                Dashboard::class,
+                GateDashboard::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Gate/Widgets'), for: 'App\Filament\Gate\Widgets')
-            ->widgets([
-                AccountWidget::class,
-                FilamentInfoWidget::class,
-            ])
+            ->widgets([])
             ->middleware([
                 DisableBladeIconComponents::class,
                 EncryptCookies::class,
@@ -51,7 +54,7 @@ class GatePanelProvider extends PanelProvider
                 DispatchServingFilamentEvent::class,
             ])
             ->authMiddleware([
-                Authenticate::class,
+                AuthenticateToGate::class,
             ]);
     }
 }

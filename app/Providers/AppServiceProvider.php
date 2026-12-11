@@ -2,10 +2,14 @@
 
 namespace App\Providers;
 
+use App\Http\Responses\GateLoginResponse;
+use App\Http\Responses\GateLogoutResponse;
 use App\Models\User;
 use App\Policies\ActivityPolicy;
 use BezhanSalleh\LanguageSwitch\Events\LocaleChanged;
 use BezhanSalleh\LanguageSwitch\LanguageSwitch;
+use Filament\Auth\Http\Responses\Contracts\LoginResponse as LoginResponseContract;
+use Filament\Auth\Http\Responses\Contracts\LogoutResponse as LogoutResponseContract;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
@@ -23,7 +27,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(LoginResponseContract::class, GateLoginResponse::class);
+        $this->app->bind(LogoutResponseContract::class, GateLogoutResponse::class);
     }
 
     /**

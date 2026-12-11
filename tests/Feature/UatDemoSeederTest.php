@@ -93,11 +93,13 @@ class UatDemoSeederTest extends TestCase
     {
         $this->seed(UatDemoSeeder::class);
 
-        // Public login routes on all 4 panels + applicant registration on /admission.
-        $this->get('/admin/login')->assertOk();
-        $this->get('/lecturer/login')->assertOk();
-        $this->get('/student/login')->assertOk();
-        $this->get('/admission/login')->assertOk();
+        // Centralized SSO login on /gate/login, legacy login redirects, and applicant registration on /admission.
+        $this->get('/gate/login')->assertOk();
+        $this->get('/login')->assertRedirect('/gate/login');
+        $this->get('/admin/login')->assertRedirect('/gate/login');
+        $this->get('/lecturer/login')->assertRedirect('/gate/login');
+        $this->get('/student/login')->assertRedirect('/gate/login');
+        $this->get('/admission/login')->assertRedirect('/gate/login');
         $this->get('/admission/register')->assertOk();
 
         // /admin scoped admins

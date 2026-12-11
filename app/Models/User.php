@@ -73,6 +73,7 @@ class User extends Authenticatable implements FilamentUser
         }
 
         return match ($panel->getId()) {
+            'gate' => $this->hasAnyRole(UserRole::values()),
             'admin' => $this->hasAnyRole(UserRole::adminPanelRoles()),
             'lecturer' => $this->hasRole(UserRole::Lecturer->value),
             'student' => $this->hasRole(UserRole::Student->value),

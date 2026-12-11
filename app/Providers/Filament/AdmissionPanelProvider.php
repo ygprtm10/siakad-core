@@ -4,7 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Admission\Pages\Auth\RegisterApplicant;
 use App\Filament\Admission\Widgets\AdmissionStatusWidget;
-use Filament\Http\Middleware\Authenticate;
+use App\Http\Middleware\AuthenticateToGate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
@@ -12,8 +12,9 @@ use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
-use Filament\Widgets\FilamentInfoWidget;
+use Illuminate\Contracts\View\View;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -28,12 +29,15 @@ class AdmissionPanelProvider extends PanelProvider
         return $panel
             ->id('admission')
             ->path('admission')
-            ->login()
             ->registration(RegisterApplicant::class)
             ->brandName(fn (): string => __('gate.panels.admission'))
             ->colors([
                 'primary' => Color::Indigo,
             ])
+            ->renderHook(
+                PanelsRenderHook::USER_MENU_BEFORE,
+                static fn (): View => view('filament.components.switch-module-action'),
+            )
             ->discoverResources(in: app_path('Filament/Admission/Resources'), for: 'App\Filament\Admission\Resources')
             ->discoverPages(in: app_path('Filament/Admission/Pages'), for: 'App\Filament\Admission\Pages')
             ->pages([
@@ -56,7 +60,7 @@ class AdmissionPanelProvider extends PanelProvider
                 DispatchServingFilamentEvent::class,
             ])
             ->authMiddleware([
-                Authenticate::class,
+                AuthenticateToGate::class,
             ]);
     }
 }

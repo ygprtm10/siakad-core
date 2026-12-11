@@ -2,10 +2,80 @@
 
 return [
     'panels' => [
+        'gate' => 'SIAKAD Core — Gerbang Aplikasi',
         'admin' => 'SIAKAD Core — Admin',
         'lecturer' => 'SIAKAD Core — Portal Dosen',
         'student' => 'SIAKAD Core — Portal Mahasiswa',
         'admission' => 'SIAKAD Core — Portal PMB',
+    ],
+
+    'auth' => [
+        'title' => 'Masuk ke SIAKAD Core',
+        'heading' => 'Masuk Satu Pintu (SSO)',
+        'subheading' => 'Gunakan email atau username / NIM / NIDN untuk mengakses seluruh modul.',
+        'fields' => [
+            'login' => 'Email atau Username / NIM',
+            'login_placeholder' => 'email@kampus.ac.id atau NIM / NIDN',
+        ],
+    ],
+
+    'launcher' => [
+        'title' => 'Gerbang Modul',
+        'heading' => 'Selamat datang, :name',
+        'subheading' => 'Pilih modul yang ingin Anda akses sesuai peran dan cakupan unit Anda.',
+        'switch_module' => 'Ganti Modul',
+        'open_module' => 'Buka Modul',
+        'active_period' => 'Periode Aktif: :period',
+        'roles_label' => 'Peran Aktif',
+        'unit_scopes_label' => 'Cakupan Unit',
+        'all_units' => 'Semua Program Studi (Akses Penuh)',
+        'no_unit_scope' => 'Akses Personal',
+        'available_modules_heading' => 'Daftar Modul Tersedia',
+        'available_modules_description' => 'Klik salah satu modul di bawah ini untuk langsung masuk tanpa login ulang.',
+        'empty_heading' => 'Belum Ada Modul Tersedia',
+        'empty_description' => 'Akun Anda belum memiliki peran aktif yang terhubung ke modul mana pun. Hubungi administrator kampus.',
+        'modules' => [
+            'gate_admin' => [
+                'title' => 'Administrasi & Pengaturan (Gate)',
+                'description' => 'Kelola pengguna, peran, cakupan unit, log aktivitas, dan pengaturan sistem kampus.',
+                'badge' => 'Admin',
+            ],
+            'academic_admin' => [
+                'title' => 'Manajemen Akademik',
+                'description' => 'Kelola kurikulum, mata kuliah, kelas kuliah, KRS, nilai, tugas akhir, dan yudisium.',
+                'badge' => 'Akademik',
+            ],
+            'admission_admin' => [
+                'title' => 'Manajemen PMB',
+                'description' => 'Kelola gelombang, jalur masuk, verifikasi pendaftar, generate NIM, dan enrollment.',
+                'badge' => 'PMB',
+            ],
+            'finance_admin' => [
+                'title' => 'Keuangan & Tagihan',
+                'description' => 'Kelola tarif, generate tagihan massal, beasiswa, termin, dan verifikasi pembayaran.',
+                'badge' => 'Keuangan',
+            ],
+            'feeder' => [
+                'title' => 'Profeeder & Neo Feeder',
+                'description' => 'Pre-Flight Check PDDikti, tarik referensi nasional, dan sinkronisasi data Neo Feeder.',
+                'badge' => 'PDDikti',
+            ],
+            'lecturer' => [
+                'title' => 'Portal Dosen',
+                'description' => 'Jadwal mengajar, presensi & BAP, input nilai kelas, perwalian KRS, dan bimbingan TA.',
+                'badge' => 'Dosen',
+            ],
+            'student' => [
+                'title' => 'Portal Mahasiswa',
+                'description' => 'Pengisian KRS, jadwal & presensi, EDOM, KHS, transkrip nilai, tagihan, dan tugas akhir.',
+                'badge' => 'Mahasiswa',
+            ],
+            'admission' => [
+                'title' => 'Portal Pendaftar PMB',
+                'description' => 'Lengkapi biodata pendaftaran, unggah berkas, pembayaran PMB, dan pantau kelulusan.',
+                'badge' => 'Pendaftar',
+            ],
+        ],
     ],
 
     'navigation' => [

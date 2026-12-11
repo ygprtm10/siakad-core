@@ -30,31 +30,31 @@ class PanelAccessIsolationTest extends TestCase
         return [
             'super_admin' => [
                 UserRole::SuperAdmin->value,
-                ['admin' => true, 'lecturer' => false, 'student' => false, 'admission' => false],
+                ['gate' => true, 'admin' => true, 'lecturer' => false, 'student' => false, 'admission' => false],
             ],
             'academic_admin' => [
                 UserRole::AcademicAdmin->value,
-                ['admin' => true, 'lecturer' => false, 'student' => false, 'admission' => false],
+                ['gate' => true, 'admin' => true, 'lecturer' => false, 'student' => false, 'admission' => false],
             ],
             'admission_admin' => [
                 UserRole::AdmissionAdmin->value,
-                ['admin' => true, 'lecturer' => false, 'student' => false, 'admission' => false],
+                ['gate' => true, 'admin' => true, 'lecturer' => false, 'student' => false, 'admission' => false],
             ],
             'finance_admin' => [
                 UserRole::FinanceAdmin->value,
-                ['admin' => true, 'lecturer' => false, 'student' => false, 'admission' => false],
+                ['gate' => true, 'admin' => true, 'lecturer' => false, 'student' => false, 'admission' => false],
             ],
             'lecturer' => [
                 UserRole::Lecturer->value,
-                ['admin' => false, 'lecturer' => true, 'student' => false, 'admission' => false],
+                ['gate' => true, 'admin' => false, 'lecturer' => true, 'student' => false, 'admission' => false],
             ],
             'student' => [
                 UserRole::Student->value,
-                ['admin' => false, 'lecturer' => false, 'student' => true, 'admission' => false],
+                ['gate' => true, 'admin' => false, 'lecturer' => false, 'student' => true, 'admission' => false],
             ],
             'applicant' => [
                 UserRole::Applicant->value,
-                ['admin' => false, 'lecturer' => false, 'student' => false, 'admission' => true],
+                ['gate' => true, 'admin' => false, 'lecturer' => false, 'student' => false, 'admission' => true],
             ],
         ];
     }
@@ -105,7 +105,7 @@ class PanelAccessIsolationTest extends TestCase
         $user = User::factory()->create(['is_active' => false]);
         $user->assignRole(UserRole::SuperAdmin->value);
 
-        foreach (['admin', 'lecturer', 'student', 'admission'] as $panelId) {
+        foreach (['gate', 'admin', 'lecturer', 'student', 'admission'] as $panelId) {
             $this->assertFalse($user->canAccessPanel(Filament::getPanel($panelId)));
             $this->actingAs($user)->get('/'.$panelId)->assertForbidden();
         }

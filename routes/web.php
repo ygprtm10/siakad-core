@@ -7,6 +7,13 @@ Route::get('/', function () {
     return view('welcome');
 });
 
+// Centralized Single Sign-On login entry and legacy panel login redirects.
+Route::redirect('/login', '/gate/login')->name('login');
+Route::redirect('/admin/login', '/gate/login');
+Route::redirect('/lecturer/login', '/gate/login');
+Route::redirect('/student/login', '/gate/login');
+Route::redirect('/admission/login', '/gate/login');
+
 Route::middleware(['auth'])->prefix('documents')->name('documents.')->group(function (): void {
     Route::get('/study-plan/{studyPlan}/pdf', [AcademicDocumentPdfController::class, 'studyPlan'])
         ->name('krs.pdf');
