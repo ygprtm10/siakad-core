@@ -5,11 +5,14 @@ namespace App\Services\Feeder;
 use App\Enums\FeederEntityType;
 use App\Enums\FeederFinancingCode;
 use App\Enums\FeederLogStatus;
+use App\Enums\GraduationExitType;
+use App\Enums\GraduationStatus;
 use App\Enums\RegionLevel;
 use App\Enums\StudyPlanStatus;
 use App\Filament\Resources\Academic\CourseClasses\CourseClassResource;
 use App\Filament\Resources\Academic\Courses\CourseResource;
 use App\Filament\Resources\Academic\Curriculums\CurriculumResource;
+use App\Filament\Resources\Academic\Graduations\GraduationResource;
 use App\Filament\Resources\Academic\Lecturers\LecturerResource;
 use App\Filament\Resources\Academic\StudentActivities\StudentActivityResource;
 use App\Filament\Resources\Academic\Students\StudentResource;
@@ -20,6 +23,7 @@ use App\Models\Academic\CourseClass;
 use App\Models\Academic\Curriculum;
 use App\Models\Academic\CurriculumCourse;
 use App\Models\Academic\GradeScale;
+use App\Models\Academic\Graduation;
 use App\Models\Academic\Student;
 use App\Models\Academic\StudentActivity;
 use App\Models\Academic\StudyPlanItem;
@@ -114,6 +118,7 @@ class FeederPreFlightService
             FeederEntityType::StudyPlanItem => $this->checkStudyPlanItems($period, $recordIds),
             FeederEntityType::CourseGrade => $this->checkCourseGrades($period, $recordIds),
             FeederEntityType::StudentActivity => $this->checkStudentActivities($period, $recordIds),
+            FeederEntityType::Graduation => $this->checkGraduations($period, $recordIds),
             default => $this->buildReport($entityType, 0, 0, [], [], []),
         };
     }
@@ -1282,6 +1287,181 @@ class FeederPreFlightService
         return $this->buildReport(
             FeederEntityType::StudentActivity,
             $activities->count(),
+            $syncedCount,
+            $readyIds,
+            $blockedIds,
+            $blockers,
+        );
+    }
+
+    /**
+     * Validate Graduation / Drop-Out / Withdrawal records (Stage 8: InsertMahasiswaLulusDO).
+     *
+     * @param  list<int>|null  $recordIds
+     * @return array<string, mixed>
+     */
+    private function checkGraduations(?AcademicPeriod $period, ?array $recordIds): array
+    {
+        $query = Graduation::query()
+            ->with(['student.studentActivities', 'academicPeriod']);
+
+        if ($period !== null) {
+            $query->where('academic_period_id', $period->id);
+        }
+
+        if ($recordIds !== null) {
+            $query->whereIn('id', $recordIds);
+        }
+
+        $graduations = $query->orderBy('id')->get();
+        $readyIds = [];
+        $blockedIds = [];
+        $blockers = [];
+        $syncedCount = 0;
+
+        foreach ($graduations as $graduation) {
+            if ($graduation->feeder_synced_at !== null) {
+                $syncedCount++;
+            }
+
+            $itemBlockers = [];
+            $student = $graduation->student;
+            $label = sprintf(
+                '%s — %s (%s)',
+                $student?->nim ?? ('#'.$graduation->student_id),
+                $student?->full_name ?? '-',
+                $graduation->exit_type?->getLabel() ?? '-',
+            );
+            $editUrl = $this->safeResourceUrl(GraduationResource::class, 'edit', ['record' => $graduation->id]);
+
+            if ($graduation->status !== GraduationStatus::Approved) {
+                $itemBlockers[] = $this->makeBlocker(
+                    FeederEntityType::Graduation,
+                    $graduation->id,
+                    $label,
+                    'graduation_not_approved',
+                    'feeder.preflight.reasons.graduation_not_approved',
+                    [],
+                    $editUrl,
+                );
+            }
+
+            if ($student === null || blank($student->feeder_registration_id)) {
+                $itemBlockers[] = $this->makeBlocker(
+                    FeederEntityType::Graduation,
+                    $graduation->id,
+                    $label,
+                    'missing_student_registration_uuid',
+                    'feeder.preflight.reasons.missing_student_registration_uuid',
+                    [],
+                    $editUrl,
+                );
+            }
+
+            if ($graduation->academicPeriod === null || blank($graduation->academicPeriod->code)) {
+                $itemBlockers[] = $this->makeBlocker(
+                    FeederEntityType::Graduation,
+                    $graduation->id,
+                    $label,
+                    'missing_academic_period',
+                    'feeder.preflight.reasons.missing_academic_period',
+                    [],
+                    $editUrl,
+                );
+            }
+
+            if ($student !== null) {
+                $unsyncedActivitiesCount = $student->studentActivities
+                    ->whereNull('feeder_synced_at')
+                    ->count();
+
+                if ($unsyncedActivitiesCount > 0) {
+                    $itemBlockers[] = $this->makeBlocker(
+                        FeederEntityType::Graduation,
+                        $graduation->id,
+                        $label,
+                        'unsynced_student_activities',
+                        'feeder.preflight.reasons.unsynced_student_activities',
+                        ['count' => $unsyncedActivitiesCount],
+                        $editUrl,
+                    );
+                }
+            }
+
+            if ($graduation->graduation_date === null) {
+                $itemBlockers[] = $this->makeBlocker(
+                    FeederEntityType::Graduation,
+                    $graduation->id,
+                    $label,
+                    'missing_graduation_date',
+                    'feeder.preflight.reasons.missing_graduation_date',
+                    [],
+                    $editUrl,
+                );
+            }
+
+            if (blank($graduation->decree_number)) {
+                $itemBlockers[] = $this->makeBlocker(
+                    FeederEntityType::Graduation,
+                    $graduation->id,
+                    $label,
+                    'missing_decree_number',
+                    'feeder.preflight.reasons.missing_decree_number',
+                    [],
+                    $editUrl,
+                );
+            }
+
+            if ($graduation->decree_date === null) {
+                $itemBlockers[] = $this->makeBlocker(
+                    FeederEntityType::Graduation,
+                    $graduation->id,
+                    $label,
+                    'missing_decree_date',
+                    'feeder.preflight.reasons.missing_decree_date',
+                    [],
+                    $editUrl,
+                );
+            }
+
+            if ($graduation->exit_type === GraduationExitType::Graduated) {
+                if (blank($graduation->national_diploma_number)) {
+                    $itemBlockers[] = $this->makeBlocker(
+                        FeederEntityType::Graduation,
+                        $graduation->id,
+                        $label,
+                        'missing_national_diploma_number',
+                        'feeder.preflight.reasons.missing_national_diploma_number',
+                        [],
+                        $editUrl,
+                    );
+                }
+
+                $finalGpa = (float) $graduation->final_gpa;
+                if ($finalGpa <= 0.0 || $finalGpa > 4.0) {
+                    $itemBlockers[] = $this->makeBlocker(
+                        FeederEntityType::Graduation,
+                        $graduation->id,
+                        $label,
+                        'invalid_graduation_gpa',
+                        'feeder.preflight.reasons.invalid_graduation_gpa',
+                        ['gpa' => number_format($finalGpa, 2)],
+                        $editUrl,
+                    );
+                }
+            }
+
+            if ($itemBlockers === []) {
+                $readyIds[] = $graduation->id;
+            } else {
+                $blockedIds[] = $graduation->id;
+                $blockers = array_merge($blockers, $itemBlockers);
+            }
+        }
+
+        return $this->buildReport(
+            FeederEntityType::Graduation,
+            $graduations->count(),
             $syncedCount,
             $readyIds,
             $blockedIds,

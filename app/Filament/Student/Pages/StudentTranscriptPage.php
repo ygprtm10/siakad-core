@@ -8,6 +8,7 @@ use App\Models\Academic\StudyPlanItem;
 use App\Models\User;
 use App\Services\Academic\GradeCalculationService;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
@@ -70,6 +71,21 @@ class StudentTranscriptPage extends Page implements HasTable
                 ]),
             EmbeddedTable::make(),
         ]);
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('print_transcript_pdf')
+                ->label(__('academic.actions.print_transcript_pdf'))
+                ->icon(Heroicon::OutlinedPrinter)
+                ->color('primary')
+                ->visible(fn (): bool => $this->getCurrentStudent() !== null)
+                ->url(fn (): string => route('documents.transcript.pdf', [
+                    'student' => $this->getCurrentStudent()?->getKey() ?? 0,
+                ]))
+                ->openUrlInNewTab(),
+        ];
     }
 
     public function table(Table $table): Table

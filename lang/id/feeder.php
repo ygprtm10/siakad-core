@@ -35,6 +35,7 @@ return [
         'study_plan_item' => '5. Peserta Kelas (KRS)',
         'course_grade' => '6. Nilai Perkuliahan',
         'student_activity' => '7. Aktivitas Kuliah Mahasiswa (AKM)',
+        'graduation' => '8. Mahasiswa Lulus / DO',
         'region' => 'Wilayah (GetWilayah)',
         'religion' => 'Agama (GetAgama)',
         'registration_type' => 'Jenis Pendaftaran (GetJenisPendaftaran)',
@@ -42,13 +43,13 @@ return [
         'academic_period' => 'Periode Semester (GetSemester)',
         'student_match' => 'Pencocokan Awal UUID Mahasiswa',
         'lecturer_match' => 'Pencocokan Awal UUID Dosen',
-        'semester_cycle' => 'Siklus Lengkap 1 Semester (Tahap 1–7)',
+        'semester_cycle' => 'Siklus Lengkap 1 Semester (Tahap 1–8)',
     ],
 
     'dashboard' => [
         'sections' => [
             'controls' => 'Periode Sinkronisasi & Status Koneksi',
-            'entity_matrix' => 'Matriks Kesiapan Pre-Flight (Tahap 1–7)',
+            'entity_matrix' => 'Matriks Kesiapan Pre-Flight (Tahap 1–8)',
             'blockers' => 'Daftar Blocker Pre-Flight Check',
             'batches' => 'Riwayat Batch Sinkronisasi',
         ],
@@ -172,6 +173,13 @@ return [
             'invalid_akm_semester_credits' => 'SKS semester (:credits) harus berada pada rentang 0 hingga 24.',
             'inconsistent_akm_credits_gpa' => 'SKS dan IPS/IPK pada AKM tidak konsisten (SKS Semester: :semester_credits, Total SKS: :total_credits, IPS: :ips, IPK: :ipk).',
             'invalid_akm_tuition_fee' => 'Biaya kuliah semester pada AKM harus bernilai 0 atau positif.',
+            'graduation_not_approved' => 'Data Yudisium / kelulusan harus berstatus disetujui sebelum dikirim ke Neo Feeder.',
+            'unsynced_student_activities' => 'Mahasiswa masih memiliki :count data AKM yang belum tersinkron ke Neo Feeder.',
+            'missing_graduation_date' => 'Tanggal lulus / keluar wajib diisi untuk pelaporan Neo Feeder.',
+            'missing_decree_number' => 'Nomor SK Yudisium wajib diisi.',
+            'missing_decree_date' => 'Tanggal SK Yudisium wajib diisi.',
+            'missing_national_diploma_number' => 'Nomor Ijazah Nasional (PISN) wajib diisi untuk mahasiswa lulus.',
+            'invalid_graduation_gpa' => 'IPK kelulusan (:gpa) harus berada pada rentang 0.01 hingga 4.00.',
         ],
     ],
 

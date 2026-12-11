@@ -14,6 +14,7 @@ use App\Jobs\Feeder\PushCourseGradeJob;
 use App\Jobs\Feeder\PushCourseJob;
 use App\Jobs\Feeder\PushCurriculumCourseJob;
 use App\Jobs\Feeder\PushCurriculumJob;
+use App\Jobs\Feeder\PushGraduationJob;
 use App\Jobs\Feeder\PushStudentActivityJob;
 use App\Jobs\Feeder\PushStudentBiodataJob;
 use App\Jobs\Feeder\PushStudentRegistrationJob;
@@ -234,6 +235,7 @@ class FeederPushService
             FeederEntityType::StudyPlanItem => new PushStudyPlanParticipantJob($syncBatchId, $recordIds, $academicPeriodId),
             FeederEntityType::CourseGrade => new PushCourseGradeJob($syncBatchId, $recordIds, $academicPeriodId),
             FeederEntityType::StudentActivity => new PushStudentActivityJob($syncBatchId, $recordIds, $academicPeriodId),
+            FeederEntityType::Graduation => new PushGraduationJob($syncBatchId, $recordIds, $academicPeriodId),
             default => throw new FeederException(sprintf('Entity type [%s] does not support push synchronization.', $entityType->value)),
         };
     }

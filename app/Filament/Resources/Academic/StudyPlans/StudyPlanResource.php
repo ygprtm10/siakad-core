@@ -151,6 +151,13 @@ class StudyPlanResource extends Resource
             ])
             ->recordActions([
                 ViewAction::make(),
+                Action::make('print_krs_pdf')
+                    ->label(__('academic.actions.print_krs_pdf'))
+                    ->icon(Heroicon::OutlinedPrinter)
+                    ->color('gray')
+                    ->visible(static fn (StudyPlan $record): bool => $record->status === StudyPlanStatus::Approved)
+                    ->url(static fn (StudyPlan $record): string => route('documents.krs.pdf', ['studyPlan' => $record->getKey()]))
+                    ->openUrlInNewTab(),
                 Action::make('approve')
                     ->label(__('academic.actions.approve_krs'))
                     ->icon(Heroicon::OutlinedCheckCircle)

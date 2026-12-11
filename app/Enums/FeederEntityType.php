@@ -19,6 +19,7 @@ enum FeederEntityType: string implements HasLabel
     case StudyPlanItem = 'study_plan_item';
     case CourseGrade = 'course_grade';
     case StudentActivity = 'student_activity';
+    case Graduation = 'graduation';
 
     case Region = 'region';
     case Religion = 'religion';
@@ -38,7 +39,7 @@ enum FeederEntityType: string implements HasLabel
     }
 
     /**
-     * Return pushable academic entities in strict Neo Feeder dependency order (Stages 1-7).
+     * Return pushable academic entities in strict Neo Feeder dependency order (Stages 1-8).
      *
      * @return list<self>
      */
@@ -55,6 +56,7 @@ enum FeederEntityType: string implements HasLabel
             self::StudyPlanItem,
             self::CourseGrade,
             self::StudentActivity,
+            self::Graduation,
         ];
     }
 

@@ -35,6 +35,7 @@ return [
         'study_plan_item' => '5. Study Plan Participants (KRS)',
         'course_grade' => '6. Course Grades',
         'student_activity' => '7. Semester Activity (AKM)',
+        'graduation' => '8. Graduation / Drop-Out (Lulus/DO)',
         'region' => 'Regions (GetWilayah)',
         'religion' => 'Religions (GetAgama)',
         'registration_type' => 'Registration Types (GetJenisPendaftaran)',
@@ -42,13 +43,13 @@ return [
         'academic_period' => 'Academic Periods (GetSemester)',
         'student_match' => 'Initial Student UUID Matching',
         'lecturer_match' => 'Initial Lecturer UUID Matching',
-        'semester_cycle' => 'Complete Semester Cycle (Stages 1–7)',
+        'semester_cycle' => 'Complete Semester Cycle (Stages 1–8)',
     ],
 
     'dashboard' => [
         'sections' => [
             'controls' => 'Sync Period & Connection Overview',
-            'entity_matrix' => 'Pre-Flight Readiness Matrix (Stages 1–7)',
+            'entity_matrix' => 'Pre-Flight Readiness Matrix (Stages 1–8)',
             'blockers' => 'Pre-Flight Check Blockers',
             'batches' => 'Recent Sync Batches',
         ],
@@ -172,6 +173,13 @@ return [
             'invalid_akm_semester_credits' => 'Semester SKS (:credits) must be between 0 and 24.',
             'inconsistent_akm_credits_gpa' => 'Inconsistent AKM credits/GPA (Semester SKS: :semester_credits, Total SKS: :total_credits, IPS: :ips, IPK: :ipk).',
             'invalid_akm_tuition_fee' => 'AKM semester tuition fee must be zero or positive.',
+            'graduation_not_approved' => 'Judicium / Graduation record must be approved before pushing to Neo Feeder.',
+            'unsynced_student_activities' => 'Student has :count unsynced semester activity (AKM) record(s). Push AKM before graduation.',
+            'missing_graduation_date' => 'Graduation / exit date is required by Neo Feeder.',
+            'missing_decree_number' => 'Judicium decree number (SK) is required.',
+            'missing_decree_date' => 'Judicium decree date (SK) is required.',
+            'missing_national_diploma_number' => 'National Diploma Number (PISN) is required for graduated students.',
+            'invalid_graduation_gpa' => 'Final graduation GPA (:gpa) must be between 0.01 and 4.00.',
         ],
     ],
 

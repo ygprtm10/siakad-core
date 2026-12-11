@@ -156,4 +156,14 @@ class Lecturer extends Model
             ->withPivot(['is_primary', 'credit_allocation', 'planned_meetings', 'actual_meetings', 'feeder_id', 'feeder_synced_at'])
             ->withTimestamps();
     }
+
+    /**
+     * Get thesis supervision logs recorded by this lecturer.
+     *
+     * @return HasMany<FinalProjectLog, $this>
+     */
+    public function finalProjectLogs(): HasMany
+    {
+        return $this->hasMany(FinalProjectLog::class, 'lecturer_id');
+    }
 }

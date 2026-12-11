@@ -217,6 +217,15 @@ class StudentStudyPlanPage extends Page implements HasTable
                             ->send();
                     }
                 }),
+            Action::make('print_krs_pdf')
+                ->label(__('academic.actions.print_krs_pdf'))
+                ->icon(Heroicon::OutlinedPrinter)
+                ->color('gray')
+                ->visible(fn (): bool => $this->getCurrentStudyPlan()?->status === StudyPlanStatus::Approved)
+                ->url(fn (): string => route('documents.krs.pdf', [
+                    'studyPlan' => $this->getCurrentStudyPlan()?->getKey() ?? 0,
+                ]))
+                ->openUrlInNewTab(),
         ];
     }
 

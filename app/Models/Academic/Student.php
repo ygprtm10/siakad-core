@@ -271,6 +271,36 @@ class Student extends Model
     }
 
     /**
+     * Get all thesis / final project records belonging to this student.
+     *
+     * @return HasMany<FinalProject, $this>
+     */
+    public function finalProjects(): HasMany
+    {
+        return $this->hasMany(FinalProject::class, 'student_id')->orderByDesc('id');
+    }
+
+    /**
+     * Get the latest thesis / final project record for this student.
+     *
+     * @return HasOne<FinalProject, $this>
+     */
+    public function latestFinalProject(): HasOne
+    {
+        return $this->hasOne(FinalProject::class, 'student_id')->latestOfMany();
+    }
+
+    /**
+     * Get the Judicium / graduation exit record for this student.
+     *
+     * @return HasOne<Graduation, $this>
+     */
+    public function graduation(): HasOne
+    {
+        return $this->hasOne(Graduation::class, 'student_id');
+    }
+
+    /**
      * Resolve the student's 4-digit cohort entry year from their entry academic period.
      */
     public function getCohortYear(): int

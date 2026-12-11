@@ -9,6 +9,7 @@ use App\Filament\Resources\Academic\Students\Pages\ViewStudent;
 use App\Models\Academic\Lecturer;
 use App\Models\Academic\Student;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
@@ -161,6 +162,12 @@ class StudentResource extends Resource
             ->recordActions([
                 ViewAction::make(),
                 EditAction::make(),
+                Action::make('print_transcript_pdf')
+                    ->label(__('academic.actions.print_transcript_pdf'))
+                    ->icon(Heroicon::OutlinedPrinter)
+                    ->color('gray')
+                    ->url(static fn (Student $record): string => route('documents.transcript.pdf', ['student' => $record->getKey()]))
+                    ->openUrlInNewTab(),
             ]);
     }
 

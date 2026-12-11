@@ -9,6 +9,7 @@ use App\Models\Reference\AcademicPeriod;
 use App\Models\User;
 use App\Services\Academic\AttendanceService;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Schema;
@@ -47,6 +48,31 @@ class StudentScheduleAttendancePage extends Page implements HasTable
         return $schema->components([
             EmbeddedTable::make(),
         ]);
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('print_exam_card_pdf')
+                ->label(__('academic.actions.print_exam_card_pdf'))
+                ->icon(Heroicon::OutlinedPrinter)
+                ->color('primary')
+                ->visible(function (): bool {
+                    $student = $this->getCurrentStudent();
+                    $period = AcademicPeriod::query()->active()->first();
+
+                    return $student !== null && $period !== null;
+                })
+                ->url(function (): string {
+                    $period = AcademicPeriod::query()->active()->first();
+
+                    return route('documents.exam-card.pdf', [
+                        'student' => $this->getCurrentStudent()?->getKey() ?? 0,
+                        'period' => $period?->getKey() ?? 0,
+                    ]);
+                })
+                ->openUrlInNewTab(),
+        ];
     }
 
     public function table(Table $table): Table

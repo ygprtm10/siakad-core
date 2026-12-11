@@ -129,6 +129,21 @@ class StudentGradeReportPage extends Page implements HasTable
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('print_khs_pdf')
+                ->label(__('academic.actions.print_khs_pdf'))
+                ->icon(Heroicon::OutlinedPrinter)
+                ->color('primary')
+                ->visible(function (): bool {
+                    $student = $this->getCurrentStudent();
+                    $period = $this->getSelectedPeriod();
+
+                    return $student !== null && $period !== null && $this->isKhsUnlocked();
+                })
+                ->url(fn (): string => route('documents.khs.pdf', [
+                    'student' => $this->getCurrentStudent()?->getKey() ?? 0,
+                    'period' => $this->getSelectedPeriod()?->getKey() ?? 0,
+                ]))
+                ->openUrlInNewTab(),
             Action::make('go_to_edom')
                 ->label(__('academic.actions.go_to_edom'))
                 ->icon(Heroicon::OutlinedStar)
