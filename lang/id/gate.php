@@ -15,6 +15,7 @@ return [
         'admission' => 'Penerimaan Mahasiswa Baru (PMB)',
         'finance' => 'Keuangan',
         'academic' => 'Akademik',
+        'feeder' => 'Profeeder / Neo Feeder',
     ],
 
     'roles' => [

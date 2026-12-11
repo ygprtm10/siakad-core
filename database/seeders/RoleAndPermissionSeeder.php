@@ -85,6 +85,9 @@ class RoleAndPermissionSeeder extends Seeder
             'View:ManageAcademicSettings',
             'View:ManageFinanceSettings',
             'View:ManageIntegrationSettings',
+            'View:FeederBridgePage',
+            'ViewAny:FeederSyncLog',
+            'View:FeederSyncLog',
 
             'ViewAny:Curriculum',
             'View:Curriculum',
@@ -325,6 +328,9 @@ class RoleAndPermissionSeeder extends Seeder
             'Create:EvaluationQuestion',
             'Update:EvaluationQuestion',
             'Delete:EvaluationQuestion',
+            'View:FeederBridgePage',
+            'ViewAny:FeederSyncLog',
+            'View:FeederSyncLog',
         ]);
 
         $roles[UserRole::AdmissionAdmin->value]->syncPermissions([

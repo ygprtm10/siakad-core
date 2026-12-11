@@ -41,6 +41,8 @@ class StudyPlanItem extends Model
         'is_grade_locked',
         'grade_locked_at',
         'grade_locked_by',
+        'feeder_id',
+        'feeder_synced_at',
         'feeder_enrollment_synced_at',
         'feeder_grade_synced_at',
     ];
@@ -63,6 +65,7 @@ class StudyPlanItem extends Model
             'is_passing' => 'boolean',
             'is_grade_locked' => 'boolean',
             'grade_locked_at' => 'datetime',
+            'feeder_synced_at' => 'datetime',
             'feeder_enrollment_synced_at' => 'datetime',
             'feeder_grade_synced_at' => 'datetime',
         ];

@@ -36,6 +36,7 @@ class StudentActivity extends Model
         'cumulative_gpa',
         'tuition_fee',
         'feeder_financing_code',
+        'feeder_id',
         'feeder_synced_at',
     ];
 

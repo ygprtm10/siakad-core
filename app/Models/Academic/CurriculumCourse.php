@@ -25,6 +25,8 @@ class CurriculumCourse extends Model
         'course_id',
         'semester_number',
         'is_mandatory',
+        'feeder_id',
+        'feeder_synced_at',
     ];
 
     /**
@@ -37,6 +39,7 @@ class CurriculumCourse extends Model
         return [
             'semester_number' => 'integer',
             'is_mandatory' => 'boolean',
+            'feeder_synced_at' => 'datetime',
         ];
     }
 

@@ -15,6 +15,7 @@ return [
         'admission' => 'Admission (PMB)',
         'finance' => 'Finance',
         'academic' => 'Academic',
+        'feeder' => 'Profeeder / Neo Feeder',
     ],
 
     'roles' => [
