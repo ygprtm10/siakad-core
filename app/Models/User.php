@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\UserRole;
+use App\Models\Academic\Student;
+use App\Models\Admission\Applicant;
 use App\Models\Gate\UserUnitScope;
 use App\Models\Reference\StudyProgram;
 use Database\Factories\UserFactory;
@@ -13,6 +15,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
@@ -174,5 +177,25 @@ class User extends Authenticatable implements FilamentUser
             'user_id',
             'study_program_id',
         )->withoutUnitScope()->withTimestamps();
+    }
+
+    /**
+     * Get the admission applicant profile linked to this user account.
+     *
+     * @return HasOne<Applicant, $this>
+     */
+    public function applicant(): HasOne
+    {
+        return $this->hasOne(Applicant::class, 'user_id');
+    }
+
+    /**
+     * Get the enrolled student profile linked to this user account.
+     *
+     * @return HasOne<Student, $this>
+     */
+    public function student(): HasOne
+    {
+        return $this->hasOne(Student::class, 'user_id')->withoutUnitScope();
     }
 }

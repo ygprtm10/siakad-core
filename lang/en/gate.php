@@ -12,6 +12,8 @@ return [
         'gate' => 'Administration & Access',
         'settings' => 'System Settings',
         'reference' => 'Master References',
+        'admission' => 'Admission (PMB)',
+        'academic' => 'Academic',
     ],
 
     'roles' => [

@@ -84,6 +84,55 @@ class RoleAndPermissionSeeder extends Seeder
             'View:ManageCampusSettings',
             'View:ManageFinanceSettings',
             'View:ManageIntegrationSettings',
+
+            'ViewAny:Curriculum',
+            'View:Curriculum',
+            'Create:Curriculum',
+            'Update:Curriculum',
+            'Delete:Curriculum',
+            'DeleteAny:Curriculum',
+
+            'ViewAny:StudyProgramSetting',
+            'View:StudyProgramSetting',
+            'Create:StudyProgramSetting',
+            'Update:StudyProgramSetting',
+            'Delete:StudyProgramSetting',
+            'DeleteAny:StudyProgramSetting',
+
+            'ViewAny:Student',
+            'View:Student',
+            'Create:Student',
+            'Update:Student',
+            'Delete:Student',
+            'DeleteAny:Student',
+
+            'ViewAny:AdmissionWave',
+            'View:AdmissionWave',
+            'Create:AdmissionWave',
+            'Update:AdmissionWave',
+            'Delete:AdmissionWave',
+            'DeleteAny:AdmissionWave',
+
+            'ViewAny:AdmissionTrack',
+            'View:AdmissionTrack',
+            'Create:AdmissionTrack',
+            'Update:AdmissionTrack',
+            'Delete:AdmissionTrack',
+            'DeleteAny:AdmissionTrack',
+
+            'ViewAny:DocumentType',
+            'View:DocumentType',
+            'Create:DocumentType',
+            'Update:DocumentType',
+            'Delete:DocumentType',
+            'DeleteAny:DocumentType',
+
+            'ViewAny:Applicant',
+            'View:Applicant',
+            'Create:Applicant',
+            'Update:Applicant',
+            'Delete:Applicant',
+            'DeleteAny:Applicant',
         ];
 
         foreach ($permissions as $permissionName) {
@@ -123,6 +172,17 @@ class RoleAndPermissionSeeder extends Seeder
             'View:Region',
             'ViewAny:Activity',
             'View:Activity',
+            'ViewAny:Curriculum',
+            'View:Curriculum',
+            'Create:Curriculum',
+            'Update:Curriculum',
+            'ViewAny:StudyProgramSetting',
+            'View:StudyProgramSetting',
+            'Create:StudyProgramSetting',
+            'Update:StudyProgramSetting',
+            'ViewAny:Student',
+            'View:Student',
+            'Update:Student',
         ]);
 
         $roles[UserRole::AdmissionAdmin->value]->syncPermissions([
@@ -138,6 +198,32 @@ class RoleAndPermissionSeeder extends Seeder
             'View:RegistrationType',
             'ViewAny:Region',
             'View:Region',
+            'ViewAny:Curriculum',
+            'View:Curriculum',
+            'ViewAny:StudyProgramSetting',
+            'View:StudyProgramSetting',
+            'ViewAny:Student',
+            'View:Student',
+            'ViewAny:AdmissionWave',
+            'View:AdmissionWave',
+            'Create:AdmissionWave',
+            'Update:AdmissionWave',
+            'Delete:AdmissionWave',
+            'ViewAny:AdmissionTrack',
+            'View:AdmissionTrack',
+            'Create:AdmissionTrack',
+            'Update:AdmissionTrack',
+            'Delete:AdmissionTrack',
+            'ViewAny:DocumentType',
+            'View:DocumentType',
+            'Create:DocumentType',
+            'Update:DocumentType',
+            'Delete:DocumentType',
+            'ViewAny:Applicant',
+            'View:Applicant',
+            'Create:Applicant',
+            'Update:Applicant',
+            'Delete:Applicant',
         ]);
 
         $roles[UserRole::FinanceAdmin->value]->syncPermissions([
@@ -148,6 +234,9 @@ class RoleAndPermissionSeeder extends Seeder
             'ViewAny:AcademicPeriod',
             'View:AcademicPeriod',
             'View:ManageFinanceSettings',
+            'ViewAny:Applicant',
+            'View:Applicant',
+            'Update:Applicant',
         ]);
 
         $superAdmin = User::query()->firstOrCreate(

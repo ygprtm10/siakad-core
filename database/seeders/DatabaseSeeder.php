@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
             RoleAndPermissionSeeder::class,
             ReferenceSeeder::class,
             RegionSeeder::class,
+            AdmissionSeeder::class,
         ]);
     }
 }

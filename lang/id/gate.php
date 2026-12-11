@@ -12,6 +12,8 @@ return [
         'gate' => 'Administrasi & Akses',
         'settings' => 'Pengaturan Sistem',
         'reference' => 'Master Referensi',
+        'admission' => 'Penerimaan Mahasiswa Baru (PMB)',
+        'academic' => 'Akademik',
     ],
 
     'roles' => [

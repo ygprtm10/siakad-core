@@ -2,6 +2,8 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Admission\Pages\Auth\RegisterApplicant;
+use App\Filament\Admission\Widgets\AdmissionStatusWidget;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -27,6 +29,7 @@ class AdmissionPanelProvider extends PanelProvider
             ->id('admission')
             ->path('admission')
             ->login()
+            ->registration(RegisterApplicant::class)
             ->brandName(fn (): string => __('gate.panels.admission'))
             ->colors([
                 'primary' => Color::Indigo,
@@ -39,7 +42,7 @@ class AdmissionPanelProvider extends PanelProvider
             ->discoverWidgets(in: app_path('Filament/Admission/Widgets'), for: 'App\Filament\Admission\Widgets')
             ->widgets([
                 AccountWidget::class,
-                FilamentInfoWidget::class,
+                AdmissionStatusWidget::class,
             ])
             ->middleware([
                 DisableBladeIconComponents::class,
