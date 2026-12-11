@@ -2,7 +2,19 @@
 
 namespace App\Providers;
 
+use App\Models\User;
+use App\Policies\ActivityPolicy;
+use BezhanSalleh\LanguageSwitch\Events\LocaleChanged;
+use BezhanSalleh\LanguageSwitch\LanguageSwitch;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Spatie\Activitylog\Models\Activity;
+use Spatie\LaravelSettings\Events\SettingsSaved;
+use STS\FilamentImpersonate\Events\EnterImpersonation;
+use STS\FilamentImpersonate\Events\LeaveImpersonation;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -19,6 +31,101 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Gate::policy(Activity::class, ActivityPolicy::class);
+
+        $this->configureLanguageSwitch();
+        $this->registerAuditListeners();
+    }
+
+    /**
+     * Configure bilingual Filament LanguageSwitch (Indonesian primary, English fallback).
+     */
+    protected function configureLanguageSwitch(): void
+    {
+        LanguageSwitch::configureUsing(function (LanguageSwitch $switch): void {
+            $switch
+                ->locales(['id', 'en'])
+                ->labels([
+                    'id' => 'Bahasa Indonesia',
+                    'en' => 'English',
+                ])
+                ->userPreferredLocale(static fn (): ?string => Auth::user()?->locale);
+        });
+    }
+
+    /**
+     * Register event listeners for locale persistence, login metadata, impersonation, and settings audit logs.
+     */
+    protected function registerAuditListeners(): void
+    {
+        Event::listen(LocaleChanged::class, static function (LocaleChanged $event): void {
+            $user = Auth::user();
+
+            if ($user instanceof User && in_array($event->locale, ['id', 'en'], true)) {
+                $user->disableLogging();
+                $user->forceFill(['locale' => $event->locale])->save();
+                $user->enableLogging();
+            }
+        });
+
+        Event::listen(Login::class, static function (Login $event): void {
+            if ($event->user instanceof User) {
+                $event->user->disableLogging();
+                $event->user->forceFill(['last_login_at' => now()])->save();
+                $event->user->enableLogging();
+            }
+        });
+
+        Event::listen(EnterImpersonation::class, static function (EnterImpersonation $event): void {
+            activity('gate')
+                ->causedBy($event->impersonator)
+                ->performedOn($event->impersonated)
+                ->event('impersonate_enter')
+                ->withProperties([
+                    'impersonator_id' => $event->impersonator->getAuthIdentifier(),
+                    'impersonated_id' => $event->impersonated->getAuthIdentifier(),
+                ])
+                ->log('Started user impersonation');
+        });
+
+        Event::listen(LeaveImpersonation::class, static function (LeaveImpersonation $event): void {
+            $logger = activity('gate')
+                ->causedBy($event->impersonator)
+                ->event('impersonate_leave')
+                ->withProperties([
+                    'impersonator_id' => $event->impersonator->getAuthIdentifier(),
+                    'impersonated_id' => $event->impersonated?->getAuthIdentifier(),
+                ]);
+
+            if ($event->impersonated !== null) {
+                $logger->performedOn($event->impersonated);
+            }
+
+            $logger->log('Ended user impersonation');
+        });
+
+        Event::listen(SettingsSaved::class, static function (SettingsSaved $event): void {
+            $settings = $event->settings;
+            $encryptedKeys = $settings::encrypted();
+            $sanitized = collect($settings->toArray())
+                ->map(static fn (mixed $value, string $key): mixed => in_array($key, $encryptedKeys, true) && filled($value)
+                    ? '[REDACTED]'
+                    : $value)
+                ->all();
+
+            $logger = activity('settings')
+                ->event('updated')
+                ->withProperties([
+                    'group' => $settings::group(),
+                    'settings_class' => $settings::class,
+                    'values' => $sanitized,
+                ]);
+
+            if (Auth::hasUser()) {
+                $logger->causedBy(Auth::user());
+            }
+
+            $logger->log(sprintf('Updated %s settings', $settings::group()));
+        });
     }
 }

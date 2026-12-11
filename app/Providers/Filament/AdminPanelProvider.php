@@ -29,6 +29,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->brandName(fn (): string => __('gate.panels.admin'))
             ->colors([
                 'primary' => Color::Amber,
             ])

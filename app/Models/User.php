@@ -2,22 +2,35 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\UserRole;
+use App\Models\Gate\UserUnitScope;
+use App\Models\Reference\StudyProgram;
 use Database\Factories\UserFactory;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
 use Spatie\Permission\Traits\HasRoles;
 
-
-#[Fillable(['name', 'email', 'password'])]
+/**
+ * Core authenticated user model supporting multi-panel Filament access, roles, and unit scopes.
+ */
+#[Fillable(['name', 'username', 'email', 'password', 'locale', 'is_active', 'last_login_at'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements FilamentUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, HasRoles;
+    use HasFactory;
+    use HasRoles;
+    use LogsActivity;
+    use Notifiable;
 
     /**
      * Get the attributes that should be cast.
@@ -28,7 +41,138 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'last_login_at' => 'datetime',
+            'is_active' => 'boolean',
             'password' => 'hashed',
         ];
+    }
+
+    /**
+     * Configure activity logging options for user profile changes.
+     */
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->useLogName('gate')
+            ->logOnly(['name', 'username', 'email', 'locale', 'is_active'])
+            ->logOnlyDirty()
+            ->dontLogEmptyChanges();
+    }
+
+    /**
+     * Determine whether the user can access the given Filament panel.
+     */
+    public function canAccessPanel(Panel $panel): bool
+    {
+        if (! $this->is_active) {
+            return false;
+        }
+
+        return match ($panel->getId()) {
+            'admin' => $this->hasAnyRole(UserRole::adminPanelRoles()),
+            'lecturer' => $this->hasRole(UserRole::Lecturer->value),
+            'student' => $this->hasRole(UserRole::Student->value),
+            'admission' => $this->hasRole(UserRole::Applicant->value),
+            default => false,
+        };
+    }
+
+    /**
+     * Determine whether this user is allowed to impersonate other accounts.
+     */
+    public function canImpersonate(): bool
+    {
+        return $this->is_active && $this->hasRole(UserRole::SuperAdmin->value);
+    }
+
+    /**
+     * Determine whether this user account can be impersonated.
+     */
+    public function canBeImpersonated(): bool
+    {
+        return $this->is_active && ! $this->hasRole(UserRole::SuperAdmin->value);
+    }
+
+    /**
+     * Resolve the default Filament panel path for this user's primary role.
+     */
+    public function getPrimaryPanelPath(): string
+    {
+        if ($this->hasAnyRole(UserRole::adminPanelRoles())) {
+            return '/admin';
+        }
+
+        if ($this->hasRole(UserRole::Lecturer->value)) {
+            return '/lecturer';
+        }
+
+        if ($this->hasRole(UserRole::Student->value)) {
+            return '/student';
+        }
+
+        if ($this->hasRole(UserRole::Applicant->value)) {
+            return '/admission';
+        }
+
+        return '/admin';
+    }
+
+    /**
+     * Determine whether this user bypasses study program unit scope restrictions.
+     */
+    public function hasFullUnitAccess(): bool
+    {
+        return $this->hasRole(UserRole::SuperAdmin->value);
+    }
+
+    /**
+     * Get the list of study program IDs assigned to this user.
+     *
+     * @return array<int, int>
+     */
+    public function assignedStudyProgramIds(): array
+    {
+        return UserUnitScope::query()
+            ->where('user_id', $this->getKey())
+            ->pluck('study_program_id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->all();
+    }
+
+    /**
+     * Check whether this user is authorized to manage a specific study program.
+     */
+    public function canAccessStudyProgram(int $studyProgramId): bool
+    {
+        if ($this->hasFullUnitAccess()) {
+            return true;
+        }
+
+        return in_array($studyProgramId, $this->assignedStudyProgramIds(), true);
+    }
+
+    /**
+     * Get the unit scope assignments belonging to this user.
+     *
+     * @return HasMany<UserUnitScope, $this>
+     */
+    public function unitScopes(): HasMany
+    {
+        return $this->hasMany(UserUnitScope::class, 'user_id');
+    }
+
+    /**
+     * Get the study programs assigned to this user via unit scopes.
+     *
+     * @return BelongsToMany<StudyProgram, $this>
+     */
+    public function studyPrograms(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            StudyProgram::class,
+            'gate_user_unit_scopes',
+            'user_id',
+            'study_program_id',
+        )->withoutUnitScope()->withTimestamps();
     }
 }

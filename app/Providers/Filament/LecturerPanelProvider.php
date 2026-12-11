@@ -26,8 +26,10 @@ class LecturerPanelProvider extends PanelProvider
         return $panel
             ->id('lecturer')
             ->path('lecturer')
+            ->login()
+            ->brandName(fn (): string => __('gate.panels.lecturer'))
             ->colors([
-                'primary' => Color::Amber,
+                'primary' => Color::Blue,
             ])
             ->discoverResources(in: app_path('Filament/Lecturer/Resources'), for: 'App\Filament\Lecturer\Resources')
             ->discoverPages(in: app_path('Filament/Lecturer/Pages'), for: 'App\Filament\Lecturer\Pages')

@@ -26,8 +26,10 @@ class AdmissionPanelProvider extends PanelProvider
         return $panel
             ->id('admission')
             ->path('admission')
+            ->login()
+            ->brandName(fn (): string => __('gate.panels.admission'))
             ->colors([
-                'primary' => Color::Amber,
+                'primary' => Color::Indigo,
             ])
             ->discoverResources(in: app_path('Filament/Admission/Resources'), for: 'App\Filament\Admission\Resources')
             ->discoverPages(in: app_path('Filament/Admission/Pages'), for: 'App\Filament\Admission\Pages')
