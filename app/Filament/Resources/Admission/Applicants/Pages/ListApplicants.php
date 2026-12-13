@@ -2,8 +2,8 @@
 
 namespace App\Filament\Resources\Admission\Applicants\Pages;
 
-use App\Filament\Resources\Admission\AdmissionInterests\AdmissionInterestResource;
 use App\Filament\Resources\Admission\Applicants\ApplicantResource;
+use App\Filament\Spmb\Pages\OneDayServicePage;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
@@ -24,7 +24,7 @@ class ListApplicants extends ListRecords
                 ->icon(Heroicon::OutlinedUserGroup)
                 ->color('info')
                 ->outlined()
-                ->url(static fn (): string => AdmissionInterestResource::getUrl('index')),
+                ->url(static fn (): string => OneDayServicePage::getUrl()),
             CreateAction::make(),
         ];
     }

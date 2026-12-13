@@ -5,8 +5,11 @@ namespace App\Filament\Spmb\Resources\ProgramDistributions;
 use App\Filament\Spmb\Resources\ProgramDistributions\Pages\ManageProgramDistributions;
 use App\Models\Admission\AdmissionTrack;
 use App\Models\Admission\AdmissionTrackStudyProgram;
-use App\Models\Admission\AdmissionWave;
 use App\Models\Reference\AcademicPeriod;
+use App\Models\Reference\RefAdmissionTrack;
+use App\Models\Reference\RefAdmissionWave;
+use App\Models\Reference\RefLearningSystem;
+use App\Models\Reference\RefProgramType;
 use App\Models\Reference\StudyProgram;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
@@ -70,7 +73,11 @@ class ProgramDistributionResource extends Resource
     {
         return parent::getEloquentQuery()->with([
             'track.wave.academicPeriod',
+            'track.refAdmissionWave',
+            'track.refAdmissionTrack',
+            'track.refLearningSystem',
             'studyProgram',
+            'programType',
         ]);
     }
 
@@ -110,14 +117,14 @@ class ProgramDistributionResource extends Resource
                     ),
                 )
                 ->columnSpanFull(),
-            Select::make('choice_type')
+            Select::make('ref_program_type_id')
                 ->label(__('spmb.program_distributions.fields.choice_type'))
-                ->options([
-                    'Semua' => __('spmb.registration_periods.choice_types.Semua'),
-                    'IPA' => __('spmb.registration_periods.choice_types.IPA'),
-                    'IPS' => __('spmb.registration_periods.choice_types.IPS'),
-                ])
-                ->default('Semua')
+                ->relationship('programType', 'name', modifyQueryUsing: static fn (Builder $query): Builder => $query->orderBy('code'))
+                ->getOptionLabelFromRecordUsing(static fn (RefProgramType $record): string => $record->is_ipc
+                    ? sprintf('%s — %s (IPC)', $record->code, $record->name)
+                    : sprintf('%s — %s', $record->code, $record->name))
+                ->searchable(['code', 'name'])
+                ->preload()
                 ->required(),
             TextInput::make('quota')
                 ->label(__('spmb.program_distributions.fields.quota'))
@@ -163,12 +170,15 @@ class ProgramDistributionResource extends Resource
                             ->where('name', 'like', "%{$search}%")
                             ->orWhere('code', 'like', "%{$search}%"),
                     )),
-                TextColumn::make('choice_type')
+                TextColumn::make('program_type_label')
                     ->label(__('spmb.program_distributions.columns.choice_type'))
+                    ->state(static fn (AdmissionTrackStudyProgram $record): string => $record->programType?->name ?? (string) $record->choice_type)
                     ->badge()
                     ->color(static fn (string $state): string => match ($state) {
                         'IPA' => 'info',
                         'IPS' => 'warning',
+                        'IPC' => 'primary',
+                        'RPL' => 'gray',
                         default => 'success',
                     }),
                 TextColumn::make('quota')
@@ -206,44 +216,67 @@ class ProgramDistributionResource extends Resource
                     ))
                     ->searchable()
                     ->preload(),
-                SelectFilter::make('admission_wave_id')
+                SelectFilter::make('ref_admission_wave_id')
                     ->label(__('spmb.program_distributions.filters.wave'))
-                    ->options(static fn (): array => AdmissionWave::query()
-                        ->orderByDesc('id')
-                        ->pluck('name', 'id')
+                    ->options(static fn (): array => RefAdmissionWave::query()
+                        ->orderBy('code')
+                        ->get()
+                        ->mapWithKeys(static fn (RefAdmissionWave $wave): array => [
+                            $wave->getKey() => sprintf('%s — %s', $wave->code, $wave->name),
+                        ])
                         ->all())
                     ->query(static fn (Builder $query, array $data): Builder => $query->when(
                         filled($data['value'] ?? null),
                         static fn (Builder $q) => $q->whereHas(
                             'track',
-                            static fn (Builder $trackQuery) => $trackQuery->where('admission_wave_id', (int) $data['value']),
+                            static fn (Builder $trackQuery) => $trackQuery->where('ref_admission_wave_id', (int) $data['value']),
                         ),
                     ))
                     ->searchable()
                     ->preload(),
-                SelectFilter::make('admission_track_id')
+                SelectFilter::make('ref_admission_track_id')
                     ->label(__('spmb.program_distributions.filters.track'))
-                    ->options(static fn (): array => self::getTrackSelectOptions())
-                    ->searchable()
-                    ->preload(),
-                SelectFilter::make('learning_system')
-                    ->label(__('spmb.program_distributions.filters.learning_system'))
-                    ->options(static fn (): array => AdmissionTrack::query()
-                        ->whereNotNull('learning_system')
-                        ->where('learning_system', '!=', '')
-                        ->distinct()
-                        ->orderBy('learning_system')
-                        ->pluck('learning_system', 'learning_system')
+                    ->options(static fn (): array => RefAdmissionTrack::query()
+                        ->orderBy('code')
+                        ->get()
+                        ->mapWithKeys(static fn (RefAdmissionTrack $track): array => [
+                            $track->getKey() => sprintf('%s — %s', $track->code, $track->name),
+                        ])
                         ->all())
                     ->query(static fn (Builder $query, array $data): Builder => $query->when(
                         filled($data['value'] ?? null),
                         static fn (Builder $q) => $q->whereHas(
                             'track',
-                            static fn (Builder $trackQuery) => $trackQuery->where('learning_system', (string) $data['value']),
+                            static fn (Builder $trackQuery) => $trackQuery->where('ref_admission_track_id', (int) $data['value']),
                         ),
-                    )),
+                    ))
+                    ->searchable()
+                    ->preload(),
+                SelectFilter::make('ref_learning_system_id')
+                    ->label(__('spmb.program_distributions.filters.learning_system'))
+                    ->options(static fn (): array => RefLearningSystem::query()
+                        ->orderBy('code')
+                        ->get()
+                        ->mapWithKeys(static fn (RefLearningSystem $system): array => [
+                            $system->getKey() => sprintf('%s — %s', $system->code, $system->name),
+                        ])
+                        ->all())
+                    ->query(static fn (Builder $query, array $data): Builder => $query->when(
+                        filled($data['value'] ?? null),
+                        static fn (Builder $q) => $q->whereHas(
+                            'track',
+                            static fn (Builder $trackQuery) => $trackQuery->where('ref_learning_system_id', (int) $data['value']),
+                        ),
+                    ))
+                    ->searchable()
+                    ->preload(),
+                SelectFilter::make('ref_program_type_id')
+                    ->label(__('spmb.program_distributions.filters.program_type'))
+                    ->relationship('programType', 'name', modifyQueryUsing: static fn (Builder $query): Builder => $query->orderBy('code'))
+                    ->searchable()
+                    ->preload(),
             ], layout: FiltersLayout::AboveContent)
-            ->filtersFormColumns(4)
+            ->filtersFormColumns(5)
             ->recordActions([
                 EditAction::make(),
                 DeleteAction::make(),
@@ -263,13 +296,14 @@ class ProgramDistributionResource extends Resource
     public static function getTrackSelectOptions(): array
     {
         return AdmissionTrack::query()
-            ->with('wave.academicPeriod')
+            ->with(['wave.academicPeriod', 'refAdmissionWave'])
             ->orderBy('sort_order')
             ->orderBy('name')
             ->get()
             ->mapWithKeys(static function (AdmissionTrack $track): array {
-                $context = $track->wave !== null
-                    ? sprintf('%s (%s)', $track->name, $track->wave->name)
+                $waveLabel = $track->refAdmissionWave?->name ?? $track->wave?->name;
+                $context = filled($waveLabel)
+                    ? sprintf('%s (%s)', $track->name, $waveLabel)
                     : $track->name;
 
                 return [$track->getKey() => $context];

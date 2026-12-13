@@ -51,6 +51,7 @@ class ProgramDistributionCopyService
                 $existing = $existingByProgramId->get($sourceRow->ref_study_program_id);
 
                 $payload = [
+                    'ref_program_type_id' => $sourceRow->ref_program_type_id,
                     'choice_type' => $sourceRow->choice_type,
                     'quota' => $sourceRow->quota,
                     'passing_grade' => $sourceRow->passing_grade,

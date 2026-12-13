@@ -10,7 +10,7 @@ use App\Enums\RegionLevel;
 use App\Enums\UserRole;
 use App\Filament\Resources\Admission\AdmissionAnnouncements\Pages\CreateAdmissionAnnouncement;
 use App\Filament\Resources\Admission\AdmissionFaqs\Pages\CreateAdmissionFaq;
-use App\Filament\Resources\Admission\AdmissionInterests\Pages\ListAdmissionInterests;
+use App\Filament\Spmb\Pages\OneDayServicePage;
 use App\Filament\Spmbfront\Pages\ApplicantJourneyPage;
 use App\Livewire\Pmb\ApplicantInvoicePage;
 use App\Livewire\Pmb\PmbHome;
@@ -247,15 +247,15 @@ class PmbStorefrontAndJourneyTest extends TestCase
         $this->assertSame($systems->getKey(), $interest->second_study_program_id);
         $this->assertTrue($interest->consent_given);
 
-        // Read-only AdmissionInterestResource is accessible to admission_admin inside /admission
+        // Prospective leads are managed inside /spmb One Day Service Stage 1 (Peminat)
         $admissionAdmin = User::factory()->create(['is_active' => true]);
         $admissionAdmin->assignRole(UserRole::AdmissionAdmin->value);
         $this->actingAs($admissionAdmin);
         Filament::setCurrentPanel(Filament::getPanel('spmb'));
 
-        Livewire::test(ListAdmissionInterests::class)
+        Livewire::test(OneDayServicePage::class)
             ->assertOk()
-            ->assertCanSeeTableRecords([$interest]);
+            ->assertSee('Sinta Permata');
     }
 
     public function test_open_track_detail_program_selector_redirects_to_register_with_track_and_program(): void

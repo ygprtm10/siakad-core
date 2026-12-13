@@ -8,6 +8,11 @@ use App\Models\Admission\AdmissionTrackStudyProgram;
 use App\Models\Admission\AdmissionTrackTariff;
 use App\Models\Admission\AdmissionWave;
 use App\Models\Admission\DocumentType;
+use App\Models\Reference\RefAdmissionTrack;
+use App\Models\Reference\RefAdmissionWave;
+use App\Models\Reference\RefLearningSystem;
+use App\Models\Reference\RefProgramType;
+use App\Models\Reference\RegistrationType;
 use App\Models\Reference\StudyProgram;
 use Illuminate\Database\Seeder;
 
@@ -24,8 +29,24 @@ class AdmissionPeriodSettingsSeeder extends Seeder
     {
         $waves = AdmissionWave::query()->get()->keyBy('code');
         $tracks = AdmissionTrack::query()->get()->keyBy('code');
+        $refWaves = RefAdmissionWave::query()->get()->keyBy('code');
+        $refTracks = RefAdmissionTrack::query()->get()->keyBy('code');
+        $refLearningSystems = RefLearningSystem::query()->get()->keyBy('code');
+        $refRegistrationTypes = RegistrationType::query()->get()->keyBy('feeder_code');
+        $refProgramTypes = RefProgramType::query()->get()->keyBy('code');
         $studyPrograms = StudyProgram::query()->withoutUnitScope()->where('is_active', true)->orderBy('code')->get();
         $documentTypes = DocumentType::query()->where('is_active', true)->get();
+
+        $periodReferenceMap = [
+            'REGULAR_WAVE_1' => ['ref_wave' => '1', 'ref_track' => '1', 'ref_system' => '1', 'ref_reg_type' => '1'],
+            'ACHIEVEMENT_RAPORT' => ['ref_wave' => '1', 'ref_track' => '2', 'ref_system' => '1', 'ref_reg_type' => '1'],
+            'REGULAR' => ['ref_wave' => '1', 'ref_track' => '1', 'ref_system' => '3', 'ref_reg_type' => '1'],
+            'SCHOLARSHIP' => ['ref_wave' => '1', 'ref_track' => '2', 'ref_system' => '1', 'ref_reg_type' => '1'],
+            'KIPK' => ['ref_wave' => 'KIP', 'ref_track' => '5', 'ref_system' => '1', 'ref_reg_type' => '1'],
+            'RPL_TRANSFER' => ['ref_wave' => 'RPL', 'ref_track' => '4', 'ref_system' => '4', 'ref_reg_type' => '11'],
+            'POSTGRAD_REGULAR' => ['ref_wave' => '1', 'ref_track' => '4', 'ref_system' => '2', 'ref_reg_type' => '1'],
+            'EARLY_BIRD_CLOSED' => ['ref_wave' => '2', 'ref_track' => '1', 'ref_system' => '1', 'ref_reg_type' => '1'],
+        ];
 
         $periodConfigs = [
             'REGULAR_WAVE_1' => [
@@ -276,9 +297,20 @@ class AdmissionPeriodSettingsSeeder extends Seeder
             $isScholarshipTrack = in_array($trackCode, ['ACHIEVEMENT_RAPORT', 'SCHOLARSHIP'], true);
             $isGraduateOrRpl = in_array($trackCode, ['RPL_TRANSFER', 'POSTGRAD_REGULAR'], true);
 
+            $refMap = $periodReferenceMap[$trackCode] ?? ['ref_wave' => '1', 'ref_track' => '1', 'ref_system' => '1', 'ref_reg_type' => '1'];
+            $refWave = $refWaves->get($refMap['ref_wave']);
+            $refTrack = $refTracks->get($refMap['ref_track']);
+            $refSystem = $refLearningSystems->get($refMap['ref_system']);
+            $refRegType = $refRegistrationTypes->get($refMap['ref_reg_type']) ?? $refRegistrationTypes->get('1');
+
             $track->update([
                 'admission_wave_id' => $wave?->getKey(),
-                'registration_type_label' => $config['registration_type_label'],
+                'ref_admission_wave_id' => $refWave?->getKey(),
+                'ref_admission_track_id' => $refTrack?->getKey(),
+                'ref_learning_system_id' => $refSystem?->getKey(),
+                'ref_registration_type_id' => $refRegType?->getKey(),
+                'registration_type_id' => $refRegType?->getKey(),
+                'registration_type_label' => $refRegType?->name ?? $config['registration_type_label'],
                 'education_level_label' => $config['education_level_label'],
                 'selection_process_type' => $config['selection_process_type'],
                 'start_date' => $startDate,
@@ -388,7 +420,9 @@ class AdmissionPeriodSettingsSeeder extends Seeder
 
             foreach ($studyPrograms as $program) {
                 $isStem = in_array(strtoupper((string) $program->code), ['IF', 'TI', 'TE', 'TS'], true);
-                $choiceType = $isStem ? 'IPA' : 'Semua';
+                $programTypeCode = $trackCode === 'RPL_TRANSFER' ? 'RPL' : ($isStem ? 'IPA' : 'IPC');
+                $refProgramType = $refProgramTypes->get($programTypeCode);
+                $choiceType = $refProgramType?->code ?? $programTypeCode;
                 $quota = match ($trackCode) {
                     'KIPK' => 25,
                     'ACHIEVEMENT_RAPORT' => 35,
@@ -407,6 +441,7 @@ class AdmissionPeriodSettingsSeeder extends Seeder
                         'ref_study_program_id' => $program->getKey(),
                     ],
                     [
+                        'ref_program_type_id' => $refProgramType?->getKey(),
                         'choice_type' => $choiceType,
                         'quota' => $quota,
                         'passing_grade' => $passingGrade,

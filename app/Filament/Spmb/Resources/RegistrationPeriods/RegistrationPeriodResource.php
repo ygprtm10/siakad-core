@@ -2,7 +2,6 @@
 
 namespace App\Filament\Spmb\Resources\RegistrationPeriods;
 
-use App\Enums\AdmissionTrackType;
 use App\Enums\ApplicantStatus;
 use App\Filament\Spmb\Resources\RegistrationPeriods\Pages\CreateRegistrationPeriod;
 use App\Filament\Spmb\Resources\RegistrationPeriods\Pages\EditRegistrationPeriod;
@@ -18,6 +17,9 @@ use App\Filament\Spmb\Resources\RegistrationPeriods\Pages\ViewRegistrationPeriod
 use App\Models\Admission\AdmissionTrack;
 use App\Models\Admission\AdmissionWave;
 use App\Models\Reference\AcademicPeriod;
+use App\Models\Reference\RefAdmissionTrack;
+use App\Models\Reference\RefAdmissionWave;
+use App\Models\Reference\RefLearningSystem;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -26,6 +28,7 @@ use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -37,7 +40,6 @@ use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
-use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
@@ -98,6 +100,10 @@ class RegistrationPeriodResource extends Resource
         return parent::getEloquentQuery()
             ->with([
                 'wave.academicPeriod',
+                'refAdmissionWave',
+                'refAdmissionTrack.registrationType',
+                'refLearningSystem',
+                'refRegistrationType',
                 'defaultScholarship',
                 'registrationType',
                 'tariffs',
@@ -144,6 +150,7 @@ class RegistrationPeriodResource extends Resource
                             ->label(__('spmb.registration_periods.view_fields.name'))
                             ->required()
                             ->maxLength(120),
+                        Hidden::make('admission_wave_id'),
                         Select::make('academic_period_id')
                             ->label(__('spmb.registration_periods.view_fields.period'))
                             ->options(static fn (): array => AcademicPeriod::query()
@@ -163,43 +170,52 @@ class RegistrationPeriodResource extends Resource
                                     $component->state($record->resolveWave()?->academic_period_id);
                                 }
                             })
-                            ->afterStateUpdated(static function (Set $set): void {
-                                $set('admission_wave_id', null);
+                            ->afterStateUpdated(static function (Set $set, mixed $state): void {
+                                $waveId = self::resolveOperationalWaveId(filled($state) ? (int) $state : null);
+                                $set('admission_wave_id', $waveId);
                             }),
-                        Select::make('admission_wave_id')
+                        Select::make('ref_admission_wave_id')
                             ->label(__('spmb.registration_periods.view_fields.wave'))
-                            ->options(static function (Get $get): array {
-                                $periodId = $get('academic_period_id');
-
-                                return AdmissionWave::query()
-                                    ->when(
-                                        filled($periodId),
-                                        static fn (Builder $query): Builder => $query->where('academic_period_id', (int) $periodId),
-                                    )
-                                    ->orderBy('wave_number')
-                                    ->pluck('name', 'id')
-                                    ->all();
-                            })
-                            ->searchable()
+                            ->relationship('refAdmissionWave', 'name', modifyQueryUsing: static fn (Builder $query): Builder => $query->orderBy('code'))
+                            ->getOptionLabelFromRecordUsing(static fn (RefAdmissionWave $record): string => sprintf('%s — %s', $record->code, $record->name))
+                            ->searchable(['code', 'name'])
                             ->preload()
                             ->required(),
-                        Select::make('type')
+                        Select::make('ref_admission_track_id')
                             ->label(__('spmb.registration_periods.view_fields.track'))
-                            ->options(AdmissionTrackType::class)
-                            ->default(AdmissionTrackType::Regular->value)
+                            ->relationship('refAdmissionTrack', 'name', modifyQueryUsing: static fn (Builder $query): Builder => $query->orderBy('code'))
+                            ->getOptionLabelFromRecordUsing(static fn (RefAdmissionTrack $record): string => sprintf('%s — %s', $record->code, $record->name))
+                            ->searchable(['code', 'name', 'track_group'])
+                            ->preload()
+                            ->live()
+                            ->afterStateUpdated(static function (Set $set, mixed $state): void {
+                                if (! filled($state)) {
+                                    return;
+                                }
+
+                                $refTrack = RefAdmissionTrack::query()->find((int) $state);
+
+                                if ($refTrack?->ref_registration_type_id !== null) {
+                                    $set('ref_registration_type_id', $refTrack->ref_registration_type_id);
+                                }
+                            })
                             ->required(),
-                        TextInput::make('learning_system')
+                        Select::make('ref_learning_system_id')
                             ->label(__('spmb.registration_periods.view_fields.learning_system'))
-                            ->required()
-                            ->maxLength(120),
+                            ->relationship('refLearningSystem', 'name', modifyQueryUsing: static fn (Builder $query): Builder => $query->orderBy('code'))
+                            ->getOptionLabelFromRecordUsing(static fn (RefLearningSystem $record): string => sprintf('%s — %s', $record->code, $record->name))
+                            ->searchable(['code', 'name'])
+                            ->preload()
+                            ->required(),
                     ])->columnSpan(1),
 
                     Group::make([
-                        TextInput::make('registration_type_label')
+                        Select::make('ref_registration_type_id')
                             ->label(__('spmb.registration_periods.view_fields.registration_type'))
-                            ->default('Peserta Didik Baru')
-                            ->required()
-                            ->maxLength(60),
+                            ->relationship('refRegistrationType', 'name', modifyQueryUsing: static fn (Builder $query): Builder => $query->orderBy('feeder_code'))
+                            ->searchable()
+                            ->preload()
+                            ->required(),
                         TextInput::make('education_level_label')
                             ->label(__('spmb.registration_periods.view_fields.education_level'))
                             ->default('Sarjana (S1)')
@@ -445,20 +461,22 @@ class RegistrationPeriodResource extends Resource
                     ->weight(FontWeight::SemiBold)
                     ->state(static function (AdmissionTrack $record): string {
                         $wave = $record->resolveWave();
+                        $waveName = $record->refAdmissionWave?->name ?? $wave?->name;
 
-                        if ($wave === null) {
+                        if (! filled($waveName)) {
                             return '-';
                         }
 
-                        $periodName = $wave->academicPeriod?->name;
+                        $periodName = $wave?->academicPeriod?->name;
 
                         return filled($periodName)
-                            ? sprintf('%s — %s', $periodName, $wave->name)
-                            : (string) $wave->name;
+                            ? sprintf('%s — %s', $periodName, $waveName)
+                            : (string) $waveName;
                     })
                     ->description(static function (AdmissionTrack $record): string {
-                        $trackLabel = $record->type->getLabel();
-                        $systemLabel = filled($record->learning_system) ? $record->learning_system : '-';
+                        $trackLabel = $record->refAdmissionTrack?->name ?? $record->type->getLabel();
+                        $systemLabel = $record->refLearningSystem?->name
+                            ?? (filled($record->learning_system) ? $record->learning_system : '-');
 
                         return sprintf('%s • %s', $trackLabel, $systemLabel);
                     }),
@@ -528,14 +546,21 @@ class RegistrationPeriodResource extends Resource
                     ))
                     ->searchable()
                     ->preload(),
-                SelectFilter::make('admission_wave_id')
+                SelectFilter::make('ref_admission_wave_id')
                     ->label(__('spmb.registration_periods.filters.wave'))
-                    ->relationship('wave', 'name')
+                    ->relationship('refAdmissionWave', 'name', modifyQueryUsing: static fn (Builder $query): Builder => $query->orderBy('code'))
                     ->searchable()
                     ->preload(),
-                SelectFilter::make('type')
+                SelectFilter::make('ref_admission_track_id')
                     ->label(__('spmb.registration_periods.filters.track'))
-                    ->options(AdmissionTrackType::class),
+                    ->relationship('refAdmissionTrack', 'name', modifyQueryUsing: static fn (Builder $query): Builder => $query->orderBy('code'))
+                    ->searchable()
+                    ->preload(),
+                SelectFilter::make('ref_learning_system_id')
+                    ->label(__('spmb.registration_periods.filters.learning_system'))
+                    ->relationship('refLearningSystem', 'name', modifyQueryUsing: static fn (Builder $query): Builder => $query->orderBy('code'))
+                    ->searchable()
+                    ->preload(),
                 SelectFilter::make('is_active')
                     ->label(__('spmb.registration_periods.filters.status'))
                     ->options([
@@ -585,7 +610,7 @@ class RegistrationPeriodResource extends Resource
                         });
                     }),
             ], layout: FiltersLayout::AboveContent)
-            ->filtersFormColumns(5)
+            ->filtersFormColumns(6)
             ->recordActions([
                 ViewAction::make(),
                 EditAction::make(),
@@ -596,6 +621,22 @@ class RegistrationPeriodResource extends Resource
                     DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    /**
+     * Resolve an operational AdmissionWave ID for a given AcademicPeriod so period-scoped
+     * schedule fallbacks and filters remain linked cleanly.
+     */
+    public static function resolveOperationalWaveId(?int $academicPeriodId): ?int
+    {
+        return AdmissionWave::query()
+            ->when(
+                $academicPeriodId !== null,
+                static fn (Builder $query): Builder => $query->where('academic_period_id', $academicPeriodId),
+            )
+            ->orderByDesc('is_active')
+            ->orderBy('wave_number')
+            ->value('id');
     }
 
     public static function getPages(): array

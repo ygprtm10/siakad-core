@@ -4,6 +4,7 @@ namespace App\Filament\Spmb\Resources\RegistrationPeriods\Pages;
 
 use App\Filament\Spmb\Resources\RegistrationPeriods\RegistrationPeriodResource;
 use App\Models\Admission\AdmissionTrackStudyProgram;
+use App\Models\Reference\RefProgramType;
 use App\Models\Reference\StudyProgram;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
@@ -19,6 +20,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rules\Unique;
 
 /**
@@ -69,14 +71,14 @@ class ManageRegistrationPeriodStudyPrograms extends ManageRelatedRecords
                         $this->getOwnerRecord()->getKey(),
                     ),
                 ),
-            Select::make('choice_type')
+            Select::make('ref_program_type_id')
                 ->label(__('spmb.program_distributions.fields.choice_type'))
-                ->options([
-                    'Semua' => __('spmb.registration_periods.choice_types.Semua'),
-                    'IPA' => __('spmb.registration_periods.choice_types.IPA'),
-                    'IPS' => __('spmb.registration_periods.choice_types.IPS'),
-                ])
-                ->default('Semua')
+                ->relationship('programType', 'name', modifyQueryUsing: static fn (Builder $query): Builder => $query->orderBy('code'))
+                ->getOptionLabelFromRecordUsing(static fn (RefProgramType $record): string => $record->is_ipc
+                    ? sprintf('%s — %s (IPC)', $record->code, $record->name)
+                    : sprintf('%s — %s', $record->code, $record->name))
+                ->searchable(['code', 'name'])
+                ->preload()
                 ->required(),
             TextInput::make('quota')
                 ->label(__('spmb.program_distributions.fields.quota'))
@@ -108,7 +110,7 @@ class ManageRegistrationPeriodStudyPrograms extends ManageRelatedRecords
     public function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(static fn ($query) => $query->with('studyProgram'))
+            ->modifyQueryUsing(static fn ($query) => $query->with(['studyProgram', 'programType']))
             ->columns([
                 TextColumn::make('row_index')
                     ->label(__('spmb.program_distributions.columns.no'))
@@ -119,8 +121,9 @@ class ManageRegistrationPeriodStudyPrograms extends ManageRelatedRecords
                         'studyProgram',
                         static fn ($programQuery) => $programQuery->withoutUnitScope()->where('name', 'like', "%{$search}%"),
                     )),
-                TextColumn::make('choice_type')
+                TextColumn::make('program_type_label')
                     ->label(__('spmb.program_distributions.columns.choice_type'))
+                    ->state(static fn (AdmissionTrackStudyProgram $record): string => $record->programType?->name ?? (string) $record->choice_type)
                     ->badge(),
                 TextColumn::make('quota')
                     ->label(__('spmb.program_distributions.columns.quota'))

@@ -2,6 +2,7 @@
 
 namespace App\Models\Admission;
 
+use App\Models\Reference\RefProgramType;
 use App\Models\Reference\StudyProgram;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,6 +29,7 @@ class AdmissionTrackStudyProgram extends Model
     protected $fillable = [
         'admission_track_id',
         'ref_study_program_id',
+        'ref_program_type_id',
         'choice_type',
         'quota',
         'passing_grade',
@@ -47,6 +49,35 @@ class AdmissionTrackStudyProgram extends Model
             'passing_grade' => 'decimal:2',
             'nim_sequence_digits' => 'integer',
         ];
+    }
+
+    /**
+     * Auto-sync choice_type string column from the relational RefProgramType master record on save.
+     */
+    protected static function booted(): void
+    {
+        static::saving(static function (self $distribution): void {
+            if ($distribution->ref_program_type_id !== null && ($distribution->isDirty('ref_program_type_id') || blank($distribution->choice_type))) {
+                $programType = RefProgramType::query()->find($distribution->ref_program_type_id);
+
+                if ($programType !== null) {
+                    $distribution->choice_type = $programType->code;
+                }
+
+                return;
+            }
+
+            if ($distribution->ref_program_type_id === null && filled($distribution->choice_type)) {
+                $matchedProgramType = RefProgramType::query()
+                    ->where('code', $distribution->choice_type)
+                    ->orWhere('name', $distribution->choice_type)
+                    ->first();
+
+                if ($matchedProgramType !== null) {
+                    $distribution->ref_program_type_id = $matchedProgramType->getKey();
+                }
+            }
+        });
     }
 
     /**
@@ -79,6 +110,16 @@ class AdmissionTrackStudyProgram extends Model
     public function studyProgram(): BelongsTo
     {
         return $this->belongsTo(StudyProgram::class, 'ref_study_program_id')->withoutUnitScope();
+    }
+
+    /**
+     * Get the master program type reference associated with this study program distribution.
+     *
+     * @return BelongsTo<RefProgramType, $this>
+     */
+    public function programType(): BelongsTo
+    {
+        return $this->belongsTo(RefProgramType::class, 'ref_program_type_id');
     }
 
     /**

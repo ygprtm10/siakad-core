@@ -8,7 +8,6 @@ use App\Enums\DocumentVerificationStatus;
 use App\Enums\FeeBlockingStage;
 use App\Enums\InvoiceStatus;
 use App\Enums\UserRole;
-use App\Filament\Resources\Admission\AdmissionInterests\AdmissionInterestResource;
 use App\Filament\Resources\Admission\Applicants\Pages\ListApplicants;
 use App\Filament\Spmb\Pages\LoginAsApplicantPage;
 use App\Filament\Spmb\Pages\OneDayServicePage;
@@ -295,11 +294,11 @@ class SpmbPanelPhase1Test extends TestCase
         app()->setLocale('id');
         Filament::setCurrentPanel(Filament::getPanel('spmb'));
 
-        // Page renders Calon Peminat header button linking to AdmissionInterestResource.
+        // Page renders Calon Peminat header button linking directly to One Day Service.
         $this->get('/spmb/admission/applicants')
             ->assertOk()
             ->assertSee('Calon Peminat')
-            ->assertSee(AdmissionInterestResource::getUrl('index'), false)
+            ->assertSee(OneDayServicePage::getUrl(), false)
             ->assertSee('Rina Kartika')
             ->assertSee('PMB-TBL-1001')
             ->assertSee('RK')

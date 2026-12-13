@@ -14,6 +14,7 @@ use App\Enums\Gender;
 use App\Enums\InvoiceStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Enums\SelectionRequirementInputType;
 use App\Enums\SemesterType;
 use App\Enums\StudentStatus;
 use App\Enums\StudyPlanStatus;
@@ -48,6 +49,17 @@ use App\Models\Finance\Payment;
 use App\Models\Finance\Scholarship;
 use App\Models\Finance\StudentScholarship;
 use App\Models\Reference\AcademicPeriod;
+use App\Models\Reference\RefAdmissionTrack;
+use App\Models\Reference\RefAdmissionWave;
+use App\Models\Reference\RefEducationLevel;
+use App\Models\Reference\RefInstitutionType;
+use App\Models\Reference\RefLearningSystem;
+use App\Models\Reference\RefProgramType;
+use App\Models\Reference\RefRequirementType;
+use App\Models\Reference\RefSchool;
+use App\Models\Reference\RefSelectionRequirement;
+use App\Models\Reference\RefUniversity;
+use App\Models\Reference\RefUniversityStudyProgram;
 use App\Models\Reference\Region;
 use App\Models\Reference\RegistrationType;
 use App\Models\Reference\Religion;
@@ -107,6 +119,8 @@ class UatDemoSeeder extends Seeder
 
         $this->seedApplicants($admins['admission'], $programA, $programB);
         $this->seedSpmbPeriodSettingsDemo($programA, $programB);
+        $this->seedSpmbSelectionReferenceDemo();
+        $this->seedSpmbEducationReferenceDemo();
         $this->seedStorefrontSettings();
 
         $this->printCredentialsSummary($programA);
@@ -123,7 +137,18 @@ class UatDemoSeeder extends Seeder
             return;
         }
 
+        $refWave = RefAdmissionWave::query()->where('code', '1')->first();
+        $refTrack = RefAdmissionTrack::query()->where('code', '2')->first();
+        $refLearningSystem = RefLearningSystem::query()->where('code', '1')->first();
+        $refRegistrationType = RegistrationType::query()->where('feeder_code', '1')->first();
+        $ipaProgramType = RefProgramType::query()->where('code', 'IPA')->first();
+        $ipcProgramType = RefProgramType::query()->where('code', 'IPC')->first();
+
         $scholarshipTrack->update([
+            'ref_admission_wave_id' => $refWave?->getKey(),
+            'ref_admission_track_id' => $refTrack?->getKey(),
+            'ref_learning_system_id' => $refLearningSystem?->getKey(),
+            'ref_registration_type_id' => $refRegistrationType?->getKey(),
             'opens_scholarship' => true,
             'allows_voucher' => true,
             'show_quota' => true,
@@ -140,7 +165,8 @@ class UatDemoSeeder extends Seeder
                 'ref_study_program_id' => $programA->getKey(),
             ],
             [
-                'choice_type' => 'IPA',
+                'ref_program_type_id' => $ipaProgramType?->getKey(),
+                'choice_type' => $ipaProgramType?->code ?? 'IPA',
                 'quota' => 30,
                 'passing_grade' => 78.00,
                 'nim_prefix' => '2026B'.$programA->code,
@@ -155,7 +181,8 @@ class UatDemoSeeder extends Seeder
                     'ref_study_program_id' => $programB->getKey(),
                 ],
                 [
-                    'choice_type' => 'Semua',
+                    'ref_program_type_id' => $ipcProgramType?->getKey(),
+                    'choice_type' => $ipcProgramType?->code ?? 'IPC',
                     'quota' => 25,
                     'passing_grade' => 75.00,
                     'nim_prefix' => '2026B'.$programB->code,
@@ -183,6 +210,113 @@ class UatDemoSeeder extends Seeder
             [
                 'question' => 'Prestasi akademik atau non-akademik apa yang paling Anda banggakan selama SMA/SMK?',
                 'is_required' => true,
+            ],
+        );
+    }
+
+    /**
+     * Ensure rich idempotent UAT demo records for SPMB Selection Requirements (Option Choice & UKT stage).
+     */
+    private function seedSpmbSelectionReferenceDemo(): void
+    {
+        $uktType = RefRequirementType::query()->where('code', 'UKT')->first();
+
+        if ($uktType === null) {
+            return;
+        }
+
+        /** @var RefSelectionRequirement $incomeCategory */
+        $incomeCategory = RefSelectionRequirement::query()->updateOrCreate(
+            ['code' => 'UKT_INC'],
+            [
+                'name' => 'Kategori Penghasilan Orang Tua',
+                'requirement_input_type' => SelectionRequirementInputType::OptionChoice->value,
+                'ref_requirement_type_id' => $uktType->getKey(),
+                'requirement_group' => null,
+                'points' => 20.00,
+                'choice_options' => [
+                    '< Rp 2.000.000',
+                    'Rp 2.000.000 - Rp 5.000.000',
+                    '> Rp 5.000.000',
+                ],
+            ],
+        );
+
+        $incomeCategory->requirementTypes()->sync([
+            $uktType->getKey() => ['is_required' => true],
+        ]);
+    }
+
+    /**
+     * Ensure rich idempotent UAT demo records for SPMB Education master references.
+     */
+    private function seedSpmbEducationReferenceDemo(): void
+    {
+        $masterLevel = RefEducationLevel::query()->where('code', 'S2')->first();
+        $bachelorLevel = RefEducationLevel::query()->where('code', 'S1')->first();
+
+        if ($masterLevel !== null) {
+            RefInstitutionType::query()->updateOrCreate(
+                [
+                    'ref_education_level_id' => $masterLevel->getKey(),
+                    'name' => 'Pascasarjana Reguler',
+                ],
+                [],
+            );
+        }
+
+        RefSchool::query()->updateOrCreate(
+            ['npsn' => '20219327'],
+            [
+                'province_id' => '020000',
+                'regency_id' => '026000',
+                'school_type' => 'SMA',
+                'name' => 'SMA Negeri 3 Bandung',
+                'address' => 'Jl. Belitung No. 8, Merdeka, Sumur Bandung, Kota Bandung',
+                'rt' => '002',
+                'rw' => '004',
+                'postal_code' => '40113',
+                'phone' => '(022) 4235154',
+                'email' => 'info@sman3bandung.sch.id',
+                'website' => 'https://sman3bandung.sch.id',
+                'accreditation' => 'A',
+            ],
+        );
+
+        /** @var RefUniversity $untan */
+        $untan = RefUniversity::query()->updateOrCreate(
+            ['code' => '001022'],
+            [
+                'name' => 'Universitas Tanjungpura',
+                'address' => 'Jl. Prof. Dr. H. Hadari Nawawi, Bansir Laut, Pontianak Tenggara, Kota Pontianak',
+                'phone' => '(0561) 739630',
+                'is_pmb_partner' => true,
+            ],
+        );
+
+        RefUniversityStudyProgram::query()->updateOrCreate(
+            [
+                'ref_university_id' => $untan->getKey(),
+                'code' => '55201',
+            ],
+            [
+                'name' => 'Informatika',
+                'ref_education_level_id' => $bachelorLevel?->getKey(),
+                'address' => 'Fakultas Teknik, Kampus Universitas Tanjungpura, Pontianak',
+                'phone' => '(0561) 740186',
+            ],
+        );
+
+        RefUniversityStudyProgram::query()->updateOrCreate(
+            [
+                'ref_university_id' => $untan->getKey(),
+                'code' => '55101',
+            ],
+            [
+                'name' => 'Magister Ilmu Komputer',
+                'ref_education_level_id' => $masterLevel?->getKey(),
+                'address' => 'Program Pascasarjana, Universitas Tanjungpura, Pontianak',
+                'phone' => '(0561) 740186',
             ],
         );
     }

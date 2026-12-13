@@ -3,8 +3,10 @@
 namespace App\Filament\Spmb\Resources\RegistrationPeriods\Pages;
 
 use App\Filament\Spmb\Resources\RegistrationPeriods\RegistrationPeriodResource;
+use App\Models\Reference\RefLearningSystem;
 use BackedEnum;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Pages\EditRecord;
@@ -12,6 +14,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Sub-navigation page for managing Program Types and Learning Systems (Jenis Program).
@@ -39,17 +42,23 @@ class ManageRegistrationPeriodProgramTypes extends EditRecord
                 ->columns(2)
                 ->columnSpanFull()
                 ->schema([
-                    TextInput::make('learning_system')
+                    Select::make('ref_learning_system_id')
                         ->label(__('spmb.registration_periods.fields.learning_system'))
-                        ->maxLength(120),
+                        ->relationship('refLearningSystem', 'name', modifyQueryUsing: static fn (Builder $query): Builder => $query->orderBy('code'))
+                        ->getOptionLabelFromRecordUsing(static fn (RefLearningSystem $record): string => sprintf('%s — %s', $record->code, $record->name))
+                        ->searchable(['code', 'name'])
+                        ->preload()
+                        ->required(),
                     TextInput::make('education_level_label')
                         ->label(__('spmb.registration_periods.fields.education_level_label'))
                         ->required()
                         ->maxLength(100),
-                    TextInput::make('registration_type_label')
+                    Select::make('ref_registration_type_id')
                         ->label(__('spmb.registration_periods.fields.registration_type_label'))
-                        ->required()
-                        ->maxLength(60),
+                        ->relationship('refRegistrationType', 'name', modifyQueryUsing: static fn (Builder $query): Builder => $query->orderBy('feeder_code'))
+                        ->searchable()
+                        ->preload()
+                        ->required(),
                     Toggle::make('has_concentration')
                         ->label(__('spmb.registration_periods.fields.has_concentration'))
                         ->default(false),

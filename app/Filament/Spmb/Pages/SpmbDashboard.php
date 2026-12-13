@@ -26,7 +26,12 @@ class SpmbDashboard extends Dashboard
 
     protected static ?int $navigationSort = 1;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedHome;
+    protected static string|BackedEnum|null $navigationIcon = null;
+
+    public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
+    {
+        return null;
+    }
 
     public function persistsFiltersInSession(): bool
     {

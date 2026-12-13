@@ -69,19 +69,20 @@ class ViewRegistrationPeriod extends ViewRecord
                             ->state(static fn (AdmissionTrack $record): string => $record->resolveWave()?->academicPeriod?->name ?? '-'),
                         TextEntry::make('wave_name')
                             ->label(__('spmb.registration_periods.view_fields.wave'))
-                            ->state(static fn (AdmissionTrack $record): string => $record->resolveWave()?->name ?? '-'),
-                        TextEntry::make('type')
+                            ->state(static fn (AdmissionTrack $record): string => $record->refAdmissionWave?->name ?? $record->resolveWave()?->name ?? '-'),
+                        TextEntry::make('track_name')
                             ->label(__('spmb.registration_periods.view_fields.track'))
+                            ->state(static fn (AdmissionTrack $record): string => $record->refAdmissionTrack?->name ?? $record->type->getLabel())
                             ->badge(),
-                        TextEntry::make('learning_system')
+                        TextEntry::make('learning_system_name')
                             ->label(__('spmb.registration_periods.view_fields.learning_system'))
-                            ->placeholder('-'),
+                            ->state(static fn (AdmissionTrack $record): string => $record->refLearningSystem?->name ?? $record->learning_system ?? '-'),
                     ])->columnSpan(1),
 
                     Group::make([
-                        TextEntry::make('registration_type_label')
+                        TextEntry::make('registration_type_name')
                             ->label(__('spmb.registration_periods.view_fields.registration_type'))
-                            ->placeholder('-'),
+                            ->state(static fn (AdmissionTrack $record): string => $record->refRegistrationType?->name ?? $record->registration_type_label ?? '-'),
                         TextEntry::make('education_level_label')
                             ->label(__('spmb.registration_periods.view_fields.education_level'))
                             ->placeholder('-'),

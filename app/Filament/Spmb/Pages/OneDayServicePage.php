@@ -44,7 +44,12 @@ class OneDayServicePage extends Page
 
     protected static ?int $navigationSort = 3;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBolt;
+    protected static string|BackedEnum|null $navigationIcon = null;
+
+    public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
+    {
+        return null;
+    }
 
     protected string $view = 'filament.spmb.pages.one-day-service-page';
 

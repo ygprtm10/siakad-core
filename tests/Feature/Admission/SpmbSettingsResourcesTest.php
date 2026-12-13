@@ -33,6 +33,10 @@ use App\Models\Admission\AdmissionWave;
 use App\Models\Admission\Applicant;
 use App\Models\Finance\Invoice;
 use App\Models\Reference\AcademicPeriod;
+use App\Models\Reference\RefAdmissionTrack;
+use App\Models\Reference\RefAdmissionWave;
+use App\Models\Reference\RefLearningSystem;
+use App\Models\Reference\RefProgramType;
 use App\Models\Reference\Region;
 use App\Models\Reference\StudyProgram;
 use App\Models\User;
@@ -149,7 +153,11 @@ class SpmbSettingsResourcesTest extends TestCase
             ->assertSee('Daftar Ulang: 2')
             ->assertSee('Mahasiswa: 1');
 
-        // Verify ViewAction exists and all 5 AboveContent filters work cleanly on SQLite & MySQL compatible queries.
+        // Verify ViewAction exists and all AboveContent relational filters work cleanly on SQLite & MySQL compatible queries.
+        $waveTwoRef = RefAdmissionWave::query()->where('code', '2')->firstOrFail();
+        $kipkTrackRef = RefAdmissionTrack::query()->where('code', '5')->firstOrFail();
+        $employeeSystemRef = RefLearningSystem::query()->where('code', '2')->firstOrFail();
+
         Livewire::test(ListRegistrationPeriods::class)
             ->assertOk()
             ->assertTableActionExists(ViewAction::class)
@@ -158,12 +166,16 @@ class SpmbSettingsResourcesTest extends TestCase
             ->filterTable('academic_period_id', $period->getKey())
             ->assertCanSeeTableRecords([$regularTrack, $kipkTrack])
             ->resetTableFilters()
-            ->filterTable('admission_wave_id', $closedWave->getKey())
+            ->filterTable('ref_admission_wave_id', $waveTwoRef->getKey())
             ->assertCanSeeTableRecords([$closedTrack])
             ->assertCanNotSeeTableRecords([$regularTrack])
             ->resetTableFilters()
-            ->filterTable('type', AdmissionTrackType::KipK->value)
+            ->filterTable('ref_admission_track_id', $kipkTrackRef->getKey())
             ->assertCanSeeTableRecords([$kipkTrack])
+            ->assertCanNotSeeTableRecords([$regularTrack])
+            ->resetTableFilters()
+            ->filterTable('ref_learning_system_id', $employeeSystemRef->getKey())
+            ->assertCanSeeTableRecords([$postgradTrack])
             ->assertCanNotSeeTableRecords([$regularTrack])
             ->resetTableFilters()
             ->filterTable('is_active', '0')
@@ -329,17 +341,22 @@ class SpmbSettingsResourcesTest extends TestCase
         $this->assertStringContainsString('Belum lulus kustom.', (string) $track->rejected_info);
 
         // 2. Jenis Program
+        $employeeLearningSystem = RefLearningSystem::query()->where('code', '2')->firstOrFail();
+
         $this->get('/spmb/registration-periods/'.$track->getKey().'/program-types')->assertOk();
         Livewire::test(ManageRegistrationPeriodProgramTypes::class, ['record' => $track->getKey()])
             ->assertOk()
             ->fillForm([
-                'learning_system' => 'Reguler Pagi & Hybrid',
+                'ref_learning_system_id' => $employeeLearningSystem->getKey(),
                 'has_concentration' => true,
             ])
             ->call('save')
             ->assertHasNoFormErrors();
 
-        $this->assertTrue($track->fresh()->has_concentration);
+        $refreshedTrack = $track->fresh();
+        $this->assertTrue($refreshedTrack->has_concentration);
+        $this->assertSame($employeeLearningSystem->getKey(), $refreshedTrack->ref_learning_system_id);
+        $this->assertSame('Kelas Karyawan', $refreshedTrack->learning_system);
 
         // 3. Tarif Formulir
         $this->get('/spmb/registration-periods/'.$track->getKey().'/tariffs')->assertOk();
@@ -446,19 +463,22 @@ class SpmbSettingsResourcesTest extends TestCase
             ->assertSee('Jumlah Urutan NIM')
             ->assertSee('60,00');
 
-        // Verify all 4 AboveContent filters on Sebaran Program Studi.
+        // Verify all AboveContent relational filters on Sebaran Program Studi.
+        $ipsProgramType = RefProgramType::query()->where('code', 'IPS')->firstOrFail();
+        $ipcProgramType = RefProgramType::query()->where('code', 'IPC')->firstOrFail();
+
         $table = Livewire::test(ManageProgramDistributions::class)
             ->assertOk()
             ->filterTable('academic_period_id', $period->getKey())
             ->assertCanSeeTableRecords($sourceDistributions)
             ->resetTableFilters()
-            ->filterTable('admission_wave_id', $wave->getKey())
+            ->filterTable('ref_admission_wave_id', $sourceTrack->ref_admission_wave_id)
             ->assertCanSeeTableRecords($sourceDistributions)
             ->resetTableFilters()
-            ->filterTable('admission_track_id', $sourceTrack->getKey())
+            ->filterTable('ref_admission_track_id', $sourceTrack->ref_admission_track_id)
             ->assertCanSeeTableRecords($sourceDistributions)
             ->resetTableFilters()
-            ->filterTable('learning_system', (string) $sourceTrack->learning_system)
+            ->filterTable('ref_learning_system_id', $sourceTrack->ref_learning_system_id)
             ->assertCanSeeTableRecords($sourceDistributions)
             ->resetTableFilters();
 
@@ -505,7 +525,7 @@ class SpmbSettingsResourcesTest extends TestCase
         $table->callTableAction(EditAction::class, $copiedIf, data: [
             'admission_track_id' => $targetTrack->getKey(),
             'ref_study_program_id' => $ifProgram->getKey(),
-            'choice_type' => 'IPS',
+            'ref_program_type_id' => $ipsProgramType->getKey(),
             'quota' => 95,
             'passing_grade' => 68.00,
             'nim_prefix' => '2026EDITIF',
@@ -513,6 +533,7 @@ class SpmbSettingsResourcesTest extends TestCase
         ])->assertHasNoTableActionErrors();
 
         $copiedIf->refresh();
+        $this->assertSame($ipsProgramType->getKey(), $copiedIf->ref_program_type_id);
         $this->assertSame('IPS', $copiedIf->choice_type);
         $this->assertSame(95, $copiedIf->quota);
         $this->assertSame('2026EDITIF', $copiedIf->nim_prefix);
@@ -527,7 +548,7 @@ class SpmbSettingsResourcesTest extends TestCase
         $table->callAction(CreateAction::class, data: [
             'admission_track_id' => $targetTrack->getKey(),
             'ref_study_program_id' => $ifProgram->getKey(),
-            'choice_type' => 'Semua',
+            'ref_program_type_id' => $ipcProgramType->getKey(),
             'quota' => 45,
             'passing_grade' => 62.50,
             'nim_prefix' => '2026RPLIF',
@@ -537,6 +558,8 @@ class SpmbSettingsResourcesTest extends TestCase
         $this->assertDatabaseHas('admission_track_study_programs', [
             'admission_track_id' => $targetTrack->getKey(),
             'ref_study_program_id' => $ifProgram->getKey(),
+            'ref_program_type_id' => $ipcProgramType->getKey(),
+            'choice_type' => 'IPC',
             'quota' => 45,
             'nim_prefix' => '2026RPLIF',
         ]);

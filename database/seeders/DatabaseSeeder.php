@@ -17,7 +17,10 @@ class DatabaseSeeder extends Seeder
         $this->call([
             RoleAndPermissionSeeder::class,
             ReferenceSeeder::class,
+            SpmbReferenceSeeder::class,
+            SpmbSelectionReferenceSeeder::class,
             RegionSeeder::class,
+            SpmbEducationReferenceSeeder::class,
             AdmissionSeeder::class,
             AdmissionPeriodSettingsSeeder::class,
             FinanceSeeder::class,

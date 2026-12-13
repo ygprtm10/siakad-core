@@ -4,6 +4,9 @@ namespace App\Models\Admission;
 
 use App\Enums\AdmissionTrackType;
 use App\Models\Finance\Scholarship;
+use App\Models\Reference\RefAdmissionTrack;
+use App\Models\Reference\RefAdmissionWave;
+use App\Models\Reference\RefLearningSystem;
 use App\Models\Reference\RegistrationType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -34,6 +37,10 @@ class AdmissionTrack extends Model
      */
     protected $fillable = [
         'admission_wave_id',
+        'ref_admission_wave_id',
+        'ref_admission_track_id',
+        'ref_learning_system_id',
+        'ref_registration_type_id',
         'code',
         'name',
         'type',
@@ -178,6 +185,54 @@ class AdmissionTrack extends Model
             }
 
             $track->code = $candidate;
+        });
+
+        static::saving(static function (self $track): void {
+            if ($track->ref_admission_track_id !== null && ($track->isDirty('ref_admission_track_id') || $track->type === null)) {
+                $refTrack = RefAdmissionTrack::query()->find($track->ref_admission_track_id);
+
+                if ($refTrack !== null) {
+                    if ($track->ref_registration_type_id === null && $refTrack->ref_registration_type_id !== null) {
+                        $track->ref_registration_type_id = $refTrack->ref_registration_type_id;
+                    }
+
+                    if (! $track->isDirty('type') || $track->type === null) {
+                        $fingerprint = Str::upper($refTrack->code.' '.$refTrack->name);
+
+                        if (Str::contains($fingerprint, 'KIP')) {
+                            $track->type = AdmissionTrackType::KipK;
+                        } elseif (Str::contains($fingerprint, ['BEASISWA', 'PRESTASI', 'TAHFIDZ', 'SCHOLARSHIP'])) {
+                            $track->type = AdmissionTrackType::Scholarship;
+                        } else {
+                            $track->type = AdmissionTrackType::Regular;
+                        }
+                    }
+                }
+            }
+
+            if ($track->ref_learning_system_id !== null && ($track->isDirty('ref_learning_system_id') || blank($track->learning_system))) {
+                $learningSystem = RefLearningSystem::query()->find($track->ref_learning_system_id);
+
+                if ($learningSystem !== null) {
+                    $track->learning_system = $learningSystem->name;
+                }
+            }
+
+            if ($track->ref_registration_type_id === null && $track->registration_type_id !== null) {
+                $track->ref_registration_type_id = $track->registration_type_id;
+            }
+
+            if ($track->ref_registration_type_id !== null) {
+                $track->registration_type_id = $track->ref_registration_type_id;
+
+                if ($track->isDirty('ref_registration_type_id') || blank($track->registration_type_label)) {
+                    $registrationType = RegistrationType::query()->find($track->ref_registration_type_id);
+
+                    if ($registrationType !== null) {
+                        $track->registration_type_label = $registrationType->name;
+                    }
+                }
+            }
         });
     }
 
@@ -468,6 +523,46 @@ class AdmissionTrack extends Model
     public function registrationType(): BelongsTo
     {
         return $this->belongsTo(RegistrationType::class, 'registration_type_id');
+    }
+
+    /**
+     * Get the master admission wave reference associated with this registration period.
+     *
+     * @return BelongsTo<RefAdmissionWave, $this>
+     */
+    public function refAdmissionWave(): BelongsTo
+    {
+        return $this->belongsTo(RefAdmissionWave::class, 'ref_admission_wave_id');
+    }
+
+    /**
+     * Get the master admission track reference associated with this registration period.
+     *
+     * @return BelongsTo<RefAdmissionTrack, $this>
+     */
+    public function refAdmissionTrack(): BelongsTo
+    {
+        return $this->belongsTo(RefAdmissionTrack::class, 'ref_admission_track_id');
+    }
+
+    /**
+     * Get the master learning system reference associated with this registration period.
+     *
+     * @return BelongsTo<RefLearningSystem, $this>
+     */
+    public function refLearningSystem(): BelongsTo
+    {
+        return $this->belongsTo(RefLearningSystem::class, 'ref_learning_system_id');
+    }
+
+    /**
+     * Get the master registration type reference associated with this registration period.
+     *
+     * @return BelongsTo<RegistrationType, $this>
+     */
+    public function refRegistrationType(): BelongsTo
+    {
+        return $this->belongsTo(RegistrationType::class, 'ref_registration_type_id');
     }
 
     /**

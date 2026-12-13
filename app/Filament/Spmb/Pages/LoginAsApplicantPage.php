@@ -28,7 +28,12 @@ class LoginAsApplicantPage extends Page implements HasTable
 
     protected static ?int $navigationSort = 4;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowRightOnRectangle;
+    protected static string|BackedEnum|null $navigationIcon = null;
+
+    public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
+    {
+        return null;
+    }
 
     protected string $view = 'filament.spmb.pages.login-as-applicant-page';
 
