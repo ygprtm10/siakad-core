@@ -3,7 +3,9 @@
 namespace App\Models\Admission;
 
 use App\Enums\ApplicantStatus;
+use App\Enums\FeeBlockingStage;
 use App\Enums\Gender;
+use App\Enums\InvoiceStatus;
 use App\Models\Academic\Student;
 use App\Models\Finance\Invoice;
 use App\Models\Reference\Region;
@@ -265,5 +267,78 @@ class Applicant extends Model
     public function isEditableByApplicant(): bool
     {
         return $this->status === ApplicantStatus::Draft;
+    }
+
+    /**
+     * Resolve two-letter uppercase initials for the applicant's avatar badge.
+     */
+    public function getInitialsAttribute(): string
+    {
+        $parts = preg_split('/\s+/', trim((string) $this->full_name)) ?: [];
+        $letters = '';
+
+        foreach (array_slice($parts, 0, 2) as $part) {
+            if ($part !== '') {
+                $letters .= mb_strtoupper(mb_substr($part, 0, 1));
+            }
+        }
+
+        return $letters !== '' ? $letters : 'PM';
+    }
+
+    /**
+     * Resolve the form-fee invoice payment state key ('paid', 'waived', 'unpaid', or 'free').
+     */
+    public function resolveFormPaymentState(): string
+    {
+        $invoices = $this->relationLoaded('invoices')
+            ? $this->invoices
+            : $this->invoices()->get();
+
+        $formInvoices = $invoices->filter(
+            static fn (Invoice $invoice): bool => $invoice->blocking_stage === FeeBlockingStage::AdmissionForm
+                && ! in_array($invoice->status, [InvoiceStatus::Cancelled, InvoiceStatus::Expired], true),
+        );
+
+        if ($formInvoices->contains(static fn (Invoice $invoice): bool => $invoice->status === InvoiceStatus::Paid)) {
+            return 'paid';
+        }
+
+        if ($formInvoices->contains(static fn (Invoice $invoice): bool => $invoice->status === InvoiceStatus::Waived)) {
+            return 'waived';
+        }
+
+        if ($formInvoices->contains(static fn (Invoice $invoice): bool => $invoice->status === InvoiceStatus::Unpaid)) {
+            return 'unpaid';
+        }
+
+        return 'free';
+    }
+
+    /**
+     * Build ordered status badge labels for the Pendaftar table (form payment, stage status, re-registration, NIM).
+     *
+     * @return list<string>
+     */
+    public function getRegistrationStatusBadgesAttribute(): array
+    {
+        $badges = [];
+
+        $formState = $this->resolveFormPaymentState();
+        $badges[] = __('spmb.applicants.badges.form_'.$formState);
+
+        $badges[] = $this->status->getLabel();
+
+        if (in_array($this->status, [ApplicantStatus::Passed, ApplicantStatus::Enrolled], true)) {
+            $badges[] = $this->is_reregistered
+                ? __('spmb.applicants.badges.reregistered')
+                : __('spmb.applicants.badges.reregistration_pending');
+
+            $badges[] = filled($this->nim)
+                ? __('spmb.applicants.badges.nim_issued', ['nim' => $this->nim])
+                : __('spmb.applicants.badges.nim_pending');
+        }
+
+        return $badges;
     }
 }

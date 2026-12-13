@@ -115,8 +115,9 @@ class UatDemoSeederTest extends TestCase
         $this->actingAs($academicAdmin)->get('/academic/academic/course-classes')->assertOk();
 
         $this->flushSession();
-        $this->actingAs($admissionAdmin)->get('/admission')->assertOk();
-        $this->actingAs($admissionAdmin)->get('/admission/admission/applicants')->assertOk();
+        $this->actingAs($admissionAdmin)->get('/spmb')->assertOk();
+        $this->actingAs($admissionAdmin)->get('/spmb/admission/applicants')->assertOk();
+        $this->actingAs($admissionAdmin)->get('/admission')->assertRedirect('/spmb');
 
         $this->flushSession();
         $this->actingAs($financeAdmin)->get('/finance')->assertOk();

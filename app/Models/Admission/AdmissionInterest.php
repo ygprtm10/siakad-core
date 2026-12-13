@@ -37,6 +37,8 @@ class AdmissionInterest extends Model
         'first_study_program_id',
         'second_study_program_id',
         'consent_given',
+        'is_contacted',
+        'contacted_at',
     ];
 
     /**
@@ -49,6 +51,8 @@ class AdmissionInterest extends Model
         return [
             'birth_date' => 'date',
             'consent_given' => 'boolean',
+            'is_contacted' => 'boolean',
+            'contacted_at' => 'datetime',
         ];
     }
 

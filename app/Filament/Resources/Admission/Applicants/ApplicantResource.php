@@ -13,7 +13,9 @@ use App\Filament\Resources\Admission\Applicants\Pages\ListApplicants;
 use App\Filament\Resources\Admission\Applicants\Pages\ViewApplicant;
 use App\Filament\Resources\Admission\Applicants\RelationManagers\DocumentsRelationManager;
 use App\Filament\Resources\Admission\Applicants\RelationManagers\InvoicesRelationManager;
+use App\Models\Admission\AdmissionTrack;
 use App\Models\Admission\Applicant;
+use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\Region;
 use App\Models\Reference\StudyProgram;
 use App\Models\User;
@@ -39,11 +41,11 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
-use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use STS\FilamentImpersonate\Actions\Impersonate;
@@ -57,16 +59,34 @@ class ApplicantResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserPlus;
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 2;
 
     public static function getNavigationGroup(): ?string
     {
-        return __('gate.navigation.admission');
+        return null;
     }
 
     public static function getNavigationLabel(): string
     {
-        return __('admission.applicants.navigation_label');
+        return __('spmb.navigation.applicants');
+    }
+
+    /**
+     * Eager load applicant relations required for the Pendaftar table columns and status badges.
+     *
+     * @return Builder<Applicant>
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->with([
+            'user',
+            'wave.academicPeriod',
+            'track',
+            'firstChoiceProgram',
+            'secondChoiceProgram',
+            'acceptedProgram',
+            'invoices',
+        ]);
     }
 
     public static function getModelLabel(): string
@@ -254,52 +274,171 @@ class ApplicantResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->defaultSort('created_at', 'desc')
             ->columns([
-                TextColumn::make('registration_number')
-                    ->label(__('admission.applicants.fields.registration_number'))
-                    ->searchable()
-                    ->sortable(),
+                TextColumn::make('initials')
+                    ->label(__('spmb.applicants.columns.avatar'))
+                    ->badge()
+                    ->color('primary')
+                    ->alignCenter(),
                 TextColumn::make('full_name')
-                    ->label(__('admission.applicants.fields.full_name'))
-                    ->searchable()
-                    ->sortable(),
-                TextColumn::make('wave.name')
-                    ->label(__('admission.applicants.fields.wave'))
+                    ->label(__('spmb.applicants.columns.applicant_identity'))
+                    ->weight('bold')
+                    ->description(static fn (Applicant $record): string => $record->registration_number)
+                    ->searchable(['full_name', 'registration_number', 'nim'])
                     ->sortable(),
                 TextColumn::make('track.name')
-                    ->label(__('admission.applicants.fields.track'))
-                    ->badge(),
-                TextColumn::make('acceptedProgram.name')
-                    ->label(__('admission.applicants.fields.accepted_program'))
+                    ->label(__('spmb.applicants.columns.registration_channel'))
+                    ->weight('medium')
+                    ->description(static function (Applicant $record): string {
+                        $segments = array_filter([
+                            $record->wave?->academicPeriod?->name,
+                            $record->wave?->name,
+                            $record->track?->learning_system,
+                        ]);
+
+                        return $segments !== [] ? implode(' • ', $segments) : '-';
+                    })
+                    ->sortable(),
+                TextColumn::make('firstChoiceProgram.name')
+                    ->label(__('spmb.applicants.columns.study_programs'))
+                    ->formatStateUsing(static fn (?string $state): string => filled($state)
+                        ? __('spmb.applicants.choice_one_prefix', ['program' => $state])
+                        : '-')
+                    ->description(static function (Applicant $record): ?string {
+                        $parts = [];
+
+                        if ($record->secondChoiceProgram !== null) {
+                            $parts[] = __('spmb.applicants.choice_two_prefix', [
+                                'program' => $record->secondChoiceProgram->name,
+                            ]);
+                        }
+
+                        if ($record->acceptedProgram !== null) {
+                            $parts[] = __('spmb.applicants.accepted_prefix', [
+                                'program' => $record->acceptedProgram->name,
+                            ]);
+                        }
+
+                        return $parts !== [] ? implode(' | ', $parts) : null;
+                    })
                     ->placeholder('-'),
-                TextColumn::make('status')
-                    ->label(__('admission.applicants.fields.status'))
+                TextColumn::make('registration_status_badges')
+                    ->label(__('spmb.applicants.columns.registration_status'))
                     ->badge()
-                    ->sortable(),
-                IconColumn::make('is_reregistered')
-                    ->label(__('admission.applicants.fields.is_reregistered'))
-                    ->boolean()
-                    ->sortable(),
-                TextColumn::make('nim')
-                    ->label(__('admission.applicants.fields.nim'))
-                    ->searchable()
+                    ->listWithLineBreaks()
+                    ->color(static function (string $state): string {
+                        if (
+                            $state === __('spmb.applicants.badges.form_paid')
+                            || $state === __('spmb.applicants.badges.form_waived')
+                            || $state === __('spmb.applicants.badges.reregistered')
+                            || $state === ApplicantStatus::Passed->getLabel()
+                            || $state === ApplicantStatus::Enrolled->getLabel()
+                            || str_starts_with($state, 'NIM:')
+                        ) {
+                            return 'success';
+                        }
+
+                        if (
+                            $state === __('spmb.applicants.badges.form_unpaid')
+                            || $state === ApplicantStatus::Failed->getLabel()
+                        ) {
+                            return 'danger';
+                        }
+
+                        if (
+                            $state === __('spmb.applicants.badges.reregistration_pending')
+                            || $state === __('spmb.applicants.badges.nim_pending')
+                            || $state === ApplicantStatus::Submitted->getLabel()
+                        ) {
+                            return 'warning';
+                        }
+
+                        if ($state === ApplicantStatus::Verified->getLabel()) {
+                            return 'info';
+                        }
+
+                        return 'gray';
+                    }),
+                TextColumn::make('email')
+                    ->label(__('spmb.applicants.columns.contact'))
+                    ->icon(Heroicon::OutlinedEnvelope)
+                    ->description(static fn (Applicant $record): ?string => $record->phone)
+                    ->searchable(['email', 'phone'])
                     ->placeholder('-'),
             ])
             ->filters([
+                SelectFilter::make('academic_period_id')
+                    ->label(__('spmb.applicants.filters.academic_period'))
+                    ->options(static fn (): array => AcademicPeriod::query()
+                        ->orderByDesc('code')
+                        ->get()
+                        ->mapWithKeys(static fn (AcademicPeriod $period): array => [
+                            $period->getKey() => sprintf('%s — %s', $period->code, $period->name),
+                        ])
+                        ->all())
+                    ->query(static fn (Builder $query, array $data): Builder => $query->when(
+                        filled($data['value'] ?? null),
+                        static fn (Builder $q) => $q->whereHas(
+                            'wave',
+                            static fn (Builder $waveQuery) => $waveQuery->where('academic_period_id', (int) $data['value']),
+                        ),
+                    ))
+                    ->searchable()
+                    ->preload(),
                 SelectFilter::make('admission_wave_id')
-                    ->label(__('admission.applicants.fields.wave'))
+                    ->label(__('spmb.applicants.filters.wave'))
                     ->relationship('wave', 'name')
+                    ->searchable()
+                    ->preload(),
+                SelectFilter::make('study_program_id')
+                    ->label(__('spmb.applicants.filters.study_program'))
+                    ->options(static fn (): array => StudyProgram::query()
+                        ->withoutUnitScope()
+                        ->where('is_active', true)
+                        ->orderBy('name')
+                        ->pluck('name', 'id')
+                        ->all())
+                    ->query(static fn (Builder $query, array $data): Builder => $query->when(
+                        filled($data['value'] ?? null),
+                        static function (Builder $q) use ($data): void {
+                            $programId = (int) $data['value'];
+                            $q->where(static function (Builder $sub) use ($programId): void {
+                                $sub->where('first_choice_program_id', $programId)
+                                    ->orWhere('second_choice_program_id', $programId)
+                                    ->orWhere('second_study_program_id', $programId)
+                                    ->orWhere('accepted_program_id', $programId);
+                            });
+                        },
+                    ))
+                    ->searchable()
                     ->preload(),
                 SelectFilter::make('admission_track_id')
-                    ->label(__('admission.applicants.fields.track'))
+                    ->label(__('spmb.applicants.filters.track'))
                     ->relationship('track', 'name')
+                    ->searchable()
                     ->preload(),
+                SelectFilter::make('learning_system')
+                    ->label(__('spmb.applicants.filters.learning_system'))
+                    ->options(static fn (): array => AdmissionTrack::query()
+                        ->whereNotNull('learning_system')
+                        ->where('learning_system', '!=', '')
+                        ->distinct()
+                        ->orderBy('learning_system')
+                        ->pluck('learning_system', 'learning_system')
+                        ->all())
+                    ->query(static fn (Builder $query, array $data): Builder => $query->when(
+                        filled($data['value'] ?? null),
+                        static fn (Builder $q) => $q->whereHas(
+                            'track',
+                            static fn (Builder $trackQuery) => $trackQuery->where('learning_system', (string) $data['value']),
+                        ),
+                    )),
                 SelectFilter::make('status')
-                    ->label(__('admission.applicants.fields.status'))
+                    ->label(__('spmb.applicants.filters.status'))
                     ->options(ApplicantStatus::class),
-                TernaryFilter::make('is_reregistered')
-                    ->label(__('admission.applicants.fields.is_reregistered')),
-            ])
+            ], layout: FiltersLayout::AboveContent)
+            ->filtersFormColumns(3)
             ->recordActions([
                 ActionGroup::make([
                     ViewAction::make(),
@@ -310,7 +449,7 @@ class ApplicantResource extends Resource
                             ? $record->user
                             : null)
                         ->redirectTo(static fn (): string => url('/spmbfront'))
-                        ->backTo(static fn (): string => static::getUrl('index', panel: 'admission')),
+                        ->backTo(static fn (): string => static::getUrl('index', panel: 'spmb')),
                     Action::make('verify')
                         ->label(__('admission.actions.verify'))
                         ->icon(Heroicon::OutlinedCheckBadge)

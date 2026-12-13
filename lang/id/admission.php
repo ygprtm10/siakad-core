@@ -400,6 +400,8 @@ return [
             'first_study_program' => 'Pilihan Prodi 1',
             'second_study_program' => 'Pilihan Prodi 2',
             'consent_given' => 'Persetujuan Kontak',
+            'is_contacted' => 'Sudah Dihubungi',
+            'contacted_at' => 'Dihubungi Pada',
             'created_at' => 'Tanggal Input',
         ],
     ],

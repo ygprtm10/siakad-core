@@ -77,14 +77,14 @@ class ModuleLauncherService
 
         if ($user->hasAnyRole(UserRole::admissionPanelRoles())) {
             $modules[] = [
-                'key' => 'admission',
-                'panel' => 'admission',
+                'key' => 'spmb',
+                'panel' => 'spmb',
                 'title' => __('gate.launcher.modules.admission_staff.title'),
                 'description' => __('gate.launcher.modules.admission_staff.description'),
                 'badge' => __('gate.launcher.modules.admission_staff.badge'),
                 'color' => 'info',
                 'icon' => Heroicon::OutlinedUserPlus,
-                'url' => url('/admission'),
+                'url' => url('/spmb'),
             ];
         }
 

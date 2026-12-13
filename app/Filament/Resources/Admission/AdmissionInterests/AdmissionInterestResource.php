@@ -28,11 +28,11 @@ class AdmissionInterestResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 1;
 
     public static function getNavigationGroup(): ?string
     {
-        return __('gate.navigation.admission');
+        return __('spmb.navigation.groups.reference');
     }
 
     public static function getNavigationLabel(): string
@@ -97,6 +97,13 @@ class AdmissionInterestResource extends Resource
                     IconEntry::make('consent_given')
                         ->label(__('admission.interests.fields.consent_given'))
                         ->boolean(),
+                    IconEntry::make('is_contacted')
+                        ->label(__('admission.interests.fields.is_contacted'))
+                        ->boolean(),
+                    TextEntry::make('contacted_at')
+                        ->label(__('admission.interests.fields.contacted_at'))
+                        ->dateTime('d M Y H:i')
+                        ->placeholder('-'),
                 ]),
             Section::make(__('admission.interests.sections.preferences'))
                 ->columns(2)
@@ -144,6 +151,10 @@ class AdmissionInterestResource extends Resource
                 IconColumn::make('consent_given')
                     ->label(__('admission.interests.fields.consent_given'))
                     ->boolean(),
+                IconColumn::make('is_contacted')
+                    ->label(__('admission.interests.fields.is_contacted'))
+                    ->boolean()
+                    ->sortable(),
                 TextColumn::make('created_at')
                     ->label(__('admission.interests.fields.created_at'))
                     ->dateTime('d M Y H:i')

@@ -400,6 +400,8 @@ return [
             'first_study_program' => '1st Program Choice',
             'second_study_program' => '2nd Program Choice',
             'consent_given' => 'Contact Consent',
+            'is_contacted' => 'Contacted',
+            'contacted_at' => 'Contacted At',
             'created_at' => 'Submitted At',
         ],
     ],

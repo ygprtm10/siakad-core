@@ -321,9 +321,10 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
         $this->assertAuthenticatedAs($applicant->user);
         $this->get('/spmbfront')->assertOk()->assertSee($applicant->registration_number);
 
-        // Applicant cannot access /gate or /admission back-office.
+        // Applicant cannot access /gate or /spmb back-office.
         $this->get('/gate')->assertForbidden();
-        $this->get('/admission')->assertForbidden();
+        $this->get('/spmb')->assertForbidden();
+        $this->get('/admission')->assertRedirect('/spmb');
 
         // Logout from /spmbfront redirects back to /spmbfront/login.
         $this->post('/spmbfront/logout')

@@ -40,11 +40,11 @@ class AdmissionAnnouncementResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedNewspaper;
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 4;
 
     public static function getNavigationGroup(): ?string
     {
-        return __('gate.navigation.admission');
+        return __('spmb.navigation.groups.settings');
     }
 
     public static function getNavigationLabel(): string

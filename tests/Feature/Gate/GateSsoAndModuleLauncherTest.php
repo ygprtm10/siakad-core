@@ -42,7 +42,7 @@ class GateSsoAndModuleLauncherTest extends TestCase
             'admin' => ['/admin'],
             'academic' => ['/academic'],
             'finance' => ['/finance'],
-            'admission' => ['/admission'],
+            'spmb' => ['/spmb'],
             'student' => ['/student'],
             'gate' => ['/gate'],
         ];
@@ -67,6 +67,7 @@ class GateSsoAndModuleLauncherTest extends TestCase
             'finance_login' => ['/finance/login'],
             'lecturer_login' => ['/lecturer/login'],
             'student_login' => ['/student/login'],
+            'spmb_login' => ['/spmb/login'],
             'admission_login' => ['/admission/login'],
         ];
     }
@@ -147,7 +148,7 @@ class GateSsoAndModuleLauncherTest extends TestCase
         $response->assertSee('2026/2027 Odd');
         $response->assertSee(url('/academic'));
         $response->assertDontSee(url('/student'));
-        $response->assertDontSee(url('/admission'));
+        $response->assertDontSee(url('/spmb'));
         $response->assertDontSee(url('/finance'));
     }
 
@@ -185,7 +186,7 @@ class GateSsoAndModuleLauncherTest extends TestCase
         $response->assertSee(url('/student'));
         $response->assertDontSee(url('/academic'));
         $response->assertDontSee(url('/finance'));
-        $response->assertDontSee(url('/admission'));
+        $response->assertDontSee(url('/spmb'));
     }
 
     public function test_super_admin_sees_all_back_office_modules_and_full_access_badge(): void
@@ -194,7 +195,7 @@ class GateSsoAndModuleLauncherTest extends TestCase
 
         $modules = app(ModuleLauncherService::class)->getModulesForUser($superAdmin);
         $this->assertSame(
-            ['gate_admin', 'academic', 'finance', 'admission'],
+            ['gate_admin', 'academic', 'finance', 'spmb'],
             array_column($modules, 'key'),
         );
 
@@ -203,7 +204,7 @@ class GateSsoAndModuleLauncherTest extends TestCase
         $response->assertSee(url('/admin'));
         $response->assertSee(url('/academic'));
         $response->assertSee(url('/finance'));
-        $response->assertSee(url('/admission'));
+        $response->assertSee(url('/spmb'));
     }
 
     public function test_gate_login_rejects_invalid_credentials_and_inactive_users(): void
@@ -259,7 +260,7 @@ class GateSsoAndModuleLauncherTest extends TestCase
             'admin' => ['/admin', UserRole::SuperAdmin->value],
             'academic' => ['/academic', UserRole::Lecturer->value],
             'finance' => ['/finance', UserRole::FinanceAdmin->value],
-            'admission' => ['/admission', UserRole::AdmissionAdmin->value],
+            'spmb' => ['/spmb', UserRole::AdmissionAdmin->value],
             'student' => ['/student', UserRole::Student->value],
         ];
     }
@@ -288,7 +289,7 @@ class GateSsoAndModuleLauncherTest extends TestCase
             'admin' => ['/admin/logout', UserRole::SuperAdmin->value],
             'academic' => ['/academic/logout', UserRole::Lecturer->value],
             'finance' => ['/finance/logout', UserRole::FinanceAdmin->value],
-            'admission' => ['/admission/logout', UserRole::AdmissionAdmin->value],
+            'spmb' => ['/spmb/logout', UserRole::AdmissionAdmin->value],
             'student' => ['/student/logout', UserRole::Student->value],
         ];
     }

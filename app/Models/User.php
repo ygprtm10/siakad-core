@@ -77,7 +77,7 @@ class User extends Authenticatable implements FilamentUser
             'admin' => $this->hasAnyRole(UserRole::adminPanelRoles()),
             'academic' => $this->hasAnyRole(UserRole::academicPanelRoles()),
             'finance' => $this->hasAnyRole(UserRole::financePanelRoles()),
-            'admission' => $this->hasAnyRole(UserRole::admissionPanelRoles()),
+            'spmb' => $this->hasAnyRole(UserRole::admissionPanelRoles()),
             'student' => $this->hasRole(UserRole::Student->value),
             'spmbfront' => $this->hasRole(UserRole::Applicant->value),
             default => false,
@@ -121,7 +121,7 @@ class User extends Authenticatable implements FilamentUser
         }
 
         if ($this->hasRole(UserRole::AdmissionAdmin->value)) {
-            return '/admission';
+            return '/spmb';
         }
 
         if ($this->hasRole(UserRole::Student->value)) {

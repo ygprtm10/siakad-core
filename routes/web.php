@@ -59,6 +59,7 @@ Route::redirect('/login', '/gate/login')->name('login');
 Route::redirect('/admin/login', '/gate/login');
 Route::redirect('/academic/login', '/gate/login');
 Route::redirect('/finance/login', '/gate/login');
+Route::redirect('/spmb/login', '/gate/login');
 Route::redirect('/admission/login', '/gate/login');
 Route::redirect('/student/login', '/gate/login');
 Route::redirect('/lecturer/login', '/gate/login');
@@ -70,6 +71,11 @@ Route::get('/lecturer/{any}', static fn (string $any): RedirectResponse => redir
 
 // Redirect legacy /admission/register to the public PMB registration wizard.
 Route::redirect('/admission/register', '/pmb/register');
+
+// Redirect legacy /admission URLs to the renamed SIM SPMB (/spmb) panel.
+Route::redirect('/admission', '/spmb');
+Route::get('/admission/{any}', static fn (string $any): RedirectResponse => redirect('/spmb/'.$any))
+    ->where('any', '.*');
 
 Route::middleware(['auth'])->prefix('documents')->name('documents.')->group(function (): void {
     Route::get('/study-plan/{studyPlan}/pdf', [AcademicDocumentPdfController::class, 'studyPlan'])

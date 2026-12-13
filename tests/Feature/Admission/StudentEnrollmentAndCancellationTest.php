@@ -191,7 +191,7 @@ class StudentEnrollmentAndCancellationTest extends TestCase
     {
         $superAdmin = User::query()->where('username', 'superadmin')->firstOrFail();
         $this->actingAs($superAdmin);
-        Filament::setCurrentPanel(Filament::getPanel('admission'));
+        Filament::setCurrentPanel(Filament::getPanel('spmb'));
 
         $applicant = $this->createReadyApplicantWithoutNim('Filament Action Applicant');
 

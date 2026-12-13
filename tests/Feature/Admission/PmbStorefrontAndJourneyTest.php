@@ -251,7 +251,7 @@ class PmbStorefrontAndJourneyTest extends TestCase
         $admissionAdmin = User::factory()->create(['is_active' => true]);
         $admissionAdmin->assignRole(UserRole::AdmissionAdmin->value);
         $this->actingAs($admissionAdmin);
-        Filament::setCurrentPanel(Filament::getPanel('admission'));
+        Filament::setCurrentPanel(Filament::getPanel('spmb'));
 
         Livewire::test(ListAdmissionInterests::class)
             ->assertOk()
@@ -282,7 +282,7 @@ class PmbStorefrontAndJourneyTest extends TestCase
         $admissionAdmin = User::factory()->create(['is_active' => true]);
         $admissionAdmin->assignRole(UserRole::AdmissionAdmin->value);
         $this->actingAs($admissionAdmin);
-        Filament::setCurrentPanel(Filament::getPanel('admission'));
+        Filament::setCurrentPanel(Filament::getPanel('spmb'));
 
         // Create a published Information & News announcement via AdmissionAnnouncementResource
         Livewire::test(CreateAdmissionAnnouncement::class)

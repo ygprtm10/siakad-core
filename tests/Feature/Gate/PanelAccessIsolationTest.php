@@ -30,35 +30,35 @@ class PanelAccessIsolationTest extends TestCase
         return [
             'super_admin' => [
                 UserRole::SuperAdmin->value,
-                ['gate' => true, 'admin' => true, 'academic' => true, 'finance' => true, 'admission' => true, 'student' => false, 'spmbfront' => false],
+                ['gate' => true, 'admin' => true, 'academic' => true, 'finance' => true, 'spmb' => true, 'student' => false, 'spmbfront' => false],
             ],
             'academic_admin' => [
                 UserRole::AcademicAdmin->value,
-                ['gate' => true, 'admin' => false, 'academic' => true, 'finance' => false, 'admission' => false, 'student' => false, 'spmbfront' => false],
+                ['gate' => true, 'admin' => false, 'academic' => true, 'finance' => false, 'spmb' => false, 'student' => false, 'spmbfront' => false],
             ],
             'faculty_admin' => [
                 UserRole::FacultyAdmin->value,
-                ['gate' => true, 'admin' => false, 'academic' => true, 'finance' => false, 'admission' => false, 'student' => false, 'spmbfront' => false],
+                ['gate' => true, 'admin' => false, 'academic' => true, 'finance' => false, 'spmb' => false, 'student' => false, 'spmbfront' => false],
             ],
             'admission_admin' => [
                 UserRole::AdmissionAdmin->value,
-                ['gate' => true, 'admin' => false, 'academic' => false, 'finance' => false, 'admission' => true, 'student' => false, 'spmbfront' => false],
+                ['gate' => true, 'admin' => false, 'academic' => false, 'finance' => false, 'spmb' => true, 'student' => false, 'spmbfront' => false],
             ],
             'finance_admin' => [
                 UserRole::FinanceAdmin->value,
-                ['gate' => true, 'admin' => false, 'academic' => false, 'finance' => true, 'admission' => false, 'student' => false, 'spmbfront' => false],
+                ['gate' => true, 'admin' => false, 'academic' => false, 'finance' => true, 'spmb' => false, 'student' => false, 'spmbfront' => false],
             ],
             'lecturer' => [
                 UserRole::Lecturer->value,
-                ['gate' => true, 'admin' => false, 'academic' => true, 'finance' => false, 'admission' => false, 'student' => false, 'spmbfront' => false],
+                ['gate' => true, 'admin' => false, 'academic' => true, 'finance' => false, 'spmb' => false, 'student' => false, 'spmbfront' => false],
             ],
             'student' => [
                 UserRole::Student->value,
-                ['gate' => true, 'admin' => false, 'academic' => false, 'finance' => false, 'admission' => false, 'student' => true, 'spmbfront' => false],
+                ['gate' => true, 'admin' => false, 'academic' => false, 'finance' => false, 'spmb' => false, 'student' => true, 'spmbfront' => false],
             ],
             'applicant' => [
                 UserRole::Applicant->value,
-                ['gate' => false, 'admin' => false, 'academic' => false, 'finance' => false, 'admission' => false, 'student' => false, 'spmbfront' => true],
+                ['gate' => false, 'admin' => false, 'academic' => false, 'finance' => false, 'spmb' => false, 'student' => false, 'spmbfront' => true],
             ],
         ];
     }
@@ -103,7 +103,7 @@ class PanelAccessIsolationTest extends TestCase
         $this->actingAs($user)->get('/finance')->assertOk();
         $this->actingAs($user)->get('/admin')->assertForbidden();
         $this->actingAs($user)->get('/student')->assertForbidden();
-        $this->actingAs($user)->get('/admission')->assertForbidden();
+        $this->actingAs($user)->get('/spmb')->assertForbidden();
         $this->actingAs($user)->get('/spmbfront')->assertForbidden();
     }
 
@@ -112,7 +112,7 @@ class PanelAccessIsolationTest extends TestCase
         $user = User::factory()->create(['is_active' => false]);
         $user->assignRole(UserRole::SuperAdmin->value);
 
-        foreach (['gate', 'admin', 'academic', 'finance', 'admission', 'student', 'spmbfront'] as $panelId) {
+        foreach (['gate', 'admin', 'academic', 'finance', 'spmb', 'student', 'spmbfront'] as $panelId) {
             $this->assertFalse($user->canAccessPanel(Filament::getPanel($panelId)));
             $this->actingAs($user)->get('/'.$panelId)->assertForbidden();
         }

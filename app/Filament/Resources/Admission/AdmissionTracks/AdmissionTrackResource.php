@@ -36,7 +36,7 @@ class AdmissionTrackResource extends Resource
 
     public static function getNavigationGroup(): ?string
     {
-        return __('gate.navigation.admission');
+        return __('spmb.navigation.groups.settings');
     }
 
     public static function getNavigationLabel(): string
