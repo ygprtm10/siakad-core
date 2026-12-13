@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AcademicDocumentPdfController;
+use App\Http\Middleware\CapturePmbReferral;
 use App\Http\Middleware\SetPublicLocale;
 use App\Livewire\Pmb\ApplicantInvoicePage;
 use App\Livewire\Pmb\FaqPage;
@@ -24,7 +25,7 @@ use Illuminate\Support\Facades\Route;
 Route::redirect('/', '/gate');
 
 // Public PMB storefront routes (Blade + Livewire 4, bilingual ID/EN).
-Route::middleware([SetPublicLocale::class])->prefix('pmb')->name('pmb.')->group(function (): void {
+Route::middleware([SetPublicLocale::class, CapturePmbReferral::class])->prefix('pmb')->name('pmb.')->group(function (): void {
     Route::get('/', PmbHome::class)->name('home');
     Route::get('/programs', ProgramCatalog::class)->name('programs');
     Route::get('/programs/{slug}', ProgramDetail::class)->name('programs.show');

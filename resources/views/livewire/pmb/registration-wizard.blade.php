@@ -411,6 +411,30 @@
                             <p class="mt-1 text-xs text-danger-600 dark:text-danger-400">{{ $message }}</p>
                         @enderror
                     </div>
+
+                    @if ($this->allowsReferral)
+                        <!-- Referral / Recommendation Code (Optional) -->
+                        <div class="sm:col-span-2">
+                            <label for="reg-referral-code" class="mb-1.5 block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                                {{ __('pmb.register_form.fields.referral_code') }}
+                            </label>
+                            <x-filament::input.wrapper :valid="! $errors->has('referralCode')">
+                                <x-filament::input
+                                    id="reg-referral-code"
+                                    type="text"
+                                    maxlength="40"
+                                    wire:model="referralCode"
+                                    :placeholder="__('pmb.register_form.placeholders.referral_code')"
+                                />
+                            </x-filament::input.wrapper>
+                            <p class="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
+                                {{ __('pmb.register_form.helpers.referral_code') }}
+                            </p>
+                            @error('referralCode')
+                                <p class="mt-1 text-xs text-danger-600 dark:text-danger-400">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    @endif
                 </div>
             </x-filament::section>
 

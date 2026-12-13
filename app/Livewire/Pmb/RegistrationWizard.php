@@ -8,6 +8,7 @@ use App\Models\Admission\AdmissionTrack;
 use App\Models\Admission\Applicant;
 use App\Models\Reference\Region;
 use App\Models\Reference\StudyProgram;
+use App\Services\Admission\PmbReferralTrackingService;
 use App\Services\Admission\PmbStorefrontService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -60,8 +61,15 @@ class RegistrationWizard extends Component
 
     public string $secondStudyProgramId = '';
 
+    public string $referralCode = '';
+
+    public ?string $websiteReferralCode = null;
+
     public function mount(): void
     {
+        $referralService = app(PmbReferralTrackingService::class);
+        $referralService->captureFromRequest(request());
+
         $queryTrack = request()->query('track');
         if (! filled($queryTrack) || ! ctype_digit((string) $queryTrack)) {
             $this->redirectRoute('pmb.tracks');
@@ -95,6 +103,11 @@ class RegistrationWizard extends Component
         $this->trackId = $track->getKey();
         $this->waveId = (int) $selectedOffering['wave_id'];
         $this->graduationYear = (string) now()->year;
+        $this->websiteReferralCode = $referralService->getWebsiteReferralCode();
+
+        if ($track->allows_referral) {
+            $this->referralCode = (string) ($referralService->getPrefilledReferrerCode() ?? '');
+        }
 
         // Pre-populate Study Program Choice 1 from either numeric ID (?program=1) or slug (?program=informatics).
         $queryProgram = request()->query('program');
@@ -136,6 +149,15 @@ class RegistrationWizard extends Component
         }
 
         return $offerings[0] ?? null;
+    }
+
+    /**
+     * Determine whether the selected admission track allows entering a referral code.
+     */
+    #[Computed]
+    public function allowsReferral(): bool
+    {
+        return (bool) ($this->selectedOffering['allows_referral'] ?? false);
     }
 
     /**
@@ -311,7 +333,27 @@ class RegistrationWizard extends Component
             'graduationYear' => ['required', 'integer', 'min:1980', 'max:'.$maxGradYear],
             'firstStudyProgramId' => ['required', 'integer', 'exists:ref_study_programs,id'],
             'secondStudyProgramId' => $secondProgramRules,
+            'referralCode' => ['nullable', 'string', 'max:40'],
         ], $messages);
+
+        $referralService = app(PmbReferralTrackingService::class);
+        $refAdmissionReferrerId = null;
+        $referralCodeUsed = null;
+
+        if ($track->allows_referral && filled($validated['referralCode'] ?? null)) {
+            $referrer = $referralService->resolveActiveReferrer((string) $validated['referralCode']);
+
+            if ($referrer === null) {
+                $this->addError('referralCode', __('pmb.register_form.errors.invalid_referral_code'));
+
+                return null;
+            }
+
+            $refAdmissionReferrerId = $referrer->getKey();
+            $referralCodeUsed = $referrer->referral_code;
+        }
+
+        $websiteReferralCode = $this->websiteReferralCode ?: $referralService->getWebsiteReferralCode();
 
         // Enforce max_unique_nik limit configured on the Registration Period.
         $maxUniqueNik = (int) ($track->max_unique_nik ?? 0);
@@ -366,7 +408,12 @@ class RegistrationWizard extends Component
             'school_npsn_name' => (string) $validated['schoolNpsnName'],
             'school_major' => (string) $validated['schoolMajor'],
             'graduation_year' => (int) $validated['graduationYear'],
+            'ref_admission_referrer_id' => $refAdmissionReferrerId,
+            'referral_code_used' => $referralCodeUsed,
+            'website_referral_code' => $websiteReferralCode,
         ]);
+
+        $referralService->clearTrackedReferrals();
 
         return redirect()->to(route('pmb.invoice', [
             'registrationNumber' => $result['applicant']->registration_number,

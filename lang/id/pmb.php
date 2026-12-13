@@ -309,12 +309,20 @@ return [
             'graduation_year' => 'Tahun Lulus',
             'first_choice' => 'Pilihan 1',
             'second_choice' => 'Pilihan 2',
+            'referral_code' => 'Kode Referral / Rekomendasi',
         ],
         'placeholders' => [
             'birth_place' => 'Contoh: Jakarta',
             'select_province' => 'Pilih Provinsi',
             'select_regency' => 'Pilih Kabupaten / Kota',
             'school_npsn_name' => 'Contoh: 20100123 — SMAN 1 Jakarta',
+            'referral_code' => 'Opsional — masukkan kode referral jika ada',
+        ],
+        'helpers' => [
+            'referral_code' => 'Isi kode pemberi rekomendasi jika Anda mendaftar atas rekomendasi mitra/guru BK.',
+        ],
+        'errors' => [
+            'invalid_referral_code' => 'Kode referral tidak ditemukan atau sudah tidak aktif.',
         ],
         'genders' => [
             'M' => 'Laki-Laki',

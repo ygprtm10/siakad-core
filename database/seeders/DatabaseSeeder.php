@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
             RegionSeeder::class,
             SpmbEducationReferenceSeeder::class,
             SpmbBiodataReferenceSeeder::class,
+            SpmbComplementaryReferenceSeeder::class,
             AdmissionSeeder::class,
             AdmissionPeriodSettingsSeeder::class,
             FinanceSeeder::class,

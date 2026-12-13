@@ -381,6 +381,7 @@ class PmbStorefrontService
                     'is_free' => $effectiveFee <= 0.0,
                     'is_promo' => $track->is_promo,
                     'is_kipk' => $isKipk,
+                    'allows_referral' => (bool) $track->allows_referral,
                     'promo_label' => $track->promo_label,
                     'has_scholarship' => $hasScholarship,
                     'scholarship_name' => $track->defaultScholarship?->name,
@@ -1020,6 +1021,9 @@ class PmbStorefrontService
      *     school_npsn_name?: string|null,
      *     school_major?: string|null,
      *     graduation_year?: int|null,
+     *     ref_admission_referrer_id?: int|null,
+     *     referral_code_used?: string|null,
+     *     website_referral_code?: string|null,
      * }  $data
      * @return array{user: User, applicant: Applicant, invoice: Invoice, pin: string}
      */
@@ -1083,6 +1087,15 @@ class PmbStorefrontService
                     'first_choice_program_id' => $program->getKey(),
                     'second_choice_program_id' => $secondProgramId,
                     'second_study_program_id' => $secondProgramId,
+                    'ref_admission_referrer_id' => filled($data['ref_admission_referrer_id'] ?? null)
+                        ? (int) $data['ref_admission_referrer_id']
+                        : null,
+                    'referral_code_used' => filled($data['referral_code_used'] ?? null)
+                        ? strtoupper(trim((string) $data['referral_code_used']))
+                        : null,
+                    'website_referral_code' => filled($data['website_referral_code'] ?? null)
+                        ? trim((string) $data['website_referral_code'])
+                        : null,
                 ],
             );
 

@@ -878,6 +878,73 @@ return [
         ],
     ],
 
+    'complementary_references' => [
+        'cluster_label' => 'Complementary',
+        'actions' => [
+            'create' => 'Add',
+        ],
+        'exam_rooms' => [
+            'navigation_label' => 'Exam Rooms',
+            'label' => 'Exam Room',
+            'plural_label' => 'Exam Rooms',
+            'actions' => [
+                'generate' => 'Generate',
+            ],
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Name',
+                'capacity' => 'Capacity',
+            ],
+            'generate_modal' => [
+                'heading' => 'Generate Exam Rooms',
+                'description' => 'Idempotently create or update sequential exam rooms.',
+                'fields' => [
+                    'code_prefix' => 'Code Prefix',
+                    'name_prefix' => 'Name Prefix',
+                    'start_number' => 'Start Number',
+                    'room_count' => 'Number of Rooms',
+                    'capacity' => 'Capacity',
+                ],
+                'placeholders' => [
+                    'code_prefix' => 'Optional (e.g. R-)',
+                ],
+            ],
+            'notifications' => [
+                'generated_title' => 'Exam rooms generated',
+                'generated_body' => ':total room(s) processed (:created created, :updated updated).',
+            ],
+        ],
+        'referrers' => [
+            'navigation_label' => 'Referrers',
+            'label' => 'Admission Referrer',
+            'plural_label' => 'Admission Referrers',
+            'search_placeholder' => 'Search Referrers',
+            'view_modal_heading' => 'Referrer Details',
+            'fields' => [
+                'name' => 'Name',
+                'phone' => 'Phone Number',
+                'school' => 'School',
+                'referral_code' => 'Referral Code',
+                'is_active' => 'Active',
+                'referred_applicants_count' => 'Referred Applicants',
+            ],
+            'statuses' => [
+                'active' => 'Active',
+                'inactive' => 'Inactive',
+            ],
+        ],
+        'referral_websites' => [
+            'navigation_label' => 'Referral Websites',
+            'label' => 'Referral Website',
+            'plural_label' => 'Referral Websites',
+            'fields' => [
+                'code' => 'Reference Code',
+                'name' => 'Reference Name',
+                'website_url' => 'Website URL',
+            ],
+        ],
+    ],
+
     'broadcasts' => [
         'navigation_label' => 'Broadcast',
         'label' => 'Broadcast',

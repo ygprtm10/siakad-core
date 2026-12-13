@@ -309,12 +309,20 @@ return [
             'graduation_year' => 'Graduation Year',
             'first_choice' => '1st Choice',
             'second_choice' => '2nd Choice',
+            'referral_code' => 'Referral / Recommendation Code',
         ],
         'placeholders' => [
             'birth_place' => 'e.g. Jakarta',
             'select_province' => 'Select Province',
             'select_regency' => 'Select Regency / City',
             'school_npsn_name' => 'e.g. 20100123 — SMAN 1 Jakarta',
+            'referral_code' => 'Optional — enter referral code if you have one',
+        ],
+        'helpers' => [
+            'referral_code' => 'Enter a referrer code if you were recommended by a partner or school counselor.',
+        ],
+        'errors' => [
+            'invalid_referral_code' => 'The referral code was not found or is no longer active.',
         ],
         'genders' => [
             'M' => 'Male',

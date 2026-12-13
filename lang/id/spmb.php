@@ -878,6 +878,73 @@ return [
         ],
     ],
 
+    'complementary_references' => [
+        'cluster_label' => 'Pelengkap',
+        'actions' => [
+            'create' => 'Tambah',
+        ],
+        'exam_rooms' => [
+            'navigation_label' => 'Ruang',
+            'label' => 'Ruang',
+            'plural_label' => 'Ruang',
+            'actions' => [
+                'generate' => 'Generate',
+            ],
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama',
+                'capacity' => 'Daya Tampung',
+            ],
+            'generate_modal' => [
+                'heading' => 'Generate Ruang Ujian',
+                'description' => 'Buat atau perbarui daftar ruang ujian secara berurutan dan idempoten.',
+                'fields' => [
+                    'code_prefix' => 'Kode Awalan',
+                    'name_prefix' => 'Nama Awalan',
+                    'start_number' => 'Nomor Mulai',
+                    'room_count' => 'Jumlah Ruang',
+                    'capacity' => 'Daya Tampung',
+                ],
+                'placeholders' => [
+                    'code_prefix' => 'Opsional (contoh: R-)',
+                ],
+            ],
+            'notifications' => [
+                'generated_title' => 'Ruang berhasil di-generate',
+                'generated_body' => ':total ruang diproses (:created baru, :updated diperbarui).',
+            ],
+        ],
+        'referrers' => [
+            'navigation_label' => 'Rekomendasi',
+            'label' => 'Pemberi Rekomendasi',
+            'plural_label' => 'Pemberi Rekomendasi',
+            'search_placeholder' => 'Cari Pemberi Rekomendasi',
+            'view_modal_heading' => 'Detail Pemberi Rekomendasi',
+            'fields' => [
+                'name' => 'Nama',
+                'phone' => 'Nomor HP',
+                'school' => 'Sekolah',
+                'referral_code' => 'Kode Referral',
+                'is_active' => 'Aktif',
+                'referred_applicants_count' => 'Jumlah Pendaftar Direkomendasikan',
+            ],
+            'statuses' => [
+                'active' => 'Aktif',
+                'inactive' => 'Nonaktif',
+            ],
+        ],
+        'referral_websites' => [
+            'navigation_label' => 'Referensi Website',
+            'label' => 'Referensi Website',
+            'plural_label' => 'Referensi Website',
+            'fields' => [
+                'code' => 'Kode Referensi',
+                'name' => 'Nama Referensi',
+                'website_url' => 'Url Website',
+            ],
+        ],
+    ],
+
     'broadcasts' => [
         'navigation_label' => 'Broadcast',
         'label' => 'Broadcast',

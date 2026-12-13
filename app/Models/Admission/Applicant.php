@@ -8,6 +8,8 @@ use App\Enums\Gender;
 use App\Enums\InvoiceStatus;
 use App\Models\Academic\Student;
 use App\Models\Finance\Invoice;
+use App\Models\Reference\RefAdmissionReferrer;
+use App\Models\Reference\RefReferralWebsite;
 use App\Models\Reference\Region;
 use App\Models\Reference\Religion;
 use App\Models\Reference\StudyProgram;
@@ -39,6 +41,9 @@ class Applicant extends Model
         'user_id',
         'admission_wave_id',
         'admission_track_id',
+        'ref_admission_referrer_id',
+        'referral_code_used',
+        'website_referral_code',
         'registration_number',
         'full_name',
         'national_id_number',
@@ -149,6 +154,26 @@ class Applicant extends Model
     public function track(): BelongsTo
     {
         return $this->belongsTo(AdmissionTrack::class, 'admission_track_id');
+    }
+
+    /**
+     * Get the admission referrer who recommended this applicant, if any.
+     *
+     * @return BelongsTo<RefAdmissionReferrer, $this>
+     */
+    public function referrer(): BelongsTo
+    {
+        return $this->belongsTo(RefAdmissionReferrer::class, 'ref_admission_referrer_id');
+    }
+
+    /**
+     * Get the tracked referral website source matched by code, if any.
+     *
+     * @return BelongsTo<RefReferralWebsite, $this>
+     */
+    public function referralWebsite(): BelongsTo
+    {
+        return $this->belongsTo(RefReferralWebsite::class, 'website_referral_code', 'code');
     }
 
     /**
