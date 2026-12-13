@@ -770,6 +770,69 @@ return [
         ],
     ],
 
+    'region_references' => [
+        'cluster_label' => 'Regions',
+        'actions' => [
+            'create' => 'Add',
+        ],
+        'filters' => [
+            'all_provinces' => 'All Provinces',
+            'all_regencies' => 'All Cities / Regencies',
+        ],
+        'countries' => [
+            'navigation_label' => 'Countries',
+            'label' => 'Country',
+            'plural_label' => 'Countries',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Name',
+            ],
+        ],
+        'provinces' => [
+            'navigation_label' => 'Provinces',
+            'label' => 'Province',
+            'plural_label' => 'Provinces',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Name',
+            ],
+        ],
+        'regencies' => [
+            'navigation_label' => 'Cities / Regencies',
+            'label' => 'City / Regency',
+            'plural_label' => 'Cities / Regencies',
+            'fields' => [
+                'province' => 'Province',
+                'code' => 'Code',
+                'name' => 'Name',
+                'latitude' => 'Latitude',
+                'longitude' => 'Longitude',
+                'is_dtpk' => 'DTPK',
+            ],
+            'helpers' => [
+                'is_dtpk' => 'Underdeveloped, Border, and Island Region (DTPK).',
+            ],
+            'filters' => [
+                'province' => 'Province',
+            ],
+        ],
+        'districts' => [
+            'navigation_label' => 'Districts',
+            'label' => 'District',
+            'plural_label' => 'Districts',
+            'fields' => [
+                'province' => 'Province',
+                'regency' => 'City / Regency',
+                'code' => 'Code',
+                'name' => 'Name',
+            ],
+            'filters' => [
+                'province' => 'Province',
+                'regency' => 'City / Regency',
+            ],
+        ],
+    ],
+
     'broadcasts' => [
         'navigation_label' => 'Broadcast',
         'label' => 'Broadcast',

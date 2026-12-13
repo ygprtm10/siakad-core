@@ -31,19 +31,19 @@ class RegionApiTest extends TestCase
         $provincesResponse->assertOk();
 
         $provinces = collect($provincesResponse->json('data'));
-        $this->assertCount(3, $provinces);
+        $this->assertCount(38, $provinces);
         $this->assertTrue($provinces->every(static fn (array $item): bool => $item['level'] === RegionLevel::Province->value && $item['parent_id'] === null));
 
-        $jakarta = Region::query()->where('feeder_region_id', '010000')->firstOrFail();
+        $jakarta = Region::query()->where('feeder_region_id', '31')->firstOrFail();
 
         $regenciesResponse = $this->getJson('/api/v1/regions?parent_id='.$jakarta->id);
         $regenciesResponse->assertOk();
 
         $regencies = collect($regenciesResponse->json('data'));
-        $this->assertCount(2, $regencies);
+        $this->assertCount(5, $regencies);
         $this->assertTrue($regencies->every(static fn (array $item): bool => $item['level'] === RegionLevel::Regency->value && $item['parent_id'] === $jakarta->id));
 
-        $centralJakarta = Region::query()->where('feeder_region_id', '016000')->firstOrFail();
+        $centralJakarta = Region::query()->where('feeder_region_id', '3173')->firstOrFail();
 
         $districtsResponse = $this->getJson('/api/v1/regions?parent_id='.$centralJakarta->id);
         $districtsResponse->assertOk();
@@ -51,21 +51,21 @@ class RegionApiTest extends TestCase
         $districts = collect($districtsResponse->json('data'));
         $this->assertCount(3, $districts);
         $this->assertTrue($districts->every(static fn (array $item): bool => $item['level'] === RegionLevel::District->value && $item['parent_id'] === $centralJakarta->id));
-        $this->assertContains('016001', $districts->pluck('feeder_region_id')->all());
+        $this->assertContains('3173010', $districts->pluck('feeder_region_id')->all());
     }
 
     public function test_regions_api_supports_level_and_search_filtering_and_invalidates_cache_on_changes(): void
     {
-        $centralJakarta = Region::query()->where('feeder_region_id', '016000')->firstOrFail();
+        $centralJakarta = Region::query()->where('feeder_region_id', '3173')->firstOrFail();
 
         $initialResponse = $this->getJson('/api/v1/regions?parent_id='.$centralJakarta->id);
         $initialResponse->assertOk();
         $this->assertCount(3, $initialResponse->json('data'));
 
         Region::query()->create([
-            'feeder_region_id' => '016004',
+            'feeder_region_id' => '3173040',
             'parent_id' => $centralJakarta->id,
-            'name' => 'Kec. Senen',
+            'name' => 'Senen',
             'level' => RegionLevel::District,
         ]);
 
@@ -76,7 +76,7 @@ class RegionApiTest extends TestCase
         $searchResponse = $this->getJson('/api/v1/regions?parent_id='.$centralJakarta->id.'&search=Senen');
         $searchResponse->assertOk();
         $this->assertCount(1, $searchResponse->json('data'));
-        $this->assertSame('016004', $searchResponse->json('data.0.feeder_region_id'));
+        $this->assertSame('3173040', $searchResponse->json('data.0.feeder_region_id'));
 
         $this->getJson('/api/v1/regions?level=invalid_level')->assertUnprocessable();
     }

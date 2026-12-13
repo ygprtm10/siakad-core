@@ -119,8 +119,8 @@ class SpmbEducationReferenceTest extends TestCase
         $this->assertDatabaseHas('ref_schools', [
             'npsn' => '30105210',
             'name' => 'SMA Negeri 1 Pontianak',
-            'province_id' => '130000',
-            'regency_id' => '136000',
+            'province_id' => '61',
+            'regency_id' => '6171',
         ]);
         $this->assertDatabaseHas('ref_universities', ['code' => '001001', 'name' => 'Universitas Gadjah Mada']);
         $this->assertDatabaseHas('ref_universities', ['code' => '001002', 'name' => 'Universitas Indonesia']);
@@ -213,23 +213,23 @@ class SpmbEducationReferenceTest extends TestCase
             ->assertSee('SMA Negeri 1 Pontianak');
 
         // Verify cascading helper returns only regencies belonging to the selected province.
-        $kalbarRegencies = SchoolResource::getRegencyOptions('130000');
-        $this->assertArrayHasKey('136000', $kalbarRegencies);
-        $this->assertArrayHasKey('130200', $kalbarRegencies);
-        $this->assertArrayNotHasKey('016000', $kalbarRegencies);
+        $kalbarRegencies = SchoolResource::getRegencyOptions('61');
+        $this->assertArrayHasKey('6171', $kalbarRegencies);
+        $this->assertArrayHasKey('6112', $kalbarRegencies);
+        $this->assertArrayNotHasKey('3173', $kalbarRegencies);
 
         $livewire = Livewire::test(ManageSchools::class)
             ->assertOk()
-            // Filter by Province: Kalimantan Barat (130000)
-            ->set('tableFilters.region.province_id', '130000')
+            // Filter by Province: Kalimantan Barat (61)
+            ->set('tableFilters.region.province_id', '61')
             ->assertCanSeeTableRecords([$pontianakSchool, $kubuRayaSchool])
             ->assertCanNotSeeTableRecords([$jakartaSchool])
-            // Narrow by City/Regency: Kota Pontianak (136000)
-            ->set('tableFilters.region.regency_id', '136000')
+            // Narrow by City/Regency: Kota Pontianak (6171)
+            ->set('tableFilters.region.regency_id', '6171')
             ->assertCanSeeTableRecords([$pontianakSchool])
             ->assertCanNotSeeTableRecords([$kubuRayaSchool, $jakartaSchool])
             // Changing Province cascades and resets regency_id to null
-            ->set('tableFilters.region.province_id', '010000')
+            ->set('tableFilters.region.province_id', '31')
             ->assertSet('tableFilters.region.regency_id', null)
             ->assertCanSeeTableRecords([$jakartaSchool])
             ->assertCanNotSeeTableRecords([$pontianakSchool, $kubuRayaSchool])
@@ -239,8 +239,8 @@ class SpmbEducationReferenceTest extends TestCase
         // Modal CRUD using 2-column Detail Sekolah form
         $livewire->callAction(CreateAction::class, data: [
             'npsn' => '30109999',
-            'province_id' => '130000',
-            'regency_id' => '136000',
+            'province_id' => '61',
+            'regency_id' => '6171',
             'school_type' => 'SMK',
             'name' => 'SMK Negeri 4 Pontianak',
             'address' => 'Jl. Komyos Soedarso, Pontianak Barat',
@@ -254,8 +254,8 @@ class SpmbEducationReferenceTest extends TestCase
         ])->assertHasNoActionErrors();
 
         $created = RefSchool::query()->where('npsn', '30109999')->firstOrFail();
-        $this->assertSame('130000', $created->province_id);
-        $this->assertSame('136000', $created->regency_id);
+        $this->assertSame('61', $created->province_id);
+        $this->assertSame('6171', $created->regency_id);
         $this->assertSame('Unggul', $created->accreditation);
 
         $livewire->callTableAction(ViewAction::class, $created)
@@ -263,8 +263,8 @@ class SpmbEducationReferenceTest extends TestCase
 
         $livewire->callTableAction(EditAction::class, $created, data: [
             'npsn' => '30109999',
-            'province_id' => '130000',
-            'regency_id' => '130200',
+            'province_id' => '61',
+            'regency_id' => '6112',
             'school_type' => 'SMK',
             'name' => 'SMK Negeri 4 Kubu Raya',
             'address' => 'Jl. Raya Sungai Raya, Kubu Raya',
@@ -279,7 +279,7 @@ class SpmbEducationReferenceTest extends TestCase
 
         $created->refresh();
         $this->assertSame('SMK Negeri 4 Kubu Raya', $created->name);
-        $this->assertSame('130200', $created->regency_id);
+        $this->assertSame('6112', $created->regency_id);
         $this->assertSame('A', $created->accreditation);
 
         $livewire->callTableAction(DeleteAction::class, $created)

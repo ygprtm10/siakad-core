@@ -30,9 +30,13 @@ class Region extends Model
      */
     protected $fillable = [
         'feeder_region_id',
+        'country_code',
         'parent_id',
         'name',
         'level',
+        'latitude',
+        'longitude',
+        'is_dtpk',
         'feeder_synced_at',
     ];
 
@@ -59,6 +63,9 @@ class Region extends Model
     {
         return [
             'level' => RegionLevel::class,
+            'latitude' => 'decimal:7',
+            'longitude' => 'decimal:7',
+            'is_dtpk' => 'boolean',
             'feeder_synced_at' => 'datetime',
         ];
     }
@@ -73,6 +80,16 @@ class Region extends Model
             ->logFillable()
             ->logOnlyDirty()
             ->dontLogEmptyChanges();
+    }
+
+    /**
+     * Get the country associated with this administrative region.
+     *
+     * @return BelongsTo<RefCountry, $this>
+     */
+    public function country(): BelongsTo
+    {
+        return $this->belongsTo(RefCountry::class, 'country_code', 'code');
     }
 
     /**

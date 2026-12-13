@@ -88,7 +88,10 @@ class UatDemoSeeder extends Seeder
     public function run(): void
     {
         // Ensure baseline roles, references, regions, admission, finance, and academic master data exist.
-        $this->call(DatabaseSeeder::class);
+        $this->call([
+            DatabaseSeeder::class,
+            RegionSeeder::class,
+        ]);
 
         $superAdmin = $this->ensureSuperAdminVerified();
         $studyPrograms = StudyProgram::query()->withoutUnitScope()->where('is_active', true)->get()->keyBy('code');
@@ -268,8 +271,8 @@ class UatDemoSeeder extends Seeder
         RefSchool::query()->updateOrCreate(
             ['npsn' => '20219327'],
             [
-                'province_id' => '020000',
-                'regency_id' => '026000',
+                'province_id' => '32',
+                'regency_id' => '3273',
                 'school_type' => 'SMA',
                 'name' => 'SMA Negeri 3 Bandung',
                 'address' => 'Jl. Belitung No. 8, Merdeka, Sumur Bandung, Kota Bandung',
@@ -781,7 +784,7 @@ class UatDemoSeeder extends Seeder
         $uktFeeType = FeeType::query()->where('code', 'UKT')->firstOrFail();
         $graduationFeeType = FeeType::query()->where('code', 'GRADUATION')->first();
         $kipkScholarship = Scholarship::query()->where('code', 'KIPK_100')->firstOrFail();
-        $regionSet = $this->resolveDefaultRegionHierarchy('016001'); // DKI Jakarta -> Jakarta Pusat -> Gambir
+        $regionSet = $this->resolveDefaultRegionHierarchy('3173010'); // DKI Jakarta -> Kota Jakarta Pusat -> Gambir
         $gradeService = app(GradeCalculationService::class);
 
         // 1. student.unpaid@siakad.test — Unpaid UKT invoice => Blocked from KRS.
@@ -1063,7 +1066,7 @@ class UatDemoSeeder extends Seeder
             advisor: $lecturers['budi'],
             religion: $islamReligion,
             registrationType: $newRegType,
-            regionSet: $this->resolveDefaultRegionHierarchy('026002'), // Jawa Barat -> Kota Bandung -> Coblong
+            regionSet: $this->resolveDefaultRegionHierarchy('3273020'), // Jawa Barat -> Kota Bandung -> Coblong
             financingCode: FeederFinancingCode::SelfFunded->value,
         );
 
@@ -1254,7 +1257,7 @@ class UatDemoSeeder extends Seeder
         $islamReligion = Religion::query()->where('feeder_code', '1')->first();
         $formFeeType = FeeType::query()->where('code', 'ADM_FORM')->firstOrFail();
         $reregFeeType = FeeType::query()->where('code', 'ADM_REREG')->firstOrFail();
-        $regionBandung = $this->resolveDefaultRegionHierarchy('026002'); // Jawa Barat -> Kota Bandung -> Coblong
+        $regionBandung = $this->resolveDefaultRegionHierarchy('3273020'); // Jawa Barat -> Kota Bandung -> Coblong
 
         // 1. applicant.draft@siakad.test — Draft applicant with empty cascading regions to test /admission form.
         $draftUser = $this->upsertDemoUser(

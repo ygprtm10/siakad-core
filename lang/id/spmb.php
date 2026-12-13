@@ -770,6 +770,69 @@ return [
         ],
     ],
 
+    'region_references' => [
+        'cluster_label' => 'Wilayah',
+        'actions' => [
+            'create' => 'Tambah',
+        ],
+        'filters' => [
+            'all_provinces' => 'Semua Provinsi',
+            'all_regencies' => 'Semua Kota / Kabupaten',
+        ],
+        'countries' => [
+            'navigation_label' => 'Negara',
+            'label' => 'Negara',
+            'plural_label' => 'Negara',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama',
+            ],
+        ],
+        'provinces' => [
+            'navigation_label' => 'Provinsi',
+            'label' => 'Provinsi',
+            'plural_label' => 'Provinsi',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama',
+            ],
+        ],
+        'regencies' => [
+            'navigation_label' => 'Kota/Kabupaten',
+            'label' => 'Kota/Kabupaten',
+            'plural_label' => 'Kota/Kabupaten',
+            'fields' => [
+                'province' => 'Provinsi',
+                'code' => 'Kode',
+                'name' => 'Nama',
+                'latitude' => 'Latitude',
+                'longitude' => 'Longitude',
+                'is_dtpk' => 'DTPK',
+            ],
+            'helpers' => [
+                'is_dtpk' => 'Daerah Tertinggal, Perbatasan, dan Kepulauan.',
+            ],
+            'filters' => [
+                'province' => 'Provinsi',
+            ],
+        ],
+        'districts' => [
+            'navigation_label' => 'Kecamatan',
+            'label' => 'Kecamatan',
+            'plural_label' => 'Kecamatan',
+            'fields' => [
+                'province' => 'Provinsi',
+                'regency' => 'Kota/Kabupaten',
+                'code' => 'Kode',
+                'name' => 'Nama',
+            ],
+            'filters' => [
+                'province' => 'Provinsi',
+                'regency' => 'Kota',
+            ],
+        ],
+    ],
+
     'broadcasts' => [
         'navigation_label' => 'Broadcast',
         'label' => 'Broadcast',

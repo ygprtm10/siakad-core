@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Enums\RegionLevel;
 use App\Models\Reference\RefEducationLevel;
 use App\Models\Reference\RefInstitutionType;
 use App\Models\Reference\RefSchool;
@@ -23,63 +22,15 @@ class SpmbEducationReferenceSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->ensureWestKalimantanRegions();
+        if (! Region::query()->where('feeder_region_id', '61')->exists()) {
+            $this->call(RegionSeeder::class);
+        }
+
         $levels = $this->seedEducationLevels();
         $this->seedInstitutionTypes($levels);
         $this->seedSchools();
         $universities = $this->seedUniversities();
         $this->seedUniversityStudyPrograms($universities, $levels);
-    }
-
-    /**
-     * Ensure West Kalimantan (Kalimantan Barat) Neo Feeder regions exist for Pontianak & Kubu Raya schools.
-     */
-    private function ensureWestKalimantanRegions(): void
-    {
-        $westKalimantan = Region::query()->updateOrCreate(
-            ['feeder_region_id' => '130000'],
-            [
-                'parent_id' => null,
-                'name' => 'Prov. Kalimantan Barat',
-                'level' => RegionLevel::Province,
-            ],
-        );
-
-        $pontianak = Region::query()->updateOrCreate(
-            ['feeder_region_id' => '136000'],
-            [
-                'parent_id' => $westKalimantan->getKey(),
-                'name' => 'Kota Pontianak',
-                'level' => RegionLevel::Regency,
-            ],
-        );
-
-        $kubuRaya = Region::query()->updateOrCreate(
-            ['feeder_region_id' => '130200'],
-            [
-                'parent_id' => $westKalimantan->getKey(),
-                'name' => 'Kab. Kubu Raya',
-                'level' => RegionLevel::Regency,
-            ],
-        );
-
-        Region::query()->updateOrCreate(
-            ['feeder_region_id' => '136001'],
-            [
-                'parent_id' => $pontianak->getKey(),
-                'name' => 'Kec. Pontianak Selatan',
-                'level' => RegionLevel::District,
-            ],
-        );
-
-        Region::query()->updateOrCreate(
-            ['feeder_region_id' => '130201'],
-            [
-                'parent_id' => $kubuRaya->getKey(),
-                'name' => 'Kec. Sungai Raya',
-                'level' => RegionLevel::District,
-            ],
-        );
     }
 
     /**
@@ -158,8 +109,8 @@ class SpmbEducationReferenceSeeder extends Seeder
         $schools = [
             [
                 'npsn' => '30105210',
-                'province_id' => '130000',
-                'regency_id' => '136000',
+                'province_id' => '61',
+                'regency_id' => '6171',
                 'school_type' => 'SMA',
                 'name' => 'SMA Negeri 1 Pontianak',
                 'address' => 'Jl. Gusti Johan Idrus No. 12, Akcaya, Pontianak Selatan',
@@ -173,8 +124,8 @@ class SpmbEducationReferenceSeeder extends Seeder
             ],
             [
                 'npsn' => '30105232',
-                'province_id' => '130000',
-                'regency_id' => '136000',
+                'province_id' => '61',
+                'regency_id' => '6171',
                 'school_type' => 'SMK',
                 'name' => 'SMK Negeri 1 Pontianak',
                 'address' => 'Jl. Danau Sentarum, Sungai Bangkong, Pontianak Kota',
@@ -188,8 +139,8 @@ class SpmbEducationReferenceSeeder extends Seeder
             ],
             [
                 'npsn' => '30105245',
-                'province_id' => '130000',
-                'regency_id' => '136000',
+                'province_id' => '61',
+                'regency_id' => '6171',
                 'school_type' => 'MA',
                 'name' => 'MAN 1 Pontianak',
                 'address' => 'Jl. H. Haruna, Sungai Jawi Dalam, Pontianak Barat',
@@ -203,8 +154,8 @@ class SpmbEducationReferenceSeeder extends Seeder
             ],
             [
                 'npsn' => '30101076',
-                'province_id' => '130000',
-                'regency_id' => '130200',
+                'province_id' => '61',
+                'regency_id' => '6112',
                 'school_type' => 'SMA',
                 'name' => 'SMA Negeri 1 Sungai Raya',
                 'address' => 'Jl. Adisucipto KM 12,5, Sungai Raya, Kubu Raya',
@@ -218,8 +169,8 @@ class SpmbEducationReferenceSeeder extends Seeder
             ],
             [
                 'npsn' => '20100216',
-                'province_id' => '010000',
-                'regency_id' => '016000',
+                'province_id' => '31',
+                'regency_id' => '3173',
                 'school_type' => 'SMA',
                 'name' => 'SMA Negeri 1 Jakarta',
                 'address' => 'Jl. Budi Utomo No. 7, Pasar Baru, Sawah Besar, Jakarta Pusat',
@@ -233,8 +184,8 @@ class SpmbEducationReferenceSeeder extends Seeder
             ],
             [
                 'npsn' => '20403174',
-                'province_id' => '040000',
-                'regency_id' => '046000',
+                'province_id' => '34',
+                'regency_id' => '3471',
                 'school_type' => 'SMA',
                 'name' => 'SMA Negeri 3 Yogyakarta',
                 'address' => 'Jl. Laksda Yos Sudarso No. 7, Kotabaru, Gondokusuman, Yogyakarta',
