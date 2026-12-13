@@ -69,6 +69,31 @@ class AdmissionTrack extends Model
     }
 
     /**
+     * Resolve the live registration status ('open', 'upcoming', or 'closed') for this track
+     * against a specific wave or its latest active compatible wave.
+     */
+    public function resolveLiveStatus(?AdmissionWave $wave = null): string
+    {
+        if ($wave !== null) {
+            return $wave->resolveScheduleStatus();
+        }
+
+        $matchingWave = AdmissionWave::query()
+            ->active()
+            ->when(
+                $this->degree_level !== null,
+                fn (Builder $query) => $query->where(function (Builder $sub): void {
+                    $sub->whereNull('degree_level')
+                        ->orWhere('degree_level', $this->degree_level);
+                }),
+            )
+            ->orderByDesc('end_date')
+            ->first();
+
+        return $matchingWave?->resolveScheduleStatus() ?? 'closed';
+    }
+
+    /**
      * Determine whether this track qualifies as a KIP-Kuliah pathway.
      */
     public function isKipkTrack(): bool

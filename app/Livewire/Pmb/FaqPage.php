@@ -37,6 +37,7 @@ class FaqPage extends Component
     {
         return [
             'all' => __('pmb.faq.categories.all'),
+            'general' => __('pmb.faq.categories.general'),
             'registration' => __('pmb.faq.categories.registration'),
             'credentials' => __('pmb.faq.categories.credentials'),
             'payment' => __('pmb.faq.categories.payment'),

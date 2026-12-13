@@ -379,4 +379,64 @@ return [
         'cancel_enrollment_feeder_synced' => 'Cannot cancel enrollment because the student already has a Neo Feeder ID.',
         'cancel_enrollment_has_academic_records' => 'Cannot cancel enrollment because the student already has academic transactions (KRS, attendance, grades, or graduation).',
     ],
+
+    'interests' => [
+        'label' => 'Prospective Lead',
+        'plural_label' => 'Prospective Leads',
+        'navigation_label' => 'Prospective Leads',
+        'sections' => [
+            'lead' => 'Prospective Student Details',
+            'preferences' => 'Interested Track & Study Programs',
+        ],
+        'fields' => [
+            'track' => 'Interested Track',
+            'full_name' => 'Full Name',
+            'whatsapp_number' => 'WhatsApp Number',
+            'email' => 'Email',
+            'birth_date' => 'Date of Birth',
+            'school_origin' => 'School / Institution Origin',
+            'degree_level' => 'Degree Level',
+            'planned_entry_year' => 'Planned Entry Year',
+            'first_study_program' => '1st Program Choice',
+            'second_study_program' => '2nd Program Choice',
+            'consent_given' => 'Contact Consent',
+            'created_at' => 'Submitted At',
+        ],
+    ],
+
+    'announcements' => [
+        'label' => 'Information & News',
+        'plural_label' => 'Information & News',
+        'navigation_label' => 'Information & News',
+        'sections' => [
+            'article' => 'Article Content',
+            'publishing' => 'Publishing',
+        ],
+        'fields' => [
+            'title' => 'Title',
+            'slug' => 'URL Slug',
+            'category' => 'Category',
+            'excerpt' => 'Short Excerpt',
+            'thumbnail_path' => 'Thumbnail Image',
+            'content' => 'Rich Content',
+            'is_published' => 'Published',
+            'published_at' => 'Published At',
+        ],
+    ],
+
+    'faqs' => [
+        'label' => 'Admission FAQ',
+        'plural_label' => 'Admission FAQs',
+        'navigation_label' => 'Admission FAQs',
+        'sections' => [
+            'faq' => 'Question & Answer Details',
+        ],
+        'fields' => [
+            'question' => 'Question',
+            'answer' => 'Answer',
+            'category' => 'Category',
+            'sort_order' => 'Sort Order',
+            'is_published' => 'Published',
+        ],
+    ],
 ];

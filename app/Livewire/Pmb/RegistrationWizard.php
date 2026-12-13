@@ -2,240 +2,301 @@
 
 namespace App\Livewire\Pmb;
 
+use App\Enums\Gender;
+use App\Enums\RegionLevel;
+use App\Models\Admission\AdmissionTrack;
+use App\Models\Reference\Region;
 use App\Models\Reference\StudyProgram;
 use App\Services\Admission\PmbStorefrontService;
-use Filament\Actions\Concerns\InteractsWithActions;
-use Filament\Actions\Contracts\HasActions;
-use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Radio;
-use Filament\Forms\Components\TextInput;
-use Filament\Schemas\Components\Utilities\Get;
-use Filament\Schemas\Components\Utilities\Set;
-use Filament\Schemas\Components\Wizard;
-use Filament\Schemas\Components\Wizard\Step;
-use Filament\Schemas\Concerns\InteractsWithSchemas;
-use Filament\Schemas\Contracts\HasSchemas;
-use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Blade;
-use Illuminate\Support\HtmlString;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Rule;
+use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Livewire\Features\SupportRedirects\Redirector;
 
 /**
- * 3-Step Public PMB Registration Wizard (/pmb/register) built with Filament 5's native Wizard component:
- * Step 1: Select Program -> Step 2: Select Track -> Step 3: Fill Initial Form (active email + NIK + DOB PIN).
- *
- * @property-read Schema $form
+ * SEVIMA-style Structured Public PMB Registration Form (/pmb/register).
+ * Requires an active, open admission track (?track=) and captures Personal Information,
+ * School Origin (with cascading ref_regions), and Study Program Choices, preserving the
+ * transactional User (ID Pendaftar + ddmmyyyy PIN), Applicant, Invoice, and Email pipeline.
  */
-class RegistrationWizard extends Component implements HasActions, HasSchemas
+class RegistrationWizard extends Component
 {
-    use InteractsWithActions;
-    use InteractsWithSchemas;
+    public ?int $trackId = null;
 
-    /**
-     * Form schema state container bound to Filament's native Wizard.
-     *
-     * @var array<string, mixed>|null
-     */
-    public ?array $data = [];
+    public ?int $waveId = null;
+
+    public string $fullName = '';
+
+    public string $gender = 'M';
+
+    public string $phone = '';
+
+    public string $email = '';
+
+    public string $dateOfBirth = '';
+
+    public string $birthPlace = '';
+
+    public string $nationality = 'Indonesia';
+
+    public string $nationalIdNumber = '';
+
+    public string $schoolProvinceId = '';
+
+    public string $schoolRegencyId = '';
+
+    public string $schoolType = 'SMA';
+
+    public string $schoolNpsnName = '';
+
+    public string $schoolMajor = 'IPA';
+
+    public string $graduationYear = '';
+
+    public string $firstStudyProgramId = '';
+
+    public string $secondStudyProgramId = '';
 
     public function mount(): void
     {
+        $queryTrack = request()->query('track');
+        if (! filled($queryTrack) || ! ctype_digit((string) $queryTrack)) {
+            $this->redirectRoute('pmb.tracks');
+
+            return;
+        }
+
+        $track = AdmissionTrack::query()->active()->find((int) $queryTrack);
+        if ($track === null) {
+            $this->redirectRoute('pmb.tracks');
+
+            return;
+        }
+
         $service = app(PmbStorefrontService::class);
-        $periods = $service->getAvailablePeriods();
+        $queryWave = request()->query('wave');
+        $waveId = (filled($queryWave) && ctype_digit((string) $queryWave)) ? (int) $queryWave : null;
 
-        $queryPeriod = request()->query('period');
-        $selectedPeriodId = (filled($queryPeriod) && $periods->contains('id', (int) $queryPeriod))
-            ? (int) $queryPeriod
-            : $periods->first()?->getKey();
+        $offerings = $service->getTrackOfferings(trackId: $track->getKey());
+        $selectedOffering = $waveId !== null
+            ? collect($offerings)->firstWhere('wave_id', $waveId)
+            : collect($offerings)->first(static fn (array $item): bool => ! $item['is_closed']);
+        $selectedOffering ??= $offerings[0] ?? null;
 
-        $selectedProgramId = null;
-        $queryProgramSlug = request()->query('program');
-        if (filled($queryProgramSlug)) {
-            $matchedProgram = StudyProgram::query()
-                ->withoutUnitScope()
-                ->where('is_active', true)
-                ->where('slug', (string) $queryProgramSlug)
-                ->first();
+        if ($selectedOffering === null || (bool) $selectedOffering['is_closed']) {
+            $this->redirectRoute('pmb.tracks');
+
+            return;
+        }
+
+        $this->trackId = $track->getKey();
+        $this->waveId = (int) $selectedOffering['wave_id'];
+        $this->graduationYear = (string) now()->year;
+
+        // Pre-populate Study Program Choice 1 from either numeric ID (?program=1) or slug (?program=informatics).
+        $queryProgram = request()->query('program');
+        if (filled($queryProgram)) {
+            $matchedProgram = ctype_digit((string) $queryProgram)
+                ? StudyProgram::query()->withoutUnitScope()->where('is_active', true)->find((int) $queryProgram)
+                : StudyProgram::query()->withoutUnitScope()->where('is_active', true)->where('slug', (string) $queryProgram)->first();
 
             if ($matchedProgram !== null) {
-                $selectedProgramId = $matchedProgram->getKey();
+                $this->firstStudyProgramId = (string) $matchedProgram->getKey();
             }
         }
+    }
 
-        $selectedOfferingKey = null;
-        $queryWave = request()->query('wave');
-        $queryTrack = request()->query('track');
-        if (filled($queryWave) && filled($queryTrack)) {
-            $selectedOfferingKey = sprintf('%d:%d', (int) $queryWave, (int) $queryTrack);
-        } elseif (filled($queryTrack)) {
-            $matchedOfferings = $service->getTrackOfferings(
-                academicPeriodId: $selectedPeriodId,
-                trackId: (int) $queryTrack,
-            );
-            $selectedOfferingKey = $matchedOfferings[0]['key'] ?? null;
+    /**
+     * Reset selected regency whenever the school province changes.
+     */
+    public function updatedSchoolProvinceId(): void
+    {
+        $this->schoolRegencyId = '';
+    }
+
+    /**
+     * Resolve selected track + wave metadata for the top "Kamu Memilih Jalur Pendaftaran" card.
+     *
+     * @return array<string, mixed>|null
+     */
+    #[Computed]
+    public function selectedOffering(): ?array
+    {
+        if ($this->trackId === null) {
+            return null;
         }
 
-        $this->form->fill([
-            'selected_period_id' => $selectedPeriodId,
-            'selected_program_id' => $selectedProgramId,
-            'selected_offering_key' => $selectedOfferingKey,
-            'full_name' => '',
-            'national_id_number' => '',
-            'phone' => '',
-            'email' => '',
-            'date_of_birth' => '',
-        ]);
+        $offerings = app(PmbStorefrontService::class)->getTrackOfferings(trackId: $this->trackId);
+
+        if ($this->waveId !== null) {
+            return collect($offerings)->firstWhere('wave_id', $this->waveId) ?? ($offerings[0] ?? null);
+        }
+
+        return $offerings[0] ?? null;
     }
 
     /**
-     * Define the default schema name for Livewire/Filament form testing helpers.
+     * Resolve province dropdown options from ref_regions (level = province).
+     *
+     * @return list<array{id: int, name: string}>
      */
-    public function getDefaultTestingSchemaName(): string
+    #[Computed]
+    public function provinceOptions(): array
     {
-        return 'form';
+        return Region::query()
+            ->ofLevel(RegionLevel::Province)
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(static fn (Region $region): array => [
+                'id' => $region->getKey(),
+                'name' => $region->name,
+            ])
+            ->values()
+            ->all();
     }
 
     /**
-     * Build the native Filament 5 3-step Wizard Schema.
+     * Resolve cascading regency/city dropdown options for the chosen school province.
+     *
+     * @return list<array{id: int, name: string}>
      */
-    public function form(Schema $schema): Schema
+    #[Computed]
+    public function regencyOptions(): array
     {
-        return $schema
-            ->statePath('data')
-            ->components([
-                Wizard::make([
-                    Step::make(__('pmb.wizard.steps.program'))
-                        ->id('select-program')
-                        ->icon(Heroicon::OutlinedAcademicCap)
-                        ->description(__('pmb.wizard.step1_hint'))
-                        ->schema([
-                            Radio::make('selected_period_id')
-                                ->label(__('pmb.wizard.period_heading'))
-                                ->options(fn (): array => $this->getPeriodOptions())
-                                ->descriptions(fn (): array => $this->getPeriodDescriptions())
-                                ->columns(2)
-                                ->live()
-                                ->afterStateUpdated(static function (Set $set): void {
-                                    $set('selected_offering_key', null);
-                                })
-                                ->required()
-                                ->exists('ref_academic_periods', 'id'),
+        if (! filled($this->schoolProvinceId) || ! ctype_digit($this->schoolProvinceId)) {
+            return [];
+        }
 
-                            Radio::make('selected_program_id')
-                                ->label(__('pmb.wizard.program_heading'))
-                                ->options(fn (): array => $this->getProgramOptions())
-                                ->descriptions(fn (): array => $this->getProgramDescriptions())
-                                ->columns(2)
-                                ->live()
-                                ->afterStateUpdated(static function (Set $set): void {
-                                    $set('selected_offering_key', null);
-                                })
-                                ->required()
-                                ->exists('ref_study_programs', 'id'),
-                        ]),
-
-                    Step::make(__('pmb.wizard.steps.track'))
-                        ->id('select-track')
-                        ->icon(Heroicon::OutlinedTag)
-                        ->description(__('pmb.wizard.step2_hint'))
-                        ->schema([
-                            Radio::make('selected_offering_key')
-                                ->label(__('pmb.wizard.step2_question'))
-                                ->options(fn (Get $get): array => $this->getOfferingOptions(
-                                    filled($get('selected_period_id')) ? (int) $get('selected_period_id') : null,
-                                    filled($get('selected_program_id')) ? (int) $get('selected_program_id') : null,
-                                ))
-                                ->descriptions(fn (Get $get): array => $this->getOfferingDescriptions(
-                                    filled($get('selected_period_id')) ? (int) $get('selected_period_id') : null,
-                                    filled($get('selected_program_id')) ? (int) $get('selected_program_id') : null,
-                                ))
-                                ->live()
-                                ->required(),
-                        ]),
-
-                    Step::make(__('pmb.wizard.steps.form'))
-                        ->id('fill-initial-form')
-                        ->icon(Heroicon::OutlinedUserPlus)
-                        ->description(__('pmb.wizard.step3_hint'))
-                        ->columns(2)
-                        ->schema([
-                            TextInput::make('full_name')
-                                ->label(__('pmb.wizard.fields.full_name'))
-                                ->placeholder(__('pmb.wizard.placeholders.full_name'))
-                                ->required()
-                                ->minLength(3)
-                                ->maxLength(150)
-                                ->columnSpanFull(),
-
-                            TextInput::make('national_id_number')
-                                ->label(__('pmb.wizard.fields.national_id_number'))
-                                ->placeholder(__('pmb.wizard.placeholders.national_id_number'))
-                                ->required()
-                                ->minLength(16)
-                                ->maxLength(16)
-                                ->rule('digits:16'),
-
-                            TextInput::make('phone')
-                                ->label(__('pmb.wizard.fields.phone'))
-                                ->placeholder(__('pmb.wizard.placeholders.phone'))
-                                ->tel()
-                                ->required()
-                                ->minLength(9)
-                                ->maxLength(30),
-
-                            TextInput::make('email')
-                                ->label(__('pmb.wizard.fields.email'))
-                                ->placeholder(__('pmb.wizard.placeholders.email'))
-                                ->email()
-                                ->required()
-                                ->maxLength(150)
-                                ->unique('users', 'email'),
-
-                            DatePicker::make('date_of_birth')
-                                ->label(__('pmb.wizard.fields.date_of_birth'))
-                                ->helperText(__('pmb.wizard.fields.date_of_birth_helper'))
-                                ->native(true)
-                                ->required()
-                                ->before('today'),
-                        ]),
-                ])
-                    ->submitAction(new HtmlString(Blade::render(
-                        '<x-filament::button type="submit" color="primary" icon="heroicon-o-check-circle">{{ __(\'pmb.wizard.actions.submit\') }}</x-filament::button>'
-                    ))),
-            ]);
+        return Region::query()
+            ->ofLevel(RegionLevel::Regency)
+            ->where('parent_id', (int) $this->schoolProvinceId)
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(static fn (Region $region): array => [
+                'id' => $region->getKey(),
+                'name' => $region->name,
+            ])
+            ->values()
+            ->all();
     }
 
     /**
-     * Validate all 3 wizard steps, transactionally provision User (ID Pendaftar + ddmmyyyy PIN),
-     * Applicant, and AdmissionForm Invoice, dispatch ApplicantCredentialsMail, and redirect to invoice page.
+     * Resolve selectable school type options.
+     *
+     * @return array<string, string>
+     */
+    #[Computed]
+    public function schoolTypeOptions(): array
+    {
+        return (array) __('pmb.register_form.school_types');
+    }
+
+    /**
+     * Resolve selectable school major options.
+     *
+     * @return array<string, string>
+     */
+    #[Computed]
+    public function schoolMajorOptions(): array
+    {
+        return (array) __('pmb.register_form.school_majors');
+    }
+
+    /**
+     * Resolve selectable graduation year options.
+     *
+     * @return list<int>
+     */
+    #[Computed]
+    public function graduationYearOptions(): array
+    {
+        $currentYear = (int) now()->year;
+
+        return range($currentYear, max(2000, $currentYear - 15));
+    }
+
+    /**
+     * Resolve eligible study programs for Choice 1 and Choice 2 dropdowns.
+     *
+     * @return list<array{id: int, label: string}>
+     */
+    #[Computed]
+    public function studyProgramOptions(): array
+    {
+        $service = app(PmbStorefrontService::class);
+        $offering = $this->selectedOffering;
+        $degree = $offering['degree_level'] ?? null;
+        $targetDegree = $degree === 'RPL' ? 'S1' : $degree;
+
+        $programs = $service->getStudyPrograms(degreeLevel: $targetDegree);
+        if ($programs->isEmpty()) {
+            $programs = $service->getStudyPrograms();
+        }
+
+        return $programs
+            ->map(static fn (StudyProgram $program): array => [
+                'id' => $program->getKey(),
+                'label' => sprintf('%s %s', $program->degree_level, $program->name),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Validate all structured registration sections, transactionally provision User (ID Pendaftar + ddmmyyyy PIN),
+     * Applicant (with personal, school, and program fields), and AdmissionForm Invoice, dispatch
+     * ApplicantCredentialsMail, and redirect to /pmb/invoice/{registration_number}.
      */
     public function submit(): RedirectResponse|Redirector
     {
-        $state = $this->form->getState();
-
-        $offeringKey = (string) ($state['selected_offering_key'] ?? '');
-        $parts = explode(':', $offeringKey);
-
-        if (count($parts) !== 2 || ! ctype_digit($parts[0]) || ! ctype_digit($parts[1])) {
-            throw ValidationException::withMessages([
-                'data.selected_offering_key' => __('pmb.wizard.no_waves_available'),
-            ]);
+        if ($this->trackId === null || $this->waveId === null || $this->selectedOffering === null || (bool) $this->selectedOffering['is_closed']) {
+            return redirect()->route('pmb.tracks');
         }
 
+        $validated = $this->validate([
+            'fullName' => ['required', 'string', 'min:3', 'max:150'],
+            'gender' => ['required', Rule::in([Gender::Male->value, Gender::Female->value])],
+            'phone' => ['required', 'string', 'min:9', 'max:30'],
+            'email' => ['required', 'email', 'max:150', 'unique:users,email'],
+            'dateOfBirth' => ['required', 'date', 'before:today'],
+            'birthPlace' => ['required', 'string', 'min:2', 'max:100'],
+            'nationality' => ['required', 'string', 'min:2', 'max:60'],
+            'nationalIdNumber' => ['required', 'digits:16'],
+            'schoolProvinceId' => ['required', 'integer', 'exists:ref_regions,id'],
+            'schoolRegencyId' => [
+                'required',
+                'integer',
+                Rule::exists('ref_regions', 'id')->where('parent_id', (int) $this->schoolProvinceId),
+            ],
+            'schoolType' => ['required', 'string', 'max:50'],
+            'schoolNpsnName' => ['required', 'string', 'min:2', 'max:150'],
+            'schoolMajor' => ['required', 'string', 'max:80'],
+            'graduationYear' => ['required', 'integer', 'min:1980', 'max:'.((int) now()->year + 1)],
+            'firstStudyProgramId' => ['required', 'integer', 'exists:ref_study_programs,id'],
+            'secondStudyProgramId' => ['nullable', 'integer', 'exists:ref_study_programs,id', 'different:firstStudyProgramId'],
+        ]);
+
         $result = app(PmbStorefrontService::class)->registerApplicantFromWizard([
-            'wave_id' => (int) $parts[0],
-            'track_id' => (int) $parts[1],
-            'study_program_id' => (int) $state['selected_program_id'],
-            'full_name' => (string) $state['full_name'],
-            'national_id_number' => (string) $state['national_id_number'],
-            'email' => (string) $state['email'],
-            'phone' => (string) $state['phone'],
-            'date_of_birth' => (string) $state['date_of_birth'],
+            'wave_id' => $this->waveId,
+            'track_id' => $this->trackId,
+            'study_program_id' => (int) $validated['firstStudyProgramId'],
+            'second_study_program_id' => filled($validated['secondStudyProgramId']) ? (int) $validated['secondStudyProgramId'] : null,
+            'full_name' => (string) $validated['fullName'],
+            'gender' => (string) $validated['gender'],
+            'national_id_number' => (string) $validated['nationalIdNumber'],
+            'email' => (string) $validated['email'],
+            'phone' => (string) $validated['phone'],
+            'date_of_birth' => (string) $validated['dateOfBirth'],
+            'birth_place' => (string) $validated['birthPlace'],
+            'nationality' => (string) $validated['nationality'],
+            'school_province_id' => (string) $validated['schoolProvinceId'],
+            'school_regency_id' => (string) $validated['schoolRegencyId'],
+            'school_type' => (string) $validated['schoolType'],
+            'school_npsn_name' => (string) $validated['schoolNpsnName'],
+            'school_major' => (string) $validated['schoolMajor'],
+            'graduation_year' => (int) $validated['graduationYear'],
         ]);
 
         return redirect()->to(route('pmb.invoice', [
@@ -243,135 +304,11 @@ class RegistrationWizard extends Component implements HasActions, HasSchemas
         ]));
     }
 
-    /**
-     * Resolve radio options for active academic intake periods.
-     *
-     * @return array<int, string>
-     */
-    private function getPeriodOptions(): array
-    {
-        return app(PmbStorefrontService::class)
-            ->getAvailablePeriods()
-            ->pluck('name', 'id')
-            ->all();
-    }
-
-    /**
-     * Resolve radio descriptions for active academic intake periods.
-     *
-     * @return array<int, string>
-     */
-    private function getPeriodDescriptions(): array
-    {
-        return app(PmbStorefrontService::class)
-            ->getAvailablePeriods()
-            ->mapWithKeys(static fn ($period): array => [
-                $period->getKey() => $period->start_date !== null
-                    ? __('pmb.wizard.starting_label', ['date' => $period->start_date->translatedFormat('M Y')])
-                    : (string) $period->academic_year,
-            ])
-            ->all();
-    }
-
-    /**
-     * Resolve radio options for active study programs.
-     *
-     * @return array<int, string>
-     */
-    private function getProgramOptions(): array
-    {
-        return app(PmbStorefrontService::class)
-            ->getStudyPrograms()
-            ->mapWithKeys(static fn ($program): array => [
-                $program->getKey() => sprintf('%s (%s)', $program->name, $program->degree_level),
-            ])
-            ->all();
-    }
-
-    /**
-     * Resolve radio descriptions (faculty + accreditation) for active study programs.
-     *
-     * @return array<int, string>
-     */
-    private function getProgramDescriptions(): array
-    {
-        return app(PmbStorefrontService::class)
-            ->getStudyPrograms()
-            ->mapWithKeys(static fn ($program): array => [
-                $program->getKey() => trim(implode(' • ', array_filter([
-                    $program->faculty?->name,
-                    $program->accreditation ? __('pmb.home.accreditation_prefix').' '.$program->accreditation : null,
-                ]))),
-            ])
-            ->all();
-    }
-
-    /**
-     * Resolve active Wave + Track offerings matching the chosen Period and Study Program.
-     *
-     * @return list<array<string, mixed>>
-     */
-    private function resolveOfferingsForSelection(?int $periodId, ?int $programId): array
-    {
-        $service = app(PmbStorefrontService::class);
-        $offerings = $service->getTrackOfferings(
-            academicPeriodId: $periodId,
-            studyProgramId: $programId,
-        );
-
-        if ($offerings === []) {
-            $offerings = $service->getTrackOfferings(academicPeriodId: $periodId);
-        }
-
-        return $offerings;
-    }
-
-    /**
-     * Resolve radio option labels for Step 2 Wave + Track cards.
-     *
-     * @return array<string, string>
-     */
-    private function getOfferingOptions(?int $periodId, ?int $programId): array
-    {
-        $options = [];
-
-        foreach ($this->resolveOfferingsForSelection($periodId, $programId) as $offering) {
-            $options[(string) $offering['key']] = sprintf(
-                '%s — %s (%s)',
-                $offering['track_name'],
-                $offering['wave_name'],
-                $offering['effective_fee_label'],
-            );
-        }
-
-        return $options;
-    }
-
-    /**
-     * Resolve radio descriptions (schedule + summary) for Step 2 Wave + Track cards.
-     *
-     * @return array<string, string>
-     */
-    private function getOfferingDescriptions(?int $periodId, ?int $programId): array
-    {
-        $descriptions = [];
-
-        foreach ($this->resolveOfferingsForSelection($periodId, $programId) as $offering) {
-            $descriptions[(string) $offering['key']] = trim(implode(' • ', array_filter([
-                $offering['schedule_label'],
-                $offering['learning_system'],
-                $offering['summary'],
-            ])));
-        }
-
-        return $descriptions;
-    }
-
     public function render(): View
     {
         return view('livewire.pmb.registration-wizard')
             ->layout('layouts.pmb', [
-                'title' => __('pmb.wizard.title'),
+                'title' => __('pmb.register_form.title'),
             ]);
     }
 }

@@ -2,19 +2,24 @@
 
 namespace App\Services\Admission;
 
+use App\Enums\AdmissionDocumentStage;
 use App\Enums\AdmissionTrackType;
 use App\Enums\FeeBlockingStage;
 use App\Enums\UserRole;
 use App\Mail\ApplicantCredentialsMail;
+use App\Models\Admission\AdmissionAnnouncement;
+use App\Models\Admission\AdmissionFaq;
 use App\Models\Admission\AdmissionTrack;
 use App\Models\Admission\AdmissionWave;
 use App\Models\Admission\Applicant;
+use App\Models\Admission\DocumentType;
 use App\Models\Finance\Invoice;
 use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\StudyProgram;
 use App\Models\User;
 use App\Settings\CampusSettings;
 use Filament\Facades\Filament;
+use Filament\Support\Colors\Color;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -84,20 +89,37 @@ class PmbStorefrontService
             ->map(static fn (string $word): string => Str::upper(Str::substr($word, 0, 1)))
             ->implode('');
 
-        $spmbPanel = Filament::getPanel('spmbfront');
-        $filamentThemeHtml = (string) $spmbPanel->getTheme()->getHtml();
-        $filamentFontHtml = (string) $spmbPanel->getFontHtml();
-        $filamentFontFamily = (string) $spmbPanel->getFontFamily();
-        $defaultThemeMode = $spmbPanel->getDefaultThemeMode()->value;
+        $pmbPanel = Filament::getPanel('spmbfront');
+        $filamentThemeHtml = (string) $pmbPanel->getTheme()->getHtml();
+        $filamentFontHtml = (string) $pmbPanel->getFontHtml();
+        $filamentFontFamily = 'Inter';
+        $defaultThemeMode = $pmbPanel->getDefaultThemeMode()->value;
+        $filamentColorVariablesCss = $this->buildPanelColorVariablesCss($pmbPanel->getColors());
+
+        $heroImageUrl = null;
+        if (property_exists($settings, 'pmb_hero_image_path') && filled($settings->pmb_hero_image_path)) {
+            $heroImagePath = (string) $settings->pmb_hero_image_path;
+            $heroImageUrl = Str::startsWith($heroImagePath, ['http://', 'https://', '/'])
+                ? $heroImagePath
+                : Storage::url($heroImagePath);
+        }
+
+        $isHomeActive = request()->routeIs('pmb.home');
+        $isProgramsActive = request()->routeIs('pmb.programs*');
+        $isTracksActive = request()->routeIs('pmb.tracks*');
+        $isPromoActive = request()->routeIs('pmb.promo');
+        $isNewsActive = request()->routeIs('pmb.news*');
+        $isFaqActive = request()->routeIs('pmb.faq');
 
         return [
             'institution_name' => $institutionName,
             'institution_initials' => $initials ?: 'SC',
             'foundation_name' => $settings->foundation_name,
             'logo_url' => $logoUrl,
+            'hero_image_url' => $heroImageUrl,
             'hero_headline' => filled($settings->pmb_hero_headline)
                 ? $settings->pmb_hero_headline
-                : 'Shape Your Future with Accredited Higher Education',
+                : 'YOUR NEXT LEVEL STARTS HERE!',
             'hero_subheadline' => filled($settings->pmb_hero_subheadline)
                 ? $settings->pmb_hero_subheadline
                 : 'Explore accredited study programs and transparent admission tracks online.',
@@ -116,7 +138,17 @@ class PmbStorefrontService
             'filament_theme_html' => $filamentThemeHtml,
             'filament_font_html' => $filamentFontHtml,
             'filament_font_family' => $filamentFontFamily,
+            'filament_color_variables_css' => $filamentColorVariablesCss,
             'default_theme_mode' => $defaultThemeMode,
+            'nav_active' => [
+                'home' => $isHomeActive,
+                'programs' => $isProgramsActive,
+                'tracks' => $isTracksActive,
+                'promo' => $isPromoActive,
+                'more' => $isNewsActive || $isFaqActive,
+                'news' => $isNewsActive,
+                'faq' => $isFaqActive,
+            ],
         ];
     }
 
@@ -353,6 +385,7 @@ class PmbStorefrontService
                     'has_scholarship' => $hasScholarship,
                     'scholarship_name' => $track->defaultScholarship?->name,
                     'status' => $scheduleStatus,
+                    'is_closed' => $scheduleStatus === 'closed',
                     'status_label' => __('pmb.tracks.status.'.$scheduleStatus),
                     'status_color' => match ($scheduleStatus) {
                         'open' => 'success',
@@ -368,6 +401,10 @@ class PmbStorefrontService
                     'schedule_label' => $this->formatDateRange($wave->start_date, $wave->end_date),
                     'brochure_url' => $brochureUrl,
                     'detail_url' => route('pmb.tracks.show', [
+                        'track' => $track->getKey(),
+                        'wave' => $wave->getKey(),
+                    ]),
+                    'interest_url' => route('pmb.tracks.interest', [
                         'track' => $track->getKey(),
                         'wave' => $wave->getKey(),
                     ]),
@@ -443,16 +480,17 @@ class PmbStorefrontService
         $eligiblePrograms = $this->getStudyPrograms(degreeLevel: $eligibleProgramDegree)
             ->map(static fn (StudyProgram $program): array => [
                 'id' => $program->getKey(),
+                'slug' => $program->slug,
                 'name' => $program->name,
+                'label' => sprintf('%s %s', $program->degree_level, $program->name),
                 'faculty_name' => $program->faculty?->name ?? '-',
                 'degree_level' => $program->degree_level,
                 'accreditation' => $program->accreditation,
                 'detail_url' => route('pmb.programs.show', ['slug' => $program->slug]),
                 'register_url' => route('pmb.register', array_filter([
-                    'program' => $program->slug,
                     'track' => $track->getKey(),
+                    'program' => $program->getKey(),
                     'wave' => $selectedOffering['wave_id'] ?? null,
-                    'period' => $selectedOffering['academic_period_id'] ?? null,
                 ])),
             ])
             ->values()
@@ -473,24 +511,71 @@ class PmbStorefrontService
             $timeline = (array) __('pmb.track_detail.default_timeline');
         }
 
+        $adminDocuments = DocumentType::query()
+            ->forStage(AdmissionDocumentStage::Registration)
+            ->orderByDesc('is_required')
+            ->orderBy('name')
+            ->get()
+            ->map(static fn (DocumentType $doc): array => [
+                'name' => $doc->name,
+                'is_required' => (bool) $doc->is_required,
+            ])
+            ->values()
+            ->all();
+
+        if ($adminDocuments === []) {
+            $adminDocuments = array_map(
+                static fn (string $label): array => ['name' => $label, 'is_required' => true],
+                (array) __('pmb.track_detail.default_admin_documents'),
+            );
+        }
+
+        $programSummaryLabel = count($eligiblePrograms) > 0
+            ? __('pmb.track_detail.all_eligible_programs', ['degree' => $this->getDegreeLabel($eligibleProgramDegree)])
+            : '-';
+
+        $selectionScheduleRows = [];
+        foreach ($timeline as $index => $stageLabel) {
+            $selectionScheduleRows[] = [
+                'number' => $index + 1,
+                'date_label' => $selectedOffering['schedule_label'] ?? '-',
+                'stage' => $stageLabel,
+                'program_scope' => $programSummaryLabel,
+            ];
+        }
+
+        $isClosed = $selectedOffering !== null
+            ? (bool) $selectedOffering['is_closed']
+            : true;
+
         return [
             'track' => $track,
             'degree_level' => $effectiveDegree,
             'degree_label' => $this->getDegreeLabel($effectiveDegree),
             'learning_system' => $track->learning_system ?: __('pmb.tracks.default_learning_system'),
+            'is_closed' => $isClosed,
+            'status_label' => $selectedOffering['status_label'] ?? __('pmb.tracks.status.closed'),
+            'status_color' => $selectedOffering['status_color'] ?? 'gray',
             'is_kipk' => $track->isKipkTrack(),
             'is_promo' => $track->is_promo,
             'promo_label' => $track->promo_label,
             'has_scholarship' => $track->defaultScholarship !== null && $track->defaultScholarship->is_active,
             'scholarship_name' => $track->defaultScholarship?->name,
+            'short_summary' => (string) ($track->short_summary ?: ($selectedOffering['summary'] ?? '')),
             'description' => $track->description ?: ($track->short_summary ?: __('pmb.programs.detail.no_info')),
             'benefits' => $benefits,
             'requirements' => $requirements,
+            'admin_documents' => $adminDocuments,
             'timeline' => $timeline,
+            'selection_schedule_rows' => $selectionScheduleRows,
             'selected_offering' => $selectedOffering,
             'offerings' => $offerings,
             'eligible_programs' => $eligiblePrograms,
             'brochure_url' => $track->brochure_url ?: ($selectedOffering['brochure_url'] ?? $this->getBrandingData()['brochure_url']),
+            'interest_url' => route('pmb.tracks.interest', array_filter([
+                'track' => $track->getKey(),
+                'wave' => $selectedOffering['wave_id'] ?? null,
+            ])),
             'register_url' => $selectedOffering['register_url'] ?? route('pmb.register', ['track' => $track->getKey()]),
         ];
     }
@@ -539,109 +624,117 @@ class PmbStorefrontService
     }
 
     /**
-     * Return localized, searchable FAQ items for /pmb/faq (zero logic in Blade).
+     * Return published, searchable FAQ items from admission_faqs ordered by sort_order (SQLite & MySQL compatible).
      *
      * @return list<array{id: string, category: string, category_label: string, question: string, answer: string}>
      */
-    public function getFaqItems(?string $search = null, string $category = 'all'): array
+    public function getFaqItems(?string $search = null, string $category = 'all', ?int $limit = null): array
     {
-        /** @var list<array{id: string, category: string, question: string, answer: string}> $rawItems */
-        $rawItems = (array) __('pmb.faq.items');
-        $needle = filled($search) ? Str::lower(trim((string) $search)) : null;
-        $filtered = [];
+        $query = AdmissionFaq::query()->publishedOrdered();
 
-        foreach ($rawItems as $item) {
-            if ($category !== 'all' && ($item['category'] ?? '') !== $category) {
-                continue;
-            }
-
-            if ($needle !== null) {
-                $haystack = Str::lower(($item['question'] ?? '').' '.($item['answer'] ?? ''));
-
-                if (! str_contains($haystack, $needle)) {
-                    continue;
-                }
-            }
-
-            $itemCategory = (string) ($item['category'] ?? 'general');
-            $filtered[] = [
-                'id' => (string) ($item['id'] ?? ''),
-                'category' => $itemCategory,
-                'category_label' => __('pmb.faq.categories.'.$itemCategory),
-                'question' => (string) ($item['question'] ?? ''),
-                'answer' => (string) ($item['answer'] ?? ''),
-            ];
+        if (filled($category) && Str::lower($category) !== 'all') {
+            $normalizedCategory = Str::lower(trim($category));
+            $query->whereRaw('LOWER(category) = ?', [$normalizedCategory]);
         }
 
-        return $filtered;
+        if (filled($search)) {
+            $term = '%'.trim((string) $search).'%';
+            $query->where(static function ($subQuery) use ($term): void {
+                $subQuery
+                    ->where('question', 'like', $term)
+                    ->orWhere('answer', 'like', $term);
+            });
+        }
+
+        if ($limit !== null) {
+            $query->limit($limit);
+        }
+
+        return $query
+            ->get()
+            ->map(static function (AdmissionFaq $faq): array {
+                $categoryKey = Str::lower((string) ($faq->category ?: 'general'));
+                $translationKey = 'pmb.faq.categories.'.$categoryKey;
+                $translatedLabel = __($translationKey);
+
+                return [
+                    'id' => (string) $faq->getKey(),
+                    'category' => $categoryKey,
+                    'category_label' => $translatedLabel === $translationKey ? (string) $faq->category : $translatedLabel,
+                    'question' => (string) $faq->question,
+                    'answer' => (string) $faq->answer,
+                ];
+            })
+            ->values()
+            ->all();
     }
 
     /**
-     * Return localized admission announcements & live intake wave notices for /pmb/news.
+     * Format a single AdmissionAnnouncement model into a consistent storefront view-model array.
      *
-     * @return list<array{id: string, category: string, category_label: string, badge_color: string, date_label: string, title: string, summary: string, action_label: string, action_url: string}>
+     * @return array{id: string, slug: string, category: string, category_label: string, badge_color: string, date_label: string, title: string, excerpt: ?string, summary: string, content: string, action_label: string, action_url: string}
      */
-    public function getNewsAnnouncements(string $category = 'all'): array
+    public function formatAnnouncement(AdmissionAnnouncement $announcement): array
     {
-        $items = [];
+        $categoryKey = Str::lower((string) ($announcement->category ?: 'information'));
+        $translationKey = 'pmb.news.categories.'.$categoryKey;
+        $translatedLabel = __($translationKey);
 
-        $activeWaves = AdmissionWave::query()
-            ->active()
-            ->with('academicPeriod')
-            ->orderBy('wave_number')
-            ->get();
+        $badgeColor = match ($categoryKey) {
+            'scholarship' => 'success',
+            'schedule' => 'primary',
+            'announcement' => 'warning',
+            default => 'info',
+        };
 
-        foreach ($activeWaves as $wave) {
-            $items[] = [
-                'id' => 'wave-'.$wave->getKey(),
-                'category' => 'schedule',
-                'category_label' => __('pmb.news.categories.schedule'),
-                'badge_color' => 'primary',
-                'date_label' => $this->formatDateRange($wave->start_date, $wave->end_date),
-                'title' => __('pmb.news.wave_open_title', ['wave' => $wave->name]),
-                'summary' => $wave->short_summary ?: __('pmb.news.wave_open_fallback', [
-                    'period' => $wave->academicPeriod?->name ?? '-',
-                ]),
-                'action_label' => __('pmb.news.view_wave_tracks'),
-                'action_url' => route('pmb.tracks', array_filter(['degree' => $wave->degree_level])),
-            ];
+        $date = $announcement->published_at ?? $announcement->created_at;
+        $summary = filled($announcement->excerpt)
+            ? (string) $announcement->excerpt
+            : Str::limit(trim(strip_tags((string) $announcement->content)), 180);
+
+        return [
+            'id' => (string) $announcement->getKey(),
+            'slug' => (string) $announcement->slug,
+            'category' => $categoryKey,
+            'category_label' => $translatedLabel === $translationKey ? (string) $announcement->category : $translatedLabel,
+            'badge_color' => $badgeColor,
+            'date_label' => $date !== null ? $date->translatedFormat('d M Y') : '-',
+            'title' => (string) $announcement->title,
+            'excerpt' => $announcement->excerpt,
+            'thumbnail_url' => $announcement->thumbnail_url,
+            'summary' => $summary,
+            'content' => (string) $announcement->content,
+            'action_label' => __('pmb.home.news_read_more'),
+            'action_url' => route('pmb.news.show', ['slug' => $announcement->slug]),
+        ];
+    }
+
+    /**
+     * Return published Information & News announcements from admission_announcements (SQLite & MySQL compatible).
+     *
+     * @return list<array{id: string, slug: string, category: string, category_label: string, badge_color: string, date_label: string, title: string, excerpt: ?string, summary: string, content: string, action_label: string, action_url: string}>
+     */
+    public function getNewsAnnouncements(string $category = 'all', ?int $limit = null): array
+    {
+        $query = AdmissionAnnouncement::query()
+            ->published()
+            ->orderByDesc('published_at')
+            ->orderByDesc('id');
+
+        if (filled($category) && Str::lower($category) !== 'all') {
+            $normalizedCategory = Str::lower(trim($category));
+            $query->whereRaw('LOWER(category) = ?', [$normalizedCategory]);
         }
 
-        /** @var list<array{id: string, category: string, date_label: string, title: string, summary: string, route: string}> $curated */
-        $curated = (array) __('pmb.news.static_items');
-
-        foreach ($curated as $entry) {
-            $entryCategory = (string) ($entry['category'] ?? 'announcement');
-            $items[] = [
-                'id' => (string) ($entry['id'] ?? ''),
-                'category' => $entryCategory,
-                'category_label' => __('pmb.news.categories.'.$entryCategory),
-                'badge_color' => match ($entryCategory) {
-                    'scholarship' => 'success',
-                    'guide' => 'info',
-                    default => 'warning',
-                },
-                'date_label' => (string) ($entry['date_label'] ?? ''),
-                'title' => (string) ($entry['title'] ?? ''),
-                'summary' => (string) ($entry['summary'] ?? ''),
-                'action_label' => __('pmb.news.read_more_cta'),
-                'action_url' => match ($entry['route'] ?? 'tracks') {
-                    'promo' => route('pmb.promo'),
-                    'faq' => route('pmb.faq'),
-                    'register' => route('pmb.register'),
-                    default => route('pmb.tracks'),
-                },
-            ];
+        if ($limit !== null) {
+            $query->limit($limit);
         }
 
-        if ($category === 'all') {
-            return $items;
-        }
-
-        return array_values(array_filter(
-            $items,
-            static fn (array $item): bool => $item['category'] === $category,
-        ));
+        return $query
+            ->get()
+            ->map(fn (AdmissionAnnouncement $announcement): array => $this->formatAnnouncement($announcement))
+            ->values()
+            ->all();
     }
 
     /**
@@ -786,6 +879,64 @@ class PmbStorefrontService
     }
 
     /**
+     * Search active admission tracks for the command-palette search modal (SQLite & MySQL compatible).
+     *
+     * @return Collection<int, AdmissionTrack>
+     */
+    public function searchAdmissionTracks(?string $search = null, int $limit = 6): Collection
+    {
+        $query = AdmissionTrack::query()
+            ->active()
+            ->with('defaultScholarship');
+
+        if (filled($search)) {
+            $term = '%'.trim((string) $search).'%';
+            $query->where(static function ($subQuery) use ($term): void {
+                $subQuery
+                    ->where('name', 'like', $term)
+                    ->orWhere('code', 'like', $term)
+                    ->orWhere('short_summary', 'like', $term)
+                    ->orWhere('description', 'like', $term)
+                    ->orWhere('promo_label', 'like', $term)
+                    ->orWhere('degree_level', 'like', $term);
+            });
+        }
+
+        return $query
+            ->orderBy('id')
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
+     * Compute dynamic category counts for the command-palette empty-query shortcuts.
+     *
+     * @return array{programs_count: int, tracks_count: int, track_groups_count: int}
+     */
+    public function getSearchCategoryCounts(): array
+    {
+        $programsCount = StudyProgram::query()
+            ->withoutUnitScope()
+            ->where('is_active', true)
+            ->count();
+
+        $activeTracks = AdmissionTrack::query()
+            ->active()
+            ->get(['id', 'degree_level']);
+
+        $trackGroupsCount = $activeTracks
+            ->map(static fn (AdmissionTrack $track): string => $track->degree_level ?: 'S1')
+            ->unique()
+            ->count();
+
+        return [
+            'programs_count' => $programsCount,
+            'tracks_count' => $activeTracks->count(),
+            'track_groups_count' => max(1, $trackGroupsCount),
+        ];
+    }
+
+    /**
      * Compute complete structured payload for the Study Program Detail page (/pmb/programs/{slug}).
      *
      * @return array<string, mixed>
@@ -798,6 +949,15 @@ class PmbStorefrontService
         $startingFee = $fees !== [] ? min($fees) : 0.0;
         $maxFee = $fees !== [] ? max($fees) : $startingFee;
         $branding = $this->getBrandingData();
+
+        $openOffering = collect($offerings)->first(static fn (array $item): bool => ! $item['is_closed']);
+        $registerUrl = $openOffering !== null
+            ? route('pmb.register', [
+                'program' => $program->slug,
+                'track' => $openOffering['track_id'],
+                'wave' => $openOffering['wave_id'],
+            ])
+            : route('pmb.tracks', ['program' => $program->getKey()]);
 
         return [
             'program' => $program,
@@ -830,7 +990,7 @@ class PmbStorefrontService
             'fee_range_label' => $this->formatFeeRange($startingFee, $maxFee),
             'offerings' => $offerings,
             'benefits' => __('pmb.programs.detail.cta_benefits'),
-            'register_url' => route('pmb.register', ['program' => $program->slug]),
+            'register_url' => $registerUrl,
             'brochure_url' => $branding['brochure_url'],
         ];
     }
@@ -844,11 +1004,21 @@ class PmbStorefrontService
      *     wave_id: int,
      *     track_id: int,
      *     study_program_id: int,
+     *     second_study_program_id?: int|null,
      *     full_name: string,
+     *     gender?: string|null,
      *     national_id_number: string,
      *     email: string,
      *     phone: string,
      *     date_of_birth: string,
+     *     birth_place?: string|null,
+     *     nationality?: string|null,
+     *     school_province_id?: string|null,
+     *     school_regency_id?: string|null,
+     *     school_type?: string|null,
+     *     school_npsn_name?: string|null,
+     *     school_major?: string|null,
+     *     graduation_year?: int|null,
      * }  $data
      * @return array{user: User, applicant: Applicant, invoice: Invoice, pin: string}
      */
@@ -861,6 +1031,10 @@ class PmbStorefrontService
             $track = AdmissionTrack::query()->active()->with('defaultScholarship')->findOrFail($data['track_id']);
             /** @var StudyProgram $program */
             $program = StudyProgram::query()->withoutUnitScope()->where('is_active', true)->findOrFail($data['study_program_id']);
+
+            $secondProgramId = filled($data['second_study_program_id'] ?? null)
+                ? (int) $data['second_study_program_id']
+                : null;
 
             $email = Str::lower(trim($data['email']));
             $birthDate = Carbon::parse((string) $data['date_of_birth']);
@@ -880,6 +1054,10 @@ class PmbStorefrontService
 
             $user->assignRole(UserRole::Applicant->value);
 
+            $schoolName = filled($data['school_npsn_name'] ?? null)
+                ? trim((string) $data['school_npsn_name'])
+                : null;
+
             $applicant = $this->applicantWorkflowService->createApplicantDraft(
                 user: $user,
                 wave: $wave,
@@ -887,11 +1065,23 @@ class PmbStorefrontService
                 attributes: [
                     'registration_number' => $registrationNumber,
                     'full_name' => trim($data['full_name']),
+                    'gender' => filled($data['gender'] ?? null) ? (string) $data['gender'] : null,
                     'national_id_number' => trim($data['national_id_number']),
+                    'birth_place' => filled($data['birth_place'] ?? null) ? trim((string) $data['birth_place']) : null,
                     'birth_date' => $birthDate->toDateString(),
+                    'nationality' => filled($data['nationality'] ?? null) ? trim((string) $data['nationality']) : 'Indonesia',
                     'email' => $email,
                     'phone' => trim($data['phone']),
+                    'school_province_id' => filled($data['school_province_id'] ?? null) ? (string) $data['school_province_id'] : null,
+                    'school_regency_id' => filled($data['school_regency_id'] ?? null) ? (string) $data['school_regency_id'] : null,
+                    'school_type' => filled($data['school_type'] ?? null) ? trim((string) $data['school_type']) : null,
+                    'school_npsn_name' => $schoolName,
+                    'high_school_name' => $schoolName,
+                    'school_major' => filled($data['school_major'] ?? null) ? trim((string) $data['school_major']) : null,
+                    'graduation_year' => filled($data['graduation_year'] ?? null) ? (int) $data['graduation_year'] : null,
                     'first_choice_program_id' => $program->getKey(),
+                    'second_choice_program_id' => $secondProgramId,
+                    'second_study_program_id' => $secondProgramId,
                 ],
             );
 
@@ -967,6 +1157,30 @@ class PmbStorefrontService
         $translated = __($key);
 
         return $translated === $key ? $degreeLevel : $translated;
+    }
+
+    /**
+     * Convert Filament panel color definitions into scoped :root CSS variables so public PMB
+     * pages match the exact primary palette configured on SpmbfrontPanelProvider.
+     *
+     * @param  array<string, array<int|string, string|int>|string>  $panelColors
+     */
+    private function buildPanelColorVariablesCss(array $panelColors): string
+    {
+        $declarations = [];
+
+        foreach ($panelColors as $name => $palette) {
+            $resolvedPalette = is_string($palette) ? Color::generatePalette($palette) : $palette;
+
+            foreach ($resolvedPalette as $shade => $color) {
+                if (is_string($color)) {
+                    $oklch = str_starts_with($color, 'oklch(') ? $color : Color::convertToOklch($color);
+                    $declarations[] = sprintf('--%s-%s: %s;', $name, $shade, $oklch);
+                }
+            }
+        }
+
+        return implode("\n            ", $declarations);
     }
 
     /**

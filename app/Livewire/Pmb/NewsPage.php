@@ -35,9 +35,10 @@ class NewsPage extends Component
     {
         return [
             'all' => __('pmb.news.categories.all'),
-            'schedule' => __('pmb.news.categories.schedule'),
+            'information' => __('pmb.news.categories.information'),
+            'announcement' => __('pmb.news.categories.announcement'),
             'scholarship' => __('pmb.news.categories.scholarship'),
-            'guide' => __('pmb.news.categories.guide'),
+            'schedule' => __('pmb.news.categories.schedule'),
         ];
     }
 

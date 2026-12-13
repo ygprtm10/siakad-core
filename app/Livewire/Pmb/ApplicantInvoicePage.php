@@ -5,24 +5,31 @@ namespace App\Livewire\Pmb;
 use App\Enums\FeeBlockingStage;
 use App\Enums\InvoiceStatus;
 use App\Enums\PaymentMethod;
+use App\Enums\PaymentStatus;
 use App\Exceptions\AdmissionException;
 use App\Models\Admission\Applicant;
 use App\Models\Finance\Invoice;
+use App\Models\Finance\Payment;
 use App\Services\Admission\AdmissionPaymentService;
 use App\Services\Admission\PmbStorefrontService;
+use App\Services\Finance\MidtransSnapService;
 use App\Settings\FinanceSettings;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
 /**
  * Public Applicant Invoice & Credentials Page (/pmb/invoice/{registration_number})
  * displaying the generated ID Pendaftar, PIN (ddmmyyyy) instructions, email notice,
- * form fee breakdown, Midtrans Snap "Pay Now" action, and link to /spmbfront/login.
+ * form fee breakdown, direct-channel Midtrans Snap payment selector, and link to /spmbfront/login.
  */
 class ApplicantInvoicePage extends Component
 {
     public string $registrationNumber;
+
+    public ?string $activeChannel = null;
 
     public ?string $snapOrderId = null;
 
@@ -43,12 +50,14 @@ class ApplicantInvoicePage extends Component
     }
 
     /**
-     * Initialize a Midtrans Snap payment transaction for the applicant's unpaid form fee invoice.
+     * Initialize a direct-to-channel Midtrans Snap transaction for the selected payment channel
+     * and dispatch the open-midtrans-snap browser event to launch window.snap.pay immediately.
      */
-    public function payWithMidtrans(): void
+    public function payWithChannel(string $channel): void
     {
         $this->feedbackMessage = null;
         $this->errorMessage = null;
+        $this->activeChannel = $channel;
 
         $invoice = $this->formInvoice;
 
@@ -57,16 +66,97 @@ class ApplicantInvoicePage extends Component
         }
 
         try {
-            $payment = app(AdmissionPaymentService::class)->createMidtransSnapTransaction($invoice);
+            $payment = app(AdmissionPaymentService::class)->createMidtransSnapTransaction(
+                invoice: $invoice,
+                paymentChannel: $channel,
+            );
 
             $this->snapOrderId = (string) $payment->midtrans_order_id;
             $this->snapToken = (string) $payment->midtrans_snap_token;
-            $this->feedbackMessage = __('admission.notifications.snap_token_created');
+            $this->feedbackMessage = __('pmb.invoice.channel_snap_ready', [
+                'channel' => __('pmb.invoice.channels.'.$channel.'.name'),
+            ]);
 
             unset($this->applicant, $this->formInvoice, $this->invoiceSummary);
+
+            $this->dispatch(
+                'open-midtrans-snap',
+                token: $this->snapToken,
+                orderId: $this->snapOrderId,
+                channel: $channel,
+            );
         } catch (AdmissionException $exception) {
             $this->errorMessage = $exception->getMessage();
         }
+    }
+
+    /**
+     * Backward-compatible default Snap payment trigger delegating to QRIS direct channel.
+     */
+    public function payWithMidtrans(): void
+    {
+        $this->payWithChannel('qris');
+    }
+
+    /**
+     * Allow local development environments without Midtrans Server Key to simulate form fee settlement.
+     */
+    public function simulateLocalPayment(): void
+    {
+        if (! app()->environment('local')) {
+            return;
+        }
+
+        $invoice = $this->formInvoice;
+
+        if ($invoice === null || $invoice->status !== InvoiceStatus::Unpaid) {
+            return;
+        }
+
+        DB::transaction(static function () use ($invoice): void {
+            /** @var Invoice $lockedInvoice */
+            $lockedInvoice = Invoice::query()
+                ->whereKey($invoice->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedInvoice->status !== InvoiceStatus::Unpaid) {
+                return;
+            }
+
+            Payment::query()->create([
+                'invoice_id' => $lockedInvoice->getKey(),
+                'payment_method' => PaymentMethod::MidtransSnap,
+                'midtrans_order_id' => sprintf('%s-LOCAL-%s', $lockedInvoice->invoice_number, Str::upper(Str::random(6))),
+                'midtrans_payment_type' => 'local_sandbox',
+                'amount_paid' => $lockedInvoice->total_payable,
+                'admin_fee_paid' => $lockedInvoice->admin_fee,
+                'status' => PaymentStatus::Verified,
+                'verified_at' => now(),
+                'notes' => 'Simulated local sandbox settlement',
+            ]);
+
+            $lockedInvoice->forceFill([
+                'status' => InvoiceStatus::Paid,
+                'paid_at' => now(),
+            ])->save();
+        });
+
+        $this->errorMessage = null;
+        $this->feedbackMessage = __('pmb.invoice.local_simulation_success');
+
+        unset($this->applicant, $this->formInvoice, $this->invoiceSummary);
+    }
+
+    /**
+     * Resolve localized direct-channel Midtrans Snap payment options.
+     *
+     * @return list<array{code: string, name: string, hint: string, badge: string, icon: string}>
+     */
+    #[Computed]
+    public function paymentChannels(): array
+    {
+        return app(MidtransSnapService::class)->getAvailablePaymentChannels();
     }
 
     /**
@@ -110,6 +200,7 @@ class ApplicantInvoicePage extends Component
         $invoice = $this->formInvoice;
         $storefront = app(PmbStorefrontService::class);
         $financeSettings = app(FinanceSettings::class);
+        $midtransService = app(MidtransSnapService::class);
 
         $latestSnap = $invoice?->payments
             ->where('payment_method', PaymentMethod::MidtransSnap)
@@ -120,6 +211,7 @@ class ApplicantInvoicePage extends Component
         $isWaived = $invoice === null || $invoice->status === InvoiceStatus::Waived;
         $isUnpaid = $invoice !== null && $invoice->status === InvoiceStatus::Unpaid;
         $isSettled = $isPaid || $isWaived;
+        $isMidtransConfigured = $midtransService->isConfigured();
 
         return [
             'registration_number' => $applicant->registration_number,
@@ -142,7 +234,11 @@ class ApplicantInvoicePage extends Component
             'is_waived' => $isWaived,
             'is_unpaid' => $isUnpaid,
             'is_settled' => $isSettled,
+            'is_midtrans_configured' => $isMidtransConfigured,
             'can_pay_midtrans' => $isUnpaid && (float) $invoice->net_amount > 0.0,
+            'can_simulate_local' => $isUnpaid && ! $isMidtransConfigured && app()->environment('local'),
+            'midtrans_client_key' => $midtransService->getClientKey(),
+            'midtrans_snap_js_url' => $midtransService->getSnapJsUrl(),
             'waived_reason' => $invoice?->waived_reason,
             'snap_order_id' => $this->snapOrderId ?? $latestSnap?->midtrans_order_id,
             'snap_token' => $this->snapToken ?? $latestSnap?->midtrans_snap_token,
@@ -159,4 +255,3 @@ class ApplicantInvoicePage extends Component
             ]);
     }
 }
-

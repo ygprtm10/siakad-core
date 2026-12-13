@@ -379,4 +379,64 @@ return [
         'cancel_enrollment_feeder_synced' => 'Enrollment tidak dapat dibatalkan karena mahasiswa sudah memiliki ID Neo Feeder.',
         'cancel_enrollment_has_academic_records' => 'Enrollment tidak dapat dibatalkan karena mahasiswa sudah memiliki transaksi akademik (KRS, presensi, nilai, atau yudisium).',
     ],
+
+    'interests' => [
+        'label' => 'Peminat PMB',
+        'plural_label' => 'Data Peminat PMB',
+        'navigation_label' => 'Peminat PMB',
+        'sections' => [
+            'lead' => 'Biodata Peminat',
+            'preferences' => 'Jalur & Pilihan Program Studi',
+        ],
+        'fields' => [
+            'track' => 'Jalur Diminati',
+            'full_name' => 'Nama Lengkap',
+            'whatsapp_number' => 'Nomor WhatsApp',
+            'email' => 'Email',
+            'birth_date' => 'Tanggal Lahir',
+            'school_origin' => 'Asal Sekolah / Instansi',
+            'degree_level' => 'Jenjang',
+            'planned_entry_year' => 'Rencana Tahun Masuk',
+            'first_study_program' => 'Pilihan Prodi 1',
+            'second_study_program' => 'Pilihan Prodi 2',
+            'consent_given' => 'Persetujuan Kontak',
+            'created_at' => 'Tanggal Input',
+        ],
+    ],
+
+    'announcements' => [
+        'label' => 'Informasi & Berita',
+        'plural_label' => 'Informasi dan Berita',
+        'navigation_label' => 'Informasi & Berita',
+        'sections' => [
+            'article' => 'Konten Informasi & Berita',
+            'publishing' => 'Publikasi',
+        ],
+        'fields' => [
+            'title' => 'Judul',
+            'slug' => 'Slug URL',
+            'category' => 'Kategori',
+            'excerpt' => 'Ringkasan Singkat',
+            'thumbnail_path' => 'Gambar Thumbnail',
+            'content' => 'Isi Konten',
+            'is_published' => 'Dipublikasikan',
+            'published_at' => 'Tanggal Publikasi',
+        ],
+    ],
+
+    'faqs' => [
+        'label' => 'FAQ PMB',
+        'plural_label' => 'Daftar FAQ PMB',
+        'navigation_label' => 'FAQ PMB',
+        'sections' => [
+            'faq' => 'Detail Pertanyaan & Jawaban',
+        ],
+        'fields' => [
+            'question' => 'Pertanyaan',
+            'answer' => 'Jawaban',
+            'category' => 'Kategori',
+            'sort_order' => 'Urutan',
+            'is_published' => 'Dipublikasikan',
+        ],
+    ],
 ];

@@ -75,6 +75,46 @@ class PmbHome extends Component
     }
 
     /**
+     * Resolve featured Registration Track offerings for SEVIMA-exact cards on /pmb Home,
+     * preserving visibility of both open ("Dibuka") and closed ("Tutup") tracks.
+     *
+     * @return list<array<string, mixed>>
+     */
+    #[Computed]
+    public function featuredTrackOfferings(): array
+    {
+        $periodId = $this->selectedPeriodId !== '' ? (int) $this->selectedPeriodId : null;
+        $trackId = $this->selectedTrackId !== '' ? (int) $this->selectedTrackId : null;
+
+        $allOfferings = app(PmbStorefrontService::class)->getTrackOfferings($periodId, $trackId);
+
+        if ($periodId !== null || $trackId !== null || count($allOfferings) <= 6) {
+            return $allOfferings;
+        }
+
+        $openOrUpcoming = array_values(array_filter(
+            $allOfferings,
+            static fn (array $item): bool => ! (bool) $item['is_closed'],
+        ));
+        $closed = array_values(array_filter(
+            $allOfferings,
+            static fn (array $item): bool => (bool) $item['is_closed'],
+        ));
+
+        if ($closed === []) {
+            return array_slice($openOrUpcoming, 0, 6);
+        }
+
+        $reservedClosed = array_slice($closed, 0, 2);
+        $openSlots = max(0, 6 - count($reservedClosed));
+
+        return array_values(array_merge(
+            array_slice($openOrUpcoming, 0, $openSlots),
+            $reservedClosed,
+        ));
+    }
+
+    /**
      * Resolve grouped Registration Track cards per degree level using active live filters.
      *
      * @return list<array<string, mixed>>
@@ -144,6 +184,64 @@ class PmbHome extends Component
             'program_count' => $service->getStudyPrograms()->count(),
             'track_count' => $service->getActiveTracks()->count(),
         ];
+    }
+
+    /**
+     * Resolve the hero brochure target URL with fallback to Promo & Tuition page.
+     */
+    #[Computed]
+    public function brochureHref(): string
+    {
+        return $this->branding['brochure_url'] ?: route('pmb.promo');
+    }
+
+    /**
+     * Determine whether the brochure link points to an external URL.
+     */
+    #[Computed]
+    public function hasExternalBrochure(): bool
+    {
+        return filled($this->branding['brochure_url']);
+    }
+
+    /**
+     * Resolve the consultation WhatsApp target URL with fallback to FAQ page.
+     */
+    #[Computed]
+    public function consultationWhatsappUrl(): string
+    {
+        return $this->branding['whatsapp_url'] ?: route('pmb.faq');
+    }
+
+    /**
+     * Determine whether an external WhatsApp consultation URL is configured.
+     */
+    #[Computed]
+    public function hasWhatsappUrl(): bool
+    {
+        return filled($this->branding['whatsapp_url']);
+    }
+
+    /**
+     * Resolve featured FAQ items for the interactive accordion on the PMB Home page.
+     *
+     * @return list<array{id: string, category: string, category_label: string, question: string, answer: string}>
+     */
+    #[Computed]
+    public function featuredFaqs(): array
+    {
+        return array_slice(app(PmbStorefrontService::class)->getFaqItems(), 0, 5);
+    }
+
+    /**
+     * Resolve latest admission announcements for the PMB Home news section.
+     *
+     * @return list<array{id: string, category: string, category_label: string, badge_color: string, date_label: string, title: string, summary: string, action_label: string, action_url: string}>
+     */
+    #[Computed]
+    public function latestAnnouncements(): array
+    {
+        return array_slice(app(PmbStorefrontService::class)->getNewsAnnouncements(), 0, 3);
     }
 
     /**

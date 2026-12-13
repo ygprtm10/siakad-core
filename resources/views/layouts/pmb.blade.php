@@ -6,14 +6,19 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ isset($title) ? $title.' — ' : '' }}{{ $pmbBranding['institution_name'] }} | {{ __('pmb.meta.site_suffix') }}</title>
 
+    <!-- Load Inter font family (400-800) matching native Filament panels -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
     @filamentStyles
     {!! $pmbBranding['filament_theme_html'] !!}
-    {!! $pmbBranding['filament_font_html'] !!}
 
     <style>
         :root {
-            --font-family: '{{ $pmbBranding['filament_font_family'] }}';
+            --font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
             --default-theme-mode: {{ $pmbBranding['default_theme_mode'] }};
+            {!! $pmbBranding['filament_color_variables_css'] !!}
         }
 
         [x-cloak] {
@@ -25,34 +30,44 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @endif
 
+    <!-- Sync light/dark theme with Filament localStorage keys before first paint -->
     <script>
         const loadPmbTheme = () => {
-            const theme = localStorage.getItem('filament:theme:mode') ?? '{{ $pmbBranding['default_theme_mode'] }}';
-            if (theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-                document.documentElement.classList.add('dark');
-            } else {
-                document.documentElement.classList.remove('dark');
-            }
+            const theme = localStorage.theme ?? localStorage.getItem('filament:theme:mode') ?? '{{ $pmbBranding['default_theme_mode'] }}';
+            const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            document.documentElement.classList.toggle('dark', isDark);
         };
         loadPmbTheme();
         document.addEventListener('livewire:navigated', loadPmbTheme);
     </script>
 </head>
-<body class="fi-body min-h-screen flex flex-col bg-gray-50 text-gray-950 antialiased dark:bg-gray-950 dark:text-white">
-    <!-- Shared SEVIMA-style public PMB navigation bar styled with native Filament 5 UI components -->
+<body class="fi-body font-sans min-h-screen flex flex-col bg-gray-50 text-gray-950 antialiased dark:bg-gray-950 dark:text-white">
+    <!-- Shared SEVIMA-style public PMB navigation bar aligned with native Filament palette -->
     <header
-        x-data="{ mobileMenuOpen: false, searchOpen: false }"
-        class="sticky top-0 z-40 border-b border-gray-200 bg-white/95 backdrop-blur-md dark:border-white/10 dark:bg-gray-900/95"
+        x-data="{
+            mobileMenuOpen: false,
+            isDark: document.documentElement.classList.contains('dark'),
+            toggleTheme() {
+                this.isDark = !this.isDark;
+                const nextTheme = this.isDark ? 'dark' : 'light';
+                localStorage.theme = nextTheme;
+                localStorage.setItem('filament:theme:mode', nextTheme);
+                document.documentElement.classList.toggle('dark', this.isDark);
+                window.dispatchEvent(new CustomEvent('theme-changed', { detail: nextTheme }));
+            }
+        }"
+        x-on:theme-changed.window="isDark = document.documentElement.classList.contains('dark')"
+        class="sticky top-0 z-40 bg-white/95 ring-1 ring-gray-950/5 backdrop-blur-md dark:bg-gray-900/95 dark:ring-white/10"
     >
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div class="flex h-16 items-center justify-between gap-4">
                 <!-- Campus brand logo, title, and New Student Admission subtitle -->
-                <a href="{{ route('pmb.home') }}" class="flex items-center gap-3 group shrink-0">
+                <a href="{{ route('pmb.home') }}" class="group flex shrink-0 items-center gap-3">
                     @if ($pmbBranding['logo_url'])
                         <img
                             src="{{ $pmbBranding['logo_url'] }}"
                             alt="{{ $pmbBranding['institution_name'] }}"
-                            class="h-10 w-10 rounded-xl object-contain ring-1 ring-gray-200 bg-white p-1 dark:ring-white/15"
+                            class="h-10 w-10 rounded-xl bg-white object-contain p-1 ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10"
                         >
                     @else
                         <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-600 text-sm font-bold tracking-tight text-white shadow-xs">
@@ -69,59 +84,65 @@
                     </div>
                 </a>
 
-                <!-- Primary desktop navigation links with Filament dropdown for More -->
-                <nav class="hidden lg:flex items-center gap-1" aria-label="Primary Navigation">
-                    <x-filament::button
-                        tag="a"
-                        :href="route('pmb.home')"
-                        size="sm"
-                        :color="request()->routeIs('pmb.home') ? 'primary' : 'gray'"
-                        :outlined="! request()->routeIs('pmb.home')"
+                <!-- Primary desktop navigation links with underline-only active and hover states -->
+                <nav class="hidden items-center gap-6 lg:flex" aria-label="Primary Navigation">
+                    <a
+                        href="{{ route('pmb.home') }}"
+                        @class([
+                            'inline-flex items-center py-2 text-sm transition',
+                            'font-semibold border-b-2 border-primary-600 text-primary-600 dark:border-primary-400 dark:text-primary-400' => $pmbBranding['nav_active']['home'],
+                            'font-medium text-gray-700 dark:text-gray-300 border-b-2 border-transparent hover:border-primary-500 hover:text-primary-600 dark:hover:text-primary-400' => ! $pmbBranding['nav_active']['home'],
+                        ])
                     >
                         {{ __('pmb.nav.home') }}
-                    </x-filament::button>
+                    </a>
 
-                    <x-filament::button
-                        tag="a"
-                        :href="route('pmb.programs')"
-                        size="sm"
-                        :color="request()->routeIs('pmb.programs*') ? 'primary' : 'gray'"
-                        :outlined="! request()->routeIs('pmb.programs*')"
+                    <a
+                        href="{{ route('pmb.programs') }}"
+                        @class([
+                            'inline-flex items-center py-2 text-sm transition',
+                            'font-semibold border-b-2 border-primary-600 text-primary-600 dark:border-primary-400 dark:text-primary-400' => $pmbBranding['nav_active']['programs'],
+                            'font-medium text-gray-700 dark:text-gray-300 border-b-2 border-transparent hover:border-primary-500 hover:text-primary-600 dark:hover:text-primary-400' => ! $pmbBranding['nav_active']['programs'],
+                        ])
                     >
                         {{ __('pmb.nav.programs') }}
-                    </x-filament::button>
+                    </a>
 
-                    <x-filament::button
-                        tag="a"
-                        :href="route('pmb.tracks')"
-                        size="sm"
-                        :color="request()->routeIs('pmb.tracks*') ? 'primary' : 'gray'"
-                        :outlined="! request()->routeIs('pmb.tracks*')"
+                    <a
+                        href="{{ route('pmb.tracks') }}"
+                        @class([
+                            'inline-flex items-center py-2 text-sm transition',
+                            'font-semibold border-b-2 border-primary-600 text-primary-600 dark:border-primary-400 dark:text-primary-400' => $pmbBranding['nav_active']['tracks'],
+                            'font-medium text-gray-700 dark:text-gray-300 border-b-2 border-transparent hover:border-primary-500 hover:text-primary-600 dark:hover:text-primary-400' => ! $pmbBranding['nav_active']['tracks'],
+                        ])
                     >
                         {{ __('pmb.nav.tracks') }}
-                    </x-filament::button>
+                    </a>
 
-                    <x-filament::button
-                        tag="a"
-                        :href="route('pmb.promo')"
-                        size="sm"
-                        :color="request()->routeIs('pmb.promo') ? 'primary' : 'gray'"
-                        :outlined="! request()->routeIs('pmb.promo')"
+                    <a
+                        href="{{ route('pmb.promo') }}"
+                        @class([
+                            'inline-flex items-center py-2 text-sm transition',
+                            'font-semibold border-b-2 border-primary-600 text-primary-600 dark:border-primary-400 dark:text-primary-400' => $pmbBranding['nav_active']['promo'],
+                            'font-medium text-gray-700 dark:text-gray-300 border-b-2 border-transparent hover:border-primary-500 hover:text-primary-600 dark:hover:text-primary-400' => ! $pmbBranding['nav_active']['promo'],
+                        ])
                     >
                         {{ __('pmb.nav.promo') }}
-                    </x-filament::button>
+                    </a>
 
                     <x-filament::dropdown placement="bottom-start">
                         <x-slot name="trigger">
-                            <x-filament::button
-                                size="sm"
-                                :color="(request()->routeIs('pmb.news') || request()->routeIs('pmb.faq')) ? 'primary' : 'gray'"
-                                :outlined="! (request()->routeIs('pmb.news') || request()->routeIs('pmb.faq'))"
-                                icon="heroicon-m-chevron-down"
-                                icon-position="after"
+                            <button
+                                type="button"
+                                @class([
+                                    'inline-flex cursor-pointer items-center gap-1 py-2 text-sm transition focus:outline-none',
+                                    'font-semibold border-b-2 border-primary-600 text-primary-600 dark:border-primary-400 dark:text-primary-400' => $pmbBranding['nav_active']['more'],
+                                    'font-medium text-gray-700 dark:text-gray-300 border-b-2 border-transparent hover:border-primary-500 hover:text-primary-600 dark:hover:text-primary-400' => ! $pmbBranding['nav_active']['more'],
+                                ])
                             >
-                                {{ __('pmb.nav.more') }}
-                            </x-filament::button>
+                                <span>{{ __('pmb.nav.more') }}</span>
+                                <x-filament::icon icon="heroicon-m-chevron-down" class="h-4 w-4" />
+                            </button>
                         </x-slot>
 
                         <x-filament::dropdown.list>
@@ -144,14 +165,30 @@
                     </x-filament::dropdown>
                 </nav>
 
-                <!-- Right utility actions: search trigger, ID/EN language switcher, and primary Filament Login button -->
-                <div class="hidden lg:flex items-center gap-2.5">
+                <!-- Right utility actions: command-palette search trigger, light/dark toggle, ID/EN switcher, and Login CTA -->
+                <div class="hidden items-center gap-2 lg:flex">
                     <x-filament::icon-button
                         icon="heroicon-o-magnifying-glass"
                         color="gray"
                         :label="__('pmb.nav.search')"
-                        x-on:click="searchOpen = !searchOpen"
+                        x-on:click="$dispatch('open-modal', { id: 'pmb-search-modal' })"
                     />
+
+                    <button
+                        type="button"
+                        x-on:click="toggleTheme()"
+                        aria-label="{{ __('pmb.nav.toggle_theme') }}"
+                        title="{{ __('pmb.nav.toggle_theme') }}"
+                        data-pmb-theme-toggle
+                        class="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-gray-200"
+                    >
+                        <span x-show="isDark" x-cloak>
+                            <x-filament::icon icon="heroicon-o-sun" class="h-5 w-5" />
+                        </span>
+                        <span x-show="!isDark">
+                            <x-filament::icon icon="heroicon-o-moon" class="h-5 w-5" />
+                        </span>
+                    </button>
 
                     <div class="inline-flex items-center gap-1 rounded-lg bg-gray-100 p-0.5 dark:bg-white/10">
                         <x-filament::button
@@ -185,65 +222,102 @@
                     </x-filament::button>
                 </div>
 
-                <!-- Mobile actions: search trigger and menu drawer toggle -->
-                <div class="flex items-center gap-1.5 lg:hidden">
+                <!-- Mobile actions: search trigger, theme toggle, and menu drawer button -->
+                <div class="flex items-center gap-1 lg:hidden">
                     <x-filament::icon-button
                         icon="heroicon-o-magnifying-glass"
                         color="gray"
                         :label="__('pmb.nav.search')"
-                        x-on:click="searchOpen = !searchOpen"
+                        x-on:click="$dispatch('open-modal', { id: 'pmb-search-modal' })"
                     />
+                    <button
+                        type="button"
+                        x-on:click="toggleTheme()"
+                        aria-label="{{ __('pmb.nav.toggle_theme') }}"
+                        class="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-gray-200"
+                    >
+                        <span x-show="isDark" x-cloak>
+                            <x-filament::icon icon="heroicon-o-sun" class="h-5 w-5" />
+                        </span>
+                        <span x-show="!isDark">
+                            <x-filament::icon icon="heroicon-o-moon" class="h-5 w-5" />
+                        </span>
+                    </button>
                     <x-filament::icon-button
                         icon="heroicon-o-bars-3"
                         color="gray"
-                        label="Toggle menu"
+                        :label="__('pmb.nav.toggle_menu')"
                         x-on:click="mobileMenuOpen = !mobileMenuOpen"
                     />
                 </div>
-            </div>
-
-            <!-- Collapsible quick search bar using native Filament input wrapper -->
-            <div x-show="searchOpen" x-cloak class="border-t border-gray-200 py-3 dark:border-white/10">
-                <form action="{{ route('pmb.programs') }}" method="GET" class="flex items-center gap-2">
-                    <div class="flex-1">
-                        <x-filament::input.wrapper prefix-icon="heroicon-o-magnifying-glass">
-                            <x-filament::input
-                                type="search"
-                                name="q"
-                                :placeholder="__('pmb.nav.search_placeholder')"
-                            />
-                        </x-filament::input.wrapper>
-                    </div>
-                    <x-filament::button type="submit" color="primary" size="sm">
-                        {{ __('pmb.nav.search') }}
-                    </x-filament::button>
-                </form>
             </div>
         </div>
 
         <!-- Collapsible mobile drawer -->
         <div x-show="mobileMenuOpen" x-cloak class="border-t border-gray-200 bg-white px-4 py-4 dark:border-white/10 dark:bg-gray-900 lg:hidden">
-            <div class="flex flex-col gap-2">
-                <x-filament::button tag="a" :href="route('pmb.home')" :color="request()->routeIs('pmb.home') ? 'primary' : 'gray'" :outlined="! request()->routeIs('pmb.home')" size="sm">
+            <div class="flex flex-col gap-1">
+                <a
+                    href="{{ route('pmb.home') }}"
+                    @class([
+                        'px-2 py-2 text-sm transition',
+                        'font-semibold border-b-2 border-primary-600 text-primary-600 dark:border-primary-400 dark:text-primary-400' => $pmbBranding['nav_active']['home'],
+                        'font-medium text-gray-700 dark:text-gray-300 border-b-2 border-transparent hover:border-primary-500 hover:text-primary-600 dark:hover:text-primary-400' => ! $pmbBranding['nav_active']['home'],
+                    ])
+                >
                     {{ __('pmb.nav.home') }}
-                </x-filament::button>
-                <x-filament::button tag="a" :href="route('pmb.programs')" :color="request()->routeIs('pmb.programs*') ? 'primary' : 'gray'" :outlined="! request()->routeIs('pmb.programs*')" size="sm">
+                </a>
+                <a
+                    href="{{ route('pmb.programs') }}"
+                    @class([
+                        'px-2 py-2 text-sm transition',
+                        'font-semibold border-b-2 border-primary-600 text-primary-600 dark:border-primary-400 dark:text-primary-400' => $pmbBranding['nav_active']['programs'],
+                        'font-medium text-gray-700 dark:text-gray-300 border-b-2 border-transparent hover:border-primary-500 hover:text-primary-600 dark:hover:text-primary-400' => ! $pmbBranding['nav_active']['programs'],
+                    ])
+                >
                     {{ __('pmb.nav.programs') }}
-                </x-filament::button>
-                <x-filament::button tag="a" :href="route('pmb.tracks')" :color="request()->routeIs('pmb.tracks*') ? 'primary' : 'gray'" :outlined="! request()->routeIs('pmb.tracks*')" size="sm">
+                </a>
+                <a
+                    href="{{ route('pmb.tracks') }}"
+                    @class([
+                        'px-2 py-2 text-sm transition',
+                        'font-semibold border-b-2 border-primary-600 text-primary-600 dark:border-primary-400 dark:text-primary-400' => $pmbBranding['nav_active']['tracks'],
+                        'font-medium text-gray-700 dark:text-gray-300 border-b-2 border-transparent hover:border-primary-500 hover:text-primary-600 dark:hover:text-primary-400' => ! $pmbBranding['nav_active']['tracks'],
+                    ])
+                >
                     {{ __('pmb.nav.tracks') }}
-                </x-filament::button>
-                <x-filament::button tag="a" :href="route('pmb.promo')" :color="request()->routeIs('pmb.promo') ? 'primary' : 'gray'" :outlined="! request()->routeIs('pmb.promo')" size="sm">
+                </a>
+                <a
+                    href="{{ route('pmb.promo') }}"
+                    @class([
+                        'px-2 py-2 text-sm transition',
+                        'font-semibold border-b-2 border-primary-600 text-primary-600 dark:border-primary-400 dark:text-primary-400' => $pmbBranding['nav_active']['promo'],
+                        'font-medium text-gray-700 dark:text-gray-300 border-b-2 border-transparent hover:border-primary-500 hover:text-primary-600 dark:hover:text-primary-400' => ! $pmbBranding['nav_active']['promo'],
+                    ])
+                >
                     {{ __('pmb.nav.promo') }}
-                </x-filament::button>
-                <x-filament::button tag="a" :href="route('pmb.news')" :color="request()->routeIs('pmb.news') ? 'primary' : 'gray'" :outlined="! request()->routeIs('pmb.news')" size="sm">
+                </a>
+                <a
+                    href="{{ route('pmb.news') }}"
+                    @class([
+                        'px-2 py-2 text-sm transition',
+                        'font-semibold border-b-2 border-primary-600 text-primary-600 dark:border-primary-400 dark:text-primary-400' => $pmbBranding['nav_active']['news'],
+                        'font-medium text-gray-700 dark:text-gray-300 border-b-2 border-transparent hover:border-primary-500 hover:text-primary-600 dark:hover:text-primary-400' => ! $pmbBranding['nav_active']['news'],
+                    ])
+                >
                     {{ __('pmb.nav.news') }}
-                </x-filament::button>
-                <x-filament::button tag="a" :href="route('pmb.faq')" :color="request()->routeIs('pmb.faq') ? 'primary' : 'gray'" :outlined="! request()->routeIs('pmb.faq')" size="sm">
+                </a>
+                <a
+                    href="{{ route('pmb.faq') }}"
+                    @class([
+                        'px-2 py-2 text-sm transition',
+                        'font-semibold border-b-2 border-primary-600 text-primary-600 dark:border-primary-400 dark:text-primary-400' => $pmbBranding['nav_active']['faq'],
+                        'font-medium text-gray-700 dark:text-gray-300 border-b-2 border-transparent hover:border-primary-500 hover:text-primary-600 dark:hover:text-primary-400' => ! $pmbBranding['nav_active']['faq'],
+                    ])
+                >
                     {{ __('pmb.nav.faq') }}
-                </x-filament::button>
+                </a>
 
-                <div class="mt-2 flex items-center justify-between border-t border-gray-200 pt-3 dark:border-white/10">
+                <div class="mt-3 flex items-center justify-between border-t border-gray-200 pt-3 dark:border-white/10">
                     <div class="inline-flex items-center gap-1">
                         <x-filament::button tag="a" :href="route('pmb.locale', ['locale' => 'id'])" size="xs" :color="$pmbBranding['current_locale'] === 'id' ? 'primary' : 'gray'" :outlined="$pmbBranding['current_locale'] !== 'id'">
                             {{ __('pmb.nav.language_id') }}
@@ -260,13 +334,16 @@
         </div>
     </header>
 
+    <!-- Native Filament command-palette search modal -->
+    <livewire:pmb.pmb-search-modal />
+
     <!-- Primary page content slot -->
     <main class="flex-1">
         {{ $slot }}
     </main>
 
     <!-- Unified Filament-styled public footer -->
-    <footer class="mt-16 border-t border-gray-200 bg-white dark:border-white/10 dark:bg-gray-900">
+    <footer class="mt-16 bg-white ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10">
         <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
             <div class="grid gap-8 md:grid-cols-4">
                 <div class="md:col-span-2">
@@ -280,13 +357,13 @@
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">{{ __('pmb.footer.quick_links') }}</p>
                     <ul class="mt-3 space-y-2 text-sm text-gray-600 dark:text-gray-300">
-                        <li><a href="{{ route('pmb.home') }}" class="hover:text-primary-600 dark:hover:text-primary-400 transition">{{ __('pmb.nav.home') }}</a></li>
-                        <li><a href="{{ route('pmb.programs') }}" class="hover:text-primary-600 dark:hover:text-primary-400 transition">{{ __('pmb.nav.programs') }}</a></li>
-                        <li><a href="{{ route('pmb.tracks') }}" class="hover:text-primary-600 dark:hover:text-primary-400 transition">{{ __('pmb.nav.tracks') }}</a></li>
-                        <li><a href="{{ route('pmb.promo') }}" class="hover:text-primary-600 dark:hover:text-primary-400 transition">{{ __('pmb.nav.promo') }}</a></li>
-                        <li><a href="{{ route('pmb.news') }}" class="hover:text-primary-600 dark:hover:text-primary-400 transition">{{ __('pmb.nav.news') }}</a></li>
-                        <li><a href="{{ route('pmb.faq') }}" class="hover:text-primary-600 dark:hover:text-primary-400 transition">{{ __('pmb.nav.faq') }}</a></li>
-                        <li><a href="{{ route('pmb.register') }}" class="hover:text-primary-600 dark:hover:text-primary-400 transition">{{ __('pmb.nav.register') }}</a></li>
+                        <li><a href="{{ route('pmb.home') }}" class="transition hover:text-primary-600 dark:hover:text-primary-400">{{ __('pmb.nav.home') }}</a></li>
+                        <li><a href="{{ route('pmb.programs') }}" class="transition hover:text-primary-600 dark:hover:text-primary-400">{{ __('pmb.nav.programs') }}</a></li>
+                        <li><a href="{{ route('pmb.tracks') }}" class="transition hover:text-primary-600 dark:hover:text-primary-400">{{ __('pmb.nav.tracks') }}</a></li>
+                        <li><a href="{{ route('pmb.promo') }}" class="transition hover:text-primary-600 dark:hover:text-primary-400">{{ __('pmb.nav.promo') }}</a></li>
+                        <li><a href="{{ route('pmb.news') }}" class="transition hover:text-primary-600 dark:hover:text-primary-400">{{ __('pmb.nav.news') }}</a></li>
+                        <li><a href="{{ route('pmb.faq') }}" class="transition hover:text-primary-600 dark:hover:text-primary-400">{{ __('pmb.nav.faq') }}</a></li>
+                        <li><a href="{{ route('pmb.register') }}" class="transition hover:text-primary-600 dark:hover:text-primary-400">{{ __('pmb.nav.register') }}</a></li>
                     </ul>
                 </div>
 

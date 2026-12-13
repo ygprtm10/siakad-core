@@ -119,10 +119,13 @@ class AdmissionPaymentService
      *
      * @param  null|callable(array<string, mixed>): string  $snapTokenResolver
      */
-    public function createMidtransSnapTransaction(Invoice $invoice, ?callable $snapTokenResolver = null): Payment
-    {
+    public function createMidtransSnapTransaction(
+        Invoice $invoice,
+        ?callable $snapTokenResolver = null,
+        ?string $paymentChannel = null,
+    ): Payment {
         try {
-            return $this->midtransSnapService->createSnapTransaction($invoice, $snapTokenResolver, 'ADM');
+            return $this->midtransSnapService->createSnapTransaction($invoice, $snapTokenResolver, 'ADM', $paymentChannel);
         } catch (FinanceException $exception) {
             throw new AdmissionException($exception->getMessage(), $exception->getCode(), $exception);
         }

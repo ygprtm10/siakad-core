@@ -8,6 +8,8 @@ use App\Enums\DiscountType;
 use App\Enums\FeeBlockingStage;
 use App\Models\Academic\Curriculum;
 use App\Models\Academic\StudyProgramSetting;
+use App\Models\Admission\AdmissionAnnouncement;
+use App\Models\Admission\AdmissionFaq;
 use App\Models\Admission\AdmissionTrack;
 use App\Models\Admission\AdmissionWave;
 use App\Models\Admission\DocumentType;
@@ -33,6 +35,8 @@ class AdmissionSeeder extends Seeder
         $this->seedTracks();
         $this->seedDocumentTypes();
         $this->seedWavesAndCurriculums();
+        $this->seedAnnouncements();
+        $this->seedFaqs();
     }
 
     /**
@@ -111,6 +115,44 @@ class AdmissionSeeder extends Seeder
         $kipkScholarship = Scholarship::query()->where('code', 'KIPK_100')->first();
 
         $tracks = [
+            [
+                'code' => 'REGULAR_WAVE_1',
+                'name' => 'Jalur Reguler Gelombang 1',
+                'type' => AdmissionTrackType::Regular,
+                'degree_level' => 'S1',
+                'learning_system' => 'Reguler Pagi & Sore',
+                'short_summary' => 'Jalur penerimaan reguler gelombang pertama untuk lulusan SMA/SMK/MA dengan verifikasi berkas cepat secara daring.',
+                'default_scholarship_id' => null,
+                'is_fee_waived' => false,
+                'is_promo' => false,
+                'is_kipk' => false,
+                'promo_label' => null,
+                'form_fee_override' => 250000.00,
+                'brochure_url' => 'https://siakad.test/brochure/s1-reguler-gelombang-1.pdf',
+                'description' => 'Jalur Reguler Gelombang 1 dibuka bagi calon mahasiswa sarjana (S1) lulusan SMA/SMK/MA atau sederajat dengan proses pendaftaran 100% online dan pengumuman kelulusan berkala.',
+                'benefits' => "- Tersedia skema cicilan UKT semester pertama.\n- Aktivasi akun Portal Pendaftar instan setelah pembayaran formulir.\n- Bebas memilih hingga 2 program studi terakreditasi.",
+                'requirements' => "- Lulusan SMA/SMK/MA/Paket C atau siswa kelas XII.\n- Memiliki NIK 16 digit valid (KTP/KK) dan email aktif.\n- Mengunggah rapor/ijazah serta berkas persyaratan administrasi.",
+                'selection_schedule' => "Pendaftaran Online & Pembayaran Formulir\nVerifikasi Berkas Administrasi (1–3 hari kerja)\nSeleksi Akademik & Pengumuman Kelulusan\nDaftar Ulang & Penerbitan NIM Resmi",
+            ],
+            [
+                'code' => 'ACHIEVEMENT_RAPORT',
+                'name' => 'Jalur Prestasi & Nilai Rapor',
+                'type' => AdmissionTrackType::Scholarship,
+                'degree_level' => 'S1',
+                'learning_system' => 'Reguler Penuh Waktu',
+                'short_summary' => 'Jalur seleksi tanpa tes tulis berbasis rata-rata nilai rapor atau sertifikat prestasi akademik/non-akademik dengan potongan biaya kuliah.',
+                'default_scholarship_id' => $meritScholarship?->getKey(),
+                'is_fee_waived' => false,
+                'is_promo' => true,
+                'is_kipk' => false,
+                'promo_label' => 'Promo Prestasi & Rapor',
+                'form_fee_override' => 150000.00,
+                'brochure_url' => 'https://siakad.test/brochure/s1-prestasi-rapor.pdf',
+                'description' => 'Jalur Prestasi & Nilai Rapor memberikan kesempatan masuk tanpa ujian tulis bagi siswa berprestasi dengan evaluasi nilai rapor semester 1–5 atau piagam kejuaraan tingkat kabupaten/provinsi/nasional.',
+                'benefits' => "- Seleksi langsung berbasis nilai rapor & portofolio prestasi tanpa tes tulis.\n- Berkesempatan memperoleh potongan UKT hingga 50% melalui skema Beasiswa Prestasi.\n- Prioritas pendampingan akademik dan program akselerasi karier.",
+                'requirements' => "- Rata-rata nilai rapor minimal 80.0 pada semester 1–5 atau memiliki piagam prestasi.\n- Memiliki NIK 16 digit valid (KTP/KK) dan email aktif.\n- Mengunggah scan rapor legalisir dan sertifikat prestasi pendukung.",
+                'selection_schedule' => "Pendaftaran Online & Unggah Nilai Rapor\nEvaluasi Rapor & Validasi Sertifikat Prestasi\nPengumuman Kelulusan & Penetapan Beasiswa\nDaftar Ulang & Penerbitan NIM Resmi",
+            ],
             [
                 'code' => 'REGULAR',
                 'name' => 'Regular Track',
@@ -206,6 +248,25 @@ class AdmissionSeeder extends Seeder
                 'requirements' => "- Accredited Bachelor (S1/D4) degree with minimum GPA 2.75.\n- Certified copy of Bachelor diploma and official transcript.\n- Research interest statement & two academic/professional references.",
                 'selection_schedule' => "1. Online Registration & Academic Portfolio Submission\n2. Document Verification & Graduate Interview\n3. Admission Decision Notification\n4. Re-Registration & Graduate Orientation",
             ],
+            [
+                'code' => 'EARLY_BIRD_CLOSED',
+                'name' => 'Jalur Early Bird Gelombang Awal',
+                'type' => AdmissionTrackType::Regular,
+                'degree_level' => 'D3',
+                'learning_system' => 'Reguler Pagi',
+                'short_summary' => 'Jalur gelombang awal dengan potongan biaya pendaftaran yang periodenya telah ditutup. Tinggalkan data peminat untuk gelombang berikutnya.',
+                'default_scholarship_id' => null,
+                'is_fee_waived' => false,
+                'is_promo' => true,
+                'is_kipk' => false,
+                'promo_label' => 'Early Bird',
+                'form_fee_override' => 200000.00,
+                'brochure_url' => 'https://siakad.test/brochure/d3-early-bird-2026.pdf',
+                'description' => 'Jalur Early Bird Gelombang Awal untuk program Diploma 3 (D3). Periode pendaftaran jalur ini telah berakhir, namun calon pendaftar tetap dapat mendaftar sebagai peminat.',
+                'benefits' => "- Prioritas informasi saat gelombang berikutnya dibuka.\n- Konsultasi pemilihan program studi gratis bersama tim PMB.\n- Informasi promo dan beasiswa lebih awal via WhatsApp/email.",
+                'requirements' => "- Lulusan SMA/SMK/MA atau sederajat.\n- Memiliki NIK 16 digit valid (KTP/KK).\n- Menunggu pembukaan periode pendaftaran berikutnya.",
+                'selection_schedule' => "Pendaftaran Peminat Online\nNotifikasi Pembukaan Gelombang Berikutnya\nPengisian Formulir & Verifikasi Berkas\nPengumuman Kelulusan & Daftar Ulang",
+            ],
         ];
 
         foreach ($tracks as $track) {
@@ -292,9 +353,9 @@ class AdmissionSeeder extends Seeder
             return;
         }
 
-        $openStart = now()->subDays(30)->toDateString();
-        $openEnd = now()->addMonths(4)->toDateString();
-        $lectureStart = now()->addMonths(6)->startOfMonth()->toDateString();
+        $openStart = now()->subDays(10)->toDateString();
+        $openEnd = now()->addDays(45)->toDateString();
+        $lectureStart = now()->addMonths(4)->startOfMonth()->toDateString();
 
         AdmissionWave::query()->updateOrCreate(
             ['code' => 'WAVE-2026-1'],
@@ -359,6 +420,27 @@ class AdmissionSeeder extends Seeder
             ],
         );
 
+        AdmissionWave::query()->updateOrCreate(
+            ['code' => 'WAVE-2026-EARLY-CLOSED'],
+            [
+                'academic_period_id' => $activePeriod->getKey(),
+                'name' => 'Gelombang Awal — Early Bird (Tutup)',
+                'wave_number' => 4,
+                'degree_level' => 'D3',
+                'short_summary' => 'Periode Early Bird gelombang awal telah ditutup. Calon mahasiswa dapat meninggalkan data sebagai peminat.',
+                'selection_schedule' => 'Pendaftaran telah ditutup; tim PMB akan menghubungi peminat saat gelombang baru dibuka.',
+                'brochure_url' => 'https://siakad.test/brochure/pmb-early-bird-2026.pdf',
+                'start_date' => now()->subDays(60)->toDateString(),
+                'end_date' => now()->subDays(15)->toDateString(),
+                'start_lecture_date' => $lectureStart,
+                'registration_fee' => 200000.00,
+                'reregistration_fee' => 1500000.00,
+                'nim_prefix' => '{YYYY}{PROGRAM_CODE}',
+                'nim_sequence_length' => 4,
+                'is_active' => true,
+            ],
+        );
+
         $studyPrograms = StudyProgram::query()->withoutUnitScope()->where('is_active', true)->get();
 
         foreach ($studyPrograms as $program) {
@@ -386,6 +468,103 @@ class AdmissionSeeder extends Seeder
                 ],
                 [
                     'default_new_student_curriculum_id' => $curriculum->getKey(),
+                ],
+            );
+        }
+    }
+
+    /**
+     * Seed 3 realistic bilingual-friendly dynamic Information & News records managed in /admission.
+     */
+    private function seedAnnouncements(): void
+    {
+        $announcements = [
+            [
+                'slug' => 'wave-1-gelombang-1-registration-open',
+                'title' => 'Pendaftaran Mahasiswa Baru Wave 1 / Gelombang 1 Resmi Dibuka',
+                'category' => 'Schedule',
+                'excerpt' => 'Pendaftaran online untuk Jalur Reguler Gelombang 1 dan Jalur Prestasi & Nilai Rapor kini resmi dibuka secara daring.',
+                'content' => '<p>Penerimaan Mahasiswa Baru (PMB) <strong>Wave 1 / Gelombang 1</strong> untuk jenjang Sarjana (S1), RPL, dan Magister (S2) kini resmi dibuka secara online.</p><h3>Jalur yang Dibuka</h3><ul><li><strong>Jalur Reguler Gelombang 1</strong> — verifikasi berkas cepat dan opsi cicilan UKT.</li><li><strong>Jalur Prestasi &amp; Nilai Rapor</strong> — seleksi tanpa tes tulis dengan peluang potongan beasiswa.</li><li><strong>Jalur KIP-Kuliah</strong> — bebas biaya formulir Rp 0 dan cakupan UKT 100%.</li></ul><p>Calon mahasiswa dapat memilih program studi melalui menu <em>Jalur Pendaftaran</em> dan menyelesaikan formulir dalam beberapa menit.</p>',
+                'published_at' => now()->subDays(3),
+            ],
+            [
+                'slug' => 'kip-kuliah-and-merit-scholarship-announcement',
+                'title' => 'Program Beasiswa Prestasi 50% & Jalur KIP-Kuliah Tahun Akademik 2026/2027',
+                'category' => 'Scholarship',
+                'excerpt' => 'Tersedia potongan biaya kuliah 50% bagi pendaftar berprestasi serta pembebasan biaya 100% melalui jalur KIP-Kuliah.',
+                'content' => '<p>Kampus membuka kesempatan luas bagi calon mahasiswa berprestasi akademik maupun non-akademik serta penerima bantuan pendidikan <strong>KIP-Kuliah</strong>.</p><p>Pendaftar pada jalur <strong>KIP-Kuliah</strong> otomatis mendapatkan pembebasan biaya formulir pendaftaran (Rp 0) dan dapat langsung masuk ke Portal Pendaftar untuk melengkapi biodata dan berkas verifikasi.</p><ul><li>Potongan 50% UKT melalui Jalur Beasiswa Prestasi &amp; Nilai Rapor.</li><li>Pembebasan 100% UKT sesuai kuota KIP-Kuliah (kode pembiayaan Neo Feeder 3).</li></ul>',
+                'published_at' => now()->subDays(2),
+            ],
+            [
+                'slug' => 'applicant-portal-activation-id-pendaftar-pin-guide',
+                'title' => 'Panduan Aktivasi Portal Pendaftar Menggunakan ID Pendaftar & PIN Tanggal Lahir',
+                'category' => 'Information',
+                'excerpt' => 'Simak langkah login Portal Pendaftar (/spmbfront/login) memakai ID Pendaftar dan PIN format ddmmyyyy setelah mengisi formulir.',
+                'content' => '<p>Setelah menyelesaikan <strong>Formulir Pendaftaran</strong> online, sistem akan mengirimkan <strong>ID Pendaftar</strong> dan <strong>PIN Awal</strong> (format tanggal lahir <code>ddmmyyyy</code>) ke alamat email aktif Anda.</p><ol><li>Selesaikan pembayaran tagihan formulir melalui Midtrans Snap atau transfer bank manual (jalur gratis/KIP-K aktif otomatis).</li><li>Masuk ke Portal Pendaftar di <code>/spmbfront/login</code> memakai ID Pendaftar dan PIN.</li><li>Lengkapi biodata standar PDDikti, unggah berkas wajib, dan klik Finalisasi Data.</li></ol>',
+                'published_at' => now()->subDay(),
+            ],
+        ];
+
+        foreach ($announcements as $item) {
+            AdmissionAnnouncement::query()->updateOrCreate(
+                ['slug' => $item['slug']],
+                [
+                    'title' => $item['title'],
+                    'category' => $item['category'],
+                    'excerpt' => $item['excerpt'],
+                    'content' => $item['content'],
+                    'is_published' => true,
+                    'published_at' => $item['published_at'],
+                ],
+            );
+        }
+    }
+
+    /**
+     * Seed 5 realistic dynamic PMB FAQ entries managed in /admission.
+     */
+    private function seedFaqs(): void
+    {
+        $faqs = [
+            [
+                'sort_order' => 1,
+                'category' => 'Registration',
+                'question' => 'Bagaimana alur pendaftaran mahasiswa baru secara online?',
+                'answer' => 'Buka halaman Jalur Pendaftaran, pilih jalur yang sedang dibuka, pilih program studi tujuan pada halaman detail jalur, lalu lengkapi Formulir Pendaftaran (Informasi Pribadi, Asal Sekolah, dan Pilihan Program Studi). Setelah dikirim, ID Pendaftar dan PIN awal langsung dikirim ke email Anda.',
+            ],
+            [
+                'sort_order' => 2,
+                'category' => 'Credentials',
+                'question' => 'Bagaimana cara pembayaran formulir dan aktivasi login ID Pendaftar & PIN (ddmmyyyy)?',
+                'answer' => 'Setelah mendaftar, Anda akan diarahkan ke halaman tagihan formulir. Lunasi biaya formulir via Midtrans Snap atau transfer manual agar login Portal Pendaftar (/spmbfront/login) terbuka otomatis. Gunakan ID Pendaftar sebagai username dan Tanggal Lahir format ddmmyyyy (contoh: 15082007) sebagai PIN awal.',
+            ],
+            [
+                'sort_order' => 3,
+                'category' => 'Payment',
+                'question' => 'Apakah tersedia jalur Beasiswa Prestasi dan KIP-Kuliah gratis?',
+                'answer' => 'Ya. Jalur KIP-Kuliah otomatis membebaskan biaya formulir pendaftaran (Rp 0) sehingga akun langsung aktif dan mencakup beasiswa UKT 100% setelah verifikasi. Tersedia pula Jalur Prestasi & Nilai Rapor dengan potongan UKT hingga 50%.',
+            ],
+            [
+                'sort_order' => 4,
+                'category' => 'Registration',
+                'question' => 'Berkas persyaratan apa saja yang diverifikasi oleh panitia PMB?',
+                'answer' => 'Pendaftar wajib mengunggah scan KTP/Kartu Pelajar (NIK 16 digit), Kartu Keluarga (KK), rapor/ijazah atau surat keterangan lulus, serta pas foto resmi pada Portal Pendaftar. Panitia PMB memverifikasi setiap berkas dan menampilkan statusnya secara real-time.',
+            ],
+            [
+                'sort_order' => 5,
+                'category' => 'Selection',
+                'question' => 'Bagaimana tahapan kelulusan, daftar ulang, dan penerbitan NIM resmi?',
+                'answer' => 'Setelah data difinalisasi dan diverifikasi, hasil seleksi diumumkan pada Portal Pendaftar. Pendaftar yang dinyatakan lulus menyelesaikan pembayaran dan berkas daftar ulang untuk menerima Nomor Induk Mahasiswa (NIM) resmi serta aktivasi Portal Mahasiswa.',
+            ],
+        ];
+
+        foreach ($faqs as $faq) {
+            AdmissionFaq::query()->updateOrCreate(
+                ['sort_order' => $faq['sort_order'], 'category' => $faq['category']],
+                [
+                    'question' => $faq['question'],
+                    'answer' => $faq['answer'],
+                    'is_published' => true,
                 ],
             );
         }

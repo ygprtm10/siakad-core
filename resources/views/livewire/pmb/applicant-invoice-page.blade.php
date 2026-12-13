@@ -1,5 +1,31 @@
-<!-- Public Registration Invoice & Credentials Summary built with native Filament 5 Blade UI components -->
-<div class="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8 space-y-6">
+<!-- Public Registration Invoice & Credentials Summary with Direct-Channel Midtrans Snap Payment Selector -->
+<div
+    class="mx-auto max-w-5xl space-y-6 px-4 py-10 sm:px-6 lg:px-8"
+    x-data="{
+        openSnap(detail) {
+            const token = detail?.token ?? null;
+            if (!token) {
+                return;
+            }
+            if (window.snap && typeof window.snap.pay === 'function') {
+                window.snap.pay(token, {
+                    onSuccess: () => $wire.$refresh(),
+                    onPending: () => $wire.$refresh(),
+                    onError: () => {},
+                    onClose: () => {}
+                });
+            }
+        }
+    }"
+    x-on:open-midtrans-snap.window="openSnap($event.detail)"
+>
+    @if ($this->invoiceSummary['is_midtrans_configured'] && $this->invoiceSummary['midtrans_client_key'])
+        <script
+            src="{{ $this->invoiceSummary['midtrans_snap_js_url'] }}"
+            data-client-key="{{ $this->invoiceSummary['midtrans_client_key'] }}"
+        ></script>
+    @endif
+
     <!-- Top confirmation banner -->
     <x-filament::section
         :heading="__('pmb.invoice.heading')"
@@ -74,7 +100,7 @@
             </x-filament::section>
         </div>
 
-        <!-- Admission Form Fee Invoice Breakdown & Midtrans Snap Action -->
+        <!-- Admission Form Fee Invoice Breakdown & Direct-Channel Payment Selector -->
         <div class="lg:col-span-3">
             <x-filament::section
                 :heading="__('pmb.invoice.payment_title')"
@@ -139,23 +165,94 @@
                 @if ($this->invoiceSummary['snap_token'])
                     <div class="mt-5 rounded-xl bg-primary-50 p-4 text-xs text-primary-900 ring-1 ring-primary-200 dark:bg-primary-950/40 dark:text-primary-200 dark:ring-primary-800">
                         <p class="font-bold">{{ __('pmb.journey.payment_card.snap_ready_label') }}</p>
-                        <p class="mt-1 font-mono">
+                        <p class="mt-1 font-mono break-all">
                             {{ __('admission.notifications.snap_token_body', ['order_id' => $this->invoiceSummary['snap_order_id'], 'token' => $this->invoiceSummary['snap_token']]) }}
                         </p>
                     </div>
                 @endif
 
+                <!-- Direct-Channel Midtrans Snap Payment Method Selector -->
                 @if ($this->invoiceSummary['can_pay_midtrans'])
-                    <div class="mt-6">
-                        <x-filament::button
-                            type="button"
-                            wire:click="payWithMidtrans"
-                            color="primary"
-                            size="md"
-                            icon="heroicon-o-credit-card"
-                        >
-                            {{ __('pmb.journey.payment_card.pay_now') }}
-                        </x-filament::button>
+                    <div class="mt-6 border-t border-gray-200 pt-5 dark:border-white/10">
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <h3 class="text-sm font-bold text-gray-950 dark:text-white">
+                                    {{ __('pmb.invoice.select_payment_method') }}
+                                </h3>
+                                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                                    {{ __('pmb.invoice.select_payment_method_hint') }}
+                                </p>
+                            </div>
+                        </div>
+
+                        @if (! $this->invoiceSummary['is_midtrans_configured'])
+                            <div class="mt-4 rounded-xl bg-warning-50 p-4 text-xs text-warning-900 ring-1 ring-warning-200 dark:bg-warning-950/40 dark:text-warning-200 dark:ring-warning-800">
+                                <p class="font-semibold">{{ __('pmb.invoice.midtrans_unconfigured_title') }}</p>
+                                <p class="mt-1 leading-relaxed">{{ __('pmb.invoice.midtrans_unconfigured_body') }}</p>
+
+                                @if ($this->invoiceSummary['can_simulate_local'])
+                                    <div class="mt-3">
+                                        <x-filament::button
+                                            type="button"
+                                            wire:click="simulateLocalPayment"
+                                            color="warning"
+                                            size="sm"
+                                            icon="heroicon-o-bolt"
+                                        >
+                                            {{ __('pmb.invoice.local_simulation_cta') }}
+                                        </x-filament::button>
+                                    </div>
+                                @endif
+                            </div>
+                        @endif
+
+                        <div class="mt-4 grid gap-2.5">
+                            @foreach ($this->paymentChannels as $channel)
+                                <button
+                                    type="button"
+                                    wire:click="payWithChannel('{{ $channel['code'] }}')"
+                                    wire:loading.attr="disabled"
+                                    wire:target="payWithChannel('{{ $channel['code'] }}')"
+                                    data-payment-channel="{{ $channel['code'] }}"
+                                    @class([
+                                        'group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl bg-white p-3.5 text-left ring-1 transition hover:bg-primary-50/50 hover:ring-primary-500 disabled:cursor-wait disabled:opacity-70 dark:bg-gray-900 dark:hover:bg-primary-950/30',
+                                        'ring-primary-600 dark:ring-primary-400' => $activeChannel === $channel['code'],
+                                        'ring-gray-200 dark:ring-white/10' => $activeChannel !== $channel['code'],
+                                    ])
+                                >
+                                    <div class="flex min-w-0 items-center gap-3">
+                                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-500/10 dark:text-primary-400">
+                                            <x-filament::icon :icon="$channel['icon']" class="h-5 w-5" />
+                                        </span>
+                                        <div class="min-w-0">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span class="text-sm font-bold text-gray-950 group-hover:text-primary-700 dark:text-white dark:group-hover:text-primary-400">
+                                                    {{ $channel['name'] }}
+                                                </span>
+                                                <span class="rounded-md bg-gray-100 px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-gray-600 dark:bg-white/10 dark:text-gray-300">
+                                                    {{ $channel['badge'] }}
+                                                </span>
+                                            </div>
+                                            <p class="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400">
+                                                {{ $channel['hint'] }}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div class="shrink-0">
+                                        <span wire:loading.remove wire:target="payWithChannel('{{ $channel['code'] }}')">
+                                            <x-filament::icon
+                                                icon="heroicon-m-chevron-right"
+                                                class="h-4 w-4 text-gray-400 transition group-hover:translate-x-0.5 group-hover:text-primary-600 dark:text-gray-500 dark:group-hover:text-primary-400"
+                                            />
+                                        </span>
+                                        <span wire:loading wire:target="payWithChannel('{{ $channel['code'] }}')">
+                                            <x-filament::loading-indicator class="h-5 w-5 text-primary-600 dark:text-primary-400" />
+                                        </span>
+                                    </div>
+                                </button>
+                            @endforeach
+                        </div>
                     </div>
                 @endif
 

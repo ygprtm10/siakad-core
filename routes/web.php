@@ -4,6 +4,7 @@ use App\Http\Controllers\AcademicDocumentPdfController;
 use App\Http\Middleware\SetPublicLocale;
 use App\Livewire\Pmb\ApplicantInvoicePage;
 use App\Livewire\Pmb\FaqPage;
+use App\Livewire\Pmb\NewsDetail;
 use App\Livewire\Pmb\NewsPage;
 use App\Livewire\Pmb\PmbHome;
 use App\Livewire\Pmb\ProgramCatalog;
@@ -11,6 +12,7 @@ use App\Livewire\Pmb\ProgramDetail;
 use App\Livewire\Pmb\PromoPage;
 use App\Livewire\Pmb\RegistrationWizard;
 use App\Livewire\Pmb\TrackDetail;
+use App\Livewire\Pmb\TrackInterestForm;
 use App\Livewire\Pmb\TracksDirectory;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -18,8 +20,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
-// Redirect root domain cleanly to the public PMB storefront.
-Route::redirect('/', '/pmb');
+// Always redirect root domain to the centralized Gate panel (/gate).
+Route::redirect('/', '/gate');
 
 // Public PMB storefront routes (Blade + Livewire 4, bilingual ID/EN).
 Route::middleware([SetPublicLocale::class])->prefix('pmb')->name('pmb.')->group(function (): void {
@@ -27,10 +29,12 @@ Route::middleware([SetPublicLocale::class])->prefix('pmb')->name('pmb.')->group(
     Route::get('/programs', ProgramCatalog::class)->name('programs');
     Route::get('/programs/{slug}', ProgramDetail::class)->name('programs.show');
     Route::get('/tracks', TracksDirectory::class)->name('tracks');
+    Route::get('/tracks/{track}/interest', TrackInterestForm::class)->name('tracks.interest');
     Route::get('/tracks/{track}', TrackDetail::class)->name('tracks.show');
     Route::get('/promo', PromoPage::class)->name('promo');
     Route::get('/faq', FaqPage::class)->name('faq');
     Route::get('/news', NewsPage::class)->name('news');
+    Route::get('/news/{slug}', NewsDetail::class)->name('news.show');
     Route::get('/register', RegistrationWizard::class)->name('register');
     Route::get('/invoice/{registrationNumber}', ApplicantInvoicePage::class)->name('invoice');
 

@@ -1,9 +1,9 @@
 <!-- Public Searchable Admissions FAQ page built with native Filament 5 Blade UI components -->
 <div>
-    <!-- Hero header -->
-    <section class="bg-gradient-to-br from-primary-950 via-primary-900 to-gray-900 py-14 text-white">
+    <!-- Solid-primary hero header -->
+    <section class="bg-primary-600 py-14 text-white dark:bg-primary-900 dark:text-white">
         <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-            <nav class="flex items-center gap-2 text-xs font-medium text-primary-200" aria-label="Breadcrumb">
+            <nav class="flex items-center gap-2 text-xs font-medium text-white/80" aria-label="Breadcrumb">
                 <a href="{{ route('pmb.home') }}" class="hover:text-white transition">{{ __('pmb.programs.detail.breadcrumb_home') }}</a>
                 <span>/</span>
                 <span class="font-semibold text-white">{{ __('pmb.nav.faq') }}</span>
@@ -12,7 +12,7 @@
             <h1 class="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
                 {{ __('pmb.faq.title') }}
             </h1>
-            <p class="mt-2.5 max-w-2xl text-sm leading-relaxed text-primary-100 sm:text-base">
+            <p class="mt-2.5 max-w-2xl text-sm leading-relaxed text-white/90 sm:text-base">
                 {{ __('pmb.faq.subtitle') }}
             </p>
         </div>

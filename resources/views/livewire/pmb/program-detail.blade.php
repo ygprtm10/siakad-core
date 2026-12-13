@@ -13,10 +13,10 @@
         <span class="font-semibold text-gray-950 dark:text-white">{{ $this->detail['program']->name }}</span>
     </nav>
 
-    <!-- Program hero header -->
-    <section class="mt-5 rounded-2xl bg-gradient-to-br from-primary-950 via-primary-900 to-gray-900 p-7 text-white shadow-sm sm:p-10">
+    <!-- Solid-primary program hero header -->
+    <section class="mt-5 rounded-2xl bg-primary-600 p-7 text-white shadow-sm dark:bg-primary-900 dark:text-white sm:p-10">
         <div class="flex flex-wrap items-center gap-2">
-            <x-filament::badge color="primary" size="sm">
+            <x-filament::badge color="gray" size="sm">
                 {{ $this->detail['degree_label'] }}
             </x-filament::badge>
 
@@ -36,7 +36,7 @@
         <h1 class="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
             {{ $this->detail['program']->name }}
         </h1>
-        <p class="mt-2 text-sm font-medium text-primary-200 sm:text-base">
+        <p class="mt-2 text-sm font-medium text-white/90 sm:text-base">
             {{ $this->detail['program']->faculty?->name }}
         </p>
     </section>

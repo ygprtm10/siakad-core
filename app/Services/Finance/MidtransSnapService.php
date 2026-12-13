@@ -12,20 +12,130 @@ use App\Services\Admission\ReregistrationService;
 use App\Settings\FinanceSettings;
 use App\Settings\IntegrationSettings;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
-use Midtrans\Config as MidtransConfig;
-use Midtrans\Snap as MidtransSnap;
 
 /**
  * Handles Midtrans Snap token generation, pass-on fee calculation, SHA512 signature verification, and webhooks.
  */
 class MidtransSnapService
 {
+    /**
+     * Supported direct-to-channel Midtrans Snap payment identifiers.
+     *
+     * @var list<string>
+     */
+    public const SUPPORTED_CHANNELS = [
+        'qris',
+        'bri_va',
+        'bca_va',
+        'bni_va',
+        'echannel',
+        'permata_va',
+        'gopay',
+    ];
+
     public function __construct(
         private readonly FinanceSettings $financeSettings,
         private readonly IntegrationSettings $integrationSettings,
         private readonly ReregistrationService $reregistrationService,
     ) {}
+
+    /**
+     * Determine whether Midtrans Server Key is configured.
+     */
+    public function isConfigured(): bool
+    {
+        return filled($this->integrationSettings->midtrans_server_key);
+    }
+
+    /**
+     * Get the configured Midtrans Client Key for Snap.js browser embedding.
+     */
+    public function getClientKey(): string
+    {
+        return (string) ($this->integrationSettings->midtrans_client_key ?? '');
+    }
+
+    /**
+     * Resolve the Midtrans Snap.js browser script URL based on environment.
+     */
+    public function getSnapJsUrl(): string
+    {
+        return $this->integrationSettings->midtrans_environment === 'production'
+            ? 'https://app.midtrans.com/snap/snap.js'
+            : 'https://app.sandbox.midtrans.com/snap/snap.js';
+    }
+
+    /**
+     * Resolve the Midtrans Snap REST transaction endpoint based on environment.
+     */
+    public function getSnapApiUrl(): string
+    {
+        return $this->integrationSettings->midtrans_environment === 'production'
+            ? 'https://app.midtrans.com/snap/v1/transactions'
+            : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
+    }
+
+    /**
+     * Build the ordered list of localized direct-channel payment options for UI rendering.
+     *
+     * @return list<array{code: string, name: string, hint: string, badge: string, icon: string}>
+     */
+    public function getAvailablePaymentChannels(): array
+    {
+        return [
+            [
+                'code' => 'qris',
+                'name' => __('pmb.invoice.channels.qris.name'),
+                'hint' => __('pmb.invoice.channels.qris.hint'),
+                'badge' => 'QRIS',
+                'icon' => 'heroicon-o-qr-code',
+            ],
+            [
+                'code' => 'bri_va',
+                'name' => __('pmb.invoice.channels.bri_va.name'),
+                'hint' => __('pmb.invoice.channels.bri_va.hint'),
+                'badge' => 'BRI',
+                'icon' => 'heroicon-o-building-library',
+            ],
+            [
+                'code' => 'bca_va',
+                'name' => __('pmb.invoice.channels.bca_va.name'),
+                'hint' => __('pmb.invoice.channels.bca_va.hint'),
+                'badge' => 'BCA',
+                'icon' => 'heroicon-o-building-library',
+            ],
+            [
+                'code' => 'bni_va',
+                'name' => __('pmb.invoice.channels.bni_va.name'),
+                'hint' => __('pmb.invoice.channels.bni_va.hint'),
+                'badge' => 'BNI',
+                'icon' => 'heroicon-o-building-library',
+            ],
+            [
+                'code' => 'echannel',
+                'name' => __('pmb.invoice.channels.echannel.name'),
+                'hint' => __('pmb.invoice.channels.echannel.hint'),
+                'badge' => 'MANDIRI',
+                'icon' => 'heroicon-o-building-library',
+            ],
+            [
+                'code' => 'permata_va',
+                'name' => __('pmb.invoice.channels.permata_va.name'),
+                'hint' => __('pmb.invoice.channels.permata_va.hint'),
+                'badge' => 'PERMATA',
+                'icon' => 'heroicon-o-building-library',
+            ],
+            [
+                'code' => 'gopay',
+                'name' => __('pmb.invoice.channels.gopay.name'),
+                'hint' => __('pmb.invoice.channels.gopay.hint'),
+                'badge' => 'GOPAY',
+                'icon' => 'heroicon-o-device-phone-mobile',
+            ],
+        ];
+    }
 
     /**
      * Calculate the Midtrans pass-on admin fee based on FinanceSettings.
@@ -47,6 +157,7 @@ class MidtransSnapService
 
     /**
      * Create a Midtrans Snap transaction for an unpaid student or applicant invoice.
+     * When $paymentChannel is provided, sets enabled_payments to [$paymentChannel] for direct-to-channel Snap UX.
      *
      * @param  null|callable(array<string, mixed>): string  $snapTokenResolver
      */
@@ -54,8 +165,13 @@ class MidtransSnapService
         Invoice $invoice,
         ?callable $snapTokenResolver = null,
         string $orderPrefix = 'FIN',
+        ?string $paymentChannel = null,
     ): Payment {
-        return DB::transaction(function () use ($invoice, $snapTokenResolver, $orderPrefix): Payment {
+        if ($paymentChannel !== null && ! in_array($paymentChannel, self::SUPPORTED_CHANNELS, true)) {
+            throw new FinanceException(__('pmb.invoice.invalid_channel'));
+        }
+
+        return DB::transaction(function () use ($invoice, $snapTokenResolver, $orderPrefix, $paymentChannel): Payment {
             /** @var Invoice $lockedInvoice */
             $lockedInvoice = Invoice::query()
                 ->with(['student', 'applicant', 'feeType'])
@@ -81,12 +197,19 @@ class MidtransSnapService
                 'total_payable' => $totalPayable,
             ])->save();
 
-            $orderId = sprintf(
-                '%s-%d-%s',
-                Str::upper($orderPrefix),
-                $lockedInvoice->getKey(),
-                Str::upper(Str::random(8)),
-            );
+            $orderId = $paymentChannel !== null
+                ? sprintf(
+                    '%s-%s-%s',
+                    Str::limit($lockedInvoice->invoice_number, 30, ''),
+                    Str::upper(str_replace('_', '', $paymentChannel)),
+                    Str::upper(Str::random(6)),
+                )
+                : sprintf(
+                    '%s-%d-%s',
+                    Str::upper($orderPrefix),
+                    $lockedInvoice->getKey(),
+                    Str::upper(Str::random(8)),
+                );
 
             $itemName = $lockedInvoice->feeType?->name ?? 'Tuition Fee';
 
@@ -135,11 +258,14 @@ class MidtransSnapService
                 ],
             ];
 
+            if ($paymentChannel !== null) {
+                $payload['enabled_payments'] = [$paymentChannel];
+            }
+
             if ($snapTokenResolver !== null) {
                 $snapToken = $snapTokenResolver($payload);
             } else {
-                $this->configureMidtransSdk();
-                $snapToken = MidtransSnap::getSnapToken($payload);
+                $snapToken = $this->requestSnapToken($payload);
             }
 
             return Payment::query()->create([
@@ -147,6 +273,7 @@ class MidtransSnapService
                 'payment_method' => PaymentMethod::MidtransSnap,
                 'midtrans_order_id' => $orderId,
                 'midtrans_snap_token' => $snapToken,
+                'midtrans_payment_type' => $paymentChannel,
                 'amount_paid' => $totalPayable,
                 'admin_fee_paid' => $adminFee,
                 'status' => PaymentStatus::Pending,
@@ -197,6 +324,35 @@ class MidtransSnapService
                 ->where('midtrans_order_id', $orderId)
                 ->lockForUpdate()
                 ->first();
+
+            // Fallback: match by exact invoice_number or prefix segments when order_id encodes a channel attempt (SQLite & MySQL compatible).
+            if ($payment === null && $orderId !== '') {
+                $matchedInvoice = Invoice::query()
+                    ->where('invoice_number', $orderId)
+                    ->first();
+
+                if ($matchedInvoice === null) {
+                    $segments = explode('-', $orderId);
+
+                    while (count($segments) > 2 && $matchedInvoice === null) {
+                        array_pop($segments);
+                        $candidate = implode('-', $segments);
+                        $matchedInvoice = Invoice::query()
+                            ->where('invoice_number', $candidate)
+                            ->first();
+                    }
+                }
+
+                if ($matchedInvoice !== null) {
+                    $payment = Payment::query()
+                        ->with(['invoice.applicant'])
+                        ->where('invoice_id', $matchedInvoice->getKey())
+                        ->where('payment_method', PaymentMethod::MidtransSnap)
+                        ->orderByDesc('id')
+                        ->lockForUpdate()
+                        ->first();
+                }
+            }
 
             if ($payment === null) {
                 throw new FinanceException(__('finance.errors.payment_not_found'), 422);
@@ -269,9 +425,11 @@ class MidtransSnapService
     }
 
     /**
-     * Configure global Midtrans PHP SDK settings from encrypted IntegrationSettings.
+     * Request a Snap transaction token from the Midtrans Snap REST API (/snap/v1/transactions).
+     *
+     * @param  array<string, mixed>  $payload
      */
-    private function configureMidtransSdk(): void
+    private function requestSnapToken(array $payload): string
     {
         $serverKey = (string) ($this->integrationSettings->midtrans_server_key ?? '');
 
@@ -279,9 +437,22 @@ class MidtransSnapService
             throw new FinanceException(__('finance.errors.midtrans_not_configured'));
         }
 
-        MidtransConfig::$serverKey = $serverKey;
-        MidtransConfig::$isProduction = $this->integrationSettings->midtrans_environment === 'production';
-        MidtransConfig::$isSanitized = true;
-        MidtransConfig::$is3ds = true;
+        $response = Http::withBasicAuth($serverKey, '')
+            ->acceptJson()
+            ->asJson()
+            ->timeout(20)
+            ->post($this->getSnapApiUrl(), $payload);
+
+        $token = $response->json('token');
+
+        if (! $response->successful() || ! is_string($token) || $token === '') {
+            $errorDetail = $response->json('error_messages.0')
+                ?? $response->json('status_message')
+                ?? __('finance.errors.midtrans_not_configured');
+
+            throw new FinanceException((string) $errorDetail);
+        }
+
+        return $token;
     }
 }

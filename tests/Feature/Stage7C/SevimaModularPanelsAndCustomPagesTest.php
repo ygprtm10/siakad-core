@@ -6,7 +6,9 @@ use App\Enums\AttendanceStatus;
 use App\Enums\CourseType;
 use App\Enums\DayOfWeek;
 use App\Enums\FeeBlockingStage;
+use App\Enums\Gender;
 use App\Enums\InvoiceStatus;
+use App\Enums\RegionLevel;
 use App\Enums\StudentStatus;
 use App\Enums\StudyPlanStatus;
 use App\Enums\UserRole;
@@ -45,6 +47,7 @@ use App\Models\Finance\FeeType;
 use App\Models\Finance\Invoice;
 use App\Models\Gate\UserUnitScope;
 use App\Models\Reference\AcademicPeriod;
+use App\Models\Reference\Region;
 use App\Models\Reference\StudyProgram;
 use App\Models\User;
 use App\Services\Finance\MidtransSnapService;
@@ -93,10 +96,11 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
             '/pmb/programs/'.$informatics->slug,
             '/pmb/tracks',
             '/pmb/tracks/'.$scholarshipTrack->getKey(),
+            '/pmb/tracks/'.$scholarshipTrack->getKey().'/interest',
             '/pmb/promo',
             '/pmb/faq',
             '/pmb/news',
-            '/pmb/register',
+            '/pmb/register?track='.$scholarshipTrack->getKey().'&program='.$informatics->getKey(),
         ];
 
         foreach ($routes as $uri) {
@@ -105,12 +109,12 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
             $response->assertSee('fi-body', false);
             $response->assertSee('css/filament/filament/app.css', false);
             $response->assertSee('fi-btn', false);
+            $response->assertDontSee('bg-gradient-', false);
         }
 
-        // Verify /pmb/register mounts Filament's native Wizard component.
+        // Verify /pmb/register redirects to /pmb/tracks when track query param is omitted.
         $this->get('/pmb/register')
-            ->assertOk()
-            ->assertSee('fi-sc-wizard', false);
+            ->assertRedirect(route('pmb.tracks'));
 
         // Verify 4-column filter bar + Apply on /pmb/tracks.
         $tracksComponent = Livewire::test(TracksDirectory::class)
@@ -144,44 +148,63 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
     {
         Mail::fake();
 
-        $period = AcademicPeriod::query()->active()->firstOrFail();
         $program = StudyProgram::query()->withoutUnitScope()->where('code', 'IF')->firstOrFail();
         $wave = AdmissionWave::query()->where('code', 'WAVE-2026-1')->firstOrFail();
         $regularTrack = AdmissionTrack::query()->where('code', 'REGULAR')->firstOrFail();
+        $province = Region::query()->ofLevel(RegionLevel::Province)->firstOrFail();
+        $regency = Region::query()->ofLevel(RegionLevel::Regency)->where('parent_id', $province->getKey())->firstOrFail();
 
-        // Duplicate email must be rejected by Filament Wizard schema validation.
+        // Duplicate email must be rejected by structured registration form validation.
         User::factory()->create(['email' => 'taken.applicant@example.test']);
 
-        Livewire::test(RegistrationWizard::class)
-            ->fillForm([
-                'selected_period_id' => $period->getKey(),
-                'selected_program_id' => $program->getKey(),
-                'selected_offering_key' => sprintf('%d:%d', $wave->getKey(), $regularTrack->getKey()),
-                'full_name' => 'Duplicate Email Applicant',
-                'national_id_number' => '3171011205070011',
-                'email' => 'taken.applicant@example.test',
-                'phone' => '081200009999',
-                'date_of_birth' => '2007-08-15',
-            ])
+        Livewire::withQueryParams([
+            'track' => $regularTrack->getKey(),
+            'program' => $program->getKey(),
+            'wave' => $wave->getKey(),
+        ])
+            ->test(RegistrationWizard::class)
+            ->set('fullName', 'Duplicate Email Applicant')
+            ->set('gender', Gender::Female->value)
+            ->set('nationalIdNumber', '3171011205070011')
+            ->set('email', 'taken.applicant@example.test')
+            ->set('phone', '081200009999')
+            ->set('dateOfBirth', '2007-08-15')
+            ->set('birthPlace', 'Jakarta')
+            ->set('nationality', 'Indonesia')
+            ->set('schoolProvinceId', (string) $province->getKey())
+            ->set('schoolRegencyId', (string) $regency->getKey())
+            ->set('schoolType', 'SMA')
+            ->set('schoolNpsnName', 'SMAN 1 Jakarta')
+            ->set('schoolMajor', 'IPA')
+            ->set('graduationYear', '2026')
             ->call('submit')
-            ->assertHasFormErrors(['email']);
+            ->assertHasErrors(['email']);
 
         Mail::assertNothingSent();
 
         // Valid unique email creates applicant with username=registration_number, password=ddmmyyyy, emails credentials, and redirects to invoice.
-        $component = Livewire::test(RegistrationWizard::class)
-            ->fillForm([
-                'selected_period_id' => $period->getKey(),
-                'selected_program_id' => $program->getKey(),
-                'selected_offering_key' => sprintf('%d:%d', $wave->getKey(), $regularTrack->getKey()),
-                'full_name' => 'Nadia Kusuma',
-                'national_id_number' => '3171011508070012',
-                'email' => 'nadia.kusuma@example.test',
-                'phone' => '081234560012',
-                'date_of_birth' => '2007-08-15',
-            ])
+        $component = Livewire::withQueryParams([
+            'track' => $regularTrack->getKey(),
+            'program' => $program->getKey(),
+            'wave' => $wave->getKey(),
+        ])
+            ->test(RegistrationWizard::class)
+            ->set('fullName', 'Nadia Kusuma')
+            ->set('gender', Gender::Female->value)
+            ->set('nationalIdNumber', '3171011508070012')
+            ->set('email', 'nadia.kusuma@example.test')
+            ->set('phone', '081234560012')
+            ->set('dateOfBirth', '2007-08-15')
+            ->set('birthPlace', 'Surabaya')
+            ->set('nationality', 'Indonesia')
+            ->set('schoolProvinceId', (string) $province->getKey())
+            ->set('schoolRegencyId', (string) $regency->getKey())
+            ->set('schoolType', 'SMA')
+            ->set('schoolNpsnName', 'SMAN 5 Surabaya')
+            ->set('schoolMajor', 'IPA')
+            ->set('graduationYear', '2026')
             ->call('submit')
-            ->assertHasNoFormErrors();
+            ->assertHasNoErrors();
 
         $user = User::query()->where('email', 'nadia.kusuma@example.test')->firstOrFail();
         $applicant = Applicant::query()->where('user_id', $user->getKey())->firstOrFail();
@@ -228,25 +251,35 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
     {
         Mail::fake();
 
-        $period = AcademicPeriod::query()->active()->firstOrFail();
         $program = StudyProgram::query()->withoutUnitScope()->where('code', 'IF')->firstOrFail();
         $wave = AdmissionWave::query()->where('code', 'WAVE-2026-1')->firstOrFail();
         $regularTrack = AdmissionTrack::query()->where('code', 'REGULAR')->firstOrFail();
+        $province = Region::query()->ofLevel(RegionLevel::Province)->firstOrFail();
+        $regency = Region::query()->ofLevel(RegionLevel::Regency)->where('parent_id', $province->getKey())->firstOrFail();
 
         // Register regular track applicant (form fee starts unpaid).
-        Livewire::test(RegistrationWizard::class)
-            ->fillForm([
-                'selected_period_id' => $period->getKey(),
-                'selected_program_id' => $program->getKey(),
-                'selected_offering_key' => sprintf('%d:%d', $wave->getKey(), $regularTrack->getKey()),
-                'full_name' => 'Rafi Hidayat',
-                'national_id_number' => '3171012004070022',
-                'email' => 'rafi.hidayat@example.test',
-                'phone' => '081234560022',
-                'date_of_birth' => '2007-04-20',
-            ])
+        Livewire::withQueryParams([
+            'track' => $regularTrack->getKey(),
+            'program' => $program->getKey(),
+            'wave' => $wave->getKey(),
+        ])
+            ->test(RegistrationWizard::class)
+            ->set('fullName', 'Rafi Hidayat')
+            ->set('gender', Gender::Male->value)
+            ->set('nationalIdNumber', '3171012004070022')
+            ->set('email', 'rafi.hidayat@example.test')
+            ->set('phone', '081234560022')
+            ->set('dateOfBirth', '2007-04-20')
+            ->set('birthPlace', 'Jakarta')
+            ->set('nationality', 'Indonesia')
+            ->set('schoolProvinceId', (string) $province->getKey())
+            ->set('schoolRegencyId', (string) $regency->getKey())
+            ->set('schoolType', 'SMA')
+            ->set('schoolNpsnName', 'SMAN 1 Jakarta')
+            ->set('schoolMajor', 'IPA')
+            ->set('graduationYear', '2026')
             ->call('submit')
-            ->assertHasNoFormErrors();
+            ->assertHasNoErrors();
 
         $applicant = Applicant::query()->where('email', 'rafi.hidayat@example.test')->firstOrFail();
         $invoice = Invoice::query()
@@ -299,19 +332,28 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
 
         // Waived form invoice (KIP-K) can log in immediately without payment.
         $kipkTrack = AdmissionTrack::query()->where('code', 'KIPK')->firstOrFail();
-        Livewire::test(RegistrationWizard::class)
-            ->fillForm([
-                'selected_period_id' => $period->getKey(),
-                'selected_program_id' => $program->getKey(),
-                'selected_offering_key' => sprintf('%d:%d', $wave->getKey(), $kipkTrack->getKey()),
-                'full_name' => 'Salsa KIPK',
-                'national_id_number' => '3171010509080033',
-                'email' => 'salsa.kipk@example.test',
-                'phone' => '081234560033',
-                'date_of_birth' => '2008-09-05',
-            ])
+        Livewire::withQueryParams([
+            'track' => $kipkTrack->getKey(),
+            'program' => $program->getKey(),
+            'wave' => $wave->getKey(),
+        ])
+            ->test(RegistrationWizard::class)
+            ->set('fullName', 'Salsa KIPK')
+            ->set('gender', Gender::Female->value)
+            ->set('nationalIdNumber', '3171010509080033')
+            ->set('email', 'salsa.kipk@example.test')
+            ->set('phone', '081234560033')
+            ->set('dateOfBirth', '2008-09-05')
+            ->set('birthPlace', 'Semarang')
+            ->set('nationality', 'Indonesia')
+            ->set('schoolProvinceId', (string) $province->getKey())
+            ->set('schoolRegencyId', (string) $regency->getKey())
+            ->set('schoolType', 'MA')
+            ->set('schoolNpsnName', 'MAN 1 Semarang')
+            ->set('schoolMajor', 'IPS')
+            ->set('graduationYear', '2026')
             ->call('submit')
-            ->assertHasNoFormErrors();
+            ->assertHasNoErrors();
 
         $kipkApplicant = Applicant::query()->where('email', 'salsa.kipk@example.test')->firstOrFail();
         Filament::setCurrentPanel(Filament::getPanel('spmbfront'));
@@ -597,12 +639,13 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
         $this->app->bind(MidtransSnapService::class, static function (): MidtransSnapService {
             return new class(app(FinanceSettings::class), app(IntegrationSettings::class), app(\App\Services\Admission\ReregistrationService::class)) extends MidtransSnapService
             {
-                public function createSnapTransaction(Invoice $invoice, ?callable $snapTokenResolver = null, string $orderPrefix = 'FIN'): \App\Models\Finance\Payment
+                public function createSnapTransaction(Invoice $invoice, ?callable $snapTokenResolver = null, string $orderPrefix = 'FIN', ?string $paymentChannel = null): \App\Models\Finance\Payment
                 {
                     return parent::createSnapTransaction(
                         $invoice,
                         $snapTokenResolver ?? static fn (array $payload): string => 'snap-token-7c-001',
                         $orderPrefix,
+                        $paymentChannel,
                     );
                 }
             };
