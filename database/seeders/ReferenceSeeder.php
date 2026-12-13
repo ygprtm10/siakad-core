@@ -34,11 +34,11 @@ class ReferenceSeeder extends Seeder
         $religions = [
             ['feeder_code' => '1', 'name' => 'Islam'],
             ['feeder_code' => '2', 'name' => 'Kristen'],
-            ['feeder_code' => '3', 'name' => 'Katholik'],
+            ['feeder_code' => '3', 'name' => 'Katolik'],
             ['feeder_code' => '4', 'name' => 'Hindu'],
             ['feeder_code' => '5', 'name' => 'Budha'],
             ['feeder_code' => '6', 'name' => 'Konghucu'],
-            ['feeder_code' => '99', 'name' => 'Lainnya'],
+            ['feeder_code' => '7', 'name' => 'Lain-lain'],
         ];
 
         foreach ($religions as $religion) {

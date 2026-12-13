@@ -833,6 +833,51 @@ return [
         ],
     ],
 
+    'biodata_references' => [
+        'cluster_label' => 'Biodata',
+        'actions' => [
+            'create' => 'Add',
+        ],
+        'religions' => [
+            'navigation_label' => 'Religions',
+            'label' => 'Religion',
+            'plural_label' => 'Religions',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Religion Name',
+            ],
+        ],
+        'occupations' => [
+            'navigation_label' => 'Occupations',
+            'label' => 'Occupation',
+            'plural_label' => 'Occupations',
+            'search_placeholder' => 'Search Occupations',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Occupation Name',
+            ],
+        ],
+        'income_brackets' => [
+            'navigation_label' => 'Income Brackets',
+            'label' => 'Income Bracket',
+            'plural_label' => 'Income Brackets',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Income Bracket Name',
+                'kipk_points' => 'KIP-Kuliah Points',
+            ],
+        ],
+        'almamater_sizes' => [
+            'navigation_label' => 'Almamater Sizes',
+            'label' => 'Almamater Size',
+            'plural_label' => 'Almamater Sizes',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Almamater Size',
+            ],
+        ],
+    ],
+
     'broadcasts' => [
         'navigation_label' => 'Broadcast',
         'label' => 'Broadcast',

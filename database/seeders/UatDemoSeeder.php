@@ -91,6 +91,7 @@ class UatDemoSeeder extends Seeder
         $this->call([
             DatabaseSeeder::class,
             RegionSeeder::class,
+            SpmbBiodataReferenceSeeder::class,
         ]);
 
         $superAdmin = $this->ensureSuperAdminVerified();

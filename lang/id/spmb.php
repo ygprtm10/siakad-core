@@ -833,6 +833,51 @@ return [
         ],
     ],
 
+    'biodata_references' => [
+        'cluster_label' => 'Biodata',
+        'actions' => [
+            'create' => 'Tambah',
+        ],
+        'religions' => [
+            'navigation_label' => 'Agama',
+            'label' => 'Agama',
+            'plural_label' => 'Agama',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama Agama',
+            ],
+        ],
+        'occupations' => [
+            'navigation_label' => 'Pekerjaan',
+            'label' => 'Pekerjaan',
+            'plural_label' => 'Pekerjaan',
+            'search_placeholder' => 'Cari Pekerjaan',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama Pekerjaan',
+            ],
+        ],
+        'income_brackets' => [
+            'navigation_label' => 'Penghasilan',
+            'label' => 'Penghasilan',
+            'plural_label' => 'Penghasilan',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama Penghasilan',
+                'kipk_points' => 'Poin KIP Kuliah',
+            ],
+        ],
+        'almamater_sizes' => [
+            'navigation_label' => 'Jas Almamater',
+            'label' => 'Jas Almamater',
+            'plural_label' => 'Jas Almamater',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Jas Almamater',
+            ],
+        ],
+    ],
+
     'broadcasts' => [
         'navigation_label' => 'Broadcast',
         'label' => 'Broadcast',
