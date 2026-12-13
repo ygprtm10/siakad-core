@@ -291,7 +291,9 @@ return [
             'school_desc' => 'Select your school region and academic background details.',
             'programs' => 'Study Program Choices',
             'programs_desc' => 'Select your primary study program and an optional second choice.',
+            'programs_desc_dynamic' => 'Select at least :mandatory study program(s) (up to :max choices).',
         ],
+        'program_type_rule_summary' => 'Max :max choices, :mandatory mandatory',
         'fields' => [
             'full_name' => 'Full Name',
             'gender' => 'Gender',
@@ -307,6 +309,8 @@ return [
             'school_npsn_name' => 'NPSN / School Name',
             'school_major' => 'School Major',
             'graduation_year' => 'Graduation Year',
+            'program_type' => 'Program Type',
+            'program_choice' => 'Choice :number',
             'first_choice' => '1st Choice',
             'second_choice' => '2nd Choice',
             'referral_code' => 'Referral / Recommendation Code',
@@ -323,6 +327,8 @@ return [
         ],
         'errors' => [
             'invalid_referral_code' => 'The referral code was not found or is no longer active.',
+            'duplicate_program_choice' => 'Study program choices must not duplicate an earlier choice for this track.',
+            'same_faculty_choice' => 'Choosing study programs within the same faculty is not allowed for this track.',
         ],
         'genders' => [
             'M' => 'Male',

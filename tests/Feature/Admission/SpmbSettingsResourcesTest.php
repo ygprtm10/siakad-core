@@ -26,6 +26,7 @@ use App\Livewire\Pmb\RegistrationWizard;
 use App\Mail\ApplicantCredentialsMail;
 use App\Models\Admission\AdmissionInterest;
 use App\Models\Admission\AdmissionTrack;
+use App\Models\Admission\AdmissionTrackProgramType;
 use App\Models\Admission\AdmissionTrackQuestionnaire;
 use App\Models\Admission\AdmissionTrackStudyProgram;
 use App\Models\Admission\AdmissionTrackTariff;
@@ -340,23 +341,43 @@ class SpmbSettingsResourcesTest extends TestCase
         $this->assertStringContainsString('Selamat diterima kustom!', (string) $track->accepted_info);
         $this->assertStringContainsString('Belum lulus kustom.', (string) $track->rejected_info);
 
-        // 2. Jenis Program
-        $employeeLearningSystem = RefLearningSystem::query()->where('code', '2')->firstOrFail();
+        // 2. Jenis Program (SEVIMA Period Summary Card + relational Jenis Program CRUD table)
+        $ipcProgramType = RefProgramType::query()->where('code', 'IPC')->firstOrFail();
 
-        $this->get('/spmb/registration-periods/'.$track->getKey().'/program-types')->assertOk();
+        $this->get('/spmb/registration-periods/'.$track->getKey().'/program-types')
+            ->assertOk()
+            ->assertSee('Kembali ke Daftar')
+            ->assertSee('Periode')
+            ->assertSee('Jalur Pendaftaran')
+            ->assertSee('Tanggal Awal')
+            ->assertSee('Gelombang')
+            ->assertSee('Sistem Kuliah')
+            ->assertSee('Tanggal Akhir')
+            ->assertSee('Jenis Program')
+            ->assertSee('Jumlah Pilihan Prodi')
+            ->assertSee('Jumlah Pilihan Wajib')
+            ->assertSee('Keterangan')
+            ->assertSee($track->name);
+
         Livewire::test(ManageRegistrationPeriodProgramTypes::class, ['record' => $track->getKey()])
             ->assertOk()
-            ->fillForm([
-                'ref_learning_system_id' => $employeeLearningSystem->getKey(),
-                'has_concentration' => true,
+            ->assertActionExists('backToList')
+            ->assertActionHasUrl('backToList', RegistrationPeriodResource::getUrl('index'))
+            ->callTableAction(CreateAction::class, data: [
+                'ref_program_type_id' => $ipcProgramType->getKey(),
+                'max_program_choices' => 3,
+                'mandatory_program_choices' => 2,
+                'notes' => 'Pilihan lintas jurusan IPC',
             ])
-            ->call('save')
-            ->assertHasNoFormErrors();
+            ->assertHasNoTableActionErrors();
 
-        $refreshedTrack = $track->fresh();
-        $this->assertTrue($refreshedTrack->has_concentration);
-        $this->assertSame($employeeLearningSystem->getKey(), $refreshedTrack->ref_learning_system_id);
-        $this->assertSame('Kelas Karyawan', $refreshedTrack->learning_system);
+        $this->assertDatabaseHas('admission_track_program_types', [
+            'admission_track_id' => $track->getKey(),
+            'ref_program_type_id' => $ipcProgramType->getKey(),
+            'max_program_choices' => 3,
+            'mandatory_program_choices' => 2,
+            'notes' => 'Pilihan lintas jurusan IPC',
+        ]);
 
         // 3. Tarif Formulir
         $this->get('/spmb/registration-periods/'.$track->getKey().'/tariffs')->assertOk();
@@ -569,11 +590,19 @@ class SpmbSettingsResourcesTest extends TestCase
     {
         $this->seed(UatDemoSeeder::class);
 
+        $this->assertGreaterThan(0, AdmissionTrackProgramType::query()->count());
         $this->assertGreaterThan(0, AdmissionTrackStudyProgram::query()->count());
         $this->assertGreaterThan(0, AdmissionTrackTariff::query()->count());
         $this->assertGreaterThan(0, AdmissionTrackQuestionnaire::query()->count());
 
         $scholarshipTrack = AdmissionTrack::query()->where('code', 'SCHOLARSHIP')->firstOrFail();
+        $ipcProgramType = RefProgramType::query()->where('code', 'IPC')->firstOrFail();
+        $this->assertDatabaseHas('admission_track_program_types', [
+            'admission_track_id' => $scholarshipTrack->getKey(),
+            'ref_program_type_id' => $ipcProgramType->getKey(),
+            'max_program_choices' => 3,
+            'mandatory_program_choices' => 2,
+        ]);
         $this->assertDatabaseHas('admission_track_study_programs', [
             'admission_track_id' => $scholarshipTrack->getKey(),
             'quota' => 30,
@@ -877,5 +906,210 @@ class SpmbSettingsResourcesTest extends TestCase
         Livewire::test(ApplicantJourneyPage::class)
             ->call('selectStep', 4)
             ->assertSee('SORRY-REJECTED-TEMPLATE-777');
+    }
+
+    public function test_registration_period_program_types_crud_validation_and_dynamic_register_choices(): void
+    {
+        Mail::fake();
+
+        $wave = AdmissionWave::query()->where('code', 'WAVE-2026-1')->firstOrFail();
+        $track = AdmissionTrack::query()->where('code', 'REGULAR_WAVE_1')->firstOrFail();
+        $ipa = RefProgramType::query()->where('code', 'IPA')->firstOrFail();
+        $ips = RefProgramType::query()->where('code', 'IPS')->firstOrFail();
+        $ipc = RefProgramType::query()->where('code', 'IPC')->firstOrFail();
+        $rpl = RefProgramType::query()->where('code', 'RPL')->firstOrFail();
+
+        // Baseline DatabaseSeeder seeds IPA and IPS (max=2, mandatory=1) on open tracks.
+        $this->assertDatabaseHas('admission_track_program_types', [
+            'admission_track_id' => $track->getKey(),
+            'ref_program_type_id' => $ipa->getKey(),
+            'max_program_choices' => 2,
+            'mandatory_program_choices' => 1,
+        ]);
+        $this->assertDatabaseHas('admission_track_program_types', [
+            'admission_track_id' => $track->getKey(),
+            'ref_program_type_id' => $ips->getKey(),
+            'max_program_choices' => 2,
+            'mandatory_program_choices' => 1,
+        ]);
+
+        $this->actingAs($this->admissionAdmin);
+        app()->setLocale('id');
+        Filament::setCurrentPanel(Filament::getPanel('spmb'));
+
+        // Verify Period Summary Card renders wave, academic period, track, learning system, and dates.
+        $this->get('/spmb/registration-periods/'.$track->getKey().'/program-types')
+            ->assertOk()
+            ->assertSee('Kembali ke Daftar')
+            ->assertSee($wave->academicPeriod->name)
+            ->assertSee($wave->name)
+            ->assertSee($track->name)
+            ->assertSee((string) $track->learning_system)
+            ->assertSee('IPA')
+            ->assertSee('IPS');
+
+        // Validation rejects mandatory_program_choices > max_program_choices.
+        Livewire::test(ManageRegistrationPeriodProgramTypes::class, ['record' => $track->getKey()])
+            ->callTableAction(CreateAction::class, data: [
+                'ref_program_type_id' => $ipc->getKey(),
+                'max_program_choices' => 2,
+                'mandatory_program_choices' => 3,
+                'notes' => 'Invalid choice rule',
+            ])
+            ->assertHasTableActionErrors(['mandatory_program_choices']);
+
+        $page = Livewire::test(ManageRegistrationPeriodProgramTypes::class, ['record' => $track->getKey()])
+            ->assertOk()
+            ->assertCanSeeTableRecords($track->programTypes()->get());
+
+        // Valid CreateAction creates IPC row cleanly.
+        $page->callTableAction(CreateAction::class, data: [
+            'ref_program_type_id' => $ipc->getKey(),
+            'max_program_choices' => 3,
+            'mandatory_program_choices' => 2,
+            'notes' => 'Kelompok IPC lintas jurusan',
+        ])->assertHasNoTableActionErrors();
+
+        $ipcRule = AdmissionTrackProgramType::query()
+            ->where('admission_track_id', $track->getKey())
+            ->where('ref_program_type_id', $ipc->getKey())
+            ->firstOrFail();
+
+        $this->assertSame(3, $ipcRule->max_program_choices);
+        $this->assertSame(2, $ipcRule->mandatory_program_choices);
+
+        // EditAction updates max/mandatory choices and notes.
+        $page->callTableAction(EditAction::class, $ipcRule, data: [
+            'ref_program_type_id' => $ipc->getKey(),
+            'max_program_choices' => 4,
+            'mandatory_program_choices' => 2,
+            'notes' => 'Kelompok IPC diperbarui',
+        ])->assertHasNoTableActionErrors();
+
+        $ipcRule->refresh();
+        $this->assertSame(4, $ipcRule->max_program_choices);
+        $this->assertSame(2, $ipcRule->mandatory_program_choices);
+        $this->assertSame('Kelompok IPC diperbarui', $ipcRule->notes);
+
+        // DeleteAction removes the row cleanly.
+        $page->callTableAction(DeleteAction::class, $ipcRule)
+            ->assertHasNoTableActionErrors();
+
+        $this->assertDatabaseMissing('admission_track_program_types', [
+            'id' => $ipcRule->getKey(),
+        ]);
+
+        // Dynamic /pmb/register wiring: configure IPA = (max 3, mandatory 2) and RPL = (max 1, mandatory 1).
+        $ipaRule = AdmissionTrackProgramType::query()
+            ->where('admission_track_id', $track->getKey())
+            ->where('ref_program_type_id', $ipa->getKey())
+            ->firstOrFail();
+        $ipaRule->update([
+            'max_program_choices' => 3,
+            'mandatory_program_choices' => 2,
+        ]);
+
+        $rplRule = AdmissionTrackProgramType::query()->create([
+            'admission_track_id' => $track->getKey(),
+            'ref_program_type_id' => $rpl->getKey(),
+            'max_program_choices' => 1,
+            'mandatory_program_choices' => 1,
+            'notes' => 'Single choice RPL rule',
+        ]);
+
+        $ifProgram = StudyProgram::query()->withoutUnitScope()->where('code', 'IF')->firstOrFail();
+        $siProgram = StudyProgram::query()->withoutUnitScope()->where('code', 'SI')->firstOrFail();
+        $province = Region::query()->ofLevel(RegionLevel::Province)->firstOrFail();
+        $regency = Region::query()->ofLevel(RegionLevel::Regency)->where('parent_id', $province->getKey())->firstOrFail();
+
+        $track->update([
+            'can_choose_same_program' => false,
+            'can_choose_same_faculty' => true,
+            'max_graduation_year' => (int) now()->year + 1,
+            'min_birth_date' => '1990-01-01',
+            'max_birth_date' => '2012-12-31',
+        ]);
+
+        // With IPA rule (max=3, mandatory=2), Pilihan 3 renders and Pilihan 2 is mandatory.
+        Livewire::withQueryParams([
+            'track' => $track->getKey(),
+            'wave' => $wave->getKey(),
+        ])
+            ->test(RegistrationWizard::class)
+            ->assertSee('Pilihan 1')
+            ->assertSee('Pilihan 2')
+            ->assertSee('Pilihan 3')
+            ->set('selectedProgramTypeId', (string) $ipaRule->getKey())
+            ->set('fullName', 'Mandatory Two Choices Candidate')
+            ->set('gender', Gender::Male->value)
+            ->set('phone', '081233339991')
+            ->set('email', 'mandatory.two@example.test')
+            ->set('dateOfBirth', '2007-05-10')
+            ->set('birthPlace', 'Jakarta')
+            ->set('nationality', 'Indonesia')
+            ->set('nationalIdNumber', '3171011005070091')
+            ->set('schoolProvinceId', (string) $province->getKey())
+            ->set('schoolRegencyId', (string) $regency->getKey())
+            ->set('schoolType', 'SMA')
+            ->set('schoolNpsnName', 'SMAN 1 Jakarta')
+            ->set('schoolMajor', 'IPA')
+            ->set('graduationYear', (string) now()->year)
+            ->set('firstStudyProgramId', (string) $ifProgram->getKey())
+            ->set('secondStudyProgramId', '')
+            ->call('submit')
+            ->assertHasErrors(['secondStudyProgramId']);
+
+        // Providing both mandatory choices (1st & 2nd) passes validation even with optional 3rd choice empty.
+        Livewire::withQueryParams([
+            'track' => $track->getKey(),
+            'wave' => $wave->getKey(),
+        ])
+            ->test(RegistrationWizard::class)
+            ->set('selectedProgramTypeId', (string) $ipaRule->getKey())
+            ->set('fullName', 'Valid Two Of Three Candidate')
+            ->set('gender', Gender::Female->value)
+            ->set('phone', '081233339992')
+            ->set('email', 'valid.two.three@example.test')
+            ->set('dateOfBirth', '2007-06-12')
+            ->set('birthPlace', 'Bandung')
+            ->set('nationality', 'Indonesia')
+            ->set('nationalIdNumber', '3273011206070092')
+            ->set('schoolProvinceId', (string) $province->getKey())
+            ->set('schoolRegencyId', (string) $regency->getKey())
+            ->set('schoolType', 'SMA')
+            ->set('schoolNpsnName', 'SMAN 3 Bandung')
+            ->set('schoolMajor', 'IPA')
+            ->set('graduationYear', (string) now()->year)
+            ->set('firstStudyProgramId', (string) $ifProgram->getKey())
+            ->set('secondStudyProgramId', (string) $siProgram->getKey())
+            ->call('submit')
+            ->assertHasNoErrors();
+
+        // Switching to RPL rule (max=1, mandatory=1) hides Pilihan 2 and accepts single choice cleanly.
+        Livewire::withQueryParams([
+            'track' => $track->getKey(),
+            'wave' => $wave->getKey(),
+        ])
+            ->test(RegistrationWizard::class)
+            ->set('selectedProgramTypeId', (string) $rplRule->getKey())
+            ->assertSee('Pilihan 1')
+            ->assertDontSee('Pilihan 2')
+            ->set('fullName', 'Single Choice Candidate')
+            ->set('gender', Gender::Male->value)
+            ->set('phone', '081233339993')
+            ->set('email', 'single.choice@example.test')
+            ->set('dateOfBirth', '2004-08-20')
+            ->set('birthPlace', 'Surabaya')
+            ->set('nationality', 'Indonesia')
+            ->set('nationalIdNumber', '3578012008040093')
+            ->set('schoolProvinceId', (string) $province->getKey())
+            ->set('schoolRegencyId', (string) $regency->getKey())
+            ->set('schoolType', 'SMK')
+            ->set('schoolNpsnName', 'SMKN 1 Surabaya')
+            ->set('schoolMajor', 'IPA')
+            ->set('graduationYear', (string) now()->year)
+            ->set('firstStudyProgramId', (string) $ifProgram->getKey())
+            ->call('submit')
+            ->assertHasNoErrors();
     }
 }

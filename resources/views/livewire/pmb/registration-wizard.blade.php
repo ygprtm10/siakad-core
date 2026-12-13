@@ -338,7 +338,7 @@
                             {{ __('pmb.register_form.fields.school_major') }} <span class="text-danger-600">*</span>
                         </label>
                         <x-filament::input.wrapper :valid="! $errors->has('schoolMajor')">
-                            <x-filament::input.select id="reg-school-major" wire:model="schoolMajor" required>
+                            <x-filament::input.select id="reg-school-major" wire:model.live="schoolMajor" required>
                                 @foreach ($this->schoolMajorOptions as $majorKey => $majorLabel)
                                     <option value="{{ $majorKey }}">{{ $majorLabel }}</option>
                                 @endforeach
@@ -371,46 +371,61 @@
             <!-- Section 3: Study Program Choices -->
             <x-filament::section
                 :heading="__('pmb.register_form.sections.programs')"
-                :description="__('pmb.register_form.sections.programs_desc')"
+                :description="__('pmb.register_form.sections.programs_desc_dynamic', ['mandatory' => $this->mandatoryProgramChoices, 'max' => $this->maxProgramChoices])"
                 icon="heroicon-o-academic-cap"
                 icon-color="primary"
             >
                 <div class="grid gap-5 sm:grid-cols-2">
-                    <!-- First Choice -->
-                    <div>
-                        <label for="reg-program-1" class="mb-1.5 block text-xs font-semibold text-gray-700 dark:text-gray-300">
-                            {{ __('pmb.register_form.fields.first_choice') }} <span class="text-danger-600">*</span>
-                        </label>
-                        <x-filament::input.wrapper :valid="! $errors->has('firstStudyProgramId')">
-                            <x-filament::input.select id="reg-program-1" wire:model="firstStudyProgramId" required>
-                                <option value="">{{ __('pmb.interest.placeholders.select_program') }}</option>
-                                @foreach ($this->studyProgramOptions as $program)
-                                    <option value="{{ $program['id'] }}">{{ $program['label'] }}</option>
-                                @endforeach
-                            </x-filament::input.select>
-                        </x-filament::input.wrapper>
-                        @error('firstStudyProgramId')
-                            <p class="mt-1 text-xs text-danger-600 dark:text-danger-400">{{ $message }}</p>
-                        @enderror
-                    </div>
+                    @if ($this->trackProgramTypes->isNotEmpty())
+                        <!-- Program Type (Jenis Program) Selector -->
+                        <div class="sm:col-span-2">
+                            <label for="reg-program-type" class="mb-1.5 block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                                {{ __('pmb.register_form.fields.program_type') }} <span class="text-danger-600">*</span>
+                            </label>
+                            <x-filament::input.wrapper :valid="! $errors->has('selectedProgramTypeId')">
+                                <x-filament::input.select id="reg-program-type" wire:model.live="selectedProgramTypeId" required>
+                                    @foreach ($this->trackProgramTypes as $trackProgramType)
+                                        <option value="{{ $trackProgramType->getKey() }}">
+                                            {{ $trackProgramType->programType?->name ?? '-' }} — {{ __('pmb.register_form.program_type_rule_summary', [
+                                                'max' => $trackProgramType->max_program_choices,
+                                                'mandatory' => $trackProgramType->mandatory_program_choices,
+                                            ]) }}
+                                        </option>
+                                    @endforeach
+                                </x-filament::input.select>
+                            </x-filament::input.wrapper>
+                            @error('selectedProgramTypeId')
+                                <p class="mt-1 text-xs text-danger-600 dark:text-danger-400">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    @endif
 
-                    <!-- Second Choice (Optional) -->
-                    <div>
-                        <label for="reg-program-2" class="mb-1.5 block text-xs font-semibold text-gray-700 dark:text-gray-300">
-                            {{ __('pmb.register_form.fields.second_choice') }}
-                        </label>
-                        <x-filament::input.wrapper :valid="! $errors->has('secondStudyProgramId')">
-                            <x-filament::input.select id="reg-program-2" wire:model="secondStudyProgramId">
-                                <option value="">{{ __('pmb.interest.placeholders.select_program_optional') }}</option>
-                                @foreach ($this->studyProgramOptions as $program)
-                                    <option value="{{ $program['id'] }}">{{ $program['label'] }}</option>
-                                @endforeach
-                            </x-filament::input.select>
-                        </x-filament::input.wrapper>
-                        @error('secondStudyProgramId')
-                            <p class="mt-1 text-xs text-danger-600 dark:text-danger-400">{{ $message }}</p>
-                        @enderror
-                    </div>
+                    <!-- Dynamic Study Program Choice Dropdowns (1..maxProgramChoices) -->
+                    @foreach ($this->programChoiceFields as $choiceField)
+                        <div wire:key="program-choice-{{ $choiceField['index'] }}">
+                            <label for="{{ $choiceField['input_id'] }}" class="mb-1.5 block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                                {{ $choiceField['label'] }}
+                                @if ($choiceField['is_required'])
+                                    <span class="text-danger-600">*</span>
+                                @endif
+                            </label>
+                            <x-filament::input.wrapper :valid="! $errors->has($choiceField['property'])">
+                                <x-filament::input.select
+                                    id="{{ $choiceField['input_id'] }}"
+                                    wire:model="{{ $choiceField['property'] }}"
+                                    :required="$choiceField['is_required']"
+                                >
+                                    <option value="">{{ $choiceField['placeholder'] }}</option>
+                                    @foreach ($this->studyProgramOptions as $program)
+                                        <option value="{{ $program['id'] }}">{{ $program['label'] }}</option>
+                                    @endforeach
+                                </x-filament::input.select>
+                            </x-filament::input.wrapper>
+                            @error($choiceField['property'])
+                                <p class="mt-1 text-xs text-danger-600 dark:text-danger-400">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    @endforeach
 
                     @if ($this->allowsReferral)
                         <!-- Referral / Recommendation Code (Optional) -->

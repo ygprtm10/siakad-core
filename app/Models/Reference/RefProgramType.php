@@ -2,6 +2,7 @@
 
 namespace App\Models\Reference;
 
+use App\Models\Admission\AdmissionTrackProgramType;
 use App\Models\Admission\AdmissionTrackStudyProgram;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -53,6 +54,16 @@ class RefProgramType extends Model
             ->logFillable()
             ->logOnlyDirty()
             ->dontLogEmptyChanges();
+    }
+
+    /**
+     * Get registration period program type rules referencing this program type master record.
+     *
+     * @return HasMany<AdmissionTrackProgramType, $this>
+     */
+    public function trackProgramTypes(): HasMany
+    {
+        return $this->hasMany(AdmissionTrackProgramType::class, 'ref_program_type_id');
     }
 
     /**

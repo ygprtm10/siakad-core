@@ -5,13 +5,16 @@ namespace App\Livewire\Pmb;
 use App\Enums\Gender;
 use App\Enums\RegionLevel;
 use App\Models\Admission\AdmissionTrack;
+use App\Models\Admission\AdmissionTrackProgramType;
 use App\Models\Admission\Applicant;
 use App\Models\Reference\Region;
 use App\Models\Reference\StudyProgram;
 use App\Services\Admission\PmbReferralTrackingService;
 use App\Services\Admission\PmbStorefrontService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
@@ -25,6 +28,19 @@ use Livewire\Features\SupportRedirects\Redirector;
  */
 class RegistrationWizard extends Component
 {
+    /**
+     * Ordered Livewire property names backing dynamic study program choices (1..5).
+     *
+     * @var list<string>
+     */
+    private const PROGRAM_CHOICE_PROPERTIES = [
+        'firstStudyProgramId',
+        'secondStudyProgramId',
+        'thirdStudyProgramId',
+        'fourthStudyProgramId',
+        'fifthStudyProgramId',
+    ];
+
     public ?int $trackId = null;
 
     public ?int $waveId = null;
@@ -57,9 +73,19 @@ class RegistrationWizard extends Component
 
     public string $graduationYear = '';
 
+    public string $selectedProgramTypeId = '';
+
+    public bool $programTypeManuallySelected = false;
+
     public string $firstStudyProgramId = '';
 
     public string $secondStudyProgramId = '';
+
+    public string $thirdStudyProgramId = '';
+
+    public string $fourthStudyProgramId = '';
+
+    public string $fifthStudyProgramId = '';
 
     public string $referralCode = '';
 
@@ -109,6 +135,16 @@ class RegistrationWizard extends Component
             $this->referralCode = (string) ($referralService->getPrefilledReferrerCode() ?? '');
         }
 
+        $trackProgramTypes = $track->programTypes()->with('programType')->orderBy('id')->get();
+        if ($trackProgramTypes->isNotEmpty()) {
+            $matchedRule = $this->findProgramTypeMatchingMajor($trackProgramTypes, $this->schoolMajor)
+                ?? $trackProgramTypes->first();
+
+            if ($matchedRule !== null) {
+                $this->selectedProgramTypeId = (string) $matchedRule->getKey();
+            }
+        }
+
         // Pre-populate Study Program Choice 1 from either numeric ID (?program=1) or slug (?program=informatics).
         $queryProgram = request()->query('program');
         if (filled($queryProgram)) {
@@ -128,6 +164,141 @@ class RegistrationWizard extends Component
     public function updatedSchoolProvinceId(): void
     {
         $this->schoolRegencyId = '';
+    }
+
+    /**
+     * Auto-select matching configured program type rule when the applicant changes school major,
+     * unless they have already explicitly selected a program type.
+     */
+    public function updatedSchoolMajor(): void
+    {
+        if ($this->programTypeManuallySelected) {
+            return;
+        }
+
+        $matchedRule = $this->findProgramTypeMatchingMajor($this->trackProgramTypes, $this->schoolMajor);
+
+        if ($matchedRule !== null) {
+            $this->selectedProgramTypeId = (string) $matchedRule->getKey();
+            $this->clearExcessProgramChoices();
+        }
+    }
+
+    /**
+     * Clear any study program choices exceeding the newly selected program type limit.
+     */
+    public function updatedSelectedProgramTypeId(): void
+    {
+        $this->programTypeManuallySelected = true;
+        $this->clearExcessProgramChoices();
+    }
+
+    /**
+     * Resolve configured AdmissionTrackProgramType rules for the active registration period.
+     *
+     * @return Collection<int, AdmissionTrackProgramType>
+     */
+    #[Computed]
+    public function trackProgramTypes(): Collection
+    {
+        if ($this->trackId === null) {
+            return new Collection;
+        }
+
+        return AdmissionTrackProgramType::query()
+            ->with('programType')
+            ->where('admission_track_id', $this->trackId)
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Resolve the active AdmissionTrackProgramType rule governing study program choice limits.
+     */
+    #[Computed]
+    public function activeProgramTypeRule(): ?AdmissionTrackProgramType
+    {
+        $rules = $this->trackProgramTypes;
+
+        if ($rules->isEmpty()) {
+            return null;
+        }
+
+        if (filled($this->selectedProgramTypeId) && ctype_digit($this->selectedProgramTypeId)) {
+            $selected = $rules->firstWhere('id', (int) $this->selectedProgramTypeId);
+
+            if ($selected instanceof AdmissionTrackProgramType) {
+                return $selected;
+            }
+        }
+
+        return $this->findProgramTypeMatchingMajor($rules, $this->schoolMajor)
+            ?? $rules->first();
+    }
+
+    /**
+     * Resolve the maximum number of selectable study program choices (1..5; defaults to 2).
+     */
+    #[Computed]
+    public function maxProgramChoices(): int
+    {
+        $rule = $this->activeProgramTypeRule;
+
+        if ($rule === null) {
+            return 2;
+        }
+
+        return max(1, min(count(self::PROGRAM_CHOICE_PROPERTIES), (int) $rule->max_program_choices));
+    }
+
+    /**
+     * Resolve the number of mandatory study program choices (1..maxProgramChoices; defaults to 1).
+     */
+    #[Computed]
+    public function mandatoryProgramChoices(): int
+    {
+        $rule = $this->activeProgramTypeRule;
+
+        if ($rule === null) {
+            return 1;
+        }
+
+        return max(1, min($this->maxProgramChoices, (int) $rule->mandatory_program_choices));
+    }
+
+    /**
+     * Build ordered choice field descriptors for Blade rendering without any @php blocks.
+     *
+     * @return list<array{index: int, property: string, input_id: string, label: string, is_required: bool, placeholder: string}>
+     */
+    #[Computed]
+    public function programChoiceFields(): array
+    {
+        $maxChoices = $this->maxProgramChoices;
+        $mandatoryChoices = $this->mandatoryProgramChoices;
+        $fields = [];
+
+        for ($index = 1; $index <= $maxChoices; $index++) {
+            $isRequired = $index <= $mandatoryChoices;
+            $label = match ($index) {
+                1 => __('pmb.register_form.fields.first_choice'),
+                2 => __('pmb.register_form.fields.second_choice'),
+                default => __('pmb.register_form.fields.program_choice', ['number' => $index]),
+            };
+
+            $fields[] = [
+                'index' => $index,
+                'property' => self::PROGRAM_CHOICE_PROPERTIES[$index - 1],
+                'input_id' => 'reg-program-'.$index,
+                'label' => $label,
+                'is_required' => $isRequired,
+                'placeholder' => $isRequired
+                    ? __('pmb.interest.placeholders.select_program')
+                    : __('pmb.interest.placeholders.select_program_optional'),
+            ];
+        }
+
+        return $fields;
     }
 
     /**
@@ -296,10 +467,8 @@ class RegistrationWizard extends Component
             ? (int) $track->max_graduation_year
             : ((int) now()->year + 1);
 
-        $secondProgramRules = ['nullable', 'integer', 'exists:ref_study_programs,id'];
-        if (! $track->can_choose_same_program) {
-            $secondProgramRules[] = 'different:firstStudyProgramId';
-        }
+        $maxChoices = $this->maxProgramChoices;
+        $mandatoryChoices = $this->mandatoryProgramChoices;
 
         $messages = [
             'graduationYear.max' => __('pmb.journey.dynamic_rules.max_graduation_year', ['year' => $maxGradYear]),
@@ -312,7 +481,7 @@ class RegistrationWizard extends Component
             'secondStudyProgramId.different' => __('pmb.journey.dynamic_rules.same_program_not_allowed'),
         ];
 
-        $validated = $this->validate([
+        $rules = [
             'fullName' => ['required', 'string', 'min:3', 'max:150'],
             'gender' => ['required', Rule::in([Gender::Male->value, Gender::Female->value])],
             'phone' => ['required', 'string', 'min:9', 'max:30'],
@@ -331,10 +500,34 @@ class RegistrationWizard extends Component
             'schoolNpsnName' => ['required', 'string', 'min:2', 'max:150'],
             'schoolMajor' => ['required', 'string', 'max:80'],
             'graduationYear' => ['required', 'integer', 'min:1980', 'max:'.$maxGradYear],
-            'firstStudyProgramId' => ['required', 'integer', 'exists:ref_study_programs,id'],
-            'secondStudyProgramId' => $secondProgramRules,
             'referralCode' => ['nullable', 'string', 'max:40'],
-        ], $messages);
+        ];
+
+        if ($this->trackProgramTypes->isNotEmpty()) {
+            $rules['selectedProgramTypeId'] = [
+                'required',
+                'integer',
+                Rule::exists('admission_track_program_types', 'id')
+                    ->where('admission_track_id', $track->getKey()),
+            ];
+        }
+
+        for ($index = 1; $index <= $maxChoices; $index++) {
+            $property = self::PROGRAM_CHOICE_PROPERTIES[$index - 1];
+            $choiceRules = [
+                $index <= $mandatoryChoices ? 'required' : 'nullable',
+                'integer',
+                'exists:ref_study_programs,id',
+            ];
+
+            if (! $track->can_choose_same_program && $index === 2) {
+                $choiceRules[] = 'different:firstStudyProgramId';
+            }
+
+            $rules[$property] = $choiceRules;
+        }
+
+        $validated = $this->validate($rules, $messages);
 
         $referralService = app(PmbReferralTrackingService::class);
         $refAdmissionReferrerId = null;
@@ -372,28 +565,72 @@ class RegistrationWizard extends Component
             }
         }
 
-        // Enforce can_choose_same_faculty rule when two study programs are selected.
-        if (! $track->can_choose_same_faculty && filled($validated['secondStudyProgramId'] ?? null)) {
-            $firstProgram = StudyProgram::query()->withoutUnitScope()->find((int) $validated['firstStudyProgramId']);
-            $secondProgram = StudyProgram::query()->withoutUnitScope()->find((int) $validated['secondStudyProgramId']);
-
-            if (
-                $firstProgram !== null
-                && $secondProgram !== null
-                && $firstProgram->faculty_id !== null
-                && $firstProgram->faculty_id === $secondProgram->faculty_id
-            ) {
-                $this->addError('secondStudyProgramId', __('pmb.journey.dynamic_rules.same_faculty_not_allowed'));
-
-                return null;
+        // Collect filled program choices (1..maxChoices) for cross-choice uniqueness and faculty checks.
+        $selectedPrograms = [];
+        for ($index = 1; $index <= $maxChoices; $index++) {
+            $property = self::PROGRAM_CHOICE_PROPERTIES[$index - 1];
+            if (filled($validated[$property] ?? null)) {
+                $selectedPrograms[$property] = (int) $validated[$property];
             }
         }
+
+        // Enforce can_choose_same_program across all dynamic choices (including 3rd..5th).
+        if (! $track->can_choose_same_program && count($selectedPrograms) > 1) {
+            $seenProgramIds = [];
+            foreach ($selectedPrograms as $property => $programId) {
+                if (in_array($programId, $seenProgramIds, true)) {
+                    $this->addError(
+                        $property,
+                        $property === 'secondStudyProgramId'
+                            ? __('pmb.journey.dynamic_rules.same_program_not_allowed')
+                            : __('pmb.register_form.errors.duplicate_program_choice'),
+                    );
+
+                    return null;
+                }
+
+                $seenProgramIds[] = $programId;
+            }
+        }
+
+        // Enforce can_choose_same_faculty rule across all selected study programs.
+        if (! $track->can_choose_same_faculty && count($selectedPrograms) > 1) {
+            $programsById = StudyProgram::query()
+                ->withoutUnitScope()
+                ->whereIn('id', array_values($selectedPrograms))
+                ->get()
+                ->keyBy('id');
+
+            $seenFacultyIds = [];
+            foreach ($selectedPrograms as $property => $programId) {
+                $facultyId = $programsById->get($programId)?->faculty_id;
+
+                if ($facultyId !== null && in_array($facultyId, $seenFacultyIds, true)) {
+                    $this->addError(
+                        $property,
+                        $property === 'secondStudyProgramId'
+                            ? __('pmb.journey.dynamic_rules.same_faculty_not_allowed')
+                            : __('pmb.register_form.errors.same_faculty_choice'),
+                    );
+
+                    return null;
+                }
+
+                if ($facultyId !== null) {
+                    $seenFacultyIds[] = $facultyId;
+                }
+            }
+        }
+
+        $secondProgramId = ($maxChoices >= 2 && filled($validated['secondStudyProgramId'] ?? null))
+            ? (int) $validated['secondStudyProgramId']
+            : null;
 
         $result = app(PmbStorefrontService::class)->registerApplicantFromWizard([
             'wave_id' => $this->waveId,
             'track_id' => $this->trackId,
             'study_program_id' => (int) $validated['firstStudyProgramId'],
-            'second_study_program_id' => filled($validated['secondStudyProgramId']) ? (int) $validated['secondStudyProgramId'] : null,
+            'second_study_program_id' => $secondProgramId,
             'full_name' => (string) $validated['fullName'],
             'gender' => (string) $validated['gender'],
             'national_id_number' => (string) $validated['nationalIdNumber'],
@@ -426,5 +663,42 @@ class RegistrationWizard extends Component
             ->layout('layouts.pmb', [
                 'title' => __('pmb.register_form.title'),
             ]);
+    }
+
+    /**
+     * Find a configured AdmissionTrackProgramType matching the applicant's selected school major.
+     *
+     * @param  Collection<int, AdmissionTrackProgramType>  $rules
+     */
+    private function findProgramTypeMatchingMajor(Collection $rules, string $schoolMajor): ?AdmissionTrackProgramType
+    {
+        $normalizedMajor = Str::upper(trim($schoolMajor));
+
+        if ($normalizedMajor === '') {
+            return null;
+        }
+
+        return $rules->first(static function (AdmissionTrackProgramType $rule) use ($normalizedMajor): bool {
+            $code = Str::upper(trim((string) ($rule->programType?->code ?? '')));
+            $name = Str::upper(trim((string) ($rule->programType?->name ?? '')));
+
+            return $code === $normalizedMajor || $name === $normalizedMajor;
+        });
+    }
+
+    /**
+     * Clear any study program choice properties beyond the currently active maxProgramChoices limit.
+     */
+    private function clearExcessProgramChoices(): void
+    {
+        unset($this->activeProgramTypeRule, $this->maxProgramChoices, $this->mandatoryProgramChoices, $this->programChoiceFields);
+
+        $maxChoices = $this->maxProgramChoices;
+
+        for ($index = $maxChoices + 1; $index <= count(self::PROGRAM_CHOICE_PROPERTIES); $index++) {
+            $property = self::PROGRAM_CHOICE_PROPERTIES[$index - 1];
+            $this->{$property} = '';
+            $this->resetErrorBag($property);
+        }
     }
 }

@@ -264,6 +264,7 @@ return [
         ],
         'actions' => [
             'back' => 'Back',
+            'back_to_list' => 'Back to List',
         ],
         'units' => [
             'days' => 'days',
@@ -395,6 +396,30 @@ return [
             'weight_percentage' => 'Weight (%)',
             'stage_required' => 'Required',
             'stage_sort_order' => 'Order',
+        ],
+        'program_types' => [
+            'title' => 'Program Types',
+            'summary_heading' => 'Registration Period Summary',
+            'summary_fields' => [
+                'period' => 'Period',
+                'track' => 'Admission Track',
+                'start_date' => 'Start Date',
+                'wave' => 'Wave',
+                'learning_system' => 'Learning System',
+                'end_date' => 'End Date',
+            ],
+            'fields' => [
+                'program_type' => 'Program Type',
+                'max_program_choices' => 'Max Program Choices',
+                'mandatory_program_choices' => 'Mandatory Program Choices',
+                'notes' => 'Notes',
+            ],
+            'actions' => [
+                'create' => 'Add',
+            ],
+            'validation' => [
+                'mandatory_lte_max' => 'Mandatory program choices must not exceed max program choices.',
+            ],
         ],
         'tariffs' => [
             'title' => 'Form Tariffs',

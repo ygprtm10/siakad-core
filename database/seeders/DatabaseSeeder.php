@@ -25,6 +25,7 @@ class DatabaseSeeder extends Seeder
             SpmbComplementaryReferenceSeeder::class,
             AdmissionSeeder::class,
             AdmissionPeriodSettingsSeeder::class,
+            AdmissionTrackProgramTypeSeeder::class,
             FinanceSeeder::class,
             AcademicSeeder::class,
         ]);

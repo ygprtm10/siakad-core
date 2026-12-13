@@ -264,6 +264,7 @@ return [
         ],
         'actions' => [
             'back' => 'Kembali',
+            'back_to_list' => 'Kembali ke Daftar',
         ],
         'units' => [
             'days' => 'hari',
@@ -395,6 +396,30 @@ return [
             'weight_percentage' => 'Bobot (%)',
             'stage_required' => 'Wajib Diikuti',
             'stage_sort_order' => 'Urutan',
+        ],
+        'program_types' => [
+            'title' => 'Jenis Program',
+            'summary_heading' => 'Ringkasan Periode Pendaftaran',
+            'summary_fields' => [
+                'period' => 'Periode',
+                'track' => 'Jalur Pendaftaran',
+                'start_date' => 'Tanggal Awal',
+                'wave' => 'Gelombang',
+                'learning_system' => 'Sistem Kuliah',
+                'end_date' => 'Tanggal Akhir',
+            ],
+            'fields' => [
+                'program_type' => 'Jenis Program',
+                'max_program_choices' => 'Jumlah Pilihan Prodi',
+                'mandatory_program_choices' => 'Jumlah Pilihan Wajib',
+                'notes' => 'Keterangan',
+            ],
+            'actions' => [
+                'create' => 'Tambah',
+            ],
+            'validation' => [
+                'mandatory_lte_max' => 'Jumlah pilihan wajib tidak boleh melebihi jumlah pilihan prodi.',
+            ],
         ],
         'tariffs' => [
             'title' => 'Tarif Formulir',

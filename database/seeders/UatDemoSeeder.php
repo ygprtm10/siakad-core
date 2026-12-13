@@ -36,6 +36,7 @@ use App\Models\Academic\Student;
 use App\Models\Academic\StudyPlan;
 use App\Models\Academic\StudyPlanItem;
 use App\Models\Admission\AdmissionTrack;
+use App\Models\Admission\AdmissionTrackProgramType;
 use App\Models\Admission\AdmissionTrackQuestionnaire;
 use App\Models\Admission\AdmissionTrackStudyProgram;
 use App\Models\Admission\AdmissionTrackTariff;
@@ -147,6 +148,7 @@ class UatDemoSeeder extends Seeder
         $refLearningSystem = RefLearningSystem::query()->where('code', '1')->first();
         $refRegistrationType = RegistrationType::query()->where('feeder_code', '1')->first();
         $ipaProgramType = RefProgramType::query()->where('code', 'IPA')->first();
+        $ipsProgramType = RefProgramType::query()->where('code', 'IPS')->first();
         $ipcProgramType = RefProgramType::query()->where('code', 'IPC')->first();
 
         $scholarshipTrack->update([
@@ -163,6 +165,48 @@ class UatDemoSeeder extends Seeder
             'accepted_info' => '<p><strong>Selamat Penerima Beasiswa!</strong> Potongan 50% UKT otomatis diterapkan pada tagihan daftar ulang Anda.</p>',
             'rejected_info' => '<p>Mohon maaf, kuota Beasiswa Institusi telah terpenuhi. Anda dipersilakan mendaftar melalui Jalur Reguler yang masih dibuka.</p>',
         ]);
+
+        if ($ipaProgramType !== null) {
+            AdmissionTrackProgramType::query()->updateOrCreate(
+                [
+                    'admission_track_id' => $scholarshipTrack->getKey(),
+                    'ref_program_type_id' => $ipaProgramType->getKey(),
+                ],
+                [
+                    'max_program_choices' => 2,
+                    'mandatory_program_choices' => 1,
+                    'notes' => 'Pilihan program studi kelompok IPA Beasiswa',
+                ],
+            );
+        }
+
+        if ($ipsProgramType !== null) {
+            AdmissionTrackProgramType::query()->updateOrCreate(
+                [
+                    'admission_track_id' => $scholarshipTrack->getKey(),
+                    'ref_program_type_id' => $ipsProgramType->getKey(),
+                ],
+                [
+                    'max_program_choices' => 2,
+                    'mandatory_program_choices' => 1,
+                    'notes' => 'Pilihan program studi kelompok IPS Beasiswa',
+                ],
+            );
+        }
+
+        if ($ipcProgramType !== null) {
+            AdmissionTrackProgramType::query()->updateOrCreate(
+                [
+                    'admission_track_id' => $scholarshipTrack->getKey(),
+                    'ref_program_type_id' => $ipcProgramType->getKey(),
+                ],
+                [
+                    'max_program_choices' => 3,
+                    'mandatory_program_choices' => 2,
+                    'notes' => 'Pilihan lintas jurusan IPC Beasiswa',
+                ],
+            );
+        }
 
         AdmissionTrackStudyProgram::query()->updateOrCreate(
             [

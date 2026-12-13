@@ -291,7 +291,9 @@ return [
             'school_desc' => 'Pilih wilayah dan informasi sekolah asal Anda.',
             'programs' => 'Pilihan Program Studi',
             'programs_desc' => 'Pilih program studi utama dan opsional pilihan kedua.',
+            'programs_desc_dynamic' => 'Pilih minimal :mandatory program studi (maksimal :max pilihan).',
         ],
+        'program_type_rule_summary' => 'Maks. :max pilihan, wajib :mandatory',
         'fields' => [
             'full_name' => 'Nama Lengkap',
             'gender' => 'Jenis Kelamin',
@@ -307,6 +309,8 @@ return [
             'school_npsn_name' => 'NPSN / Nama Sekolah',
             'school_major' => 'Jurusan Sekolah',
             'graduation_year' => 'Tahun Lulus',
+            'program_type' => 'Jenis Program',
+            'program_choice' => 'Pilihan :number',
             'first_choice' => 'Pilihan 1',
             'second_choice' => 'Pilihan 2',
             'referral_code' => 'Kode Referral / Rekomendasi',
@@ -323,6 +327,8 @@ return [
         ],
         'errors' => [
             'invalid_referral_code' => 'Kode referral tidak ditemukan atau sudah tidak aktif.',
+            'duplicate_program_choice' => 'Pilihan program studi tidak boleh sama dengan pilihan sebelumnya pada jalur ini.',
+            'same_faculty_choice' => 'Pilihan program studi tidak diperbolehkan berada pada fakultas yang sama pada jalur ini.',
         ],
         'genders' => [
             'M' => 'Laki-Laki',

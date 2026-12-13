@@ -586,6 +586,16 @@ class AdmissionTrack extends Model
     }
 
     /**
+     * Get program type choice configurations (SEVIMA ms_jenispilihan) for this period.
+     *
+     * @return HasMany<AdmissionTrackProgramType, $this>
+     */
+    public function programTypes(): HasMany
+    {
+        return $this->hasMany(AdmissionTrackProgramType::class, 'admission_track_id');
+    }
+
+    /**
      * Get study program distribution settings (quotas, passing grades, NIM prefixes) for this period.
      *
      * @return HasMany<AdmissionTrackStudyProgram, $this>
