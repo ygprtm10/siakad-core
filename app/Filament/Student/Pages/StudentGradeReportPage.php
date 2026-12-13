@@ -3,6 +3,9 @@
 namespace App\Filament\Student\Pages;
 
 use App\Enums\StudyPlanStatus;
+use App\Exceptions\AcademicException;
+use App\Models\Academic\CourseClass;
+use App\Models\Academic\EvaluationQuestion;
 use App\Models\Academic\Student;
 use App\Models\Academic\StudyPlanItem;
 use App\Models\Reference\AcademicPeriod;
@@ -10,34 +13,40 @@ use App\Models\User;
 use App\Services\Academic\CourseEvaluationGateService;
 use App\Services\Academic\GradeCalculationService;
 use BackedEnum;
-use Filament\Actions\Action;
-use Filament\Forms\Components\Select;
-use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Schemas\Components\EmbeddedTable;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\IconColumn;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Concerns\InteractsWithTable;
-use Filament\Tables\Contracts\HasTable;
-use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Computed;
 
 /**
- * Student portal Grade Report (KHS) page, gated by CourseEvaluationGateService until all EDOM responses are submitted.
+ * Student Portal KHS & Inline EDOM Custom Page (/student):
+ * period selector, IPS/IPK summary, grade table, KHS/Transcript PDF downloads,
+ * and an inline Likert 1-5 EDOM form that unlocks KHS immediately upon submission.
  */
-class StudentGradeReportPage extends Page implements HasTable
+class StudentGradeReportPage extends Page
 {
-    use InteractsWithTable;
-
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentChartBar;
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 4;
+
+    protected string $view = 'filament.student.pages.student-grade-report-page';
 
     public ?int $selectedPeriodId = null;
+
+    /**
+     * Inline Likert 1-5 answers keyed by [course_class_id][question_id].
+     *
+     * @var array<int, array<int, int|string>>
+     */
+    public array $edomAnswers = [];
+
+    /**
+     * Optional inline EDOM comments keyed by course_class_id.
+     *
+     * @var array<int, string>
+     */
+    public array $edomComments = [];
 
     public static function getNavigationLabel(): string
     {
@@ -55,170 +64,52 @@ class StudentGradeReportPage extends Page implements HasTable
             ?? AcademicPeriod::query()->orderByDesc('code')->value('id');
     }
 
-    public function content(Schema $schema): Schema
+    /**
+     * Submit an inline Likert 1-5 EDOM evaluation for one pending course class,
+     * immediately unlocking KHS once all pending classes are evaluated.
+     */
+    public function submitInlineEdom(int $courseClassId): void
     {
-        return $schema->components([
-            Section::make(__('academic.student_portal.khs.period_section'))
-                ->columns(5)
-                ->schema([
-                    Select::make('selectedPeriodId')
-                        ->label(__('academic.fields.academic_period'))
-                        ->options(static fn (): array => AcademicPeriod::query()
-                            ->orderByDesc('code')
-                            ->pluck('name', 'id')
-                            ->all())
-                        ->live()
-                        ->afterStateUpdated(fn () => $this->resetTable())
-                        ->columnSpan(2),
-                    TextEntry::make('khs_access_status')
-                        ->label(__('academic.student_portal.khs.edom_gate_status'))
-                        ->badge()
-                        ->color(fn (): string => $this->isKhsUnlocked() ? 'success' : 'danger')
-                        ->state(function (): string {
-                            $status = $this->getEdomStatus();
+        $student = $this->student;
+        $courseClass = CourseClass::query()->withoutUnitScope()->find($courseClassId);
 
-                            if ($status['is_khs_unlocked']) {
-                                return __('academic.student_portal.khs.unlocked');
-                            }
+        if ($student === null || $courseClass === null) {
+            return;
+        }
 
-                            return __('academic.student_portal.khs.locked_badge', [
-                                'completed' => $status['completed_classes'],
-                                'total' => $status['total_classes'],
-                            ]);
-                        }),
-                    TextEntry::make('semester_gpa')
-                        ->label(__('academic.student_activities.fields.semester_gpa'))
-                        ->state(function (): string {
-                            if (! $this->isKhsUnlocked()) {
-                                return '-';
-                            }
+        $answers = (array) ($this->edomAnswers[$courseClassId] ?? []);
+        $comment = filled($this->edomComments[$courseClassId] ?? null)
+            ? (string) $this->edomComments[$courseClassId]
+            : null;
 
-                            $summary = $this->getSemesterSummary();
+        try {
+            app(CourseEvaluationGateService::class)->submitEvaluation(
+                $student,
+                $courseClass,
+                $answers,
+                $comment,
+            );
 
-                            return number_format((float) $summary['semester_gpa'], 2);
-                        }),
-                    TextEntry::make('cumulative_gpa')
-                        ->label(__('academic.student_activities.fields.cumulative_gpa'))
-                        ->state(function (): string {
-                            if (! $this->isKhsUnlocked()) {
-                                return '-';
-                            }
+            unset($this->edomAnswers[$courseClassId], $this->edomComments[$courseClassId]);
+            unset($this->edomStatus, $this->pendingEdomCards, $this->gradeSummary, $this->gradeRows);
 
-                            $summary = $this->getCumulativeSummary();
-
-                            return number_format((float) $summary['cumulative_gpa'], 2);
-                        }),
-                    TextEntry::make('locked_notice')
-                        ->label(__('academic.student_portal.khs.locked_heading'))
-                        ->visible(fn (): bool => ! $this->isKhsUnlocked())
-                        ->color('danger')
-                        ->state(function (): string {
-                            $status = $this->getEdomStatus();
-
-                            return __('academic.errors.khs_locked_pending_edom', [
-                                'pending' => count($status['pending_class_ids']),
-                                'total' => $status['total_classes'],
-                            ]);
-                        })
-                        ->columnSpanFull(),
-                ]),
-            EmbeddedTable::make(),
-        ]);
-    }
-
-    protected function getHeaderActions(): array
-    {
-        return [
-            Action::make('print_khs_pdf')
-                ->label(__('academic.actions.print_khs_pdf'))
-                ->icon(Heroicon::OutlinedPrinter)
-                ->color('primary')
-                ->visible(function (): bool {
-                    $student = $this->getCurrentStudent();
-                    $period = $this->getSelectedPeriod();
-
-                    return $student !== null && $period !== null && $this->isKhsUnlocked();
-                })
-                ->url(fn (): string => route('documents.khs.pdf', [
-                    'student' => $this->getCurrentStudent()?->getKey() ?? 0,
-                    'period' => $this->getSelectedPeriod()?->getKey() ?? 0,
-                ]))
-                ->openUrlInNewTab(),
-            Action::make('go_to_edom')
-                ->label(__('academic.actions.go_to_edom'))
-                ->icon(Heroicon::OutlinedStar)
-                ->color('warning')
-                ->visible(fn (): bool => ! $this->isKhsUnlocked())
-                ->url(static fn (): string => StudentCourseEvaluationPage::getUrl()),
-        ];
-    }
-
-    public function table(Table $table): Table
-    {
-        return $table
-            ->query(function (): Builder {
-                $student = $this->getCurrentStudent();
-                $period = $this->getSelectedPeriod();
-
-                if ($student === null || $period === null || ! $this->isKhsUnlocked()) {
-                    return StudyPlanItem::query()->whereRaw('1 = 0');
-                }
-
-                return StudyPlanItem::query()
-                    ->with(['course', 'courseClass'])
-                    ->whereHas('studyPlan', static fn (Builder $query) => $query
-                        ->where('student_id', $student->getKey())
-                        ->where('academic_period_id', $period->getKey())
-                        ->where('status', StudyPlanStatus::Approved->value))
-                    ->orderBy('id');
-            })
-            ->emptyStateHeading(fn (): string => $this->isKhsUnlocked()
-                ? __('academic.student_portal.khs.empty_heading')
-                : __('academic.student_portal.khs.locked_heading'))
-            ->emptyStateDescription(function (): string {
-                if ($this->isKhsUnlocked()) {
-                    return __('academic.student_portal.khs.empty_description');
-                }
-
-                $status = $this->getEdomStatus();
-
-                return __('academic.errors.khs_locked_pending_edom', [
-                    'pending' => count($status['pending_class_ids']),
-                    'total' => $status['total_classes'],
-                ]);
-            })
-            ->columns([
-                TextColumn::make('course.code')
-                    ->label(__('academic.courses.fields.code')),
-                TextColumn::make('course.name')
-                    ->label(__('academic.courses.fields.name')),
-                TextColumn::make('courseClass.name')
-                    ->label(__('academic.course_classes.fields.name'))
-                    ->badge(),
-                TextColumn::make('credits')
-                    ->label(__('academic.courses.fields.total_credits')),
-                TextColumn::make('numeric_score')
-                    ->label(__('academic.grades.fields.numeric_score'))
-                    ->numeric(2)
-                    ->placeholder('-'),
-                TextColumn::make('grade_letter')
-                    ->label(__('academic.grades.fields.grade_letter'))
-                    ->badge()
-                    ->placeholder('-'),
-                TextColumn::make('grade_point')
-                    ->label(__('academic.grades.fields.grade_point'))
-                    ->numeric(2)
-                    ->placeholder('-'),
-                IconColumn::make('is_passing')
-                    ->label(__('academic.grade_scales.fields.is_passing'))
-                    ->boolean(),
-            ]);
+            Notification::make()
+                ->title(__('academic.notifications.edom_submitted'))
+                ->success()
+                ->send();
+        } catch (AcademicException $exception) {
+            Notification::make()
+                ->title($exception->getMessage())
+                ->danger()
+                ->send();
+        }
     }
 
     /**
      * Resolve the currently authenticated student record.
      */
-    private function getCurrentStudent(): ?Student
+    #[Computed]
+    public function student(): ?Student
     {
         $user = Auth::user();
 
@@ -235,7 +126,8 @@ class StudentGradeReportPage extends Page implements HasTable
     /**
      * Resolve the selected academic period.
      */
-    private function getSelectedPeriod(): ?AcademicPeriod
+    #[Computed]
+    public function selectedPeriod(): ?AcademicPeriod
     {
         if ($this->selectedPeriodId === null) {
             return AcademicPeriod::query()->active()->first();
@@ -245,14 +137,34 @@ class StudentGradeReportPage extends Page implements HasTable
     }
 
     /**
-     * Compute EDOM gate status for the selected period.
+     * Selectable academic periods for the dropdown.
+     *
+     * @return list<array{id: int, label: string}>
+     */
+    #[Computed]
+    public function periodOptions(): array
+    {
+        return AcademicPeriod::query()
+            ->orderByDesc('code')
+            ->get()
+            ->map(static fn (AcademicPeriod $period): array => [
+                'id' => $period->getKey(),
+                'label' => sprintf('%s — %s', $period->code, $period->name),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Evaluate EDOM completion and KHS unlock status via CourseEvaluationGateService.
      *
      * @return array<string, mixed>
      */
-    private function getEdomStatus(): array
+    #[Computed]
+    public function edomStatus(): array
     {
-        $student = $this->getCurrentStudent();
-        $period = $this->getSelectedPeriod();
+        $student = $this->student;
+        $period = $this->selectedPeriod;
 
         if ($student === null || $period === null) {
             return [
@@ -269,44 +181,144 @@ class StudentGradeReportPage extends Page implements HasTable
     }
 
     /**
-     * Determine whether KHS is unlocked for the currently selected period.
+     * Active Likert 1-5 EDOM questions formatted for Blade rendering.
+     *
+     * @return list<array{id: int, order: int, text: string}>
      */
-    private function isKhsUnlocked(): bool
+    #[Computed]
+    public function evaluationQuestions(): array
     {
-        return (bool) $this->getEdomStatus()['is_khs_unlocked'];
+        return EvaluationQuestion::query()
+            ->activeOrdered()
+            ->get()
+            ->map(static fn (EvaluationQuestion $question): array => [
+                'id' => $question->getKey(),
+                'order' => (int) $question->sort_order,
+                'text' => $question->getLocalizedText(),
+            ])
+            ->values()
+            ->all();
     }
 
     /**
-     * Retrieve IPS summary for the selected period.
+     * Likert 1-5 rating options.
      *
-     * @return array<string, mixed>
+     * @return list<array{value: int, label: string}>
      */
-    private function getSemesterSummary(): array
+    #[Computed]
+    public function likertOptions(): array
     {
-        $student = $this->getCurrentStudent();
-        $period = $this->getSelectedPeriod();
-
-        if ($student === null || $period === null) {
-            return ['semester_gpa' => 0.00, 'semester_credits' => 0, 'earned_credits' => 0];
-        }
-
-        return app(GradeCalculationService::class)->calculateSemesterGpa($student, $period);
+        return [
+            ['value' => 1, 'label' => '1 — '.__('academic.edom.likert.1')],
+            ['value' => 2, 'label' => '2 — '.__('academic.edom.likert.2')],
+            ['value' => 3, 'label' => '3 — '.__('academic.edom.likert.3')],
+            ['value' => 4, 'label' => '4 — '.__('academic.edom.likert.4')],
+            ['value' => 5, 'label' => '5 — '.__('academic.edom.likert.5')],
+        ];
     }
 
     /**
-     * Retrieve IPK summary up to the selected period.
+     * Pending course classes awaiting inline EDOM submission.
+     *
+     * @return list<array{class_id: int, course_code: string, course_name: string, class_name: string, lecturer_name: string}>
+     */
+    #[Computed]
+    public function pendingEdomCards(): array
+    {
+        $status = $this->edomStatus;
+
+        if ($status['is_khs_unlocked']) {
+            return [];
+        }
+
+        return $status['pending_classes']
+            ->map(static fn (CourseClass $class): array => [
+                'class_id' => $class->getKey(),
+                'course_code' => $class->course?->code ?? '-',
+                'course_name' => $class->course?->name ?? '-',
+                'class_name' => $class->name,
+                'lecturer_name' => $class->lecturers->first()?->display_name ?? '-',
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * IPS / IPK / PDF link summary computed via GradeCalculationService.
      *
      * @return array<string, mixed>
      */
-    private function getCumulativeSummary(): array
+    #[Computed]
+    public function gradeSummary(): array
     {
-        $student = $this->getCurrentStudent();
-        $period = $this->getSelectedPeriod();
+        $student = $this->student;
+        $period = $this->selectedPeriod;
+        $isUnlocked = (bool) $this->edomStatus['is_khs_unlocked'];
 
-        if ($student === null) {
-            return ['cumulative_gpa' => 0.00, 'earned_credits' => 0, 'total_credits' => 0];
+        $semesterGpa = '-';
+        $cumulativeGpa = '-';
+        $earnedCredits = 0;
+
+        if ($student !== null && $period !== null && $isUnlocked) {
+            $gradeService = app(GradeCalculationService::class);
+            $semester = $gradeService->calculateSemesterGpa($student, $period);
+            $cumulative = $gradeService->calculateCumulativeGpa($student, $period);
+            $semesterGpa = number_format((float) $semester['semester_gpa'], 2);
+            $cumulativeGpa = number_format((float) $cumulative['cumulative_gpa'], 2);
+            $earnedCredits = (int) $cumulative['earned_credits'];
         }
 
-        return app(GradeCalculationService::class)->calculateCumulativeGpa($student, $period);
+        return [
+            'is_unlocked' => $isUnlocked,
+            'semester_gpa' => $semesterGpa,
+            'cumulative_gpa' => $cumulativeGpa,
+            'earned_credits' => $earnedCredits,
+            'completed_classes' => (int) $this->edomStatus['completed_classes'],
+            'total_classes' => (int) $this->edomStatus['total_classes'],
+            'pending_count' => count($this->edomStatus['pending_class_ids']),
+            'khs_pdf_url' => ($student !== null && $period !== null && $isUnlocked)
+                ? route('documents.khs.pdf', ['student' => $student->getKey(), 'period' => $period->getKey()])
+                : null,
+            'transcript_pdf_url' => $student !== null
+                ? route('documents.transcript.pdf', ['student' => $student->getKey()])
+                : null,
+        ];
+    }
+
+    /**
+     * Grade rows for the unlocked KHS table.
+     *
+     * @return list<array<string, mixed>>
+     */
+    #[Computed]
+    public function gradeRows(): array
+    {
+        $student = $this->student;
+        $period = $this->selectedPeriod;
+
+        if ($student === null || $period === null || ! $this->edomStatus['is_khs_unlocked']) {
+            return [];
+        }
+
+        return StudyPlanItem::query()
+            ->with(['course', 'courseClass'])
+            ->whereHas('studyPlan', static fn ($query) => $query
+                ->where('student_id', $student->getKey())
+                ->where('academic_period_id', $period->getKey())
+                ->where('status', StudyPlanStatus::Approved->value))
+            ->orderBy('id')
+            ->get()
+            ->map(static fn (StudyPlanItem $item): array => [
+                'course_code' => $item->course?->code ?? '-',
+                'course_name' => $item->course?->name ?? '-',
+                'class_name' => $item->courseClass?->name ?? '-',
+                'credits' => (int) $item->credits,
+                'numeric_score' => $item->numeric_score !== null ? number_format((float) $item->numeric_score, 2) : '-',
+                'grade_letter' => $item->grade_letter ?? '-',
+                'grade_point' => $item->grade_point !== null ? number_format((float) $item->grade_point, 2) : '-',
+                'is_passing' => (bool) $item->is_passing,
+            ])
+            ->values()
+            ->all();
     }
 }

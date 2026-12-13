@@ -3,10 +3,12 @@
 return [
     'panels' => [
         'gate' => 'SIAKAD Core — Gerbang Aplikasi',
-        'admin' => 'SIAKAD Core — Admin',
-        'lecturer' => 'SIAKAD Core — Portal Dosen',
+        'admin' => 'SIAKAD Core — Administrasi Aplikasi',
+        'academic' => 'SIAKAD Core — SIM Akademik',
+        'finance' => 'SIAKAD Core — SIM Keuangan',
+        'admission' => 'SIAKAD Core — SIM SPMB Back-Office',
         'student' => 'SIAKAD Core — Portal Mahasiswa',
-        'admission' => 'SIAKAD Core — Portal PMB',
+        'spmbfront' => 'SIAKAD Core — Portal Pendaftar PMB',
     ],
 
     'auth' => [
@@ -36,44 +38,29 @@ return [
         'empty_description' => 'Akun Anda belum memiliki peran aktif yang terhubung ke modul mana pun. Hubungi administrator kampus.',
         'modules' => [
             'gate_admin' => [
-                'title' => 'Administrasi & Pengaturan (Gate)',
-                'description' => 'Kelola pengguna, peran, cakupan unit, log aktivitas, dan pengaturan sistem kampus.',
+                'title' => 'Administrasi Aplikasi',
+                'description' => 'Kelola pengguna, peran, cakupan unit, log aktivitas, pengaturan sistem, dan master referensi.',
                 'badge' => 'Admin',
             ],
-            'academic_admin' => [
-                'title' => 'Manajemen Akademik',
-                'description' => 'Kelola kurikulum, mata kuliah, kelas kuliah, KRS, nilai, tugas akhir, dan yudisium.',
+            'academic' => [
+                'title' => 'SIM Akademik',
+                'description' => 'Layanan akademik terpadu: kurikulum, kelas, nilai, presensi BAP, perwalian, dan sinkronisasi Neo Feeder.',
                 'badge' => 'Akademik',
             ],
-            'admission_admin' => [
-                'title' => 'Manajemen PMB',
-                'description' => 'Kelola gelombang, jalur masuk, verifikasi pendaftar, generate NIM, dan enrollment.',
-                'badge' => 'PMB',
-            ],
-            'finance_admin' => [
-                'title' => 'Keuangan & Tagihan',
-                'description' => 'Kelola tarif, generate tagihan massal, beasiswa, termin, dan verifikasi pembayaran.',
+            'finance' => [
+                'title' => 'SIM Keuangan',
+                'description' => 'Kelola komponen biaya, tarif, beasiswa/KIP-K, tagihan UKT massal, termin, dan monitoring blocking.',
                 'badge' => 'Keuangan',
             ],
-            'feeder' => [
-                'title' => 'Profeeder & Neo Feeder',
-                'description' => 'Pre-Flight Check PDDikti, tarik referensi nasional, dan sinkronisasi data Neo Feeder.',
-                'badge' => 'PDDikti',
-            ],
-            'lecturer' => [
-                'title' => 'Portal Dosen',
-                'description' => 'Jadwal mengajar, presensi & BAP, input nilai kelas, perwalian KRS, dan bimbingan TA.',
-                'badge' => 'Dosen',
+            'admission_staff' => [
+                'title' => 'SIM SPMB (Admisi)',
+                'description' => 'Kelola gelombang, jalur masuk, verifikasi berkas pendaftar, seleksi, generate NIM, dan enrollment.',
+                'badge' => 'SPMB',
             ],
             'student' => [
                 'title' => 'Portal Mahasiswa',
-                'description' => 'Pengisian KRS, jadwal & presensi, EDOM, KHS, transkrip nilai, tagihan, dan tugas akhir.',
+                'description' => 'KRS interaktif, KHS & EDOM langsung, tagihan & pembayaran Midtrans, kartu ujian, dan tugas akhir.',
                 'badge' => 'Mahasiswa',
-            ],
-            'admission' => [
-                'title' => 'Portal Pendaftar PMB',
-                'description' => 'Lengkapi biodata pendaftaran, unggah berkas, pembayaran PMB, dan pantau kelulusan.',
-                'badge' => 'Pendaftar',
             ],
         ],
     ],
@@ -91,11 +78,23 @@ return [
     'roles' => [
         'super_admin' => 'Super Admin',
         'academic_admin' => 'Admin Akademik',
+        'faculty_admin' => 'Admin Fakultas / Prodi',
         'admission_admin' => 'Admin PMB',
         'finance_admin' => 'Admin Keuangan',
         'lecturer' => 'Dosen',
         'student' => 'Mahasiswa',
         'applicant' => 'Pendaftar PMB',
+    ],
+
+    'admin_dashboard' => [
+        'total_users' => 'Total Pengguna',
+        'active_users_count' => ':count akun aktif',
+        'recent_logins' => 'Login Aktif',
+        'last_7_days' => '7 hari terakhir',
+        'roles_count' => 'Peran Sistem',
+        'configured_roles' => 'Peran RBAC terdaftar',
+        'recent_activities' => 'Log Aktivitas',
+        'recent_login_heading' => 'Aktivitas Login Pengguna Terbaru',
     ],
 
     'locales' => [

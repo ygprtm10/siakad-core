@@ -252,7 +252,7 @@ class FeederPullMatchingTest extends TestCase
         $superAdmin = User::query()->where('email', 'superadmin@siakad.test')->firstOrFail();
         $this->actingAs($superAdmin);
 
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setCurrentPanel(Filament::getPanel('academic'));
 
         Livewire::test(FeederBridgePage::class)
             ->assertSuccessful();

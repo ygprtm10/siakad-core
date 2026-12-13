@@ -5,6 +5,8 @@ namespace App\Http\Middleware;
 use App\Models\User;
 use App\Settings\CampusSettings;
 use Closure;
+use Filament\Support\Colors\Color;
+use Filament\Support\Facades\FilamentColor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
@@ -42,6 +44,10 @@ class SetPublicLocale
             : (is_string($userLocale) && in_array($userLocale, ['id', 'en'], true) ? $userLocale : $defaultLocale);
 
         app()->setLocale($candidate);
+
+        FilamentColor::register([
+            'primary' => Color::Indigo,
+        ]);
 
         return $next($request);
     }

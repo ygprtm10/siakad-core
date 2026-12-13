@@ -11,9 +11,7 @@ use App\Enums\InvoiceStatus;
 use App\Enums\RegionLevel;
 use App\Enums\UserRole;
 use App\Exceptions\AdmissionException;
-use App\Filament\Admission\Pages\AdmissionDocumentsPage;
-use App\Filament\Admission\Pages\AdmissionPaymentsPage;
-use App\Filament\Admission\Pages\ApplicationFormPage;
+use App\Filament\Spmbfront\Pages\ApplicantJourneyPage;
 use App\Models\Admission\AdmissionTrack;
 use App\Models\Admission\AdmissionWave;
 use App\Models\Admission\ApplicantDocument;
@@ -197,10 +195,10 @@ class ApplicantWorkflowAndRegionTest extends TestCase
         $applicantUser->assignRole(UserRole::Applicant->value);
 
         $this->actingAs($applicantUser);
-        Filament::setCurrentPanel(Filament::getPanel('admission'));
+        Filament::setCurrentPanel(Filament::getPanel('spmbfront'));
 
-        $this->get('/admission')->assertOk();
-        $this->get('/admission/register')->assertRedirect();
+        $this->get('/spmbfront')->assertOk();
+        $this->get('/admission/register')->assertRedirect('/pmb/register');
 
         $province = Region::query()->ofLevel(RegionLevel::Province)->firstOrFail();
         $regency = Region::query()->ofLevel(RegionLevel::Regency)->where('parent_id', $province->id)->firstOrFail();
@@ -210,7 +208,8 @@ class ApplicantWorkflowAndRegionTest extends TestCase
         $program = StudyProgram::query()->withoutUnitScope()->where('code', 'IF')->firstOrFail();
         $religion = Religion::query()->firstOrFail();
 
-        Livewire::test(ApplicationFormPage::class)
+        Livewire::test(ApplicantJourneyPage::class)
+            ->call('selectStep', 2)
             ->fillForm([
                 'admission_wave_id' => $wave->id,
                 'admission_track_id' => $track->id,
@@ -232,7 +231,7 @@ class ApplicantWorkflowAndRegionTest extends TestCase
                 'rw' => '005',
                 'street_address' => 'Jl. Setiabudhi No. 10',
             ])
-            ->call('saveDraft')
+            ->call('saveBiodata')
             ->assertHasNoFormErrors();
 
         $this->assertDatabaseHas('admission_applicants', [
@@ -244,8 +243,5 @@ class ApplicantWorkflowAndRegionTest extends TestCase
             'feeder_region_id' => $district->feeder_region_id,
             'status' => ApplicantStatus::Draft->value,
         ]);
-
-        Livewire::test(AdmissionDocumentsPage::class)->assertOk();
-        Livewire::test(AdmissionPaymentsPage::class)->assertOk();
     }
 }

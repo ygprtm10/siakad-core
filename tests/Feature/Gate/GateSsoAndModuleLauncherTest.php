@@ -40,9 +40,10 @@ class GateSsoAndModuleLauncherTest extends TestCase
     {
         return [
             'admin' => ['/admin'],
-            'lecturer' => ['/lecturer'],
-            'student' => ['/student'],
+            'academic' => ['/academic'],
+            'finance' => ['/finance'],
             'admission' => ['/admission'],
+            'student' => ['/student'],
             'gate' => ['/gate'],
         ];
     }
@@ -62,6 +63,8 @@ class GateSsoAndModuleLauncherTest extends TestCase
         return [
             'central_login' => ['/login'],
             'admin_login' => ['/admin/login'],
+            'academic_login' => ['/academic/login'],
+            'finance_login' => ['/finance/login'],
             'lecturer_login' => ['/lecturer/login'],
             'student_login' => ['/student/login'],
             'admission_login' => ['/admission/login'],
@@ -142,12 +145,10 @@ class GateSsoAndModuleLauncherTest extends TestCase
         $response->assertSee('Academic Operator');
         $response->assertSee('IF — Informatics');
         $response->assertSee('2026/2027 Odd');
-        $response->assertSee(url('/admin/academic/course-classes'));
-        $response->assertSee(url('/admin/feeder-bridge-page'));
-        $response->assertSee(url('/lecturer'));
+        $response->assertSee(url('/academic'));
         $response->assertDontSee(url('/student'));
         $response->assertDontSee(url('/admission'));
-        $response->assertDontSee(url('/admin/finance/invoices'));
+        $response->assertDontSee(url('/finance'));
     }
 
     public function test_student_can_authenticate_via_username_or_nim_and_see_only_student_module(): void
@@ -182,8 +183,8 @@ class GateSsoAndModuleLauncherTest extends TestCase
         $response->assertOk();
         $response->assertSee('Alya Putri');
         $response->assertSee(url('/student'));
-        $response->assertDontSee(url('/lecturer'));
-        $response->assertDontSee(url('/admin/academic/course-classes'));
+        $response->assertDontSee(url('/academic'));
+        $response->assertDontSee(url('/finance'));
         $response->assertDontSee(url('/admission'));
     }
 
@@ -193,17 +194,16 @@ class GateSsoAndModuleLauncherTest extends TestCase
 
         $modules = app(ModuleLauncherService::class)->getModulesForUser($superAdmin);
         $this->assertSame(
-            ['gate_admin', 'academic_admin', 'admission_admin', 'finance_admin', 'feeder'],
+            ['gate_admin', 'academic', 'finance', 'admission'],
             array_column($modules, 'key'),
         );
 
         $response = $this->actingAs($superAdmin)->get('/gate');
         $response->assertOk();
-        $response->assertSee(url('/admin/gate/users'));
-        $response->assertSee(url('/admin/academic/course-classes'));
-        $response->assertSee(url('/admin/admission/applicants'));
-        $response->assertSee(url('/admin/finance/invoices'));
-        $response->assertSee(url('/admin/feeder-bridge-page'));
+        $response->assertSee(url('/admin'));
+        $response->assertSee(url('/academic'));
+        $response->assertSee(url('/finance'));
+        $response->assertSee(url('/admission'));
     }
 
     public function test_gate_login_rejects_invalid_credentials_and_inactive_users(): void
@@ -257,9 +257,10 @@ class GateSsoAndModuleLauncherTest extends TestCase
     {
         return [
             'admin' => ['/admin', UserRole::SuperAdmin->value],
-            'lecturer' => ['/lecturer', UserRole::Lecturer->value],
+            'academic' => ['/academic', UserRole::Lecturer->value],
+            'finance' => ['/finance', UserRole::FinanceAdmin->value],
+            'admission' => ['/admission', UserRole::AdmissionAdmin->value],
             'student' => ['/student', UserRole::Student->value],
-            'admission' => ['/admission', UserRole::Applicant->value],
         ];
     }
 
@@ -285,9 +286,10 @@ class GateSsoAndModuleLauncherTest extends TestCase
         return [
             'gate' => ['/gate/logout', UserRole::SuperAdmin->value],
             'admin' => ['/admin/logout', UserRole::SuperAdmin->value],
-            'lecturer' => ['/lecturer/logout', UserRole::Lecturer->value],
+            'academic' => ['/academic/logout', UserRole::Lecturer->value],
+            'finance' => ['/finance/logout', UserRole::FinanceAdmin->value],
+            'admission' => ['/admission/logout', UserRole::AdmissionAdmin->value],
             'student' => ['/student/logout', UserRole::Student->value],
-            'admission' => ['/admission/logout', UserRole::Applicant->value],
         ];
     }
 

@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Admission\Applicants;
 use App\Enums\ApplicantStatus;
 use App\Enums\Gender;
 use App\Enums\RegionLevel;
+use App\Enums\UserRole;
 use App\Exceptions\AdmissionException;
 use App\Filament\Resources\Admission\Applicants\Pages\CreateApplicant;
 use App\Filament\Resources\Admission\Applicants\Pages\EditApplicant;
@@ -45,6 +46,7 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use STS\FilamentImpersonate\Actions\Impersonate;
 
 /**
  * Filament resource for managing admission applicants, verification, selection, and SEVIMA 2-stage enrollment.
@@ -302,6 +304,13 @@ class ApplicantResource extends Resource
                 ActionGroup::make([
                     ViewAction::make(),
                     EditAction::make(),
+                    Impersonate::make('impersonate_applicant')
+                        ->label(__('admission.actions.impersonate_applicant'))
+                        ->impersonateRecord(static fn (Applicant $record): ?User => ($record->user !== null && $record->user->hasRole(UserRole::Applicant->value))
+                            ? $record->user
+                            : null)
+                        ->redirectTo(static fn (): string => url('/spmbfront'))
+                        ->backTo(static fn (): string => static::getUrl('index', panel: 'admission')),
                     Action::make('verify')
                         ->label(__('admission.actions.verify'))
                         ->icon(Heroicon::OutlinedCheckBadge)

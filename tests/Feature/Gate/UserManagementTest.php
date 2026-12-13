@@ -83,7 +83,7 @@ class UserManagementTest extends TestCase
         $this->assertFalse($lecturer->canImpersonate());
         $this->assertTrue($lecturer->canBeImpersonated());
         $this->assertFalse($otherSuperAdmin->canBeImpersonated());
-        $this->assertSame('/lecturer', $lecturer->getPrimaryPanelPath());
+        $this->assertSame('/academic', $lecturer->getPrimaryPanelPath());
 
         $this->actingAs($superAdmin);
         Filament::setCurrentPanel(Filament::getPanel('admin'));

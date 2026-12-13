@@ -2,10 +2,15 @@
 
 use App\Http\Controllers\AcademicDocumentPdfController;
 use App\Http\Middleware\SetPublicLocale;
+use App\Livewire\Pmb\ApplicantInvoicePage;
+use App\Livewire\Pmb\FaqPage;
+use App\Livewire\Pmb\NewsPage;
 use App\Livewire\Pmb\PmbHome;
 use App\Livewire\Pmb\ProgramCatalog;
 use App\Livewire\Pmb\ProgramDetail;
+use App\Livewire\Pmb\PromoPage;
 use App\Livewire\Pmb\RegistrationWizard;
+use App\Livewire\Pmb\TrackDetail;
 use App\Livewire\Pmb\TracksDirectory;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -22,7 +27,12 @@ Route::middleware([SetPublicLocale::class])->prefix('pmb')->name('pmb.')->group(
     Route::get('/programs', ProgramCatalog::class)->name('programs');
     Route::get('/programs/{slug}', ProgramDetail::class)->name('programs.show');
     Route::get('/tracks', TracksDirectory::class)->name('tracks');
+    Route::get('/tracks/{track}', TrackDetail::class)->name('tracks.show');
+    Route::get('/promo', PromoPage::class)->name('promo');
+    Route::get('/faq', FaqPage::class)->name('faq');
+    Route::get('/news', NewsPage::class)->name('news');
     Route::get('/register', RegistrationWizard::class)->name('register');
+    Route::get('/invoice/{registrationNumber}', ApplicantInvoicePage::class)->name('invoice');
 
     Route::get('/locale/{locale}', function (Request $request, string $locale): RedirectResponse {
         if (in_array($locale, ['id', 'en'], true)) {
@@ -43,9 +53,19 @@ Route::middleware([SetPublicLocale::class])->prefix('pmb')->name('pmb.')->group(
 // Centralized Single Sign-On login entry and legacy panel login redirects.
 Route::redirect('/login', '/gate/login')->name('login');
 Route::redirect('/admin/login', '/gate/login');
-Route::redirect('/lecturer/login', '/gate/login');
-Route::redirect('/student/login', '/gate/login');
+Route::redirect('/academic/login', '/gate/login');
+Route::redirect('/finance/login', '/gate/login');
 Route::redirect('/admission/login', '/gate/login');
+Route::redirect('/student/login', '/gate/login');
+Route::redirect('/lecturer/login', '/gate/login');
+
+// Redirect legacy /lecturer URLs to the unified SIM Akademik (/academic) panel.
+Route::redirect('/lecturer', '/academic');
+Route::get('/lecturer/{any}', static fn (string $any): RedirectResponse => redirect('/academic/'.$any))
+    ->where('any', '.*');
+
+// Redirect legacy /admission/register to the public PMB registration wizard.
+Route::redirect('/admission/register', '/pmb/register');
 
 Route::middleware(['auth'])->prefix('documents')->name('documents.')->group(function (): void {
     Route::get('/study-plan/{studyPlan}/pdf', [AcademicDocumentPdfController::class, 'studyPlan'])

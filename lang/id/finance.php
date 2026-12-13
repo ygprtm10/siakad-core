@@ -149,10 +149,31 @@ return [
         'blocked_reason' => 'Terblokir karena terdapat :count tagihan belum lunas sebesar Rp :amount.',
     ],
 
+    'dashboard' => [
+        'unpaid_invoices' => 'Tagihan Belum Lunas',
+        'collected_revenue' => 'Total Pembayaran Masuk',
+        'pending_manual_verifications' => 'Menunggu Verifikasi Manual',
+    ],
+
+    'blocking_monitor' => [
+        'navigation_label' => 'Monitor Blocking Akademik',
+        'title' => 'Monitoring Blocking Akademik Mahasiswa',
+        'graduation_eligibility' => 'Kelayakan Yudisium',
+        'filter_blocked_only' => 'Memiliki Tunggakan Blocking',
+    ],
+
+    'invoice_statuses' => [
+        'unpaid' => 'Belum Lunas',
+        'paid' => 'Lunas',
+        'waived' => 'Dibebaskan',
+        'split' => 'Dipecah Termin',
+    ],
+
     'student_portal' => [
         'billing' => [
             'navigation_label' => 'Tagihan & Pembayaran',
             'title' => 'Riwayat Tagihan & Pembayaran Saya',
+            'empty_invoices' => 'Belum ada tagihan yang sesuai dengan filter.',
             'manual_transfer_hint' => 'Unggah bukti transfer bank yang jelas untuk diverifikasi Admin Keuangan.',
             'manual_transfer_accounts' => 'Transfer ke rekening resmi kampus: :accounts',
         ],

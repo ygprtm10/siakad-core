@@ -1530,18 +1530,18 @@ class UatDemoSeeder extends Seeder
         $this->command->table(
             ['Panel', 'Email', 'Username', 'Password', 'Role / Scope', 'UAT Scenario'],
             [
-                ['/admin', 'superadmin@siakad.test', 'superadmin', self::DEMO_PASSWORD, 'super_admin (Full)', 'Full access, Impersonate, Settings, Profeeder'],
-                ['/admin', 'academic.ti@siakad.test', 'academic.ti', self::DEMO_PASSWORD, 'academic_admin ('.$programA->code.' only)', 'Unit-scope isolation: sees IF only, hidden SI'],
-                ['/admin', 'admission@siakad.test', 'admission.admin', self::DEMO_PASSWORD, 'admission_admin (All)', 'Verify applicants, Generate NIM & Generate Student'],
-                ['/admin', 'finance@siakad.test', 'finance.admin', self::DEMO_PASSWORD, 'finance_admin (All)', 'Invoices, Split Installment, Manual Proof Approval'],
-                ['/lecturer', 'budi.santoso@siakad.test', '0101018501', self::DEMO_PASSWORD, 'lecturer (PA + IF)', 'PA Advising, BAP/Attendance, Grading, Thesis Supv'],
-                ['/lecturer', 'siti.rahmawati@siakad.test', '0102028602', self::DEMO_PASSWORD, 'lecturer (PA + SI/IF)', 'PA for KIP-K, Active IF/SI Classes, Thesis Exam'],
+                ['/admin', 'superadmin@siakad.test', 'superadmin', self::DEMO_PASSWORD, 'super_admin (Full)', 'System governance, Impersonate, Settings, Master Refs'],
+                ['/academic', 'academic.ti@siakad.test', 'academic.ti', self::DEMO_PASSWORD, 'academic_admin ('.$programA->code.' only)', 'Unit-scope isolation: sees IF only, hidden SI'],
+                ['/admission', 'admission@siakad.test', 'admission.admin', self::DEMO_PASSWORD, 'admission_admin (All)', 'Verify applicants, Generate NIM & Generate Student'],
+                ['/finance', 'finance@siakad.test', 'finance.admin', self::DEMO_PASSWORD, 'finance_admin (All)', 'Invoices, Split Installment, Manual Proof Approval'],
+                ['/academic', 'budi.santoso@siakad.test', '0101018501', self::DEMO_PASSWORD, 'lecturer (PA + IF)', 'PA Advising, BAP/Attendance, Grid Grading, Thesis Supv'],
+                ['/academic', 'siti.rahmawati@siakad.test', '0102028602', self::DEMO_PASSWORD, 'lecturer (PA + SI/IF)', 'PA for KIP-K, Active IF/SI Classes, Thesis Exam'],
                 ['/student', 'student.unpaid@siakad.test', '2026IF0001', self::DEMO_PASSWORD, 'student (Regular)', 'Unpaid UKT => Blocked from KRS, Billing UAT'],
                 ['/student', 'student.paid@siakad.test', '2025IF0002', self::DEMO_PASSWORD, 'student (Regular)', 'Paid UKT, Approved KRS, EDOM => KHS Unlock & PDF'],
                 ['/student', 'student.kipk@siakad.test', '2026IF0003', self::DEMO_PASSWORD, 'student (KIP-K, id=3)', 'Waived UKT, id_pembiayaan=3, Draft KRS ready'],
                 ['/student', 'student.final@siakad.test', '2022IF0004', self::DEMO_PASSWORD, 'student (Final)', '147 SKS, Passed Thesis, Judicium & All 4 PDFs'],
-                ['/admission', 'applicant.draft@siakad.test', 'applicant.draft', self::DEMO_PASSWORD, 'applicant (Draft)', 'Cascading ref_regions & Registration Form UAT'],
-                ['/admission', 'applicant.ready@siakad.test', 'applicant.ready', self::DEMO_PASSWORD, 'applicant (Passed)', 'Verified docs + Paid Rereg => Ready for NIM/Enroll'],
+                ['/spmbfront', 'applicant.draft@siakad.test', 'applicant.draft', self::DEMO_PASSWORD, 'applicant (Draft)', 'Cascading ref_regions & Registration Form UAT'],
+                ['/spmbfront', 'applicant.ready@siakad.test', 'applicant.ready', self::DEMO_PASSWORD, 'applicant (Passed)', 'Verified docs + Paid Rereg => Ready for NIM/Enroll'],
             ],
         );
     }

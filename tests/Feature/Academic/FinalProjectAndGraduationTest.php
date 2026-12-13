@@ -13,7 +13,7 @@ use App\Enums\StudentStatus;
 use App\Enums\StudyPlanStatus;
 use App\Enums\UserRole;
 use App\Exceptions\AcademicException;
-use App\Filament\Lecturer\Pages\FinalProjectSupervisionPage;
+use App\Filament\Academic\Pages\ThesisSupervisionPage;
 use App\Filament\Resources\Academic\FinalProjects\Pages\ListFinalProjects;
 use App\Filament\Resources\Academic\Graduations\Pages\ListGraduations;
 use App\Filament\Student\Pages\StudentFinalProjectPage;
@@ -383,7 +383,7 @@ class FinalProjectAndGraduationTest extends TestCase
         ]);
 
         $this->actingAs($scopedAdmin);
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setCurrentPanel(Filament::getPanel('academic'));
 
         Livewire::test(ListFinalProjects::class)
             ->assertOk()
@@ -395,11 +395,11 @@ class FinalProjectAndGraduationTest extends TestCase
             ->assertCanSeeTableRecords([$ifGraduation])
             ->assertCanNotSeeTableRecords([$siGraduation]);
 
-        // Lecturer portal thesis supervision page renders cleanly.
+        // Lecturer thesis supervision page inside /academic renders cleanly.
         $lecturer = Lecturer::query()->withoutUnitScope()->firstOrFail();
         $this->actingAs($lecturer->user);
-        Filament::setCurrentPanel(Filament::getPanel('lecturer'));
-        Livewire::test(FinalProjectSupervisionPage::class)->assertOk();
+        Filament::setCurrentPanel(Filament::getPanel('academic'));
+        Livewire::test(ThesisSupervisionPage::class)->assertOk();
 
         // Student portal thesis and judicium pages render cleanly.
         $this->actingAs($ifStudent->user);

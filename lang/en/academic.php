@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'navigation' => [
+        'lecturer_workspace' => 'Lecturer Workspace',
+    ],
+
     'fields' => [
         'study_program' => 'Study Program',
         'academic_period' => 'Academic Period',
@@ -312,18 +316,43 @@ return [
         'advising' => [
             'navigation_label' => 'Academic Advising (PA)',
             'title' => 'Academic Advising — KRS Approval',
+            'filter_heading' => 'Filter Advisees',
+            'list_heading' => 'Advisee Study Plans (KRS)',
+            'status_all' => 'All Statuses',
+            'search_label' => 'Search Advisee',
+            'search_placeholder' => 'Search by NIM or student name...',
+            'review_krs' => 'Review KRS',
+            'close_review' => 'Close',
+            'revision_note_placeholder' => 'Enter mandatory revision note when requesting changes...',
+            'actions_column' => 'Actions',
+            'empty_advisees' => 'No advisee Study Plans match the selected filter.',
         ],
         'classes' => [
             'navigation_label' => 'Teaching Classes',
             'title' => 'My Teaching Classes & Schedules',
         ],
         'attendance' => [
-            'navigation_label' => 'Meetings (BAP) & Attendance',
-            'title' => 'Class Meetings (BAP) & Attendance',
+            'navigation_label' => 'Bulk Attendance & BAP',
+            'title' => 'Class Meetings (BAP) & Bulk Attendance',
+            'select_class_heading' => 'Select Assigned Class & Meeting Sessions',
+            'new_meeting_button' => 'New Meeting (BAP)',
+            'create_meeting_heading' => 'Create New Meeting Session (BAP)',
+            'edit_meeting_heading' => 'Edit Meeting Session (BAP)',
+            'mark_all_present' => 'Mark All Present',
+            'save_bap_button' => 'Save Meeting & Attendance',
+            'topic_placeholder' => 'Enter lecture topic / BAP summary...',
         ],
         'grading' => [
-            'navigation_label' => 'Grading & Finalization',
-            'title' => 'Student Grade Input & Finalization',
+            'navigation_label' => 'Class Grid Grading',
+            'title' => 'Class Grid Grading & Finalization',
+            'select_class_heading' => 'Select Class & Grade Component Weights',
+            'select_class_desc' => 'Enter component scores inline to preview live numeric and letter grades before saving.',
+            'grid_heading' => 'Student Grade Spreadsheet',
+            'save_draft' => 'Save Draft',
+            'draft_saved' => ':count student grade row(s) saved as draft.',
+            'empty_students' => 'No approved students are currently enrolled in this class.',
+            'status_finalized' => 'Finalized',
+            'status_draft' => 'Draft',
         ],
         'final_projects' => [
             'navigation_label' => 'Thesis Supervision & Defense',
@@ -464,11 +493,28 @@ return [
     ],
 
     'student_portal' => [
+        'dashboard' => [
+            'title' => 'Student Dashboard',
+            'heading' => 'Welcome, :name',
+            'current_semester_ips' => 'Current Semester IPS',
+            'exam_short' => 'Exam',
+            'shortcuts_heading' => 'Academic & Financial Shortcuts',
+            'shortcuts_subheading' => 'Jump directly to your key student workflows.',
+            'shortcut_krs_desc' => 'Plan your semester classes, monitor SKS quota, and submit KRS to your advisor.',
+            'shortcut_khs_desc' => 'Complete inline EDOM evaluations, view semester grades, and download KHS/Transcript PDFs.',
+            'shortcut_billing_desc' => 'Review tuition invoices, installments (Termin), and pay via Midtrans Snap.',
+            'shortcut_exam_desc' => 'Track class attendance percentages and download your Exam Card PDF.',
+            'shortcut_thesis_desc' => 'Submit your thesis title proposal and review supervision logs.',
+        ],
         'study_plan' => [
             'navigation_label' => 'Study Plan (KRS)',
-            'title' => 'Study Plan (KRS)',
-            'summary_section' => 'KRS Overview & Financial Clearance',
+            'title' => 'Interactive Study Plan (KRS)',
+            'summary_section' => 'KRS SKS Quota & Status',
             'financial_status' => 'Financial Clearance',
+            'selected_classes_heading' => 'Selected Courses in Your KRS',
+            'empty_selected' => 'You have not added any course classes yet. Choose classes from the catalog below.',
+            'catalog_heading' => 'Available Course Classes',
+            'empty_catalog' => 'No active course classes are offered for your study program in this period.',
         ],
         'schedule' => [
             'navigation_label' => 'Schedule & Attendance',

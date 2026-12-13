@@ -8,11 +8,12 @@ use App\Enums\Gender;
 use App\Enums\InvoiceStatus;
 use App\Enums\RegionLevel;
 use App\Enums\UserRole;
-use App\Filament\Admission\Pages\ApplicantJourneyPage;
+use App\Filament\Spmbfront\Pages\ApplicantJourneyPage;
 use App\Livewire\Pmb\PmbHome;
 use App\Livewire\Pmb\ProgramCatalog;
 use App\Livewire\Pmb\RegistrationWizard;
 use App\Livewire\Pmb\TracksDirectory;
+use App\Mail\ApplicantCredentialsMail;
 use App\Models\Admission\AdmissionTrack;
 use App\Models\Admission\AdmissionWave;
 use App\Models\Admission\Applicant;
@@ -26,6 +27,8 @@ use Database\Seeders\DatabaseSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -73,16 +76,29 @@ class PmbStorefrontAndJourneyTest extends TestCase
         $detailResponse->assertSee('144');
         $detailResponse->assertSee('/pmb/register?program='.$informatics->slug);
 
+        $regularTrack = AdmissionTrack::query()->where('code', 'REGULAR')->firstOrFail();
+
         // Admission Tracks Directory (/pmb/tracks)
         $tracksResponse = $this->get('/pmb/tracks');
         $tracksResponse->assertOk();
         $tracksResponse->assertSee('Regular Track');
         $tracksResponse->assertSee('KIP-Kuliah Track');
 
+        // Track Detail (/pmb/tracks/{track})
+        $trackDetailResponse = $this->get('/pmb/tracks/'.$regularTrack->getKey());
+        $trackDetailResponse->assertOk();
+        $trackDetailResponse->assertSee('Regular Track');
+
+        // Promo & Tuition (/pmb/promo), FAQ (/pmb/faq), and News (/pmb/news)
+        $this->get('/pmb/promo')->assertOk()->assertSee('KIP-Kuliah Track');
+        $this->get('/pmb/faq')->assertOk()->assertSee('ID Pendaftar');
+        $this->get('/pmb/news')->assertOk()->assertSee('Wave 1');
+
         // 3-Step Registration Wizard (/pmb/register)
         $registerResponse = $this->get('/pmb/register');
         $registerResponse->assertOk();
         $registerResponse->assertSee('Informatics');
+        $registerResponse->assertSee('fi-sc-wizard');
     }
 
     public function test_public_pmb_locale_toggle_and_livewire_filters_work_cleanly(): void
@@ -115,46 +131,56 @@ class PmbStorefrontAndJourneyTest extends TestCase
 
     public function test_three_step_registration_wizard_creates_user_applicant_and_unpaid_invoice_for_regular_track(): void
     {
+        Mail::fake();
+
         $period = AcademicPeriod::query()->active()->firstOrFail();
         $program = StudyProgram::query()->withoutUnitScope()->where('code', 'IF')->firstOrFail();
         $wave = AdmissionWave::query()->where('code', 'WAVE-2026-1')->firstOrFail();
         $regularTrack = AdmissionTrack::query()->where('code', 'REGULAR')->firstOrFail();
 
-        Livewire::withQueryParams(['program' => $program->slug])
+        $component = Livewire::withQueryParams(['program' => $program->slug])
             ->test(RegistrationWizard::class)
-            ->assertSet('currentStep', 1)
-            ->assertSet('selectedProgramId', $program->getKey())
-            ->call('selectPeriod', $period->getKey())
-            ->call('nextStep')
-            ->assertSet('currentStep', 2)
-            ->call('selectOffering', $wave->getKey(), $regularTrack->getKey())
-            ->call('nextStep')
-            ->assertSet('currentStep', 3)
-            ->set('fullName', 'Aulia Rahman')
-            ->set('nationalIdNumber', '3171011205070099')
-            ->set('email', 'aulia.rahman@example.test')
-            ->set('phone', '081234567899')
-            ->set('password', 'SecurePass123!')
-            ->set('passwordConfirmation', 'SecurePass123!')
+            ->assertFormSet([
+                'selected_program_id' => $program->getKey(),
+            ])
+            ->fillForm([
+                'selected_period_id' => $period->getKey(),
+                'selected_program_id' => $program->getKey(),
+                'selected_offering_key' => sprintf('%d:%d', $wave->getKey(), $regularTrack->getKey()),
+                'full_name' => 'Aulia Rahman',
+                'national_id_number' => '3171011205070099',
+                'email' => 'aulia.rahman@example.test',
+                'phone' => '081234567899',
+                'date_of_birth' => '2007-05-12',
+            ])
             ->call('submit')
-            ->assertHasNoErrors()
-            ->assertRedirect('/admission');
+            ->assertHasNoFormErrors();
 
         /** @var User|null $user */
         $user = User::query()->where('email', 'aulia.rahman@example.test')->first();
         $this->assertNotNull($user);
         $this->assertTrue($user->hasRole(UserRole::Applicant->value));
-        $this->assertAuthenticatedAs($user);
+        $this->assertTrue(Hash::check('12052007', $user->password));
+        $this->assertGuest();
 
         /** @var Applicant|null $applicant */
         $applicant = Applicant::query()->where('user_id', $user->getKey())->first();
         $this->assertNotNull($applicant);
+        $this->assertSame($applicant->registration_number, $user->username);
         $this->assertSame(ApplicantStatus::Draft, $applicant->status);
         $this->assertSame('Aulia Rahman', $applicant->full_name);
         $this->assertSame('3171011205070099', $applicant->national_id_number);
         $this->assertSame($program->getKey(), $applicant->first_choice_program_id);
         $this->assertSame($wave->getKey(), $applicant->admission_wave_id);
         $this->assertSame($regularTrack->getKey(), $applicant->admission_track_id);
+
+        $component->assertRedirect(route('pmb.invoice', ['registrationNumber' => $applicant->registration_number]));
+
+        Mail::assertSent(ApplicantCredentialsMail::class, static function (ApplicantCredentialsMail $mail) use ($applicant): bool {
+            return $mail->hasTo('aulia.rahman@example.test')
+                && $mail->registrationNumber === $applicant->registration_number
+                && $mail->initialPin === '12052007';
+        });
 
         /** @var Invoice|null $invoice */
         $invoice = Invoice::query()
@@ -168,33 +194,36 @@ class PmbStorefrontAndJourneyTest extends TestCase
 
     public function test_three_step_registration_wizard_auto_waives_form_invoice_for_free_kipk_track(): void
     {
+        Mail::fake();
+
         $period = AcademicPeriod::query()->active()->firstOrFail();
         $program = StudyProgram::query()->withoutUnitScope()->where('code', 'SI')->firstOrFail();
         $wave = AdmissionWave::query()->where('code', 'WAVE-2026-1')->firstOrFail();
         $kipkTrack = AdmissionTrack::query()->where('code', 'KIPK')->firstOrFail();
 
-        Livewire::test(RegistrationWizard::class)
-            ->call('selectPeriod', $period->getKey())
-            ->call('selectProgram', $program->getKey())
-            ->call('nextStep')
-            ->call('selectOffering', $wave->getKey(), $kipkTrack->getKey())
-            ->call('nextStep')
-            ->set('fullName', 'Bagas Pratama')
-            ->set('nationalIdNumber', '3273011508080088')
-            ->set('email', 'bagas.kipk@example.test')
-            ->set('phone', '081398765432')
-            ->set('password', 'SecurePass123!')
-            ->set('passwordConfirmation', 'SecurePass123!')
+        $component = Livewire::test(RegistrationWizard::class)
+            ->fillForm([
+                'selected_period_id' => $period->getKey(),
+                'selected_program_id' => $program->getKey(),
+                'selected_offering_key' => sprintf('%d:%d', $wave->getKey(), $kipkTrack->getKey()),
+                'full_name' => 'Bagas Pratama',
+                'national_id_number' => '3273011508080088',
+                'email' => 'bagas.kipk@example.test',
+                'phone' => '081398765432',
+                'date_of_birth' => '2008-08-15',
+            ])
             ->call('submit')
-            ->assertHasNoErrors()
-            ->assertRedirect('/admission');
+            ->assertHasNoFormErrors();
 
         /** @var User $user */
         $user = User::query()->where('email', 'bagas.kipk@example.test')->firstOrFail();
-        $this->assertAuthenticatedAs($user);
+        $this->assertTrue(Hash::check('15082008', $user->password));
 
         /** @var Applicant $applicant */
         $applicant = Applicant::query()->where('user_id', $user->getKey())->firstOrFail();
+        $component->assertRedirect(route('pmb.invoice', ['registrationNumber' => $applicant->registration_number]));
+
+        Mail::assertSent(ApplicantCredentialsMail::class, static fn (ApplicantCredentialsMail $mail): bool => $mail->hasTo('bagas.kipk@example.test'));
 
         /** @var Invoice|null $invoice */
         $invoice = Invoice::query()
@@ -241,10 +270,10 @@ class PmbStorefrontAndJourneyTest extends TestCase
         ]);
 
         $this->actingAs($applicantUser);
-        Filament::setCurrentPanel(Filament::getPanel('admission'));
+        Filament::setCurrentPanel(Filament::getPanel('spmbfront'));
 
-        // Visiting /admission renders the 5-step Applicant Journey Custom Page and topbar Switch Module action.
-        $response = $this->get('/admission');
+        // Visiting /spmbfront renders the 5-step Applicant Journey Custom Page without /gate Switch Module.
+        $response = $this->get('/spmbfront');
         $response->assertOk();
         $response->assertSee('PMB-JOURNEY-001');
         $response->assertSee('Form Payment');
@@ -252,7 +281,6 @@ class PmbStorefrontAndJourneyTest extends TestCase
         $response->assertSee('Upload Required Documents');
         $response->assertSee('Selection Result & Re-Registration');
         $response->assertSee('Enrollment Status');
-        $response->assertSee(url('/gate'));
 
         Livewire::test(ApplicantJourneyPage::class)
             ->call('selectStep', 2)
@@ -312,7 +340,7 @@ class PmbStorefrontAndJourneyTest extends TestCase
 
         $this->actingAs($enrolledUser);
         app()->setLocale('en');
-        Filament::setCurrentPanel(Filament::getPanel('admission'));
+        Filament::setCurrentPanel(Filament::getPanel('spmbfront'));
 
         Livewire::test(ApplicantJourneyPage::class)
             ->assertSet('activeStep', 5)

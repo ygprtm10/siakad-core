@@ -45,72 +45,46 @@ class ModuleLauncherService
                 'badge' => __('gate.launcher.modules.gate_admin.badge'),
                 'color' => 'warning',
                 'icon' => Heroicon::OutlinedShieldCheck,
-                'url' => url('/admin/gate/users'),
+                'url' => url('/admin'),
             ];
         }
 
-        if ($user->hasAnyRole([UserRole::SuperAdmin->value, UserRole::AcademicAdmin->value])) {
+        if ($user->hasAnyRole(UserRole::academicPanelRoles())) {
             $modules[] = [
-                'key' => 'academic_admin',
-                'panel' => 'admin',
-                'title' => __('gate.launcher.modules.academic_admin.title'),
-                'description' => __('gate.launcher.modules.academic_admin.description'),
-                'badge' => __('gate.launcher.modules.academic_admin.badge'),
+                'key' => 'academic',
+                'panel' => 'academic',
+                'title' => __('gate.launcher.modules.academic.title'),
+                'description' => __('gate.launcher.modules.academic.description'),
+                'badge' => __('gate.launcher.modules.academic.badge'),
                 'color' => 'primary',
                 'icon' => Heroicon::OutlinedAcademicCap,
-                'url' => url('/admin/academic/course-classes'),
+                'url' => url('/academic'),
             ];
         }
 
-        if ($user->hasAnyRole([UserRole::SuperAdmin->value, UserRole::AdmissionAdmin->value])) {
+        if ($user->hasAnyRole(UserRole::financePanelRoles())) {
             $modules[] = [
-                'key' => 'admission_admin',
-                'panel' => 'admin',
-                'title' => __('gate.launcher.modules.admission_admin.title'),
-                'description' => __('gate.launcher.modules.admission_admin.description'),
-                'badge' => __('gate.launcher.modules.admission_admin.badge'),
-                'color' => 'info',
-                'icon' => Heroicon::OutlinedUserPlus,
-                'url' => url('/admin/admission/applicants'),
-            ];
-        }
-
-        if ($user->hasAnyRole([UserRole::SuperAdmin->value, UserRole::FinanceAdmin->value])) {
-            $modules[] = [
-                'key' => 'finance_admin',
-                'panel' => 'admin',
-                'title' => __('gate.launcher.modules.finance_admin.title'),
-                'description' => __('gate.launcher.modules.finance_admin.description'),
-                'badge' => __('gate.launcher.modules.finance_admin.badge'),
+                'key' => 'finance',
+                'panel' => 'finance',
+                'title' => __('gate.launcher.modules.finance.title'),
+                'description' => __('gate.launcher.modules.finance.description'),
+                'badge' => __('gate.launcher.modules.finance.badge'),
                 'color' => 'success',
                 'icon' => Heroicon::OutlinedBanknotes,
-                'url' => url('/admin/finance/invoices'),
+                'url' => url('/finance'),
             ];
         }
 
-        if ($user->hasAnyRole([UserRole::SuperAdmin->value, UserRole::AcademicAdmin->value])) {
+        if ($user->hasAnyRole(UserRole::admissionPanelRoles())) {
             $modules[] = [
-                'key' => 'feeder',
-                'panel' => 'admin',
-                'title' => __('gate.launcher.modules.feeder.title'),
-                'description' => __('gate.launcher.modules.feeder.description'),
-                'badge' => __('gate.launcher.modules.feeder.badge'),
-                'color' => 'danger',
-                'icon' => Heroicon::OutlinedArrowsRightLeft,
-                'url' => url('/admin/feeder-bridge-page'),
-            ];
-        }
-
-        if ($user->hasRole(UserRole::Lecturer->value)) {
-            $modules[] = [
-                'key' => 'lecturer',
-                'panel' => 'lecturer',
-                'title' => __('gate.launcher.modules.lecturer.title'),
-                'description' => __('gate.launcher.modules.lecturer.description'),
-                'badge' => __('gate.launcher.modules.lecturer.badge'),
+                'key' => 'admission',
+                'panel' => 'admission',
+                'title' => __('gate.launcher.modules.admission_staff.title'),
+                'description' => __('gate.launcher.modules.admission_staff.description'),
+                'badge' => __('gate.launcher.modules.admission_staff.badge'),
                 'color' => 'info',
-                'icon' => Heroicon::OutlinedPresentationChartBar,
-                'url' => url('/lecturer'),
+                'icon' => Heroicon::OutlinedUserPlus,
+                'url' => url('/admission'),
             ];
         }
 
@@ -124,19 +98,6 @@ class ModuleLauncherService
                 'color' => 'success',
                 'icon' => Heroicon::OutlinedBookOpen,
                 'url' => url('/student'),
-            ];
-        }
-
-        if ($user->hasRole(UserRole::Applicant->value)) {
-            $modules[] = [
-                'key' => 'admission',
-                'panel' => 'admission',
-                'title' => __('gate.launcher.modules.admission.title'),
-                'description' => __('gate.launcher.modules.admission.description'),
-                'badge' => __('gate.launcher.modules.admission.badge'),
-                'color' => 'primary',
-                'icon' => Heroicon::OutlinedIdentification,
-                'url' => url('/admission'),
             ];
         }
 
@@ -162,6 +123,7 @@ class ModuleLauncherService
                 'color' => match ($role) {
                     UserRole::SuperAdmin => 'warning',
                     UserRole::AcademicAdmin => 'primary',
+                    UserRole::FacultyAdmin => 'primary',
                     UserRole::AdmissionAdmin => 'info',
                     UserRole::FinanceAdmin => 'success',
                     UserRole::Lecturer => 'info',

@@ -1,144 +1,120 @@
-<!-- Public Study Program Detail view with 3 stat cards, Alpine.js content tabs, and sticky right CTA card -->
+<!-- Public Study Program Detail view built with native Filament 5 Blade UI components -->
 <div class="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
     <!-- Breadcrumb trail -->
-    <nav class="flex items-center gap-2 text-xs font-medium text-slate-500" aria-label="Breadcrumb">
-        <a href="{{ route('pmb.home') }}" class="hover:text-indigo-600 transition">
+    <nav class="flex items-center gap-2 text-xs font-medium text-gray-500 dark:text-gray-400" aria-label="Breadcrumb">
+        <a href="{{ route('pmb.home') }}" class="hover:text-primary-600 dark:hover:text-primary-400 transition">
             {{ __('pmb.programs.detail.breadcrumb_home') }}
         </a>
         <span>/</span>
-        <a href="{{ route('pmb.programs') }}" class="hover:text-indigo-600 transition">
+        <a href="{{ route('pmb.programs') }}" class="hover:text-primary-600 dark:hover:text-primary-400 transition">
             {{ __('pmb.programs.detail.breadcrumb_programs') }}
         </a>
         <span>/</span>
-        <span class="font-semibold text-slate-900">{{ $this->detail['program']->name }}</span>
+        <span class="font-semibold text-gray-950 dark:text-white">{{ $this->detail['program']->name }}</span>
     </nav>
 
     <!-- Program hero header -->
-    <section class="mt-5 rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-indigo-900 p-7 text-white sm:p-10">
-        <div class="flex flex-wrap items-center gap-2.5">
-            <span class="inline-flex items-center rounded-lg bg-white/15 px-3 py-1 text-xs font-bold text-white">
+    <section class="mt-5 rounded-2xl bg-gradient-to-br from-primary-950 via-primary-900 to-gray-900 p-7 text-white shadow-sm sm:p-10">
+        <div class="flex flex-wrap items-center gap-2">
+            <x-filament::badge color="primary" size="sm">
                 {{ $this->detail['degree_label'] }}
-            </span>
+            </x-filament::badge>
 
             @if ($this->detail['program']->accreditation)
-                <span class="inline-flex items-center rounded-full bg-emerald-400/20 px-3 py-1 text-xs font-semibold text-emerald-200 ring-1 ring-inset ring-emerald-300/30">
+                <x-filament::badge color="success" size="sm" icon="heroicon-m-check-badge">
                     {{ __('pmb.home.accreditation_prefix') }} {{ $this->detail['program']->accreditation }}
-                </span>
+                </x-filament::badge>
             @endif
 
             @if ($this->detail['program']->learning_system)
-                <span class="inline-flex items-center rounded-full bg-sky-400/20 px-3 py-1 text-xs font-medium text-sky-100 ring-1 ring-inset ring-sky-300/30">
+                <x-filament::badge color="info" size="sm">
                     {{ $this->detail['program']->learning_system }}
-                </span>
+                </x-filament::badge>
             @endif
         </div>
 
         <h1 class="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
             {{ $this->detail['program']->name }}
         </h1>
-        <p class="mt-2 text-sm font-medium text-indigo-200 sm:text-base">
+        <p class="mt-2 text-sm font-medium text-primary-200 sm:text-base">
             {{ $this->detail['program']->faculty?->name }}
         </p>
-
-        <!-- 3 prominent stat cards: Degree Title, Study Duration, Credit Load (SKS) -->
-        <div class="mt-8 grid gap-4 sm:grid-cols-3">
-            @foreach ($this->detail['stat_cards'] as $stat)
-                <div class="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-xs">
-                    <p class="text-xs font-medium text-indigo-200">{{ $stat['label'] }}</p>
-                    <p class="mt-1.5 text-xl font-extrabold text-white">{{ $stat['value'] }}</p>
-                </div>
-            @endforeach
-        </div>
     </section>
 
-    <!-- Main 2-column content + sticky right CTA -->
-    <div class="mt-10 grid gap-8 lg:grid-cols-12 lg:items-start">
-        <!-- Left interactive Alpine.js tabs column -->
-        <div class="lg:col-span-8" x-data="{ activeTab: 'about' }">
-            <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-                <button
-                    type="button"
-                    x-on:click="activeTab = 'about'"
-                    x-bind:class="activeTab === 'about' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200 hover:text-slate-900'"
-                    class="rounded-xl px-4 py-2 text-sm font-semibold transition"
-                >
-                    {{ __('pmb.programs.detail.tabs.about') }}
-                </button>
-                <button
-                    type="button"
-                    x-on:click="activeTab = 'curriculum'"
-                    x-bind:class="activeTab === 'curriculum' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200 hover:text-slate-900'"
-                    class="rounded-xl px-4 py-2 text-sm font-semibold transition"
-                >
-                    {{ __('pmb.programs.detail.tabs.curriculum') }}
-                </button>
-                <button
-                    type="button"
-                    x-on:click="activeTab = 'career'"
-                    x-bind:class="activeTab === 'career' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200 hover:text-slate-900'"
-                    class="rounded-xl px-4 py-2 text-sm font-semibold transition"
-                >
-                    {{ __('pmb.programs.detail.tabs.career') }}
-                </button>
-                <button
-                    type="button"
-                    x-on:click="activeTab = 'requirements'"
-                    x-bind:class="activeTab === 'requirements' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200 hover:text-slate-900'"
-                    class="rounded-xl px-4 py-2 text-sm font-semibold transition"
-                >
-                    {{ __('pmb.programs.detail.tabs.requirements') }}
-                </button>
-                <button
-                    type="button"
-                    x-on:click="activeTab = 'tuition'"
-                    x-bind:class="activeTab === 'tuition' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200 hover:text-slate-900'"
-                    class="rounded-xl px-4 py-2 text-sm font-semibold transition"
-                >
-                    {{ __('pmb.programs.detail.tabs.tuition') }}
-                </button>
-            </div>
+    <!-- 3 prominent Filament section stat cards: Degree Title, Study Duration, Credit Load (SKS) -->
+    <div class="mt-6 grid gap-4 sm:grid-cols-3">
+        @foreach ($this->detail['stat_cards'] as $stat)
+            <x-filament::section :icon="$stat['icon']" icon-color="primary" compact>
+                <p class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ $stat['label'] }}</p>
+                <p class="mt-1 text-xl font-extrabold text-gray-950 dark:text-white">{{ $stat['value'] }}</p>
+            </x-filament::section>
+        @endforeach
+    </div>
 
-            <div class="mt-6 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs">
+    <!-- Main 2-column content with native Filament tabs + sticky right CTA section -->
+    <div class="mt-8 grid gap-8 lg:grid-cols-12 lg:items-start">
+        <div class="space-y-6 lg:col-span-8" x-data="{ activeTab: 'about' }">
+            <x-filament::tabs>
+                <x-filament::tabs.item alpine-active="activeTab === 'about'" x-on:click="activeTab = 'about'">
+                    {{ __('pmb.programs.detail.tabs.about') }}
+                </x-filament::tabs.item>
+                <x-filament::tabs.item alpine-active="activeTab === 'curriculum'" x-on:click="activeTab = 'curriculum'">
+                    {{ __('pmb.programs.detail.tabs.curriculum') }}
+                </x-filament::tabs.item>
+                <x-filament::tabs.item alpine-active="activeTab === 'career'" x-on:click="activeTab = 'career'">
+                    {{ __('pmb.programs.detail.tabs.career') }}
+                </x-filament::tabs.item>
+                <x-filament::tabs.item alpine-active="activeTab === 'requirements'" x-on:click="activeTab = 'requirements'">
+                    {{ __('pmb.programs.detail.tabs.requirements') }}
+                </x-filament::tabs.item>
+                <x-filament::tabs.item alpine-active="activeTab === 'tuition'" x-on:click="activeTab = 'tuition'">
+                    {{ __('pmb.programs.detail.tabs.tuition') }}
+                </x-filament::tabs.item>
+            </x-filament::tabs>
+
+            <x-filament::section>
                 <div x-show="activeTab === 'about'">
-                    <h2 class="text-lg font-bold text-slate-900">{{ __('pmb.programs.detail.tabs.about') }}</h2>
-                    <div class="mt-3 whitespace-pre-line text-sm leading-7 text-slate-600">
+                    <h2 class="text-lg font-bold text-gray-950 dark:text-white">{{ __('pmb.programs.detail.tabs.about') }}</h2>
+                    <div class="mt-3 whitespace-pre-line text-sm leading-7 text-gray-600 dark:text-gray-300">
                         {{ $this->detail['tabs']['about'] }}
                     </div>
                 </div>
 
                 <div x-show="activeTab === 'curriculum'" x-cloak>
-                    <h2 class="text-lg font-bold text-slate-900">{{ __('pmb.programs.detail.tabs.curriculum') }}</h2>
-                    <div class="mt-3 whitespace-pre-line text-sm leading-7 text-slate-600">
+                    <h2 class="text-lg font-bold text-gray-950 dark:text-white">{{ __('pmb.programs.detail.tabs.curriculum') }}</h2>
+                    <div class="mt-3 whitespace-pre-line text-sm leading-7 text-gray-600 dark:text-gray-300">
                         {{ $this->detail['tabs']['curriculum'] }}
                     </div>
                 </div>
 
                 <div x-show="activeTab === 'career'" x-cloak>
-                    <h2 class="text-lg font-bold text-slate-900">{{ __('pmb.programs.detail.tabs.career') }}</h2>
-                    <div class="mt-3 whitespace-pre-line text-sm leading-7 text-slate-600">
+                    <h2 class="text-lg font-bold text-gray-950 dark:text-white">{{ __('pmb.programs.detail.tabs.career') }}</h2>
+                    <div class="mt-3 whitespace-pre-line text-sm leading-7 text-gray-600 dark:text-gray-300">
                         {{ $this->detail['tabs']['career'] }}
                     </div>
                 </div>
 
                 <div x-show="activeTab === 'requirements'" x-cloak>
-                    <h2 class="text-lg font-bold text-slate-900">{{ __('pmb.programs.detail.tabs.requirements') }}</h2>
-                    <div class="mt-3 whitespace-pre-line text-sm leading-7 text-slate-600">
+                    <h2 class="text-lg font-bold text-gray-950 dark:text-white">{{ __('pmb.programs.detail.tabs.requirements') }}</h2>
+                    <div class="mt-3 whitespace-pre-line text-sm leading-7 text-gray-600 dark:text-gray-300">
                         {{ $this->detail['tabs']['requirements'] }}
                     </div>
 
                     @if ($this->detail['offerings'] !== [])
-                        <div class="mt-6 border-t border-slate-100 pt-6">
-                            <h3 class="text-sm font-bold text-slate-900">{{ __('pmb.programs.detail.active_schedules_title') }}</h3>
+                        <div class="mt-6 border-t border-gray-200 pt-6 dark:border-white/10">
+                            <h3 class="text-sm font-bold text-gray-950 dark:text-white">{{ __('pmb.programs.detail.active_schedules_title') }}</h3>
                             <div class="mt-3 space-y-2.5">
                                 @foreach ($this->detail['offerings'] as $offering)
-                                    <div class="flex flex-col gap-1 rounded-xl bg-slate-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                                    <div class="flex flex-col gap-2 rounded-xl bg-gray-50 px-4 py-3 dark:bg-white/5 sm:flex-row sm:items-center sm:justify-between">
                                         <div>
-                                            <p class="text-sm font-semibold text-slate-900">{{ $offering['track_name'] }}</p>
-                                            <p class="text-xs text-slate-500">{{ $offering['wave_name'] }} &middot; {{ $offering['schedule_label'] }}</p>
+                                            <a href="{{ $offering['detail_url'] }}" class="text-sm font-semibold text-gray-950 hover:text-primary-600 dark:text-white dark:hover:text-primary-400">
+                                                {{ $offering['track_name'] }}
+                                            </a>
+                                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ $offering['wave_name'] }} &middot; {{ $offering['schedule_label'] }}</p>
                                         </div>
-                                        <span class="text-sm font-bold {{ $offering['is_free'] ? 'text-emerald-600' : 'text-indigo-700' }}">
+                                        <x-filament::badge :color="$offering['is_free'] ? 'success' : 'primary'">
                                             {{ $offering['effective_fee_label'] }}
-                                        </span>
+                                        </x-filament::badge>
                                     </div>
                                 @endforeach
                             </div>
@@ -147,39 +123,37 @@
                 </div>
 
                 <div x-show="activeTab === 'tuition'" x-cloak>
-                    <h2 class="text-lg font-bold text-slate-900">{{ __('pmb.programs.detail.tabs.tuition') }}</h2>
-                    <div class="mt-3 whitespace-pre-line text-sm leading-7 text-slate-600">
+                    <h2 class="text-lg font-bold text-gray-950 dark:text-white">{{ __('pmb.programs.detail.tabs.tuition') }}</h2>
+                    <div class="mt-3 whitespace-pre-line text-sm leading-7 text-gray-600 dark:text-gray-300">
                         {{ $this->detail['tabs']['tuition'] }}
                     </div>
                 </div>
-            </div>
+            </x-filament::section>
         </div>
 
-        <!-- Sticky right-side registration CTA card -->
+        <!-- Sticky right-side Filament CTA card -->
         <aside class="lg:col-span-4 lg:sticky lg:top-24">
-            <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                <p class="text-xs font-semibold uppercase tracking-wider text-indigo-600">
-                    {{ __('pmb.programs.detail.cta_eyebrow') }}
-                </p>
-
-                <div class="mt-2 flex items-baseline gap-2">
-                    <span class="text-xs font-medium text-slate-500">{{ __('pmb.programs.detail.cta_starting_from') }}</span>
-                    <span class="text-2xl font-extrabold text-slate-900">{{ $this->detail['starting_fee_label'] }}</span>
+            <x-filament::section
+                :heading="__('pmb.programs.detail.cta_eyebrow')"
+                icon="heroicon-o-ticket"
+                icon-color="primary"
+            >
+                <div class="flex items-baseline gap-2">
+                    <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ __('pmb.programs.detail.cta_starting_from') }}</span>
+                    <span class="text-2xl font-extrabold text-gray-950 dark:text-white">{{ $this->detail['starting_fee_label'] }}</span>
                 </div>
-                <p class="mt-1 text-xs text-slate-500">
+                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                     {{ $this->detail['fee_range_label'] }}
                 </p>
 
-                <div class="mt-5 border-t border-slate-100 pt-5">
-                    <p class="text-xs font-semibold text-slate-800">
+                <div class="mt-5 border-t border-gray-200 pt-5 dark:border-white/10">
+                    <p class="text-xs font-semibold text-gray-800 dark:text-gray-200">
                         {{ __('pmb.programs.detail.cta_benefits_title') }}
                     </p>
-                    <ul class="mt-3 space-y-2.5 text-xs text-slate-600">
+                    <ul class="mt-3 space-y-2.5 text-xs text-gray-600 dark:text-gray-300">
                         @foreach ($this->detail['benefits'] as $benefit)
                             <li class="flex items-start gap-2">
-                                <svg class="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                                </svg>
+                                <x-filament::icon icon="heroicon-m-check-circle" class="mt-0.5 h-4 w-4 shrink-0 text-success-500" />
                                 <span>{{ $benefit }}</span>
                             </li>
                         @endforeach
@@ -187,28 +161,35 @@
                 </div>
 
                 <div class="mt-6 space-y-2.5">
-                    <a
-                        href="{{ $this->detail['register_url'] }}"
-                        class="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white shadow-xs hover:bg-indigo-700 transition"
+                    <x-filament::button
+                        tag="a"
+                        :href="$this->detail['register_url']"
+                        color="primary"
+                        size="md"
+                        icon="heroicon-o-arrow-right"
+                        icon-position="after"
+                        class="w-full"
                     >
-                        <span>{{ __('pmb.programs.detail.cta_register_button') }}</span>
-                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                        </svg>
-                    </a>
+                        {{ __('pmb.programs.detail.cta_register_button') }}
+                    </x-filament::button>
 
                     @if ($this->detail['brochure_url'])
-                        <a
-                            href="{{ $this->detail['brochure_url'] }}"
+                        <x-filament::button
+                            tag="a"
+                            :href="$this->detail['brochure_url']"
                             target="_blank"
                             rel="noopener noreferrer"
-                            class="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                            color="gray"
+                            outlined
+                            size="sm"
+                            icon="heroicon-o-document-arrow-down"
+                            class="w-full"
                         >
-                            <span>{{ __('pmb.programs.detail.cta_brochure_button') }}</span>
-                        </a>
+                            {{ __('pmb.programs.detail.cta_brochure_button') }}
+                        </x-filament::button>
                     @endif
                 </div>
-            </div>
+            </x-filament::section>
         </aside>
     </div>
 </div>

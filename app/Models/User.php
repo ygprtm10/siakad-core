@@ -73,11 +73,13 @@ class User extends Authenticatable implements FilamentUser
         }
 
         return match ($panel->getId()) {
-            'gate' => $this->hasAnyRole(UserRole::values()),
+            'gate' => $this->hasAnyRole(UserRole::gatePanelRoles()),
             'admin' => $this->hasAnyRole(UserRole::adminPanelRoles()),
-            'lecturer' => $this->hasRole(UserRole::Lecturer->value),
+            'academic' => $this->hasAnyRole(UserRole::academicPanelRoles()),
+            'finance' => $this->hasAnyRole(UserRole::financePanelRoles()),
+            'admission' => $this->hasAnyRole(UserRole::admissionPanelRoles()),
             'student' => $this->hasRole(UserRole::Student->value),
-            'admission' => $this->hasRole(UserRole::Applicant->value),
+            'spmbfront' => $this->hasRole(UserRole::Applicant->value),
             default => false,
         };
     }
@@ -87,7 +89,10 @@ class User extends Authenticatable implements FilamentUser
      */
     public function canImpersonate(): bool
     {
-        return $this->is_active && $this->hasRole(UserRole::SuperAdmin->value);
+        return $this->is_active && $this->hasAnyRole([
+            UserRole::SuperAdmin->value,
+            UserRole::AdmissionAdmin->value,
+        ]);
     }
 
     /**
@@ -103,12 +108,20 @@ class User extends Authenticatable implements FilamentUser
      */
     public function getPrimaryPanelPath(): string
     {
-        if ($this->hasAnyRole(UserRole::adminPanelRoles())) {
+        if ($this->hasRole(UserRole::SuperAdmin->value)) {
             return '/admin';
         }
 
-        if ($this->hasRole(UserRole::Lecturer->value)) {
-            return '/lecturer';
+        if ($this->hasAnyRole(UserRole::academicPanelRoles())) {
+            return '/academic';
+        }
+
+        if ($this->hasRole(UserRole::FinanceAdmin->value)) {
+            return '/finance';
+        }
+
+        if ($this->hasRole(UserRole::AdmissionAdmin->value)) {
+            return '/admission';
         }
 
         if ($this->hasRole(UserRole::Student->value)) {
@@ -116,10 +129,10 @@ class User extends Authenticatable implements FilamentUser
         }
 
         if ($this->hasRole(UserRole::Applicant->value)) {
-            return '/admission';
+            return '/spmbfront';
         }
 
-        return '/admin';
+        return '/gate';
     }
 
     /**

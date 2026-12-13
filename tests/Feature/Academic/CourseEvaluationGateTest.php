@@ -112,8 +112,9 @@ class CourseEvaluationGateTest extends TestCase
         $this->actingAs($studentUser);
         Filament::setCurrentPanel(Filament::getPanel('student'));
 
-        Livewire::test(StudentGradeReportPage::class)
-            ->assertCountTableRecords(0);
+        $lockedComponent = Livewire::test(StudentGradeReportPage::class);
+        $this->assertFalse($lockedComponent->get('edomStatus')['is_khs_unlocked']);
+        $this->assertCount(0, $lockedComponent->get('gradeRows'));
 
         // 2. Invalid Likert score (6) must be rejected.
         $questions = EvaluationQuestion::query()->activeOrdered()->get();
@@ -147,9 +148,11 @@ class CourseEvaluationGateTest extends TestCase
         $this->assertTrue($edomService->canAccessGradeReport($student, $period));
 
         // Verify StudentGradeReportPage now displays both graded items!
-        Livewire::test(StudentGradeReportPage::class)
-            ->assertCountTableRecords(2)
-            ->assertCanSeeTableRecords([$item1, $item2]);
+        $unlockedComponent = Livewire::test(StudentGradeReportPage::class)
+            ->assertSee('IF101')
+            ->assertSee('IF102');
+        $this->assertTrue($unlockedComponent->get('edomStatus')['is_khs_unlocked']);
+        $this->assertCount(2, $unlockedComponent->get('gradeRows'));
     }
 
     public function test_khs_is_unlocked_when_edom_requirement_setting_is_disabled(): void

@@ -22,9 +22,19 @@ class GateLogin extends Login
     public function mount(): void
     {
         if (Filament::auth()->check()) {
-            redirect()->to(Filament::getPanel('gate')->getUrl() ?? url('/gate'));
+            $user = Filament::auth()->user();
 
-            return;
+            if ($user instanceof \App\Models\User && $user->canAccessPanel(Filament::getPanel('gate'))) {
+                redirect()->to(Filament::getPanel('gate')->getUrl() ?? url('/gate'));
+
+                return;
+            }
+
+            if ($user instanceof \App\Models\User && $user->canAccessPanel(Filament::getPanel('spmbfront'))) {
+                redirect()->to(Filament::getPanel('spmbfront')->getUrl() ?? url('/spmbfront'));
+
+                return;
+            }
         }
 
         $this->form->fill();

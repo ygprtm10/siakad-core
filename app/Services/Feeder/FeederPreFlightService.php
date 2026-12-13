@@ -1579,7 +1579,7 @@ class FeederPreFlightService
     private function safeResourceUrl(string $resourceClass, string $page, array $parameters = []): ?string
     {
         try {
-            return $resourceClass::getUrl($page, $parameters, panel: 'admin');
+            return $resourceClass::getUrl($page, $parameters, panel: 'academic');
         } catch (Throwable) {
             return null;
         }

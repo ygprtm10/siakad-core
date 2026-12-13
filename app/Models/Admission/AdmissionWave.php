@@ -34,9 +34,11 @@ class AdmissionWave extends Model
         'wave_number',
         'degree_level',
         'short_summary',
+        'selection_schedule',
         'brochure_url',
         'start_date',
         'end_date',
+        'start_lecture_date',
         'registration_fee',
         'reregistration_fee',
         'nim_prefix',
@@ -56,12 +58,31 @@ class AdmissionWave extends Model
             'wave_number' => 'integer',
             'start_date' => 'date',
             'end_date' => 'date',
+            'start_lecture_date' => 'date',
             'registration_fee' => 'decimal:2',
             'reregistration_fee' => 'decimal:2',
             'nim_sequence_length' => 'integer',
             'nim_last_sequence' => 'integer',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * Resolve the live registration window status ('open', 'upcoming', or 'closed').
+     */
+    public function resolveScheduleStatus(): string
+    {
+        $today = now()->startOfDay();
+
+        if ($this->start_date !== null && $today->lt($this->start_date->copy()->startOfDay())) {
+            return 'upcoming';
+        }
+
+        if ($this->end_date !== null && $today->gt($this->end_date->copy()->endOfDay())) {
+            return 'closed';
+        }
+
+        return 'open';
     }
 
     /**

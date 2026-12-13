@@ -12,33 +12,26 @@ use App\Models\Reference\AcademicPeriod;
 use App\Models\User;
 use App\Services\Academic\StudyPlanService;
 use App\Services\Academic\StudyPlanValidationService;
+use App\Services\Finance\AcademicBlockingService;
 use BackedEnum;
-use Filament\Actions\Action;
-use Filament\Forms\Components\Select;
-use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Schemas\Components\EmbeddedTable;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Concerns\InteractsWithTable;
-use Filament\Tables\Contracts\HasTable;
-use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Computed;
 
 /**
- * Student portal Study Plan (KRS) page enforcing financial clearance, prerequisites, SKS cap, seat capacity, and schedule conflicts.
+ * Interactive Student Study Plan (KRS) Custom Page on /student:
+ * live AcademicBlockingService banner, SKS quota meter, interactive Add/Remove class toggles,
+ * Submit to Advisor action, and Download KRS PDF button.
  */
-class StudentStudyPlanPage extends Page implements HasTable
+class StudentStudyPlanPage extends Page
 {
-    use InteractsWithTable;
-
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
 
     protected static ?int $navigationSort = 2;
+
+    protected string $view = 'filament.student.pages.student-study-plan-page';
 
     public static function getNavigationLabel(): string
     {
@@ -50,247 +43,95 @@ class StudentStudyPlanPage extends Page implements HasTable
         return __('academic.student_portal.study_plan.title');
     }
 
-    public function content(Schema $schema): Schema
+    /**
+     * Add an offered course class to the student's active KRS via StudyPlanService.
+     */
+    public function addClass(int $courseClassId): void
     {
-        return $schema->components([
-            Section::make(__('academic.student_portal.study_plan.summary_section'))
-                ->columns(4)
-                ->schema([
-                    TextEntry::make('active_period')
-                        ->label(__('academic.fields.academic_period'))
-                        ->state(fn (): string => $this->getActivePeriod()?->name ?? '-'),
-                    TextEntry::make('financial_clearance')
-                        ->label(__('academic.student_portal.study_plan.financial_status'))
-                        ->badge()
-                        ->color(fn (): string => $this->isFinanciallyEligible() ? 'success' : 'danger')
-                        ->state(fn (): string => $this->isFinanciallyEligible()
-                            ? __('finance.blocking.eligible')
-                            : __('finance.blocking.blocked')),
-                    TextEntry::make('krs_status')
-                        ->label(__('academic.study_plans.fields.status'))
-                        ->badge()
-                        ->color(fn (): string|array|null => $this->getCurrentStudyPlan()?->status?->getColor() ?? 'gray')
-                        ->state(fn (): string => $this->getCurrentStudyPlan()?->status?->getLabel() ?? StudyPlanStatus::Draft->getLabel()),
-                    TextEntry::make('credits_summary')
-                        ->label(__('academic.study_plans.fields.total_credits'))
-                        ->state(function (): string {
-                            $student = $this->getCurrentStudent();
-                            $period = $this->getActivePeriod();
+        $student = $this->student;
+        $period = $this->activePeriod;
+        $courseClass = CourseClass::query()->withoutUnitScope()->find($courseClassId);
 
-                            if ($student === null || $period === null) {
-                                return '0 / 0 SKS';
-                            }
+        if ($student === null || $period === null || $courseClass === null) {
+            return;
+        }
 
-                            $plan = $this->getCurrentStudyPlan();
-                            $maxCredits = $plan?->max_credits_allowed
-                                ?? app(StudyPlanValidationService::class)->resolveMaxCredits($student, $period);
-                            $totalCredits = $plan?->total_credits ?? 0;
+        try {
+            app(StudyPlanService::class)->addCourseClass($student, $period, $courseClass);
+            $this->clearComputedCaches();
 
-                            return sprintf('%d / %d SKS', $totalCredits, $maxCredits);
-                        }),
-                    TextEntry::make('rejection_note')
-                        ->label(__('academic.study_plans.fields.rejection_note'))
-                        ->visible(fn (): bool => filled($this->getCurrentStudyPlan()?->rejection_note))
-                        ->state(fn (): string => (string) ($this->getCurrentStudyPlan()?->rejection_note ?? ''))
-                        ->color('danger')
-                        ->columnSpanFull(),
-                ]),
-            EmbeddedTable::make(),
-        ]);
+            Notification::make()
+                ->title(__('academic.notifications.class_added_to_krs'))
+                ->success()
+                ->send();
+        } catch (AcademicException $exception) {
+            Notification::make()
+                ->title($exception->getMessage())
+                ->danger()
+                ->send();
+        }
     }
 
-    protected function getHeaderActions(): array
+    /**
+     * Remove a selected course class from the student's editable KRS via StudyPlanService.
+     */
+    public function removeClass(int $courseClassId): void
     {
-        return [
-            Action::make('add_course_class')
-                ->label(__('academic.actions.add_class'))
-                ->icon(Heroicon::OutlinedPlusCircle)
-                ->color('primary')
-                ->visible(function (): bool {
-                    $student = $this->getCurrentStudent();
-                    $period = $this->getActivePeriod();
+        $plan = $this->currentStudyPlan;
+        $courseClass = CourseClass::query()->withoutUnitScope()->find($courseClassId);
 
-                    if ($student === null || $period === null) {
-                        return false;
-                    }
+        if ($plan === null || $courseClass === null) {
+            return;
+        }
 
-                    $plan = $this->getCurrentStudyPlan();
+        try {
+            app(StudyPlanService::class)->removeCourseClass($plan, $courseClass);
+            $this->clearComputedCaches();
 
-                    return $plan === null || $plan->isEditableByStudent();
-                })
-                ->form([
-                    Select::make('course_class_id')
-                        ->label(__('academic.course_classes.label'))
-                        ->options(function (): array {
-                            $student = $this->getCurrentStudent();
-                            $period = $this->getActivePeriod();
-
-                            if ($student === null || $period === null) {
-                                return [];
-                            }
-
-                            $validationService = app(StudyPlanValidationService::class);
-                            $planId = $this->getCurrentStudyPlan()?->getKey();
-
-                            return CourseClass::query()
-                                ->withoutUnitScope()
-                                ->with(['course', 'room'])
-                                ->where('academic_period_id', $period->getKey())
-                                ->where('study_program_id', $student->study_program_id)
-                                ->where('is_active', true)
-                                ->get()
-                                ->mapWithKeys(static function (CourseClass $class) use ($validationService, $planId): array {
-                                    $available = $validationService->getAvailableSeats($class, $planId);
-
-                                    return [
-                                        $class->getKey() => sprintf(
-                                            '%s — %s (%s) | %d SKS | %s | %s: %d/%d',
-                                            $class->course?->code ?? '-',
-                                            $class->course?->name ?? '-',
-                                            $class->name,
-                                            $class->course?->total_credits ?? 0,
-                                            $class->schedule_label,
-                                            __('academic.course_classes.fields.seats_left'),
-                                            $available,
-                                            $class->capacity,
-                                        ),
-                                    ];
-                                })
-                                ->all();
-                        })
-                        ->searchable()
-                        ->required(),
-                ])
-                ->action(function (array $data): void {
-                    $student = $this->getCurrentStudent();
-                    $period = $this->getActivePeriod();
-                    $courseClass = CourseClass::query()->withoutUnitScope()->find((int) $data['course_class_id']);
-
-                    if ($student === null || $period === null || $courseClass === null) {
-                        return;
-                    }
-
-                    try {
-                        app(StudyPlanService::class)->addCourseClass($student, $period, $courseClass);
-
-                        Notification::make()
-                            ->title(__('academic.notifications.class_added_to_krs'))
-                            ->success()
-                            ->send();
-                    } catch (AcademicException $exception) {
-                        Notification::make()
-                            ->title($exception->getMessage())
-                            ->danger()
-                            ->send();
-                    }
-                }),
-            Action::make('submit_krs')
-                ->label(__('academic.actions.submit_krs'))
-                ->icon(Heroicon::OutlinedPaperAirplane)
-                ->color('success')
-                ->requiresConfirmation()
-                ->visible(function (): bool {
-                    $plan = $this->getCurrentStudyPlan();
-
-                    return $plan !== null
-                        && $plan->isEditableByStudent()
-                        && $plan->items()->exists();
-                })
-                ->action(function (): void {
-                    $plan = $this->getCurrentStudyPlan();
-
-                    if ($plan === null) {
-                        return;
-                    }
-
-                    try {
-                        app(StudyPlanService::class)->submit($plan);
-
-                        Notification::make()
-                            ->title(__('academic.notifications.study_plan_submitted'))
-                            ->success()
-                            ->send();
-                    } catch (AcademicException $exception) {
-                        Notification::make()
-                            ->title($exception->getMessage())
-                            ->danger()
-                            ->send();
-                    }
-                }),
-            Action::make('print_krs_pdf')
-                ->label(__('academic.actions.print_krs_pdf'))
-                ->icon(Heroicon::OutlinedPrinter)
-                ->color('gray')
-                ->visible(fn (): bool => $this->getCurrentStudyPlan()?->status === StudyPlanStatus::Approved)
-                ->url(fn (): string => route('documents.krs.pdf', [
-                    'studyPlan' => $this->getCurrentStudyPlan()?->getKey() ?? 0,
-                ]))
-                ->openUrlInNewTab(),
-        ];
+            Notification::make()
+                ->title(__('academic.notifications.class_removed_from_krs'))
+                ->success()
+                ->send();
+        } catch (AcademicException $exception) {
+            Notification::make()
+                ->title($exception->getMessage())
+                ->danger()
+                ->send();
+        }
     }
 
-    public function table(Table $table): Table
+    /**
+     * Submit the student's draft/rejected KRS to their Academic Advisor (PA).
+     */
+    public function submitStudyPlan(): void
     {
-        return $table
-            ->query(function (): Builder {
-                $plan = $this->getCurrentStudyPlan();
+        $plan = $this->currentStudyPlan;
 
-                return StudyPlanItem::query()
-                    ->with(['course', 'courseClass.room', 'courseClass.lecturers'])
-                    ->where('study_plan_id', $plan?->getKey() ?? 0)
-                    ->orderBy('id');
-            })
-            ->columns([
-                TextColumn::make('course.code')
-                    ->label(__('academic.courses.fields.code')),
-                TextColumn::make('course.name')
-                    ->label(__('academic.courses.fields.name')),
-                TextColumn::make('courseClass.name')
-                    ->label(__('academic.course_classes.fields.name'))
-                    ->badge(),
-                TextColumn::make('credits')
-                    ->label(__('academic.courses.fields.total_credits')),
-                TextColumn::make('courseClass.schedule_label')
-                    ->label(__('academic.course_classes.sections.schedule')),
-                TextColumn::make('courseClass.room.code')
-                    ->label(__('academic.rooms.label'))
-                    ->placeholder('-'),
-            ])
-            ->recordActions([
-                Action::make('remove_class')
-                    ->label(__('academic.actions.remove_class'))
-                    ->icon(Heroicon::OutlinedTrash)
-                    ->color('danger')
-                    ->requiresConfirmation()
-                    ->visible(fn (): bool => (bool) $this->getCurrentStudyPlan()?->isEditableByStudent())
-                    ->action(function (StudyPlanItem $record): void {
-                        $plan = $this->getCurrentStudyPlan();
+        if ($plan === null) {
+            return;
+        }
 
-                        if ($plan === null || $record->courseClass === null) {
-                            return;
-                        }
+        try {
+            app(StudyPlanService::class)->submit($plan);
+            $this->clearComputedCaches();
 
-                        try {
-                            app(StudyPlanService::class)->removeCourseClass($plan, $record->courseClass);
-
-                            Notification::make()
-                                ->title(__('academic.notifications.class_removed_from_krs'))
-                                ->success()
-                                ->send();
-                        } catch (AcademicException $exception) {
-                            Notification::make()
-                                ->title($exception->getMessage())
-                                ->danger()
-                                ->send();
-                        }
-                    }),
-            ]);
+            Notification::make()
+                ->title(__('academic.notifications.study_plan_submitted'))
+                ->success()
+                ->send();
+        } catch (AcademicException $exception) {
+            Notification::make()
+                ->title($exception->getMessage())
+                ->danger()
+                ->send();
+        }
     }
 
     /**
      * Resolve the currently authenticated student record.
      */
-    private function getCurrentStudent(): ?Student
+    #[Computed]
+    public function student(): ?Student
     {
         $user = Auth::user();
 
@@ -307,42 +148,188 @@ class StudentStudyPlanPage extends Page implements HasTable
     /**
      * Resolve the active academic period.
      */
-    private function getActivePeriod(): ?AcademicPeriod
+    #[Computed]
+    public function activePeriod(): ?AcademicPeriod
     {
         return AcademicPeriod::query()->active()->first();
     }
 
     /**
-     * Resolve the student's study plan for the active academic period.
+     * Resolve the student's StudyPlan for the active period.
      */
-    private function getCurrentStudyPlan(): ?StudyPlan
+    #[Computed]
+    public function currentStudyPlan(): ?StudyPlan
     {
-        $student = $this->getCurrentStudent();
-        $period = $this->getActivePeriod();
+        $student = $this->student;
+        $period = $this->activePeriod;
 
         if ($student === null || $period === null) {
             return null;
         }
 
         return StudyPlan::query()
+            ->with(['items.course', 'items.courseClass.room', 'items.courseClass.lecturers'])
             ->where('student_id', $student->getKey())
             ->where('academic_period_id', $period->getKey())
             ->first();
     }
 
     /**
-     * Check whether the student passes financial blocking for KRS in the active period.
+     * Live financial blocking details computed via AcademicBlockingService.
+     *
+     * @return array<string, mixed>
      */
-    private function isFinanciallyEligible(): bool
+    #[Computed]
+    public function blockingStatus(): array
     {
-        $student = $this->getCurrentStudent();
-        $period = $this->getActivePeriod();
+        $student = $this->student;
+        $period = $this->activePeriod;
 
         if ($student === null || $period === null) {
-            return false;
+            return [
+                'eligible' => false,
+                'blocked' => true,
+                'reason' => __('finance.student_portal.widget.no_student_profile'),
+                'billing_url' => StudentBillingPage::getUrl(panel: 'student'),
+            ];
         }
 
-        return (bool) app(StudyPlanValidationService::class)
-            ->checkFinancialEligibility($student, $period)['eligible'];
+        $result = app(AcademicBlockingService::class)->check($student, 'krs', $period);
+        $result['billing_url'] = StudentBillingPage::getUrl(panel: 'student');
+
+        return $result;
+    }
+
+    /**
+     * SKS quota meter and KRS status summary computed in PHP.
+     *
+     * @return array<string, mixed>
+     */
+    #[Computed]
+    public function quotaSummary(): array
+    {
+        $student = $this->student;
+        $period = $this->activePeriod;
+        $plan = $this->currentStudyPlan;
+
+        $maxCredits = $plan?->max_credits_allowed
+            ?? ($student !== null && $period !== null
+                ? app(StudyPlanValidationService::class)->resolveMaxCredits($student, $period)
+                : 0);
+        $totalCredits = (int) ($plan?->total_credits ?? 0);
+        $percentage = $maxCredits > 0 ? min(100, (int) round(($totalCredits / $maxCredits) * 100)) : 0;
+        $isEditable = $plan === null || $plan->isEditableByStudent();
+        $canSubmit = $plan !== null && $plan->isEditableByStudent() && $plan->items->isNotEmpty() && (bool) $this->blockingStatus['eligible'];
+
+        return [
+            'period_name' => $period?->name ?? '-',
+            'total_credits' => $totalCredits,
+            'max_credits' => $maxCredits,
+            'remaining_credits' => max(0, $maxCredits - $totalCredits),
+            'percentage' => $percentage,
+            'status_label' => $plan?->status?->getLabel() ?? StudyPlanStatus::Draft->getLabel(),
+            'status_color' => $plan?->status?->getColor() ?? 'gray',
+            'rejection_note' => $plan?->rejection_note,
+            'is_editable' => $isEditable,
+            'can_submit' => $canSubmit,
+            'can_download_pdf' => $plan !== null && $plan->status === StudyPlanStatus::Approved,
+            'pdf_url' => $plan !== null ? route('documents.krs.pdf', ['studyPlan' => $plan->getKey()]) : null,
+        ];
+    }
+
+    /**
+     * Currently selected KRS items formatted for display.
+     *
+     * @return list<array<string, mixed>>
+     */
+    #[Computed]
+    public function selectedItems(): array
+    {
+        $plan = $this->currentStudyPlan;
+
+        if ($plan === null) {
+            return [];
+        }
+
+        return $plan->items
+            ->map(static fn (StudyPlanItem $item): array => [
+                'course_class_id' => (int) $item->course_class_id,
+                'course_code' => $item->course?->code ?? '-',
+                'course_name' => $item->course?->name ?? '-',
+                'class_name' => $item->courseClass?->name ?? '-',
+                'credits' => (int) $item->credits,
+                'schedule' => $item->courseClass?->schedule_label ?? '-',
+                'room' => $item->courseClass?->room?->code ?? '-',
+                'lecturer' => $item->courseClass?->lecturers?->first()?->display_name ?? '-',
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Interactive offered class catalog with enrollment state and seat availability.
+     *
+     * @return list<array<string, mixed>>
+     */
+    #[Computed]
+    public function offeredClasses(): array
+    {
+        $student = $this->student;
+        $period = $this->activePeriod;
+
+        if ($student === null || $period === null) {
+            return [];
+        }
+
+        $plan = $this->currentStudyPlan;
+        $planId = $plan?->getKey();
+        $selectedClassIds = $plan !== null
+            ? $plan->items->pluck('course_class_id')->map(static fn (mixed $id): int => (int) $id)->all()
+            : [];
+
+        $validationService = app(StudyPlanValidationService::class);
+
+        return CourseClass::query()
+            ->withoutUnitScope()
+            ->with(['course', 'room', 'lecturers'])
+            ->where('academic_period_id', $period->getKey())
+            ->where('study_program_id', $student->study_program_id)
+            ->where('is_active', true)
+            ->orderBy('course_id')
+            ->orderBy('name')
+            ->get()
+            ->map(static function (CourseClass $class) use ($validationService, $planId, $selectedClassIds): array {
+                $availableSeats = $validationService->getAvailableSeats($class, $planId);
+                $isSelected = in_array($class->getKey(), $selectedClassIds, true);
+
+                return [
+                    'id' => $class->getKey(),
+                    'course_code' => $class->course?->code ?? '-',
+                    'course_name' => $class->course?->name ?? '-',
+                    'class_name' => $class->name,
+                    'credits' => (int) ($class->course?->total_credits ?? 0),
+                    'schedule' => $class->schedule_label,
+                    'room' => $class->room?->code ?? '-',
+                    'lecturer' => $class->lecturers->first()?->display_name ?? '-',
+                    'seats_label' => sprintf('%d / %d', $availableSeats, (int) $class->capacity),
+                    'is_selected' => $isSelected,
+                    'is_full' => ! $isSelected && $availableSeats <= 0,
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Invalidate memoized computed properties after state changes.
+     */
+    private function clearComputedCaches(): void
+    {
+        unset(
+            $this->currentStudyPlan,
+            $this->quotaSummary,
+            $this->selectedItems,
+            $this->offeredClasses,
+        );
     }
 }

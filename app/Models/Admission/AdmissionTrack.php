@@ -34,12 +34,19 @@ class AdmissionTrack extends Model
         'name',
         'type',
         'degree_level',
+        'learning_system',
         'short_summary',
         'default_scholarship_id',
         'registration_type_id',
         'is_fee_waived',
+        'is_promo',
+        'is_kipk',
+        'promo_label',
         'form_fee_override',
         'description',
+        'benefits',
+        'requirements',
+        'selection_schedule',
         'brochure_url',
         'is_active',
     ];
@@ -54,9 +61,30 @@ class AdmissionTrack extends Model
         return [
             'type' => AdmissionTrackType::class,
             'is_fee_waived' => 'boolean',
+            'is_promo' => 'boolean',
+            'is_kipk' => 'boolean',
             'form_fee_override' => 'decimal:2',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * Determine whether this track qualifies as a KIP-Kuliah pathway.
+     */
+    public function isKipkTrack(): bool
+    {
+        return $this->is_kipk || $this->type === AdmissionTrackType::KipK;
+    }
+
+    /**
+     * Determine whether this track should be highlighted in Promo & Tuition pages.
+     */
+    public function isPromotionalTrack(): bool
+    {
+        return $this->is_promo
+            || $this->isKipkTrack()
+            || $this->type === AdmissionTrackType::Scholarship
+            || ($this->defaultScholarship !== null && $this->defaultScholarship->is_active);
     }
 
     /**

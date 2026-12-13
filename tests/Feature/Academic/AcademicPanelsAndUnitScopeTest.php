@@ -6,10 +6,10 @@ use App\Enums\CourseType;
 use App\Enums\DayOfWeek;
 use App\Enums\StudentStatus;
 use App\Enums\UserRole;
-use App\Filament\Lecturer\Pages\AcademicAdvisingPage;
-use App\Filament\Lecturer\Pages\ClassAttendancePage;
-use App\Filament\Lecturer\Pages\ClassGradingPage;
-use App\Filament\Lecturer\Pages\TeachingClassesPage;
+use App\Filament\Academic\Pages\AcademicAdvisoryPage;
+use App\Filament\Academic\Pages\BulkAttendanceBapPage;
+use App\Filament\Academic\Pages\ClassGridGradingPage;
+use App\Filament\Academic\Pages\ThesisSupervisionPage;
 use App\Filament\Pages\Settings\ManageAcademicSettings;
 use App\Filament\Resources\Academic\CourseClasses\Pages\ListCourseClasses;
 use App\Filament\Resources\Academic\Courses\Pages\ListCourses;
@@ -104,7 +104,7 @@ class AcademicPanelsAndUnitScopeTest extends TestCase
         ]);
 
         $this->actingAs($scopedOperator);
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setCurrentPanel(Filament::getPanel('academic'));
 
         // Courses list shows IF101 and hides SI101.
         Livewire::test(ListCourses::class)
@@ -129,7 +129,7 @@ class AcademicPanelsAndUnitScopeTest extends TestCase
     {
         $superAdmin = User::query()->where('username', 'superadmin')->firstOrFail();
         $this->actingAs($superAdmin);
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setCurrentPanel(Filament::getPanel('academic'));
 
         Livewire::test(ListCourses::class)->assertOk();
         Livewire::test(ListLecturers::class)->assertOk();
@@ -142,15 +142,15 @@ class AcademicPanelsAndUnitScopeTest extends TestCase
         Livewire::test(ListEvaluationQuestions::class)->assertOk();
         Livewire::test(ManageAcademicSettings::class)->assertOk();
 
-        // Lecturer portal pages.
+        // Lecturer task custom pages inside unified SIM Akademik (/academic).
         $lecturer = Lecturer::query()->withoutUnitScope()->firstOrFail();
         $this->actingAs($lecturer->user);
-        Filament::setCurrentPanel(Filament::getPanel('lecturer'));
+        Filament::setCurrentPanel(Filament::getPanel('academic'));
 
-        Livewire::test(AcademicAdvisingPage::class)->assertOk();
-        Livewire::test(TeachingClassesPage::class)->assertOk();
-        Livewire::test(ClassAttendancePage::class)->assertOk();
-        Livewire::test(ClassGradingPage::class)->assertOk();
+        Livewire::test(AcademicAdvisoryPage::class)->assertOk();
+        Livewire::test(BulkAttendanceBapPage::class)->assertOk();
+        Livewire::test(ClassGridGradingPage::class)->assertOk();
+        Livewire::test(ThesisSupervisionPage::class)->assertOk();
 
         // Student portal pages.
         $program = StudyProgram::query()->withoutUnitScope()->where('code', 'IF')->firstOrFail();

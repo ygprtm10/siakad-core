@@ -492,7 +492,7 @@ class FeederBridgePage extends Page implements HasTable
                 Action::make('view_logs')
                     ->label(__('feeder.dashboard.view_logs'))
                     ->icon(Heroicon::OutlinedDocumentMagnifyingGlass)
-                    ->url(static fn (): string => FeederSyncLogResource::getUrl('index')),
+                    ->url(static fn (): string => FeederSyncLogResource::getUrl('index', panel: 'academic')),
             ]);
     }
 

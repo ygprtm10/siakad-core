@@ -146,6 +146,47 @@ class PmbHome extends Component
         ];
     }
 
+    /**
+     * Build bottom consultation & help callout cards for the Home page.
+     *
+     * @return list<array{title: string, description: string, cta: string, url: string, icon: string, color: string, external: bool}>
+     */
+    #[Computed]
+    public function consultationCallouts(): array
+    {
+        $branding = $this->branding;
+
+        return [
+            [
+                'title' => __('pmb.home.callout_whatsapp_title'),
+                'description' => __('pmb.home.callout_whatsapp_desc'),
+                'cta' => __('pmb.home.callout_whatsapp_cta'),
+                'url' => $branding['whatsapp_url'] ?: route('pmb.faq'),
+                'icon' => 'heroicon-o-chat-bubble-left-right',
+                'color' => 'success',
+                'external' => filled($branding['whatsapp_url']),
+            ],
+            [
+                'title' => __('pmb.home.callout_promo_title'),
+                'description' => __('pmb.home.callout_promo_desc'),
+                'cta' => __('pmb.home.callout_promo_cta'),
+                'url' => route('pmb.promo'),
+                'icon' => 'heroicon-o-sparkles',
+                'color' => 'warning',
+                'external' => false,
+            ],
+            [
+                'title' => __('pmb.home.callout_faq_title'),
+                'description' => __('pmb.home.callout_faq_desc'),
+                'cta' => __('pmb.home.callout_faq_cta'),
+                'url' => route('pmb.faq'),
+                'icon' => 'heroicon-o-question-mark-circle',
+                'color' => 'primary',
+                'external' => false,
+            ],
+        ];
+    }
+
     public function render(): View
     {
         return view('livewire.pmb.pmb-home')

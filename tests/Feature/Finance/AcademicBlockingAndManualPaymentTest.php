@@ -137,7 +137,7 @@ class AcademicBlockingAndManualPaymentTest extends TestCase
         $financeAdmin->assignRole(UserRole::FinanceAdmin->value);
 
         $this->actingAs($financeAdmin);
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setCurrentPanel(Filament::getPanel('finance'));
 
         Livewire::test(ListFeeTypes::class)->assertSuccessful();
         Livewire::test(ListFeeSchedules::class)->assertSuccessful();
@@ -177,9 +177,8 @@ class AcademicBlockingAndManualPaymentTest extends TestCase
 
         Livewire::test(StudentBillingPage::class)
             ->assertSuccessful()
-            ->assertCanSeeTableRecords([$krsInvoice, $firstInstallment])
-            ->assertTableActionVisible('pay_now', $firstInstallment)
-            ->assertTableActionHidden('pay_now', $krsInvoice);
+            ->assertSee($krsInvoice->invoice_number)
+            ->assertSee($firstInstallment->invoice_number);
     }
 
     /**

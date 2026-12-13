@@ -2,6 +2,11 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Admin\Widgets\RecentLoginActivityWidget;
+use App\Filament\Admin\Widgets\SystemSummaryStatsWidget;
+use App\Filament\Pages\Settings\ManageCampusSettings;
+use App\Filament\Pages\Settings\ManageFinanceSettings;
+use App\Filament\Pages\Settings\ManageIntegrationSettings;
 use App\Http\Middleware\AuthenticateToGate;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -13,7 +18,6 @@ use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
-use Filament\Widgets\FilamentInfoWidget;
 use Illuminate\Contracts\View\View;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -22,6 +26,10 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
+/**
+ * Slim Application Administration (/admin) Filament panel strictly scoped to system governance:
+ * Login Statistics Dashboard, Users, Roles/Permissions, Unit Scopes, Activity Logs, Settings, and Master References.
+ */
 class AdminPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
@@ -38,15 +46,19 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::USER_MENU_BEFORE,
                 static fn (): View => view('filament.components.switch-module-action'),
             )
-            ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
-            ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
+            ->discoverResources(in: app_path('Filament/Resources/Gate'), for: 'App\Filament\Resources\Gate')
+            ->discoverResources(in: app_path('Filament/Resources/Reference'), for: 'App\Filament\Resources\Reference')
             ->pages([
                 Dashboard::class,
+                ManageCampusSettings::class,
+                ManageFinanceSettings::class,
+                ManageIntegrationSettings::class,
             ])
-            ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
+            ->discoverWidgets(in: app_path('Filament/Admin/Widgets'), for: 'App\Filament\Admin\Widgets')
             ->widgets([
                 AccountWidget::class,
-                FilamentInfoWidget::class,
+                SystemSummaryStatsWidget::class,
+                RecentLoginActivityWidget::class,
             ])
             ->middleware([
                 DisableBladeIconComponents::class,

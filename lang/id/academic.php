@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'navigation' => [
+        'lecturer_workspace' => 'Ruang Kerja Dosen',
+    ],
+
     'fields' => [
         'study_program' => 'Program Studi',
         'academic_period' => 'Periode Akademik',
@@ -312,18 +316,43 @@ return [
         'advising' => [
             'navigation_label' => 'Perwalian (ACC KRS)',
             'title' => 'Perwalian Akademik — Persetujuan KRS',
+            'filter_heading' => 'Filter Mahasiswa Bimbingan',
+            'list_heading' => 'Daftar KRS Mahasiswa Bimbingan',
+            'status_all' => 'Semua Status',
+            'search_label' => 'Cari Mahasiswa',
+            'search_placeholder' => 'Cari berdasarkan NIM atau nama mahasiswa...',
+            'review_krs' => 'Tinjau KRS',
+            'close_review' => 'Tutup',
+            'revision_note_placeholder' => 'Tulis catatan revisi wajib jika mengembalikan KRS...',
+            'actions_column' => 'Aksi',
+            'empty_advisees' => 'Tidak ada data KRS mahasiswa bimbingan yang sesuai filter.',
         ],
         'classes' => [
             'navigation_label' => 'Kelas Mengajar',
             'title' => 'Daftar Kelas & Jadwal Mengajar',
         ],
         'attendance' => [
-            'navigation_label' => 'Pertemuan (BAP) & Presensi',
-            'title' => 'Berita Acara Perkuliahan (BAP) & Presensi',
+            'navigation_label' => 'Presensi Massal & BAP',
+            'title' => 'Berita Acara Perkuliahan (BAP) & Presensi Massal',
+            'select_class_heading' => 'Pilih Kelas Mengajar & Sesi Pertemuan',
+            'new_meeting_button' => 'Pertemuan Baru (BAP)',
+            'create_meeting_heading' => 'Buat Sesi Pertemuan Baru (BAP)',
+            'edit_meeting_heading' => 'Ubah Sesi Pertemuan (BAP)',
+            'mark_all_present' => 'Tandai Semua Hadir',
+            'save_bap_button' => 'Simpan BAP & Presensi',
+            'topic_placeholder' => 'Masukkan materi perkuliahan / ringkasan BAP...',
         ],
         'grading' => [
-            'navigation_label' => 'Input & Finalisasi Nilai',
-            'title' => 'Input & Finalisasi Nilai Mahasiswa',
+            'navigation_label' => 'Grid Penilaian Kelas',
+            'title' => 'Grid Penilaian Kelas & Finalisasi Nilai',
+            'select_class_heading' => 'Pilih Kelas & Bobot Komponen Nilai',
+            'select_class_desc' => 'Isi komponen nilai secara langsung untuk melihat pratinjau nilai angka dan huruf sebelum menyimpan.',
+            'grid_heading' => 'Tabel Input Nilai Mahasiswa',
+            'save_draft' => 'Simpan Draf',
+            'draft_saved' => ':count baris nilai mahasiswa berhasil disimpan sebagai draf.',
+            'empty_students' => 'Belum ada mahasiswa dengan KRS disetujui pada kelas ini.',
+            'status_finalized' => 'Final',
+            'status_draft' => 'Draf',
         ],
         'final_projects' => [
             'navigation_label' => 'Bimbingan & Sidang TA',
@@ -464,11 +493,28 @@ return [
     ],
 
     'student_portal' => [
+        'dashboard' => [
+            'title' => 'Dasbor Mahasiswa',
+            'heading' => 'Selamat datang, :name',
+            'current_semester_ips' => 'IPS Semester Berjalan',
+            'exam_short' => 'Ujian',
+            'shortcuts_heading' => 'Pintasan Layanan Mahasiswa',
+            'shortcuts_subheading' => 'Akses cepat ke seluruh layanan akademik dan keuangan Anda.',
+            'shortcut_krs_desc' => 'Pilih kelas kuliah, pantau kuota SKS, dan ajukan KRS ke Dosen PA.',
+            'shortcut_khs_desc' => 'Isi kuesioner EDOM langsung, lihat nilai semester, dan unduh PDF KHS/Transkrip.',
+            'shortcut_billing_desc' => 'Pantau tagihan UKT, cicilan termin, dan bayar melalui Midtrans Snap.',
+            'shortcut_exam_desc' => 'Cek persentase kehadiran kelas dan unduh PDF Kartu Ujian.',
+            'shortcut_thesis_desc' => 'Ajukan judul tugas akhir dan pantau riwayat bimbingan.',
+        ],
         'study_plan' => [
             'navigation_label' => 'Pengisian KRS',
-            'title' => 'Kartu Rencana Studi (KRS)',
-            'summary_section' => 'Ringkasan KRS & Status Bebas Keuangan',
+            'title' => 'Pengisian KRS Interaktif',
+            'summary_section' => 'Kuota SKS & Status KRS',
             'financial_status' => 'Status Keuangan KRS',
+            'selected_classes_heading' => 'Kelas Terpilih dalam KRS Anda',
+            'empty_selected' => 'Anda belum memilih kelas kuliah. Silakan pilih kelas dari katalog di bawah ini.',
+            'catalog_heading' => 'Katalog Kelas Kuliah Tersedia',
+            'empty_catalog' => 'Belum ada kelas kuliah aktif yang ditawarkan untuk program studi Anda pada periode ini.',
         ],
         'schedule' => [
             'navigation_label' => 'Jadwal & Presensi',

@@ -133,7 +133,7 @@ class FeederPreFlightCheckTest extends TestCase
         $this->assertContains('invalid_region', $blockerCodes);
         $this->assertContains('missing_mother_name', $blockerCodes);
         $this->assertNotEmpty($report['blockers'][0]['edit_url']);
-        $this->assertStringContainsString('/admin/', (string) $report['blockers'][0]['edit_url']);
+        $this->assertStringContainsString('/academic/', (string) $report['blockers'][0]['edit_url']);
 
         // Attempting to push ONLY the invalid student must fail pre-flight without queueing a Bus::batch.
         $pushBatch = app(FeederPushService::class)->dispatchEntityPush(

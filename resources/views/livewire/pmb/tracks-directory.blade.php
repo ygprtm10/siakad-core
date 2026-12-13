@@ -1,138 +1,228 @@
-<!-- Public Admission Tracks & Schedules Directory view -->
-<div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-    <!-- Page header -->
-    <div class="max-w-3xl">
-        <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-            {{ __('pmb.tracks.title') }}
-        </h1>
-        <p class="mt-3 text-base text-slate-600">
-            {{ __('pmb.tracks.subtitle') }}
-        </p>
-    </div>
+<!-- Public SEVIMA-style Registration Tracks Directory built with native Filament 5 Blade UI components -->
+<div>
+    <!-- Hero header with breadcrumb -->
+    <section class="bg-gradient-to-br from-primary-950 via-primary-900 to-gray-900 pb-20 pt-10 text-white">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <nav class="flex items-center gap-2 text-xs font-medium text-primary-200" aria-label="Breadcrumb">
+                <a href="{{ route('pmb.home') }}" class="hover:text-white transition">
+                    {{ __('pmb.programs.detail.breadcrumb_home') }}
+                </a>
+                <span>/</span>
+                <span class="font-semibold text-white">{{ __('pmb.tracks.title') }}</span>
+            </nav>
 
-    <!-- Filter bar: degree tabs, period selector, track selector, search -->
-    <div class="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-        <div class="flex flex-wrap gap-2">
-            @foreach ($this->degreeTabs as $degreeKey => $degreeLabel)
-                <button
-                    type="button"
-                    wire:click="selectDegree('{{ $degreeKey }}')"
-                    class="rounded-xl px-4 py-2 text-sm font-semibold transition {{ $activeDegree === $degreeKey ? 'bg-indigo-600 text-white shadow-xs' : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}"
-                >
-                    {{ $degreeLabel }}
-                </button>
-            @endforeach
+            <div class="mt-4 max-w-3xl">
+                <h1 class="text-3xl font-extrabold tracking-tight sm:text-4xl">
+                    {{ __('pmb.tracks.title') }}
+                </h1>
+                <p class="mt-2.5 text-sm leading-relaxed text-primary-100 sm:text-base">
+                    {{ __('pmb.tracks.subtitle') }}
+                </p>
+            </div>
         </div>
+    </section>
 
-        <div class="mt-4 grid gap-3 sm:grid-cols-3">
-            <select
-                wire:model.live="selectedPeriodId"
-                class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-            >
-                <option value="">{{ __('pmb.home.filter_all_periods') }}</option>
-                @foreach ($this->periodOptions as $periodOption)
-                    <option value="{{ $periodOption['id'] }}">{{ $periodOption['label'] }}</option>
-                @endforeach
-            </select>
-
-            <select
-                wire:model.live="selectedTrackId"
-                class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-            >
-                <option value="">{{ __('pmb.home.filter_all_tracks') }}</option>
-                @foreach ($this->trackOptions as $trackOption)
-                    <option value="{{ $trackOption['id'] }}">{{ $trackOption['label'] }}</option>
-                @endforeach
-            </select>
-
-            <input
-                type="search"
-                wire:model.live.debounce.300ms="search"
-                placeholder="{{ __('pmb.programs.search_placeholder') }}"
-                class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-            >
-        </div>
-    </div>
-
-    <!-- Track offering cards -->
-    @if ($this->offerings !== [])
-        <div class="mt-8 grid gap-6 md:grid-cols-2">
-            @foreach ($this->offerings as $offering)
-                <article class="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-xs hover:border-indigo-200 hover:shadow-md transition">
+    <div class="mx-auto max-w-7xl px-4 pb-12 sm:px-6 lg:px-8">
+        <!-- Overlapping 4-column white Filament section filter bar (Degree, Track, Program, Status + Apply) -->
+        <div class="-mt-12 relative z-10">
+            <x-filament::section>
+                <form wire:submit="applyFilters" class="grid gap-4 md:grid-cols-2 lg:grid-cols-5 lg:items-end">
                     <div>
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span class="inline-flex items-center rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700">
-                                    {{ $offering['degree_label'] }}
-                                </span>
-                                @if ($offering['is_free'])
-                                    <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
-                                        {{ __('pmb.tracks.waived_badge') }}
-                                    </span>
-                                @elseif ($offering['has_scholarship'])
-                                    <span class="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
-                                        {{ $offering['scholarship_name'] }}
-                                    </span>
-                                @endif
-                            </div>
-
-                            <span class="text-base font-extrabold {{ $offering['is_free'] ? 'text-emerald-600' : 'text-slate-900' }}">
-                                {{ $offering['effective_fee_label'] }}
-                            </span>
-                        </div>
-
-                        <h2 class="mt-4 text-xl font-bold text-slate-900">
-                            {{ $offering['track_name'] }}
-                        </h2>
-                        <p class="mt-1 text-xs font-medium text-slate-500">
-                            {{ $offering['wave_name'] }} &middot; {{ $offering['academic_period_name'] }}
-                        </p>
-
-                        @if ($offering['summary'])
-                            <p class="mt-3 text-sm leading-relaxed text-slate-600">
-                                {{ $offering['summary'] }}
-                            </p>
-                        @endif
-
-                        <div class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-600">
-                            <div>
-                                <span class="font-semibold text-slate-500">{{ __('pmb.home.schedule_label') }}:</span>
-                                <span class="ml-1 font-semibold text-slate-800">{{ $offering['schedule_label'] }}</span>
-                            </div>
-                        </div>
+                        <label for="tracks-filter-degree" class="mb-1.5 block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                            {{ __('pmb.tracks.filter_degree') }}
+                        </label>
+                        <x-filament::input.wrapper>
+                            <x-filament::input.select id="tracks-filter-degree" wire:model="filterDegree">
+                                @foreach ($this->degreeTabs as $degreeKey => $degreeLabel)
+                                    <option value="{{ $degreeKey }}">{{ $degreeLabel }}</option>
+                                @endforeach
+                            </x-filament::input.select>
+                        </x-filament::input.wrapper>
                     </div>
 
-                    <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                        @if ($offering['brochure_url'])
-                            <a
-                                href="{{ $offering['brochure_url'] }}"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-indigo-600 transition"
-                            >
-                                <span>{{ __('pmb.tracks.brochure') }}</span>
-                            </a>
-                        @else
-                            <span></span>
-                        @endif
+                    <div>
+                        <label for="tracks-filter-track" class="mb-1.5 block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                            {{ __('pmb.tracks.filter_track') }}
+                        </label>
+                        <x-filament::input.wrapper>
+                            <x-filament::input.select id="tracks-filter-track" wire:model="filterTrackId">
+                                <option value="">{{ __('pmb.home.filter_all_tracks') }}</option>
+                                @foreach ($this->trackOptions as $trackOption)
+                                    <option value="{{ $trackOption['id'] }}">{{ $trackOption['label'] }}</option>
+                                @endforeach
+                            </x-filament::input.select>
+                        </x-filament::input.wrapper>
+                    </div>
 
-                        <a
-                            href="{{ $offering['register_url'] }}"
-                            class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-indigo-700 transition"
+                    <div>
+                        <label for="tracks-filter-program" class="mb-1.5 block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                            {{ __('pmb.tracks.filter_program') }}
+                        </label>
+                        <x-filament::input.wrapper>
+                            <x-filament::input.select id="tracks-filter-program" wire:model="filterProgramId">
+                                <option value="">{{ __('pmb.tracks.filter_all_programs') }}</option>
+                                @foreach ($this->programOptions as $programOption)
+                                    <option value="{{ $programOption['id'] }}">{{ $programOption['label'] }}</option>
+                                @endforeach
+                            </x-filament::input.select>
+                        </x-filament::input.wrapper>
+                    </div>
+
+                    <div>
+                        <label for="tracks-filter-status" class="mb-1.5 block text-xs font-semibold text-gray-700 dark:text-gray-300">
+                            {{ __('pmb.tracks.filter_status') }}
+                        </label>
+                        <x-filament::input.wrapper>
+                            <x-filament::input.select id="tracks-filter-status" wire:model="filterStatus">
+                                @foreach ($this->statusOptions as $statusKey => $statusLabel)
+                                    <option value="{{ $statusKey }}">{{ $statusLabel }}</option>
+                                @endforeach
+                            </x-filament::input.select>
+                        </x-filament::input.wrapper>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <x-filament::button
+                            type="submit"
+                            color="primary"
+                            icon="heroicon-o-funnel"
+                            class="flex-1"
                         >
-                            <span>{{ __('pmb.tracks.register_via_track') }}</span>
-                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                            </svg>
-                        </a>
+                            {{ __('pmb.tracks.apply_filter') }}
+                        </x-filament::button>
+                        <x-filament::button
+                            type="button"
+                            wire:click="resetFilters"
+                            color="gray"
+                            outlined
+                        >
+                            {{ __('pmb.tracks.reset_filter') }}
+                        </x-filament::button>
                     </div>
-                </article>
-            @endforeach
+                </form>
+            </x-filament::section>
         </div>
-    @else
-        <div class="mt-10 rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-            <h2 class="text-base font-semibold text-slate-900">{{ __('pmb.tracks.empty_heading') }}</h2>
-            <p class="mt-1 text-sm text-slate-500">{{ __('pmb.tracks.empty_description') }}</p>
-        </div>
-    @endif
+
+        <!-- Degree-grouped collapsible Filament sections -->
+        @if ($this->groupedSections !== [])
+            <div class="mt-8 space-y-6">
+                @foreach ($this->groupedSections as $section)
+                    <x-filament::section
+                        collapsible
+                        :heading="$section['degree_label']"
+                        icon="heroicon-o-academic-cap"
+                        icon-color="primary"
+                    >
+                        <x-slot name="afterHeader">
+                            <x-filament::badge color="primary" size="sm">
+                                {{ $section['count'] }} {{ __('pmb.nav.tracks') }}
+                            </x-filament::badge>
+                        </x-slot>
+
+                        <div class="grid gap-5 md:grid-cols-2">
+                            @foreach ($section['offerings'] as $offering)
+                                <x-filament::section secondary>
+                                    <div class="flex h-full flex-col justify-between gap-4">
+                                        <div>
+                                            <!-- Status, Promo, KIP-K, and Fee badges -->
+                                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                                <div class="flex flex-wrap items-center gap-1.5">
+                                                    <x-filament::badge :color="$offering['status_color']" size="sm">
+                                                        {{ $offering['status_label'] }}
+                                                    </x-filament::badge>
+
+                                                    @if ($offering['is_kipk'])
+                                                        <x-filament::badge color="info" size="sm" icon="heroicon-m-sparkles">
+                                                            {{ __('pmb.tracks.kipk_badge') }}
+                                                        </x-filament::badge>
+                                                    @endif
+
+                                                    @if ($offering['is_promo'])
+                                                        <x-filament::badge color="warning" size="sm" icon="heroicon-m-tag">
+                                                            {{ $offering['promo_label'] ?: __('pmb.tracks.promo_badge') }}
+                                                        </x-filament::badge>
+                                                    @elseif ($offering['has_scholarship'])
+                                                        <x-filament::badge color="warning" size="sm">
+                                                            {{ $offering['scholarship_name'] }}
+                                                        </x-filament::badge>
+                                                    @endif
+                                                </div>
+
+                                                <span class="text-base font-extrabold {{ $offering['is_free'] ? 'text-success-600 dark:text-success-400' : 'text-gray-950 dark:text-white' }}">
+                                                    {{ $offering['effective_fee_label'] }}
+                                                </span>
+                                            </div>
+
+                                            <h3 class="mt-3 text-lg font-bold text-gray-950 dark:text-white">
+                                                <a href="{{ $offering['detail_url'] }}" class="hover:text-primary-600 dark:hover:text-primary-400 transition">
+                                                    {{ $offering['track_name'] }}
+                                                </a>
+                                            </h3>
+                                            <p class="mt-0.5 text-xs font-medium text-gray-500 dark:text-gray-400">
+                                                {{ $offering['wave_name'] }} &middot; {{ $offering['academic_period_name'] }}
+                                            </p>
+
+                                            @if ($offering['summary'])
+                                                <p class="mt-2.5 text-sm leading-relaxed text-gray-600 dark:text-gray-300">
+                                                    {{ $offering['summary'] }}
+                                                </p>
+                                            @endif
+
+                                            <!-- Wave dates, start lecture date, and learning system metadata -->
+                                            <dl class="mt-4 grid grid-cols-1 gap-2 rounded-xl bg-white p-3.5 text-xs ring-1 ring-gray-200 dark:bg-gray-900 dark:ring-white/10 sm:grid-cols-3">
+                                                <div>
+                                                    <dt class="font-medium text-gray-500 dark:text-gray-400">{{ __('pmb.home.schedule_label') }}</dt>
+                                                    <dd class="mt-0.5 font-semibold text-gray-950 dark:text-white">{{ $offering['schedule_label'] }}</dd>
+                                                </div>
+                                                <div>
+                                                    <dt class="font-medium text-gray-500 dark:text-gray-400">{{ __('pmb.tracks.start_lecture_label') }}</dt>
+                                                    <dd class="mt-0.5 font-semibold text-gray-950 dark:text-white">{{ $offering['start_lecture_label'] }}</dd>
+                                                </div>
+                                                <div>
+                                                    <dt class="font-medium text-gray-500 dark:text-gray-400">{{ __('pmb.tracks.learning_system_label') }}</dt>
+                                                    <dd class="mt-0.5 font-semibold text-gray-950 dark:text-white">{{ $offering['learning_system'] }}</dd>
+                                                </div>
+                                            </dl>
+                                        </div>
+
+                                        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 pt-3.5 dark:border-white/10">
+                                            <x-filament::button
+                                                tag="a"
+                                                :href="$offering['detail_url']"
+                                                color="gray"
+                                                outlined
+                                                size="sm"
+                                            >
+                                                {{ __('pmb.tracks.view_details') }}
+                                            </x-filament::button>
+
+                                            <x-filament::button
+                                                tag="a"
+                                                :href="$offering['register_url']"
+                                                color="primary"
+                                                size="sm"
+                                                icon="heroicon-o-arrow-right"
+                                                icon-position="after"
+                                            >
+                                                {{ __('pmb.tracks.register_now') }}
+                                            </x-filament::button>
+                                        </div>
+                                    </div>
+                                </x-filament::section>
+                            @endforeach
+                        </div>
+                    </x-filament::section>
+                @endforeach
+            </div>
+        @else
+            <div class="mt-8">
+                <x-filament::section>
+                    <div class="py-10 text-center">
+                        <h2 class="text-base font-semibold text-gray-950 dark:text-white">{{ __('pmb.tracks.empty_heading') }}</h2>
+                        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ __('pmb.tracks.empty_description') }}</p>
+                    </div>
+                </x-filament::section>
+            </div>
+        @endif
+    </div>
 </div>

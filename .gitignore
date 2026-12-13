@@ -27,7 +27,7 @@ Homestead.yaml
 Thumbs.db
 
 # Internal blueprints & stage prompts (local only, never push)
-/docs/private/
+/docs/
 SIAKAD_CORE_BLUEPRINT.md
 SIAKAD_CORE_STAGE_PROMPTS.md
 

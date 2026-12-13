@@ -87,6 +87,7 @@ class AdmissionWaveResource extends Resource
                             'D3' => __('reference.degree_levels.D3'),
                             'D4' => __('reference.degree_levels.D4'),
                             'S1' => __('reference.degree_levels.S1'),
+                            'RPL' => __('pmb.degrees.RPL'),
                             'S2' => __('reference.degree_levels.S2'),
                             'S3' => __('reference.degree_levels.S3'),
                             'Profesi' => __('reference.degree_levels.Profesi'),
@@ -98,6 +99,8 @@ class AdmissionWaveResource extends Resource
                     DatePicker::make('end_date')
                         ->label(__('admission.waves.fields.end_date'))
                         ->required(),
+                    DatePicker::make('start_lecture_date')
+                        ->label(__('admission.waves.fields.start_lecture_date')),
                     TextInput::make('brochure_url')
                         ->label(__('admission.waves.fields.brochure_url'))
                         ->url()
@@ -106,6 +109,10 @@ class AdmissionWaveResource extends Resource
                     Textarea::make('short_summary')
                         ->label(__('admission.waves.fields.short_summary'))
                         ->rows(2)
+                        ->columnSpanFull(),
+                    Textarea::make('selection_schedule')
+                        ->label(__('admission.waves.fields.selection_schedule'))
+                        ->rows(3)
                         ->columnSpanFull(),
                     Toggle::make('is_active')
                         ->label(__('admission.waves.fields.is_active'))

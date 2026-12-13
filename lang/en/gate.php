@@ -3,10 +3,12 @@
 return [
     'panels' => [
         'gate' => 'SIAKAD Core — Application Gate',
-        'admin' => 'SIAKAD Core — Admin',
-        'lecturer' => 'SIAKAD Core — Lecturer Portal',
+        'admin' => 'SIAKAD Core — Application Administration',
+        'academic' => 'SIAKAD Core — SIM Akademik',
+        'finance' => 'SIAKAD Core — SIM Keuangan',
+        'admission' => 'SIAKAD Core — SIM SPMB Back-Office',
         'student' => 'SIAKAD Core — Student Portal',
-        'admission' => 'SIAKAD Core — Admission Portal',
+        'spmbfront' => 'SIAKAD Core — Applicant Portal',
     ],
 
     'auth' => [
@@ -36,44 +38,29 @@ return [
         'empty_description' => 'Your account does not currently have an active role linked to any module. Please contact your campus administrator.',
         'modules' => [
             'gate_admin' => [
-                'title' => 'Administration & Settings (Gate)',
-                'description' => 'Manage users, roles, unit scopes, activity logs, and campus system settings.',
+                'title' => 'Application Administration',
+                'description' => 'Manage users, roles, unit scopes, activity logs, campus settings, and master references.',
                 'badge' => 'Admin',
             ],
-            'academic_admin' => [
-                'title' => 'Academic Management',
-                'description' => 'Manage curriculums, courses, classes, study plans, grades, final projects, and graduation.',
+            'academic' => [
+                'title' => 'SIM Akademik',
+                'description' => 'Unified academic operations, curriculums, classes, grading, attendance, advising, and Neo Feeder sync.',
                 'badge' => 'Academic',
             ],
-            'admission_admin' => [
-                'title' => 'Admission Management (PMB)',
-                'description' => 'Manage admission waves, tracks, applicant verification, student numbers, and enrollment.',
-                'badge' => 'Admission',
-            ],
-            'finance_admin' => [
-                'title' => 'Finance & Billing',
-                'description' => 'Manage fee schedules, mass invoicing, scholarships, installments, and payment verification.',
+            'finance' => [
+                'title' => 'SIM Keuangan',
+                'description' => 'Manage fee types, tariff masters, scholarships/KIP-K, bulk UKT invoices, installments, and blocking.',
                 'badge' => 'Finance',
             ],
-            'feeder' => [
-                'title' => 'Profeeder & Neo Feeder',
-                'description' => 'Run PDDikti Pre-Flight Checks, pull national references, and push data to Neo Feeder.',
-                'badge' => 'PDDikti',
-            ],
-            'lecturer' => [
-                'title' => 'Lecturer Portal',
-                'description' => 'Teaching schedules, attendance & BAP, class grading, academic advising, and thesis supervision.',
-                'badge' => 'Lecturer',
+            'admission_staff' => [
+                'title' => 'SIM SPMB (Admissions)',
+                'description' => 'Manage waves, tracks, applicant verification, selection, NIM generation, and student enrollment.',
+                'badge' => 'SPMB',
             ],
             'student' => [
                 'title' => 'Student Portal',
-                'description' => 'Study plan (KRS), schedule & attendance, EDOM, grade reports, transcripts, billing, and thesis.',
+                'description' => 'Interactive KRS, KHS & inline EDOM, billing & Midtrans payments, exam cards, and thesis.',
                 'badge' => 'Student',
-            ],
-            'admission' => [
-                'title' => 'Applicant Portal (PMB)',
-                'description' => 'Complete application biodata, upload documents, pay admission fees, and track admission status.',
-                'badge' => 'Applicant',
             ],
         ],
     ],
@@ -91,11 +78,23 @@ return [
     'roles' => [
         'super_admin' => 'Super Admin',
         'academic_admin' => 'Academic Admin',
+        'faculty_admin' => 'Faculty Admin',
         'admission_admin' => 'Admission Admin',
         'finance_admin' => 'Finance Admin',
         'lecturer' => 'Lecturer',
         'student' => 'Student',
         'applicant' => 'Admission Applicant',
+    ],
+
+    'admin_dashboard' => [
+        'total_users' => 'Total Users',
+        'active_users_count' => ':count active accounts',
+        'recent_logins' => 'Active Logins',
+        'last_7_days' => 'Last 7 days',
+        'roles_count' => 'System Roles',
+        'configured_roles' => 'Configured RBAC roles',
+        'recent_activities' => 'Audit Events',
+        'recent_login_heading' => 'Recent User Login Activity',
     ],
 
     'locales' => [

@@ -93,28 +93,34 @@ class UatDemoSeederTest extends TestCase
     {
         $this->seed(UatDemoSeeder::class);
 
-        // Centralized SSO login on /gate/login, legacy login redirects, and applicant registration on /admission.
+        // Centralized SSO login on /gate/login, legacy login redirects, and spmbfront applicant login.
         $this->get('/gate/login')->assertOk();
+        $this->get('/spmbfront/login')->assertOk();
         $this->get('/login')->assertRedirect('/gate/login');
         $this->get('/admin/login')->assertRedirect('/gate/login');
+        $this->get('/academic/login')->assertRedirect('/gate/login');
+        $this->get('/finance/login')->assertRedirect('/gate/login');
         $this->get('/lecturer/login')->assertRedirect('/gate/login');
+        $this->get('/lecturer')->assertRedirect('/academic');
         $this->get('/student/login')->assertRedirect('/gate/login');
         $this->get('/admission/login')->assertRedirect('/gate/login');
-        $this->get('/admission/register')->assertOk();
+        $this->get('/admission/register')->assertRedirect('/pmb/register');
 
-        // /admin scoped admins
+        // Dedicated back-office panels per role
         $academicAdmin = User::query()->where('email', 'academic.ti@siakad.test')->firstOrFail();
         $admissionAdmin = User::query()->where('email', 'admission@siakad.test')->firstOrFail();
         $financeAdmin = User::query()->where('email', 'finance@siakad.test')->firstOrFail();
 
-        $this->actingAs($academicAdmin)->get('/admin')->assertOk();
-        $this->actingAs($academicAdmin)->get('/admin/academic/course-classes')->assertOk();
+        $this->actingAs($academicAdmin)->get('/academic')->assertOk();
+        $this->actingAs($academicAdmin)->get('/academic/academic/course-classes')->assertOk();
 
         $this->flushSession();
-        $this->actingAs($admissionAdmin)->get('/admin/admission/applicants')->assertOk();
+        $this->actingAs($admissionAdmin)->get('/admission')->assertOk();
+        $this->actingAs($admissionAdmin)->get('/admission/admission/applicants')->assertOk();
 
         $this->flushSession();
-        $this->actingAs($financeAdmin)->get('/admin/finance/invoices')->assertOk();
+        $this->actingAs($financeAdmin)->get('/finance')->assertOk();
+        $this->actingAs($financeAdmin)->get('/finance/finance/invoices')->assertOk();
 
         // Unit-scope isolation: academic.ti sees ONLY Study Program A (IF), not SI.
         $this->flushSession();
@@ -125,20 +131,19 @@ class UatDemoSeederTest extends TestCase
             CourseClass::query()->whereHas('studyProgram', static fn ($q) => $q->withoutUnitScope()->where('code', 'SI'))->exists(),
         );
 
-        // /lecturer pages
+        // /academic lecturer custom pages
         $budi = User::query()->where('email', 'budi.santoso@siakad.test')->firstOrFail();
         $siti = User::query()->where('email', 'siti.rahmawati@siakad.test')->firstOrFail();
 
         $this->flushSession();
-        $this->actingAs($budi)->get('/lecturer')->assertOk();
-        $this->actingAs($budi)->get('/lecturer/academic-advising-page')->assertOk();
-        $this->actingAs($budi)->get('/lecturer/teaching-classes-page')->assertOk();
-        $this->actingAs($budi)->get('/lecturer/class-attendance-page')->assertOk();
-        $this->actingAs($budi)->get('/lecturer/class-grading-page')->assertOk();
-        $this->actingAs($budi)->get('/lecturer/final-project-supervision-page')->assertOk();
+        $this->actingAs($budi)->get('/academic')->assertOk();
+        $this->actingAs($budi)->get('/academic/academic-advisory-page')->assertOk();
+        $this->actingAs($budi)->get('/academic/bulk-attendance-bap-page')->assertOk();
+        $this->actingAs($budi)->get('/academic/class-grid-grading-page')->assertOk();
+        $this->actingAs($budi)->get('/academic/thesis-supervision-page')->assertOk();
 
         $this->flushSession();
-        $this->actingAs($siti)->get('/lecturer/teaching-classes-page')->assertOk();
+        $this->actingAs($siti)->get('/academic/class-grid-grading-page')->assertOk();
 
         // /student pages
         $paidUser = User::query()->where('email', 'student.paid@siakad.test')->firstOrFail();
@@ -153,13 +158,10 @@ class UatDemoSeederTest extends TestCase
         $this->actingAs($paidUser)->get('/student/student-final-project-page')->assertOk();
         $this->actingAs($paidUser)->get('/student/student-graduation-page')->assertOk();
 
-        // /admission pages
+        // /spmbfront applicant portal
         $draftApplicantUser = User::query()->where('email', 'applicant.draft@siakad.test')->firstOrFail();
         $this->flushSession();
-        $this->actingAs($draftApplicantUser)->get('/admission')->assertOk();
-        $this->actingAs($draftApplicantUser)->get('/admission/application-form-page')->assertOk();
-        $this->actingAs($draftApplicantUser)->get('/admission/admission-documents-page')->assertOk();
-        $this->actingAs($draftApplicantUser)->get('/admission/admission-payments-page')->assertOk();
+        $this->actingAs($draftApplicantUser)->get('/spmbfront')->assertOk();
     }
 
     public function test_all_student_and_applicant_uat_edge_cases_work_as_specified(): void

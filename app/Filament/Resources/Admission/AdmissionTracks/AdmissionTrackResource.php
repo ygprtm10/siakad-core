@@ -76,11 +76,15 @@ class AdmissionTrackResource extends Resource
                     'D3' => __('reference.degree_levels.D3'),
                     'D4' => __('reference.degree_levels.D4'),
                     'S1' => __('reference.degree_levels.S1'),
+                    'RPL' => __('pmb.degrees.RPL'),
                     'S2' => __('reference.degree_levels.S2'),
                     'S3' => __('reference.degree_levels.S3'),
                     'Profesi' => __('reference.degree_levels.Profesi'),
                 ])
                 ->placeholder(__('admission.waves.fields.all_degrees')),
+            TextInput::make('learning_system')
+                ->label(__('admission.tracks.fields.learning_system'))
+                ->maxLength(120),
             Select::make('default_scholarship_id')
                 ->label(__('admission.tracks.fields.default_scholarship'))
                 ->relationship('defaultScholarship', 'name')
@@ -95,12 +99,21 @@ class AdmissionTrackResource extends Resource
                 ->label(__('admission.tracks.fields.form_fee_override'))
                 ->numeric()
                 ->prefix('Rp'),
+            TextInput::make('promo_label')
+                ->label(__('admission.tracks.fields.promo_label'))
+                ->maxLength(100),
             TextInput::make('brochure_url')
                 ->label(__('admission.tracks.fields.brochure_url'))
                 ->url()
                 ->maxLength(255),
             Toggle::make('is_fee_waived')
                 ->label(__('admission.tracks.fields.is_fee_waived'))
+                ->default(false),
+            Toggle::make('is_promo')
+                ->label(__('admission.tracks.fields.is_promo'))
+                ->default(false),
+            Toggle::make('is_kipk')
+                ->label(__('admission.tracks.fields.is_kipk'))
                 ->default(false),
             Toggle::make('is_active')
                 ->label(__('admission.tracks.fields.is_active'))
@@ -111,6 +124,18 @@ class AdmissionTrackResource extends Resource
                 ->columnSpanFull(),
             Textarea::make('description')
                 ->label(__('admission.tracks.fields.description'))
+                ->rows(3)
+                ->columnSpanFull(),
+            Textarea::make('benefits')
+                ->label(__('admission.tracks.fields.benefits'))
+                ->rows(3)
+                ->columnSpanFull(),
+            Textarea::make('requirements')
+                ->label(__('admission.tracks.fields.requirements'))
+                ->rows(3)
+                ->columnSpanFull(),
+            Textarea::make('selection_schedule')
+                ->label(__('admission.tracks.fields.selection_schedule'))
                 ->rows(3)
                 ->columnSpanFull(),
         ]);
@@ -136,6 +161,12 @@ class AdmissionTrackResource extends Resource
                     ->placeholder('-'),
                 IconColumn::make('is_fee_waived')
                     ->label(__('admission.tracks.fields.is_fee_waived'))
+                    ->boolean(),
+                IconColumn::make('is_promo')
+                    ->label(__('admission.tracks.fields.is_promo'))
+                    ->boolean(),
+                IconColumn::make('is_kipk')
+                    ->label(__('admission.tracks.fields.is_kipk'))
                     ->boolean(),
                 IconColumn::make('is_active')
                     ->label(__('admission.tracks.fields.is_active'))

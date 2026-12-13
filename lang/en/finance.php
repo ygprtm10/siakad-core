@@ -149,10 +149,31 @@ return [
         'blocked_reason' => 'Blocked due to :count unpaid invoice(s) totaling IDR :amount.',
     ],
 
+    'dashboard' => [
+        'unpaid_invoices' => 'Unpaid Invoices',
+        'collected_revenue' => 'Collected Revenue',
+        'pending_manual_verifications' => 'Pending Manual Proofs',
+    ],
+
+    'blocking_monitor' => [
+        'navigation_label' => 'Academic Blocking Monitor',
+        'title' => 'Student Academic Blocking Monitor',
+        'graduation_eligibility' => 'Graduation Clearance',
+        'filter_blocked_only' => 'Has Unpaid Blocking Invoices',
+    ],
+
+    'invoice_statuses' => [
+        'unpaid' => 'Unpaid',
+        'paid' => 'Paid',
+        'waived' => 'Waived',
+        'split' => 'Split (Termin)',
+    ],
+
     'student_portal' => [
         'billing' => [
             'navigation_label' => 'Billing & Payments',
             'title' => 'My Billing History & Payments',
+            'empty_invoices' => 'No invoices match the selected filter.',
             'manual_transfer_hint' => 'Upload a clear receipt of your bank transfer for Finance Admin verification.',
             'manual_transfer_accounts' => 'Transfer to one of the official campus bank accounts: :accounts',
         ],
