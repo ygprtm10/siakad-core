@@ -35,6 +35,9 @@ use App\Models\Academic\Student;
 use App\Models\Academic\StudyPlan;
 use App\Models\Academic\StudyPlanItem;
 use App\Models\Admission\AdmissionTrack;
+use App\Models\Admission\AdmissionTrackQuestionnaire;
+use App\Models\Admission\AdmissionTrackStudyProgram;
+use App\Models\Admission\AdmissionTrackTariff;
 use App\Models\Admission\AdmissionWave;
 use App\Models\Admission\Applicant;
 use App\Models\Admission\ApplicantDocument;
@@ -103,9 +106,85 @@ class UatDemoSeeder extends Seeder
         );
 
         $this->seedApplicants($admins['admission'], $programA, $programB);
+        $this->seedSpmbPeriodSettingsDemo($programA, $programB);
         $this->seedStorefrontSettings();
 
         $this->printCredentialsSummary($programA);
+    }
+
+    /**
+     * Ensure rich UAT demo records for SPMB Period Settings (Sebaran Prodi, Tariffs, and Questionnaires).
+     */
+    private function seedSpmbPeriodSettingsDemo(StudyProgram $programA, ?StudyProgram $programB): void
+    {
+        $scholarshipTrack = AdmissionTrack::query()->where('code', 'SCHOLARSHIP')->first();
+
+        if ($scholarshipTrack === null) {
+            return;
+        }
+
+        $scholarshipTrack->update([
+            'opens_scholarship' => true,
+            'allows_voucher' => true,
+            'show_quota' => true,
+            'show_selection_score' => true,
+            'track_detail_info' => '<p><strong>Beasiswa Institusi 50% UKT</strong> — Evaluasi nilai rapor dan portofolio prestasi akademik/non-akademik.</p>',
+            'registration_proof_info' => '<p>Gunakan <strong>ID Pendaftar</strong> pada bukti ini untuk melengkapi portofolio beasiswa di Portal Pendaftar.</p>',
+            'accepted_info' => '<p><strong>Selamat Penerima Beasiswa!</strong> Potongan 50% UKT otomatis diterapkan pada tagihan daftar ulang Anda.</p>',
+            'rejected_info' => '<p>Mohon maaf, kuota Beasiswa Institusi telah terpenuhi. Anda dipersilakan mendaftar melalui Jalur Reguler yang masih dibuka.</p>',
+        ]);
+
+        AdmissionTrackStudyProgram::query()->updateOrCreate(
+            [
+                'admission_track_id' => $scholarshipTrack->getKey(),
+                'ref_study_program_id' => $programA->getKey(),
+            ],
+            [
+                'choice_type' => 'IPA',
+                'quota' => 30,
+                'passing_grade' => 78.00,
+                'nim_prefix' => '2026B'.$programA->code,
+                'nim_sequence_digits' => 3,
+            ],
+        );
+
+        if ($programB !== null) {
+            AdmissionTrackStudyProgram::query()->updateOrCreate(
+                [
+                    'admission_track_id' => $scholarshipTrack->getKey(),
+                    'ref_study_program_id' => $programB->getKey(),
+                ],
+                [
+                    'choice_type' => 'Semua',
+                    'quota' => 25,
+                    'passing_grade' => 75.00,
+                    'nim_prefix' => '2026B'.$programB->code,
+                    'nim_sequence_digits' => 3,
+                ],
+            );
+        }
+
+        AdmissionTrackTariff::query()->updateOrCreate(
+            [
+                'admission_track_id' => $scholarshipTrack->getKey(),
+                'program_type' => 'Reguler Beasiswa',
+                'choice_count' => 1,
+            ],
+            [
+                'amount' => 100000.00,
+            ],
+        );
+
+        AdmissionTrackQuestionnaire::query()->updateOrCreate(
+            [
+                'admission_track_id' => $scholarshipTrack->getKey(),
+                'sort_order' => 4,
+            ],
+            [
+                'question' => 'Prestasi akademik atau non-akademik apa yang paling Anda banggakan selama SMA/SMK?',
+                'is_required' => true,
+            ],
+        );
     }
 
     /**

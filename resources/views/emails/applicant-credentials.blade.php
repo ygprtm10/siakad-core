@@ -89,7 +89,11 @@
                     </tr>
                 </table>
 
-                @if ($isInvoiceSettled)
+                @if ($registrationProofInfo)
+                    <div style="margin: 0 0 20px; padding: 14px 16px; background-color: #f8fafc; border-left: 4px solid #4f46e5; border-radius: 8px; font-size: 13px; line-height: 1.6; color: #334155;">
+                        {!! $registrationProofInfo !!}
+                    </div>
+                @elseif ($isInvoiceSettled)
                     <p style="margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #047857;">
                         {{ __('pmb.email.settled_note') }}
                     </p>

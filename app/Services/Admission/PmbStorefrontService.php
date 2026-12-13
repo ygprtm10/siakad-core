@@ -563,6 +563,7 @@ class PmbStorefrontService
             'scholarship_name' => $track->defaultScholarship?->name,
             'short_summary' => (string) ($track->short_summary ?: ($selectedOffering['summary'] ?? '')),
             'description' => $track->description ?: ($track->short_summary ?: __('pmb.programs.detail.no_info')),
+            'track_detail_info' => filled($track->track_detail_info) ? $track->track_detail_info : null,
             'benefits' => $benefits,
             'requirements' => $requirements,
             'admin_documents' => $adminDocuments,
@@ -1039,7 +1040,7 @@ class PmbStorefrontService
             $email = Str::lower(trim($data['email']));
             $birthDate = Carbon::parse((string) $data['date_of_birth']);
             $pin = $birthDate->format('dmY');
-            $registrationNumber = $this->applicantWorkflowService->generateRegistrationNumber($wave);
+            $registrationNumber = $this->applicantWorkflowService->generateRegistrationNumber($wave, $track);
 
             /** @var User $user */
             $user = User::query()->create([

@@ -87,15 +87,21 @@
         <!-- Two-column detail layout: Left track information, Right sticky Program Selector -->
         <div class="mt-8 grid gap-8 lg:grid-cols-12 lg:items-start">
             <div class="space-y-6 lg:col-span-8">
-                <!-- Track Details description -->
+                <!-- Track Details description (renders dynamic track_detail_info rich text when configured) -->
                 <x-filament::section
                     :heading="__('pmb.track_detail.detail_heading')"
                     icon="heroicon-o-information-circle"
                     icon-color="primary"
                 >
-                    <p class="whitespace-pre-line text-sm leading-relaxed text-gray-600 dark:text-gray-300">
-                        {{ $this->detail['description'] }}
-                    </p>
+                    @if ($this->detail['track_detail_info'])
+                        <div class="prose prose-sm max-w-none text-gray-700 dark:prose-invert dark:text-gray-300">
+                            {!! $this->detail['track_detail_info'] !!}
+                        </div>
+                    @else
+                        <p class="whitespace-pre-line text-sm leading-relaxed text-gray-600 dark:text-gray-300">
+                            {{ $this->detail['description'] }}
+                        </p>
+                    @endif
                 </x-filament::section>
 
                 <!-- Numbered Registration Requirements list -->

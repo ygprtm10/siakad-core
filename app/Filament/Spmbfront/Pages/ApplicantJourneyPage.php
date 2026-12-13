@@ -175,7 +175,9 @@ class ApplicantJourneyPage extends Dashboard
                             ->pluck('name', 'id')
                             ->all())
                         ->searchable()
-                        ->required(),
+                        ->disabled(fn (): bool => ! $this->canChangeProgram)
+                        ->dehydrated(fn (): bool => $this->canChangeProgram)
+                        ->required(fn (): bool => $this->canChangeProgram),
                     Select::make('second_choice_program_id')
                         ->label(__('admission.applicants.fields.second_choice_program'))
                         ->options(static fn (): array => StudyProgram::query()
@@ -184,7 +186,9 @@ class ApplicantJourneyPage extends Dashboard
                             ->orderBy('name')
                             ->pluck('name', 'id')
                             ->all())
-                        ->searchable(),
+                        ->searchable()
+                        ->disabled(fn (): bool => ! $this->canChangeProgram)
+                        ->dehydrated(fn (): bool => $this->canChangeProgram),
                 ]),
             Section::make(__('admission.applicants.sections.biodata'))
                 ->columns(2)
@@ -375,6 +379,10 @@ class ApplicantJourneyPage extends Dashboard
 
                 unset($data['admission_wave_id'], $data['admission_track_id'], $data['registration_number'], $data['status']);
 
+                if (! $this->canChangeProgram) {
+                    unset($data['first_choice_program_id'], $data['second_choice_program_id'], $data['second_study_program_id']);
+                }
+
                 $applicant->fill($data);
                 $applicant->save();
             }
@@ -399,6 +407,19 @@ class ApplicantJourneyPage extends Dashboard
      */
     public function finalizeApplication(): void
     {
+        $applicant = $this->applicant;
+
+        if ($applicant !== null && $applicant->track !== null && ! $applicant->track->isFinalizationWindowOpen()) {
+            Notification::make()
+                ->title(__('pmb.journey.dynamic_rules.finalization_closed', [
+                    'date' => $applicant->track->finalization_end_date?->translatedFormat('d M Y') ?? '-',
+                ]))
+                ->danger()
+                ->send();
+
+            return;
+        }
+
         if ($this->canEditBiodata) {
             $this->saveBiodata();
         }
@@ -608,14 +629,119 @@ class ApplicantJourneyPage extends Dashboard
     }
 
     /**
-     * Determine whether biodata can currently be edited by the applicant.
+     * Determine whether biodata can currently be edited by the applicant
+     * respecting both applicant draft state and the period's can_edit_biodata & finalization_end_date rules.
      */
     #[Computed]
     public function canEditBiodata(): bool
     {
         $applicant = $this->applicant;
 
-        return $applicant === null || $applicant->isEditableByApplicant();
+        if ($applicant === null) {
+            return true;
+        }
+
+        if (! $applicant->isEditableByApplicant()) {
+            return false;
+        }
+
+        $track = $applicant->track;
+
+        if ($track === null) {
+            return true;
+        }
+
+        return $track->can_edit_biodata && $track->isFinalizationWindowOpen();
+    }
+
+    /**
+     * Determine whether the applicant can change study program choices on /spmbfront.
+     */
+    #[Computed]
+    public function canChangeProgram(): bool
+    {
+        $applicant = $this->applicant;
+
+        if ($applicant === null || $applicant->first_choice_program_id === null) {
+            return true;
+        }
+
+        if (! $this->canEditBiodata) {
+            return false;
+        }
+
+        return (bool) ($applicant->track?->can_change_program ?? false);
+    }
+
+    /**
+     * Determine whether the applicant can finalize data right now based on finalization_end_date.
+     */
+    #[Computed]
+    public function canFinalizeApplication(): bool
+    {
+        $applicant = $this->applicant;
+
+        if ($applicant === null || ! $applicant->isEditableByApplicant()) {
+            return false;
+        }
+
+        return $applicant->track?->isFinalizationWindowOpen() ?? true;
+    }
+
+    /**
+     * Expose dynamic period notices, rich-text templates, and schedule gates for Blade rendering.
+     *
+     * @return array<string, mixed>
+     */
+    #[Computed]
+    public function periodGuidance(): array
+    {
+        $track = $this->applicant?->track;
+        $isFinalizationOpen = $track?->isFinalizationWindowOpen() ?? true;
+        $isReregOpen = $track?->isReregistrationWindowOpen() ?? true;
+
+        $reregWindowLabel = null;
+        if ($track !== null && ($track->reregistration_start_date !== null || $track->reregistration_end_date !== null)) {
+            $reregWindowLabel = sprintf(
+                '%s – %s',
+                $track->reregistration_start_date?->translatedFormat('d M Y') ?? '-',
+                $track->reregistration_end_date?->translatedFormat('d M Y') ?? '-',
+            );
+        }
+
+        $biodataLockMessage = __('pmb.journey.biodata_card.locked_notice');
+        if ($this->applicant !== null && $this->applicant->isEditableByApplicant() && $track !== null) {
+            if (! $isFinalizationOpen) {
+                $biodataLockMessage = __('pmb.journey.dynamic_rules.finalization_closed', [
+                    'date' => $track->finalization_end_date?->translatedFormat('d M Y') ?? '-',
+                ]);
+            } elseif (! $track->can_edit_biodata) {
+                $biodataLockMessage = __('pmb.journey.dynamic_rules.biodata_locked_by_period');
+            }
+        }
+
+        $locationInfo = filled($track?->exam_card_location_info) ? (string) $track->exam_card_location_info : null;
+        $latenessInfo = filled($track?->exam_card_lateness_info) ? (string) $track->exam_card_lateness_info : null;
+        $notesInfo = filled($track?->exam_card_notes_info) ? (string) $track->exam_card_notes_info : null;
+
+        return [
+            'biodata_lock_message' => $biodataLockMessage,
+            'program_change_locked' => $this->applicant !== null && $this->applicant->isEditableByApplicant() && ! $this->canChangeProgram,
+            'is_finalization_open' => $isFinalizationOpen,
+            'finalization_closed_message' => $isFinalizationOpen ? null : __('pmb.journey.dynamic_rules.finalization_closed', [
+                'date' => $track?->finalization_end_date?->translatedFormat('d M Y') ?? '-',
+            ]),
+            'finalization_info' => filled($track?->finalization_info) ? (string) $track->finalization_info : null,
+            'is_reregistration_open' => $isReregOpen,
+            'reregistration_window_label' => $reregWindowLabel,
+            'reregistration_closed_message' => (! $isReregOpen && $reregWindowLabel !== null)
+                ? __('pmb.journey.dynamic_rules.reregistration_window_closed', ['window' => $reregWindowLabel])
+                : null,
+            'has_exam_card_notices' => $locationInfo !== null || $latenessInfo !== null || $notesInfo !== null,
+            'exam_card_location_info' => $locationInfo,
+            'exam_card_lateness_info' => $latenessInfo,
+            'exam_card_notes_info' => $notesInfo,
+        ];
     }
 
     /**
@@ -771,6 +897,31 @@ class ApplicantJourneyPage extends Dashboard
                 'accepted_program_name' => '-',
                 'score' => null,
                 'notes' => null,
+                'accepted_info' => null,
+                'rejected_info' => null,
+                'announcement_at_label' => null,
+                'is_reregistered' => false,
+                'rereg_docs_verified' => 0,
+                'rereg_docs_required' => 0,
+            ];
+        }
+
+        $track = $applicant->track;
+        $isAnnouncementReady = $applicant->status === ApplicantStatus::Enrolled
+            || ($track?->isAcceptanceAnnounced() ?? true);
+
+        if (
+            in_array($applicant->status, [ApplicantStatus::Passed, ApplicantStatus::Failed], true)
+            && ! $isAnnouncementReady
+        ) {
+            return [
+                'stage' => 'awaiting_announcement',
+                'accepted_program_name' => '-',
+                'score' => null,
+                'notes' => null,
+                'accepted_info' => null,
+                'rejected_info' => null,
+                'announcement_at_label' => $track?->acceptance_announcement_label ?? '-',
                 'is_reregistered' => false,
                 'rereg_docs_verified' => 0,
                 'rereg_docs_required' => 0,
@@ -796,11 +947,17 @@ class ApplicantJourneyPage extends Dashboard
                 ->where('verification_status', DocumentVerificationStatus::Verified)
                 ->count();
 
+        $canShowScore = $applicant->selection_score !== null
+            && ($track === null || $track->isScoreVisible());
+
         return [
             'stage' => $stage,
             'accepted_program_name' => $applicant->acceptedProgram?->name ?? $applicant->firstChoiceProgram?->name ?? '-',
-            'score' => $applicant->selection_score !== null ? number_format((float) $applicant->selection_score, 2) : null,
+            'score' => $canShowScore ? number_format((float) $applicant->selection_score, 2) : null,
             'notes' => $applicant->selection_notes,
+            'accepted_info' => filled($track?->accepted_info) ? (string) $track->accepted_info : null,
+            'rejected_info' => filled($track?->rejected_info) ? (string) $track->rejected_info : null,
+            'announcement_at_label' => $track?->acceptance_announcement_label,
             'is_reregistered' => (bool) $applicant->is_reregistered,
             'rereg_docs_verified' => $verifiedReregCount,
             'rereg_docs_required' => $requiredReregDocs->count(),
@@ -894,6 +1051,9 @@ class ApplicantJourneyPage extends Dashboard
         $isWaived = $invoice->status === InvoiceStatus::Waived;
         $isUnpaid = $invoice->status === InvoiceStatus::Unpaid;
 
+        $isReregBlocked = $stage === FeeBlockingStage::Reregistration
+            && ! ($applicant?->track?->isReregistrationWindowOpen() ?? true);
+
         return [
             'has_invoice' => true,
             'invoice_id' => $invoice->getKey(),
@@ -908,8 +1068,8 @@ class ApplicantJourneyPage extends Dashboard
             'is_waived' => $isWaived,
             'is_unpaid' => $isUnpaid,
             'is_settled' => $isPaid || $isWaived,
-            'can_pay_midtrans' => $isUnpaid && (float) $invoice->net_amount > 0.0,
-            'can_manual_transfer' => $isUnpaid && $canManualTransfer,
+            'can_pay_midtrans' => $isUnpaid && ! $isReregBlocked && (float) $invoice->net_amount > 0.0,
+            'can_manual_transfer' => $isUnpaid && ! $isReregBlocked && $canManualTransfer,
             'has_pending_manual_proof' => $hasPendingManual,
             'snap_order_id' => $snapOrderId,
             'snap_token' => $snapToken,
@@ -938,6 +1098,9 @@ class ApplicantJourneyPage extends Dashboard
 
         $rows = [];
 
+        $isReregBlocked = $stage === AdmissionDocumentStage::Reregistration
+            && ! ($applicant?->track?->isReregistrationWindowOpen() ?? true);
+
         foreach ($types as $type) {
             /** @var ApplicantDocument|null $uploaded */
             $uploaded = $uploadedByType->get($type->getKey());
@@ -955,7 +1118,9 @@ class ApplicantJourneyPage extends Dashboard
                     ? $uploaded->verification_status->getColor()
                     : 'gray',
                 'rejection_note' => $uploaded?->rejection_note,
-                'can_upload' => $applicant !== null && $uploaded?->verification_status !== DocumentVerificationStatus::Verified,
+                'can_upload' => $applicant !== null
+                    && ! $isReregBlocked
+                    && $uploaded?->verification_status !== DocumentVerificationStatus::Verified,
             ];
         }
 

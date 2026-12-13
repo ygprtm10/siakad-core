@@ -38,6 +38,12 @@
                 {{ $this->invoiceSummary['is_settled'] ? __('pmb.invoice.active_badge') : __('pmb.invoice.awaiting_payment_badge') }}
             </x-filament::badge>
         </x-slot>
+
+        @if ($this->invoiceSummary['registration_proof_info'])
+            <div class="prose prose-sm max-w-none text-gray-700 dark:prose-invert dark:text-gray-300">
+                {!! $this->invoiceSummary['registration_proof_info'] !!}
+            </div>
+        @endif
     </x-filament::section>
 
     <!-- Two-column Credentials & Invoice Breakdown -->

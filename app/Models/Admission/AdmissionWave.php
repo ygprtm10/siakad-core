@@ -108,6 +108,16 @@ class AdmissionWave extends Model
     }
 
     /**
+     * Get all registration period tracks linked to this admission wave.
+     *
+     * @return HasMany<AdmissionTrack, $this>
+     */
+    public function tracks(): HasMany
+    {
+        return $this->hasMany(AdmissionTrack::class, 'admission_wave_id');
+    }
+
+    /**
      * Get all applicants registered in this admission wave.
      *
      * @return HasMany<Applicant, $this>

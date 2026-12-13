@@ -5,6 +5,7 @@ namespace App\Livewire\Pmb;
 use App\Enums\Gender;
 use App\Enums\RegionLevel;
 use App\Models\Admission\AdmissionTrack;
+use App\Models\Admission\Applicant;
 use App\Models\Reference\Region;
 use App\Models\Reference\StudyProgram;
 use App\Services\Admission\PmbStorefrontService;
@@ -249,18 +250,52 @@ class RegistrationWizard extends Component
      * Applicant (with personal, school, and program fields), and AdmissionForm Invoice, dispatch
      * ApplicantCredentialsMail, and redirect to /pmb/invoice/{registration_number}.
      */
-    public function submit(): RedirectResponse|Redirector
+    public function submit(): RedirectResponse|Redirector|null
     {
         if ($this->trackId === null || $this->waveId === null || $this->selectedOffering === null || (bool) $this->selectedOffering['is_closed']) {
             return redirect()->route('pmb.tracks');
         }
+
+        $track = AdmissionTrack::query()->active()->find($this->trackId);
+
+        if ($track === null) {
+            return redirect()->route('pmb.tracks');
+        }
+
+        $dateOfBirthRules = ['required', 'date', 'before:today'];
+        if ($track->min_birth_date !== null) {
+            $dateOfBirthRules[] = 'after_or_equal:'.$track->min_birth_date->toDateString();
+        }
+        if ($track->max_birth_date !== null) {
+            $dateOfBirthRules[] = 'before_or_equal:'.$track->max_birth_date->toDateString();
+        }
+
+        $maxGradYear = $track->max_graduation_year !== null
+            ? (int) $track->max_graduation_year
+            : ((int) now()->year + 1);
+
+        $secondProgramRules = ['nullable', 'integer', 'exists:ref_study_programs,id'];
+        if (! $track->can_choose_same_program) {
+            $secondProgramRules[] = 'different:firstStudyProgramId';
+        }
+
+        $messages = [
+            'graduationYear.max' => __('pmb.journey.dynamic_rules.max_graduation_year', ['year' => $maxGradYear]),
+            'dateOfBirth.after_or_equal' => __('pmb.journey.dynamic_rules.min_birth_date', [
+                'date' => $track->min_birth_date?->translatedFormat('d M Y') ?? '',
+            ]),
+            'dateOfBirth.before_or_equal' => __('pmb.journey.dynamic_rules.max_birth_date', [
+                'date' => $track->max_birth_date?->translatedFormat('d M Y') ?? '',
+            ]),
+            'secondStudyProgramId.different' => __('pmb.journey.dynamic_rules.same_program_not_allowed'),
+        ];
 
         $validated = $this->validate([
             'fullName' => ['required', 'string', 'min:3', 'max:150'],
             'gender' => ['required', Rule::in([Gender::Male->value, Gender::Female->value])],
             'phone' => ['required', 'string', 'min:9', 'max:30'],
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
-            'dateOfBirth' => ['required', 'date', 'before:today'],
+            'dateOfBirth' => $dateOfBirthRules,
             'birthPlace' => ['required', 'string', 'min:2', 'max:100'],
             'nationality' => ['required', 'string', 'min:2', 'max:60'],
             'nationalIdNumber' => ['required', 'digits:16'],
@@ -273,10 +308,44 @@ class RegistrationWizard extends Component
             'schoolType' => ['required', 'string', 'max:50'],
             'schoolNpsnName' => ['required', 'string', 'min:2', 'max:150'],
             'schoolMajor' => ['required', 'string', 'max:80'],
-            'graduationYear' => ['required', 'integer', 'min:1980', 'max:'.((int) now()->year + 1)],
+            'graduationYear' => ['required', 'integer', 'min:1980', 'max:'.$maxGradYear],
             'firstStudyProgramId' => ['required', 'integer', 'exists:ref_study_programs,id'],
-            'secondStudyProgramId' => ['nullable', 'integer', 'exists:ref_study_programs,id', 'different:firstStudyProgramId'],
-        ]);
+            'secondStudyProgramId' => $secondProgramRules,
+        ], $messages);
+
+        // Enforce max_unique_nik limit configured on the Registration Period.
+        $maxUniqueNik = (int) ($track->max_unique_nik ?? 0);
+        if ($maxUniqueNik > 0) {
+            $existingNikCount = Applicant::query()
+                ->where('admission_track_id', $track->getKey())
+                ->where('national_id_number', trim((string) $validated['nationalIdNumber']))
+                ->count();
+
+            if ($existingNikCount >= $maxUniqueNik) {
+                $this->addError('nationalIdNumber', __('pmb.journey.dynamic_rules.max_unique_nik', [
+                    'max' => $maxUniqueNik,
+                ]));
+
+                return null;
+            }
+        }
+
+        // Enforce can_choose_same_faculty rule when two study programs are selected.
+        if (! $track->can_choose_same_faculty && filled($validated['secondStudyProgramId'] ?? null)) {
+            $firstProgram = StudyProgram::query()->withoutUnitScope()->find((int) $validated['firstStudyProgramId']);
+            $secondProgram = StudyProgram::query()->withoutUnitScope()->find((int) $validated['secondStudyProgramId']);
+
+            if (
+                $firstProgram !== null
+                && $secondProgram !== null
+                && $firstProgram->faculty_id !== null
+                && $firstProgram->faculty_id === $secondProgram->faculty_id
+            ) {
+                $this->addError('secondStudyProgramId', __('pmb.journey.dynamic_rules.same_faculty_not_allowed'));
+
+                return null;
+            }
+        }
 
         $result = app(PmbStorefrontService::class)->registerApplicantFromWizard([
             'wave_id' => $this->waveId,

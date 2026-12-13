@@ -56,6 +56,8 @@ class ApplicantCredentialsMail extends Mailable
 
     public string $loginUrl;
 
+    public ?string $registrationProofInfo = null;
+
     public function __construct(
         public readonly Applicant $applicant,
         public readonly Invoice $invoice,
@@ -88,6 +90,9 @@ class ApplicantCredentialsMail extends Mailable
 
         $this->invoiceUrl = route('pmb.invoice', ['registrationNumber' => $applicant->registration_number]);
         $this->loginUrl = url('/spmbfront/login');
+        $this->registrationProofInfo = filled($applicant->track?->registration_proof_info)
+            ? (string) $applicant->track->registration_proof_info
+            : null;
     }
 
     /**

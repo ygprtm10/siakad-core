@@ -68,7 +68,11 @@ class AdmissionPaymentService
             $scholarship = $applicant->track?->defaultScholarship;
             $discountAmount = 0.0;
 
-            if ($applicant->track?->is_fee_waived) {
+            $isFreeByTrackSetting = $stage === FeeBlockingStage::AdmissionForm
+                && $applicant->track !== null
+                && ($applicant->track->is_paid === false || $applicant->track->is_fee_waived);
+
+            if ($isFreeByTrackSetting || $applicant->track?->is_fee_waived) {
                 $discountAmount = $grossAmount;
             } elseif ($scholarship !== null && $scholarship->is_active) {
                 $discountAmount = $scholarship->calculateDiscount($grossAmount);
@@ -78,6 +82,10 @@ class AdmissionPaymentService
             $adminFee = $this->calculateAdminFee($netAmount);
             $totalPayable = round($netAmount + $adminFee, 2);
             $isWaived = $netAmount <= 0.0;
+
+            $dueDate = ($stage === FeeBlockingStage::AdmissionForm && $applicant->track !== null && (int) $applicant->track->va_expiry_days > 0)
+                ? now()->addDays((int) $applicant->track->va_expiry_days)->toDateString()
+                : $applicant->wave->end_date;
 
             $invoice = Invoice::query()->create([
                 'invoice_number' => $this->generateInvoiceNumber($stage, $applicant),
@@ -92,7 +100,7 @@ class AdmissionPaymentService
                 'net_amount' => $netAmount,
                 'admin_fee' => $isWaived ? 0.0 : $adminFee,
                 'total_payable' => $isWaived ? 0.0 : $totalPayable,
-                'due_date' => $applicant->wave->end_date,
+                'due_date' => $dueDate,
                 'status' => $isWaived ? InvoiceStatus::Waived : InvoiceStatus::Unpaid,
                 'paid_at' => $isWaived ? now() : null,
                 'waived_reason' => $isWaived ? __('admission.payments.auto_waived_reason') : null,

@@ -187,22 +187,37 @@
             >
                 @if (! $this->canEditBiodata)
                     <div style="margin-bottom: 1rem; border-radius: 0.75rem; padding: 0.875rem 1rem; background: rgba(59, 130, 246, 0.1); font-size: 0.875rem;">
-                        {{ __('pmb.journey.biodata_card.locked_notice') }}
+                        {{ $this->periodGuidance['biodata_lock_message'] }}
+                    </div>
+                @endif
+
+                @if ($this->periodGuidance['program_change_locked'])
+                    <div style="margin-bottom: 1rem; border-radius: 0.75rem; padding: 0.75rem 1rem; background: rgba(245, 158, 11, 0.12); font-size: 0.825rem;">
+                        {{ __('pmb.journey.dynamic_rules.program_change_locked') }}
                     </div>
                 @endif
 
                 <form wire:submit="saveBiodata" style="display: flex; flex-direction: column; gap: 1.5rem;">
                     {{ $this->form }}
 
-                    @if ($this->canEditBiodata)
+                    @if ($this->periodGuidance['finalization_info'])
+                        <div style="border-radius: 0.75rem; padding: 0.875rem 1rem; border: 1px solid rgba(79, 70, 229, 0.25); background: rgba(79, 70, 229, 0.05); font-size: 0.85rem;">
+                            <div style="font-weight: 700; margin-bottom: 0.35rem;">{{ __('pmb.journey.dynamic_rules.finalization_info_heading') }}</div>
+                            <div class="prose prose-sm max-w-none dark:prose-invert">{!! $this->periodGuidance['finalization_info'] !!}</div>
+                        </div>
+                    @endif
+
+                    @if ($this->canEditBiodata || $this->canFinalizeApplication)
                         <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; border-top: 1px solid rgba(148, 163, 184, 0.25); padding-top: 1.25rem;">
                             <p style="font-size: 0.8rem; opacity: 0.75;">
                                 {{ __('pmb.journey.biodata_card.finalize_hint') }}
                             </p>
                             <div style="display: flex; flex-wrap: wrap; gap: 0.75rem;">
-                                <x-filament::button type="submit" color="primary" icon="heroicon-o-check">
-                                    {{ __('pmb.journey.biodata_card.save_button') }}
-                                </x-filament::button>
+                                @if ($this->canEditBiodata)
+                                    <x-filament::button type="submit" color="primary" icon="heroicon-o-check">
+                                        {{ __('pmb.journey.biodata_card.save_button') }}
+                                    </x-filament::button>
+                                @endif
 
                                 <x-filament::button
                                     type="button"
@@ -215,7 +230,7 @@
                                     {{ __('pmb.journey.steps.documents.short') }}
                                 </x-filament::button>
 
-                                @if ($this->summaryHeader['has_applicant'])
+                                @if ($this->summaryHeader['has_applicant'] && $this->canFinalizeApplication)
                                     <x-filament::button
                                         type="button"
                                         wire:click="finalizeApplication"
@@ -332,7 +347,20 @@
                             </div>
                         @endif
 
-                        @if ($this->canEditBiodata)
+                        @if ($this->periodGuidance['finalization_info'])
+                            <div style="border-radius: 0.75rem; padding: 0.875rem 1rem; border: 1px solid rgba(79, 70, 229, 0.25); background: rgba(79, 70, 229, 0.05); font-size: 0.85rem;">
+                                <div style="font-weight: 700; margin-bottom: 0.35rem;">{{ __('pmb.journey.dynamic_rules.finalization_info_heading') }}</div>
+                                <div class="prose prose-sm max-w-none dark:prose-invert">{!! $this->periodGuidance['finalization_info'] !!}</div>
+                            </div>
+                        @endif
+
+                        @if ($this->periodGuidance['finalization_closed_message'])
+                            <div style="border-radius: 0.75rem; padding: 0.875rem 1rem; background: rgba(244, 63, 94, 0.1); font-size: 0.85rem;">
+                                {{ $this->periodGuidance['finalization_closed_message'] }}
+                            </div>
+                        @endif
+
+                        @if ($this->canFinalizeApplication)
                             <div style="display: flex; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid rgba(148, 163, 184, 0.25); padding-top: 1rem;">
                                 <x-filament::button
                                     wire:click="finalizeApplication"
@@ -370,7 +398,18 @@
                                     {{ __('pmb.journey.selection_card.score_label') }}: {{ $this->selectionSummary['score'] }}
                                 </div>
                             @endif
+                            @if ($this->selectionSummary['accepted_info'])
+                                <div class="prose prose-sm max-w-none dark:prose-invert" style="margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid rgba(16, 185, 129, 0.3);">
+                                    {!! $this->selectionSummary['accepted_info'] !!}
+                                </div>
+                            @endif
                         </div>
+
+                        @if ($this->periodGuidance['reregistration_closed_message'])
+                            <div style="border-radius: 0.75rem; padding: 0.875rem 1rem; background: rgba(245, 158, 11, 0.14); font-size: 0.875rem;">
+                                {{ $this->periodGuidance['reregistration_closed_message'] }}
+                            </div>
+                        @endif
 
                         <div>
                             <h3 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.75rem;">
@@ -443,6 +482,18 @@
                         @if ($this->selectionSummary['notes'])
                             <p style="margin-top: 0.5rem; font-size: 0.85rem; opacity: 0.85;">{{ $this->selectionSummary['notes'] }}</p>
                         @endif
+                        @if ($this->selectionSummary['rejected_info'])
+                            <div class="prose prose-sm max-w-none dark:prose-invert" style="margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid rgba(244, 63, 94, 0.25);">
+                                {!! $this->selectionSummary['rejected_info'] !!}
+                            </div>
+                        @endif
+                    </div>
+                @elseif ($this->selectionSummary['stage'] === 'awaiting_announcement')
+                    <div style="border-radius: 0.875rem; padding: 1.25rem; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35);">
+                        <div style="font-weight: 800;">{{ __('pmb.journey.dynamic_rules.awaiting_announcement_title') }}</div>
+                        <p style="margin-top: 0.35rem; font-size: 0.9rem;">
+                            {{ __('pmb.journey.dynamic_rules.awaiting_announcement_desc', ['datetime' => $this->selectionSummary['announcement_at_label']]) }}
+                        </p>
                     </div>
                 @elseif ($this->selectionSummary['stage'] === 'review')
                     <div style="border-radius: 0.875rem; padding: 1.25rem; background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.3);">
@@ -453,6 +504,47 @@
                     <div style="border-radius: 0.875rem; padding: 1.25rem; background: rgba(148, 163, 184, 0.12);">
                         <div style="font-weight: 700;">{{ __('pmb.journey.selection_card.pending_title') }}</div>
                         <p style="margin-top: 0.35rem; font-size: 0.9rem;">{{ __('pmb.journey.selection_card.pending_desc') }}</p>
+                    </div>
+                @endif
+
+                @if ($this->periodGuidance['has_exam_card_notices'] && in_array($this->selectionSummary['stage'], ['review', 'awaiting_announcement', 'passed'], true))
+                    <div style="margin-top: 1.25rem; border-radius: 0.875rem; padding: 1.25rem; border: 1px solid rgba(148, 163, 184, 0.35); display: flex; flex-direction: column; gap: 0.875rem;">
+                        <div style="font-size: 0.95rem; font-weight: 800;">
+                            {{ __('pmb.journey.dynamic_rules.exam_card_heading') }}
+                        </div>
+
+                        @if ($this->periodGuidance['exam_card_location_info'])
+                            <div>
+                                <div style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; opacity: 0.7;">
+                                    {{ __('pmb.journey.dynamic_rules.exam_card_location') }}
+                                </div>
+                                <div class="prose prose-sm max-w-none dark:prose-invert" style="margin-top: 0.25rem;">
+                                    {!! $this->periodGuidance['exam_card_location_info'] !!}
+                                </div>
+                            </div>
+                        @endif
+
+                        @if ($this->periodGuidance['exam_card_lateness_info'])
+                            <div>
+                                <div style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; opacity: 0.7;">
+                                    {{ __('pmb.journey.dynamic_rules.exam_card_lateness') }}
+                                </div>
+                                <div class="prose prose-sm max-w-none dark:prose-invert" style="margin-top: 0.25rem;">
+                                    {!! $this->periodGuidance['exam_card_lateness_info'] !!}
+                                </div>
+                            </div>
+                        @endif
+
+                        @if ($this->periodGuidance['exam_card_notes_info'])
+                            <div>
+                                <div style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; opacity: 0.7;">
+                                    {{ __('pmb.journey.dynamic_rules.exam_card_notes') }}
+                                </div>
+                                <div class="prose prose-sm max-w-none dark:prose-invert" style="margin-top: 0.25rem;">
+                                    {!! $this->periodGuidance['exam_card_notes_info'] !!}
+                                </div>
+                            </div>
+                        @endif
                     </div>
                 @endif
             </x-filament::section>

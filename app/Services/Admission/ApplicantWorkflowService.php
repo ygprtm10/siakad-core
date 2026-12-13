@@ -89,7 +89,7 @@ class ApplicantWorkflowService
                 'user_id' => $user?->getKey(),
                 'admission_wave_id' => $wave->getKey(),
                 'admission_track_id' => $track->getKey(),
-                'registration_number' => $this->generateRegistrationNumber($wave),
+                'registration_number' => $this->generateRegistrationNumber($wave, $track),
                 'full_name' => $attributes['full_name'] ?? $user?->name ?? 'Applicant',
                 'email' => $attributes['email'] ?? $user?->email,
                 'status' => ApplicantStatus::Draft,
@@ -313,10 +313,39 @@ class ApplicantWorkflowService
     }
 
     /**
-     * Generate a unique applicant registration number scoped to the admission wave.
+     * Generate a unique applicant registration number using the track's applicant_code_prefix
+     * and zero-padded sequence (applicant_code_digits) when configured, falling back to wave code.
      */
-    public function generateRegistrationNumber(AdmissionWave $wave): string
+    public function generateRegistrationNumber(AdmissionWave $wave, ?AdmissionTrack $track = null): string
     {
+        if ($track !== null && filled($track->applicant_code_prefix)) {
+            $prefix = strtoupper(trim((string) $track->applicant_code_prefix));
+            $digits = max(1, (int) ($track->applicant_code_digits ?: 3));
+
+            $existingNumbers = Applicant::query()
+                ->where('registration_number', 'like', $prefix.'%')
+                ->pluck('registration_number');
+
+            $maxSequence = 0;
+            $prefixLength = strlen($prefix);
+
+            foreach ($existingNumbers as $number) {
+                $suffix = substr((string) $number, $prefixLength);
+                if ($suffix !== '' && ctype_digit($suffix)) {
+                    $maxSequence = max($maxSequence, (int) $suffix);
+                }
+            }
+
+            $sequence = $maxSequence + 1;
+
+            do {
+                $candidate = $prefix.str_pad((string) $sequence, $digits, '0', STR_PAD_LEFT);
+                $sequence++;
+            } while (Applicant::query()->where('registration_number', $candidate)->exists());
+
+            return $candidate;
+        }
+
         $prefix = sprintf('PMB-%s-', strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $wave->code) ?: 'WAVE'));
 
         do {

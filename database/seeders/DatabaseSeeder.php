@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             ReferenceSeeder::class,
             RegionSeeder::class,
             AdmissionSeeder::class,
+            AdmissionPeriodSettingsSeeder::class,
             FinanceSeeder::class,
             AcademicSeeder::class,
         ]);

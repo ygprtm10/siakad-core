@@ -98,6 +98,7 @@ class SpmbPanelProvider extends PanelProvider
                     ->sort(2)
                     ->url(static fn (): string => OneDayServicePage::getUrl(['stage' => 'interests'])),
             ])
+            ->discoverResources(in: app_path('Filament/Spmb/Resources'), for: 'App\Filament\Spmb\Resources')
             ->discoverResources(in: app_path('Filament/Resources/Admission'), for: 'App\Filament\Resources\Admission')
             ->discoverPages(in: app_path('Filament/Spmb/Pages'), for: 'App\Filament\Spmb\Pages')
             ->pages([

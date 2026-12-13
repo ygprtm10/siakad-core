@@ -243,6 +243,9 @@ class ApplicantInvoicePage extends Component
             'snap_order_id' => $this->snapOrderId ?? $latestSnap?->midtrans_order_id,
             'snap_token' => $this->snapToken ?? $latestSnap?->midtrans_snap_token,
             'manual_bank_accounts' => $financeSettings->enable_manual_transfer ? $financeSettings->manual_bank_accounts : [],
+            'registration_proof_info' => filled($applicant->track?->registration_proof_info)
+                ? $applicant->track->registration_proof_info
+                : null,
             'login_url' => url('/spmbfront/login'),
         ];
     }
