@@ -2,20 +2,29 @@
 
 namespace App\Filament\Spmb\Resources\RegistrationPeriods\Pages;
 
+use App\Exceptions\AdmissionException;
+use App\Filament\Spmb\Resources\RegistrationPeriods\Pages\Concerns\HasPeriodSummaryHeader;
 use App\Filament\Spmb\Resources\RegistrationPeriods\RegistrationPeriodResource;
+use App\Models\Admission\AdmissionTrack;
 use App\Models\Admission\AdmissionTrackStudyProgram;
 use App\Models\Reference\RefProgramType;
 use App\Models\Reference\StudyProgram;
+use App\Services\Admission\ProgramDistributionCopyService;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ManageRelatedRecords;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -24,10 +33,13 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rules\Unique;
 
 /**
- * Sub-navigation page managing Study Program Distributions (Program Studi) for a specific Registration Period.
+ * Sub-navigation page managing Study Program Distributions (Program Studi)
+ * for a specific Registration Period with Period Summary header and Copy Data modal.
  */
 class ManageRegistrationPeriodStudyPrograms extends ManageRelatedRecords
 {
+    use HasPeriodSummaryHeader;
+
     protected static string $resource = RegistrationPeriodResource::class;
 
     protected static string $relationship = 'studyProgramDistributions';
@@ -42,6 +54,66 @@ class ManageRegistrationPeriodStudyPrograms extends ManageRelatedRecords
     public function getTitle(): string|Htmlable
     {
         return sprintf('%s — %s', __('spmb.registration_periods.sub_navigation.study_programs'), $this->getRecordTitle());
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            $this->buildBackToListAction(),
+            Action::make('copyData')
+                ->label(__('spmb.program_distributions.actions.copy_data'))
+                ->icon(Heroicon::OutlinedDocumentDuplicate)
+                ->color('gray')
+                ->modalHeading(__('spmb.program_distributions.actions.copy_modal_heading'))
+                ->modalDescription(__('spmb.program_distributions.actions.copy_modal_description'))
+                ->modalSubmitActionLabel(__('spmb.program_distributions.actions.copy_submit'))
+                ->schema([
+                    Select::make('source_track_id')
+                        ->label(__('spmb.program_distributions.fields.source_track'))
+                        ->options(fn (): array => $this->getOtherPeriodSelectOptions())
+                        ->searchable()
+                        ->preload()
+                        ->required(),
+                    Toggle::make('overwrite_existing')
+                        ->label(__('spmb.program_distributions.fields.overwrite_existing'))
+                        ->default(false),
+                ])
+                ->action(function (array $data): void {
+                    /** @var AdmissionTrack $targetTrack */
+                    $targetTrack = $this->getOwnerRecord();
+                    $sourceTrack = AdmissionTrack::query()->findOrFail((int) $data['source_track_id']);
+
+                    try {
+                        $result = app(ProgramDistributionCopyService::class)->copyFromTrack(
+                            sourceTrack: $sourceTrack,
+                            targetTrack: $targetTrack,
+                            overwriteExisting: (bool) ($data['overwrite_existing'] ?? false),
+                        );
+
+                        Notification::make()
+                            ->title(__('spmb.program_distributions.notifications.copied', [
+                                'created' => $result['created'],
+                                'updated' => $result['updated'],
+                                'skipped' => $result['skipped'],
+                            ]))
+                            ->success()
+                            ->send();
+                    } catch (AdmissionException $exception) {
+                        Notification::make()
+                            ->title($exception->getMessage())
+                            ->danger()
+                            ->send();
+                    }
+                }),
+            CreateAction::make()
+                ->label(__('spmb.registration_periods.study_programs.actions.create'))
+                ->icon(Heroicon::OutlinedPlus),
+        ];
+    }
+
+    public function content(Schema $schema): Schema
+    {
+        return $this->buildPeriodSubTabContent($schema);
     }
 
     public function form(Schema $schema): Schema
@@ -72,7 +144,7 @@ class ManageRegistrationPeriodStudyPrograms extends ManageRelatedRecords
                     ),
                 ),
             Select::make('ref_program_type_id')
-                ->label(__('spmb.program_distributions.fields.choice_type'))
+                ->label(__('spmb.registration_periods.study_programs.fields.program_type'))
                 ->relationship('programType', 'name', modifyQueryUsing: static fn (Builder $query): Builder => $query->orderBy('code'))
                 ->getOptionLabelFromRecordUsing(static fn (RefProgramType $record): string => $record->is_ipc
                     ? sprintf('%s — %s (IPC)', $record->code, $record->name)
@@ -110,19 +182,23 @@ class ManageRegistrationPeriodStudyPrograms extends ManageRelatedRecords
     public function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(static fn ($query) => $query->with(['studyProgram', 'programType']))
+            ->modifyQueryUsing(static fn (Builder $query): Builder => $query->with(['studyProgram', 'programType']))
+            ->defaultSort('id')
             ->columns([
                 TextColumn::make('row_index')
                     ->label(__('spmb.program_distributions.columns.no'))
                     ->rowIndex(),
                 TextColumn::make('formatted_program_name')
                     ->label(__('spmb.program_distributions.columns.study_program'))
-                    ->searchable(query: static fn ($query, string $search) => $query->whereHas(
+                    ->weight(FontWeight::SemiBold)
+                    ->searchable(query: static fn (Builder $query, string $search): Builder => $query->whereHas(
                         'studyProgram',
-                        static fn ($programQuery) => $programQuery->withoutUnitScope()->where('name', 'like', "%{$search}%"),
+                        static fn (Builder $programQuery): Builder => $programQuery->withoutUnitScope()
+                            ->where('name', 'like', "%{$search}%")
+                            ->orWhere('code', 'like', "%{$search}%"),
                     )),
                 TextColumn::make('program_type_label')
-                    ->label(__('spmb.program_distributions.columns.choice_type'))
+                    ->label(__('spmb.registration_periods.study_programs.columns.program_type'))
                     ->state(static fn (AdmissionTrackStudyProgram $record): string => $record->programType?->name ?? (string) $record->choice_type)
                     ->badge(),
                 TextColumn::make('quota')
@@ -135,16 +211,11 @@ class ManageRegistrationPeriodStudyPrograms extends ManageRelatedRecords
                     ->sortable(),
                 TextColumn::make('nim_prefix')
                     ->label(__('spmb.program_distributions.columns.nim_prefix'))
+                    ->formatStateUsing(static fn (?string $state): string => filled($state) ? $state.'***' : '-')
                     ->placeholder('-'),
-                TextColumn::make('nim_sequence_digits')
-                    ->label(__('spmb.program_distributions.columns.nim_sequence_digits'))
-                    ->numeric(),
-            ])
-            ->headerActions([
-                CreateAction::make()
-                    ->label(__('spmb.program_distributions.actions.create')),
             ])
             ->recordActions([
+                ViewAction::make(),
                 EditAction::make(),
                 DeleteAction::make(),
             ])

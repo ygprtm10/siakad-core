@@ -221,6 +221,7 @@ return [
             'learning_system' => 'Sistem Kuliah',
             'status' => 'Status',
             'registration_status' => 'Status Pendaftaran',
+            'all' => 'Semua',
         ],
         'statuses' => [
             'active' => 'Aktif',
@@ -265,6 +266,16 @@ return [
         'actions' => [
             'back' => 'Kembali',
             'back_to_list' => 'Kembali ke Daftar',
+            'copy' => 'Salin',
+        ],
+        'copy' => [
+            'overwrite_existing' => 'Timpa data yang sudah ada pada periode ini',
+            'source_empty_selections' => 'Periode sumber belum memiliki data seleksi pendaftaran.',
+            'source_empty_compositions' => 'Periode sumber belum memiliki data komposisi seleksi.',
+            'source_empty_requirements' => 'Periode sumber belum memiliki data syarat pendaftaran.',
+            'notifications' => [
+                'copied' => 'Data berhasil disalin: :created ditambahkan, :updated diperbarui, :skipped dilewati.',
+            ],
         ],
         'units' => [
             'days' => 'hari',
@@ -426,22 +437,121 @@ return [
             'program_type' => 'Jenis Program',
             'choice_count' => 'Jumlah Pilihan',
             'amount' => 'Nominal Tarif',
+            'end_date' => 'Tanggal Akhir',
             'create' => 'Tambah Tarif',
+            'actions' => [
+                'create' => 'Tambah',
+            ],
+        ],
+        'study_programs' => [
+            'actions' => [
+                'create' => 'Tambah Data',
+            ],
+            'fields' => [
+                'program_type' => 'Jenis Program',
+            ],
+            'columns' => [
+                'program_type' => 'Jenis Program',
+            ],
+        ],
+        'selections' => [
+            'title' => 'Seleksi Pendaftaran',
+            'notice' => 'Setelah menambahkan Seleksi Pendaftaran, selanjutnya adalah menambahkan Jadwal Seleksi disini',
+            'notice_link_label' => 'Buka Referensi Jenis Seleksi',
+            'filters' => [
+                'study_program' => 'Program Studi',
+            ],
+            'fields' => [
+                'study_program' => 'Program Studi',
+                'selection_type' => 'Seleksi',
+                'sequence_order' => 'Urutan',
+                'weight_percentage' => 'Persentase (%)',
+                'start_date' => 'Tgl. Mulai',
+                'end_date' => 'Tgl. Selesai',
+            ],
+            'columns' => [
+                'selection' => 'Seleksi',
+                'sequence_order' => 'Urutan',
+                'weight_percentage' => 'Persentase (%)',
+                'start_date' => 'Tgl. Mulai',
+                'end_date' => 'Tgl. Selesai',
+            ],
+            'actions' => [
+                'create' => 'Tambah',
+            ],
+            'copy_modal' => [
+                'heading' => 'Salin Seleksi Pendaftaran',
+                'description' => 'Salin daftar tahapan seleksi pendaftaran dari periode pendaftaran lain ke periode ini.',
+            ],
+        ],
+        'selection_composition' => [
+            'title' => 'Komposisi Seleksi',
+            'filters' => [
+                'selection_type' => 'Jenis Seleksi',
+            ],
+            'fields' => [
+                'selection_type' => 'Jenis Seleksi',
+                'program_type' => 'Jenis Program',
+                'composition' => 'Komposisi',
+                'weight_percentage' => 'Persentase (%)',
+            ],
+            'columns' => [
+                'program_type' => 'Jenis Program',
+                'composition' => 'Komposisi',
+                'weight_percentage' => 'Persentase (%)',
+            ],
+            'actions' => [
+                'create' => 'Tambah',
+            ],
+            'copy_modal' => [
+                'heading' => 'Salin Komposisi Seleksi',
+                'description' => 'Salin komposisi bobot seleksi dari periode pendaftaran lain ke periode ini.',
+            ],
         ],
         'requirements' => [
             'title' => 'Syarat Pendaftaran',
+            'notice' => 'Syarat dan kelompok syarat dapat ditambahkan disini',
             'document_type' => 'Jenis Berkas',
             'stage' => 'Tahap',
             'is_required' => 'Wajib',
             'notes' => 'Keterangan',
             'attach' => 'Tambah Syarat Berkas',
+            'filters' => [
+                'requirement_type' => 'Jenis Syarat',
+            ],
+            'fields' => [
+                'requirement_type' => 'Jenis Syarat',
+                'requirement' => 'Syarat',
+                'is_mandatory' => 'Wajib?',
+                'requires_upload' => 'Unggah Dokumen?',
+                'document_count' => 'Jumlah Dokumen',
+            ],
+            'columns' => [
+                'requirement' => 'Syarat',
+                'is_mandatory' => 'Wajib?',
+                'requires_upload' => 'Unggah Dokumen?',
+                'document_count' => 'Jumlah Dokumen',
+            ],
+            'actions' => [
+                'create' => 'Tambah',
+            ],
+            'copy_modal' => [
+                'heading' => 'Salin Syarat Pendaftaran',
+                'description' => 'Salin daftar syarat pendaftaran dari periode pendaftaran lain ke periode ini.',
+            ],
         ],
         'questionnaires' => [
-            'title' => 'Kuesioner Pendaftaran',
-            'question' => 'Pertanyaan Kuesioner',
+            'title' => 'Kuesioner',
+            'question' => 'Pertanyaan',
             'is_required' => 'Wajib Diisi',
             'sort_order' => 'Urutan',
             'create' => 'Tambah Pertanyaan',
+            'columns' => [
+                'question' => 'Pertanyaan',
+            ],
+            'actions' => [
+                'create' => 'Tambah',
+            ],
         ],
         'choice_types' => [
             'Semua' => 'Semua',
@@ -966,6 +1076,31 @@ return [
                 'code' => 'Kode Referensi',
                 'name' => 'Nama Referensi',
                 'website_url' => 'Url Website',
+            ],
+        ],
+        'questionnaire_questions' => [
+            'navigation_label' => 'Pertanyaan Kuesioner',
+            'label' => 'Pertanyaan Kuesioner',
+            'plural_label' => 'Pertanyaan Kuesioner',
+            'fields' => [
+                'code' => 'Kode',
+                'question' => 'Pertanyaan',
+                'answer_type' => 'Tipe Jawaban',
+                'points' => 'Poin',
+                'is_required' => 'Wajib Diisi',
+                'answers_count' => 'Jumlah Pilihan',
+                'answers' => 'Jawaban Kuesioner',
+                'answer_code' => 'Kode Jawaban',
+                'answer_text' => 'Teks Jawaban',
+                'answer_points' => 'Poin',
+            ],
+            'actions' => [
+                'add_answer' => 'Tambah Jawaban',
+            ],
+            'answer_types' => [
+                'single_choice' => 'Pilihan Tunggal',
+                'multiple_choice' => 'Pilihan Ganda',
+                'essay' => 'Esai / Isian',
             ],
         ],
     ],

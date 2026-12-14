@@ -4,6 +4,9 @@ namespace Database\Seeders;
 
 use App\Models\Admission\AdmissionTrack;
 use App\Models\Admission\AdmissionTrackQuestionnaire;
+use App\Models\Admission\AdmissionTrackRequirement;
+use App\Models\Admission\AdmissionTrackSelection;
+use App\Models\Admission\AdmissionTrackSelectionComposition;
 use App\Models\Admission\AdmissionTrackStudyProgram;
 use App\Models\Admission\AdmissionTrackTariff;
 use App\Models\Admission\AdmissionWave;
@@ -12,6 +15,11 @@ use App\Models\Reference\RefAdmissionTrack;
 use App\Models\Reference\RefAdmissionWave;
 use App\Models\Reference\RefLearningSystem;
 use App\Models\Reference\RefProgramType;
+use App\Models\Reference\RefQuestionnaireQuestion;
+use App\Models\Reference\RefRequirementType;
+use App\Models\Reference\RefSelectionComposition;
+use App\Models\Reference\RefSelectionRequirement;
+use App\Models\Reference\RefSelectionType;
 use App\Models\Reference\RegistrationType;
 use App\Models\Reference\StudyProgram;
 use Illuminate\Database\Seeder;
@@ -34,6 +42,11 @@ class AdmissionPeriodSettingsSeeder extends Seeder
         $refLearningSystems = RefLearningSystem::query()->get()->keyBy('code');
         $refRegistrationTypes = RegistrationType::query()->get()->keyBy('feeder_code');
         $refProgramTypes = RefProgramType::query()->get()->keyBy('code');
+        $refSelectionTypes = RefSelectionType::query()->get()->keyBy('code');
+        $refSelectionCompositions = RefSelectionComposition::query()->get()->keyBy('code');
+        $refRequirementTypes = RefRequirementType::query()->get()->keyBy('code');
+        $refSelectionRequirements = RefSelectionRequirement::query()->get()->keyBy('code');
+        $refQuestionnaireQuestions = RefQuestionnaireQuestion::query()->orderBy('id')->get()->keyBy('code');
         $studyPrograms = StudyProgram::query()->withoutUnitScope()->where('is_active', true)->orderBy('code')->get();
         $documentTypes = DocumentType::query()->where('is_active', true)->get();
 
@@ -368,28 +381,130 @@ class AdmissionPeriodSettingsSeeder extends Seeder
                 'selection_stages' => $config['selection_stages'],
             ]);
 
-            foreach ($config['tariffs'] as $tariff) {
+            $tariffTemplates = match ($trackCode) {
+                'KIPK' => [
+                    ['program_type_code' => 'IPA', 'amount' => 0.00],
+                    ['program_type_code' => 'IPS', 'amount' => 0.00],
+                ],
+                'RPL_TRANSFER' => [
+                    ['program_type_code' => 'RPL', 'amount' => 200000.00],
+                ],
+                'ACHIEVEMENT_RAPORT', 'SCHOLARSHIP' => [
+                    ['program_type_code' => 'IPA', 'amount' => 150000.00],
+                    ['program_type_code' => 'IPS', 'amount' => 150000.00],
+                ],
+                default => [
+                    ['program_type_code' => 'IPA', 'amount' => 200000.00],
+                    ['program_type_code' => 'IPS', 'amount' => 200000.00],
+                ],
+            };
+
+            foreach ($tariffTemplates as $tariff) {
+                $programType = $refProgramTypes->get($tariff['program_type_code']);
+
+                if ($programType === null) {
+                    continue;
+                }
+
                 AdmissionTrackTariff::query()->updateOrCreate(
                     [
                         'admission_track_id' => $track->getKey(),
-                        'program_type' => $tariff['program_type'],
-                        'choice_count' => $tariff['choice_count'],
+                        'ref_program_type_id' => $programType->getKey(),
                     ],
                     [
+                        'program_type' => $programType->name,
+                        'choice_count' => 1,
                         'amount' => $tariff['amount'],
+                        'end_date' => $endDate,
                     ],
                 );
             }
 
-            foreach ($defaultQuestionnaires as $item) {
+            $questionCodes = ['1', '2', '8'];
+            $sortOrder = 1;
+
+            foreach ($questionCodes as $qCode) {
+                /** @var RefQuestionnaireQuestion|null $masterQuestion */
+                $masterQuestion = $refQuestionnaireQuestions->get($qCode);
+
+                if ($masterQuestion === null) {
+                    continue;
+                }
+
                 AdmissionTrackQuestionnaire::query()->updateOrCreate(
                     [
                         'admission_track_id' => $track->getKey(),
-                        'sort_order' => $item['sort_order'],
+                        'ref_questionnaire_question_id' => $masterQuestion->getKey(),
                     ],
                     [
-                        'question' => $item['question'],
-                        'is_required' => $item['is_required'],
+                        'question' => $masterQuestion->question,
+                        'is_required' => $masterQuestion->is_required,
+                        'sort_order' => $sortOrder++,
+                    ],
+                );
+            }
+
+            $admReqType = $refRequirementTypes->get('ADM');
+            $dfuReqType = $refRequirementTypes->get('DFU');
+            $bmReqType = $refRequirementTypes->get('BM');
+
+            if ($admReqType !== null) {
+                foreach (['AKTA', 'KK', 'KTP', 'FOTO'] as $reqCode) {
+                    $reqMaster = $refSelectionRequirements->get($reqCode);
+
+                    if ($reqMaster === null) {
+                        continue;
+                    }
+
+                    AdmissionTrackRequirement::query()->updateOrCreate(
+                        [
+                            'admission_track_id' => $track->getKey(),
+                            'ref_requirement_type_id' => $admReqType->getKey(),
+                            'ref_selection_requirement_id' => $reqMaster->getKey(),
+                        ],
+                        [
+                            'is_mandatory' => true,
+                            'requires_upload' => true,
+                            'document_count' => 1,
+                        ],
+                    );
+                }
+            }
+
+            if ($dfuReqType !== null) {
+                foreach (['IJAZAH', 'KK'] as $reqCode) {
+                    $reqMaster = $refSelectionRequirements->get($reqCode);
+
+                    if ($reqMaster === null) {
+                        continue;
+                    }
+
+                    AdmissionTrackRequirement::query()->updateOrCreate(
+                        [
+                            'admission_track_id' => $track->getKey(),
+                            'ref_requirement_type_id' => $dfuReqType->getKey(),
+                            'ref_selection_requirement_id' => $reqMaster->getKey(),
+                        ],
+                        [
+                            'is_mandatory' => true,
+                            'requires_upload' => true,
+                            'document_count' => 1,
+                        ],
+                    );
+                }
+            }
+
+            if ($isKipkTrack && $bmReqType !== null && ($kipReq = $refSelectionRequirements->get('KIP')) !== null) {
+                AdmissionTrackRequirement::query()->updateOrCreate(
+                    [
+                        'admission_track_id' => $track->getKey(),
+                        'ref_requirement_type_id' => $bmReqType->getKey(),
+                        'ref_selection_requirement_id' => $kipReq->getKey(),
+                    ],
+                    [
+                        'is_mandatory' => true,
+                        'requires_upload' => true,
+                        'document_count' => 1,
                     ],
                 );
             }
@@ -448,6 +563,94 @@ class AdmissionPeriodSettingsSeeder extends Seeder
                         'nim_prefix' => $nimPrefix,
                         'nim_sequence_digits' => 4,
                     ],
+                );
+
+                // Seed default relational selection stages (Seleksi Pendaftaran) for each assigned program.
+                $admSelection = $refSelectionTypes->get('ADM');
+                $primarySelection = in_array($trackCode, ['ACHIEVEMENT_RAPORT', 'KIPK'], true)
+                    ? $refSelectionTypes->get('RAPOR')
+                    : $refSelectionTypes->get('TPA');
+
+                if ($admSelection !== null) {
+                    AdmissionTrackSelection::query()->updateOrCreate(
+                        [
+                            'admission_track_id' => $track->getKey(),
+                            'ref_study_program_id' => $program->getKey(),
+                            'ref_selection_type_id' => $admSelection->getKey(),
+                        ],
+                        [
+                            'sequence_order' => 1,
+                            'weight_percentage' => 30.00,
+                            'start_date' => $track->start_date?->toDateString(),
+                            'end_date' => $track->end_date?->toDateString(),
+                        ],
+                    );
+                }
+
+                if ($primarySelection !== null) {
+                    AdmissionTrackSelection::query()->updateOrCreate(
+                        [
+                            'admission_track_id' => $track->getKey(),
+                            'ref_study_program_id' => $program->getKey(),
+                            'ref_selection_type_id' => $primarySelection->getKey(),
+                        ],
+                        [
+                            'sequence_order' => 2,
+                            'weight_percentage' => 70.00,
+                            'start_date' => $track->start_date?->toDateString(),
+                            'end_date' => $track->end_date?->toDateString(),
+                        ],
+                    );
+                }
+            }
+
+            // Seed default relational selection compositions (Komposisi Seleksi) per track.
+            $tpaSelection = $refSelectionTypes->get('TPA');
+            $ipaType = $refProgramTypes->get('IPA');
+            $ipsType = $refProgramTypes->get('IPS');
+            $comp01 = $refSelectionCompositions->get('01');
+            $comp02 = $refSelectionCompositions->get('02');
+            $comp03 = $refSelectionCompositions->get('03');
+
+            if ($tpaSelection !== null && $ipaType !== null && $comp02 !== null && $comp03 !== null) {
+                AdmissionTrackSelectionComposition::query()->updateOrCreate(
+                    [
+                        'admission_track_id' => $track->getKey(),
+                        'ref_selection_type_id' => $tpaSelection->getKey(),
+                        'ref_program_type_id' => $ipaType->getKey(),
+                        'ref_selection_composition_id' => $comp02->getKey(),
+                    ],
+                    ['weight_percentage' => 50.00],
+                );
+                AdmissionTrackSelectionComposition::query()->updateOrCreate(
+                    [
+                        'admission_track_id' => $track->getKey(),
+                        'ref_selection_type_id' => $tpaSelection->getKey(),
+                        'ref_program_type_id' => $ipaType->getKey(),
+                        'ref_selection_composition_id' => $comp03->getKey(),
+                    ],
+                    ['weight_percentage' => 50.00],
+                );
+            }
+
+            if ($tpaSelection !== null && $ipsType !== null && $comp01 !== null && $comp02 !== null) {
+                AdmissionTrackSelectionComposition::query()->updateOrCreate(
+                    [
+                        'admission_track_id' => $track->getKey(),
+                        'ref_selection_type_id' => $tpaSelection->getKey(),
+                        'ref_program_type_id' => $ipsType->getKey(),
+                        'ref_selection_composition_id' => $comp01->getKey(),
+                    ],
+                    ['weight_percentage' => 40.00],
+                );
+                AdmissionTrackSelectionComposition::query()->updateOrCreate(
+                    [
+                        'admission_track_id' => $track->getKey(),
+                        'ref_selection_type_id' => $tpaSelection->getKey(),
+                        'ref_program_type_id' => $ipsType->getKey(),
+                        'ref_selection_composition_id' => $comp02->getKey(),
+                    ],
+                    ['weight_percentage' => 60.00],
                 );
             }
         }

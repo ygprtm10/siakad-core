@@ -2,13 +2,14 @@
 
 namespace App\Models\Admission;
 
+use App\Models\Reference\RefProgramType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
 /**
- * Registration form tariff configuration per program type and choice count.
+ * Registration form tariff configuration per program type and optional end date.
  */
 class AdmissionTrackTariff extends Model
 {
@@ -26,9 +27,11 @@ class AdmissionTrackTariff extends Model
      */
     protected $fillable = [
         'admission_track_id',
+        'ref_program_type_id',
         'program_type',
         'choice_count',
         'amount',
+        'end_date',
     ];
 
     /**
@@ -41,7 +44,41 @@ class AdmissionTrackTariff extends Model
         return [
             'choice_count' => 'integer',
             'amount' => 'decimal:2',
+            'end_date' => 'date',
         ];
+    }
+
+    /**
+     * Synchronize legacy program_type string column with relational RefProgramType on save.
+     */
+    protected static function booted(): void
+    {
+        static::saving(static function (self $tariff): void {
+            if ($tariff->choice_count === null) {
+                $tariff->choice_count = 1;
+            }
+
+            if ($tariff->ref_program_type_id !== null && ($tariff->isDirty('ref_program_type_id') || blank($tariff->program_type))) {
+                $programType = RefProgramType::query()->find($tariff->ref_program_type_id);
+
+                if ($programType !== null) {
+                    $tariff->program_type = $programType->name;
+                }
+
+                return;
+            }
+
+            if ($tariff->ref_program_type_id === null && filled($tariff->program_type)) {
+                $matched = RefProgramType::query()
+                    ->where('code', $tariff->program_type)
+                    ->orWhere('name', $tariff->program_type)
+                    ->first();
+
+                if ($matched !== null) {
+                    $tariff->ref_program_type_id = $matched->getKey();
+                }
+            }
+        });
     }
 
     /**
@@ -64,5 +101,15 @@ class AdmissionTrackTariff extends Model
     public function track(): BelongsTo
     {
         return $this->belongsTo(AdmissionTrack::class, 'admission_track_id');
+    }
+
+    /**
+     * Get the master program type reference associated with this tariff.
+     *
+     * @return BelongsTo<RefProgramType, $this>
+     */
+    public function programType(): BelongsTo
+    {
+        return $this->belongsTo(RefProgramType::class, 'ref_program_type_id');
     }
 }

@@ -616,6 +616,36 @@ class AdmissionTrack extends Model
     }
 
     /**
+     * Get selection stage configurations (Seleksi Pendaftaran) for this period.
+     *
+     * @return HasMany<AdmissionTrackSelection, $this>
+     */
+    public function selections(): HasMany
+    {
+        return $this->hasMany(AdmissionTrackSelection::class, 'admission_track_id');
+    }
+
+    /**
+     * Get selection weight compositions (Komposisi Seleksi) for this period.
+     *
+     * @return HasMany<AdmissionTrackSelectionComposition, $this>
+     */
+    public function selectionCompositions(): HasMany
+    {
+        return $this->hasMany(AdmissionTrackSelectionComposition::class, 'admission_track_id');
+    }
+
+    /**
+     * Get registration requirement configurations (Syarat Pendaftaran) for this period.
+     *
+     * @return HasMany<AdmissionTrackRequirement, $this>
+     */
+    public function trackRequirements(): HasMany
+    {
+        return $this->hasMany(AdmissionTrackRequirement::class, 'admission_track_id');
+    }
+
+    /**
      * Get admission questionnaire items configured for this period.
      *
      * @return HasMany<AdmissionTrackQuestionnaire, $this>

@@ -38,6 +38,9 @@ use App\Models\Academic\StudyPlanItem;
 use App\Models\Admission\AdmissionTrack;
 use App\Models\Admission\AdmissionTrackProgramType;
 use App\Models\Admission\AdmissionTrackQuestionnaire;
+use App\Models\Admission\AdmissionTrackRequirement;
+use App\Models\Admission\AdmissionTrackSelection;
+use App\Models\Admission\AdmissionTrackSelectionComposition;
 use App\Models\Admission\AdmissionTrackStudyProgram;
 use App\Models\Admission\AdmissionTrackTariff;
 use App\Models\Admission\AdmissionWave;
@@ -56,9 +59,12 @@ use App\Models\Reference\RefEducationLevel;
 use App\Models\Reference\RefInstitutionType;
 use App\Models\Reference\RefLearningSystem;
 use App\Models\Reference\RefProgramType;
+use App\Models\Reference\RefQuestionnaireQuestion;
 use App\Models\Reference\RefRequirementType;
 use App\Models\Reference\RefSchool;
+use App\Models\Reference\RefSelectionComposition;
 use App\Models\Reference\RefSelectionRequirement;
+use App\Models\Reference\RefSelectionType;
 use App\Models\Reference\RefUniversity;
 use App\Models\Reference\RefUniversityStudyProgram;
 use App\Models\Reference\Region;
@@ -240,27 +246,146 @@ class UatDemoSeeder extends Seeder
             );
         }
 
-        AdmissionTrackTariff::query()->updateOrCreate(
-            [
-                'admission_track_id' => $scholarshipTrack->getKey(),
-                'program_type' => 'Reguler Beasiswa',
-                'choice_count' => 1,
-            ],
-            [
-                'amount' => 100000.00,
-            ],
-        );
+        if ($ipaProgramType !== null) {
+            AdmissionTrackTariff::query()->updateOrCreate(
+                [
+                    'admission_track_id' => $scholarshipTrack->getKey(),
+                    'ref_program_type_id' => $ipaProgramType->getKey(),
+                ],
+                [
+                    'program_type' => $ipaProgramType->name,
+                    'choice_count' => 1,
+                    'amount' => 150000.00,
+                    'end_date' => $scholarshipTrack->end_date?->toDateString(),
+                ],
+            );
+        }
 
-        AdmissionTrackQuestionnaire::query()->updateOrCreate(
-            [
-                'admission_track_id' => $scholarshipTrack->getKey(),
-                'sort_order' => 4,
-            ],
-            [
-                'question' => 'Prestasi akademik atau non-akademik apa yang paling Anda banggakan selama SMA/SMK?',
-                'is_required' => true,
-            ],
-        );
+        if ($ipsProgramType !== null) {
+            AdmissionTrackTariff::query()->updateOrCreate(
+                [
+                    'admission_track_id' => $scholarshipTrack->getKey(),
+                    'ref_program_type_id' => $ipsProgramType->getKey(),
+                ],
+                [
+                    'program_type' => $ipsProgramType->name,
+                    'choice_count' => 1,
+                    'amount' => 150000.00,
+                    'end_date' => $scholarshipTrack->end_date?->toDateString(),
+                ],
+            );
+        }
+
+        $admSelection = RefSelectionType::query()->where('code', 'ADM')->first();
+        $raporSelection = RefSelectionType::query()->where('code', 'RAPOR')->first();
+        $wkSelection = RefSelectionType::query()->where('code', 'WK')->first();
+
+        if ($admSelection !== null) {
+            AdmissionTrackSelection::query()->updateOrCreate(
+                [
+                    'admission_track_id' => $scholarshipTrack->getKey(),
+                    'ref_study_program_id' => $programA->getKey(),
+                    'ref_selection_type_id' => $admSelection->getKey(),
+                ],
+                [
+                    'sequence_order' => 1,
+                    'weight_percentage' => 40.00,
+                    'start_date' => $scholarshipTrack->start_date?->toDateString(),
+                    'end_date' => $scholarshipTrack->end_date?->toDateString(),
+                ],
+            );
+        }
+
+        if ($raporSelection !== null) {
+            AdmissionTrackSelection::query()->updateOrCreate(
+                [
+                    'admission_track_id' => $scholarshipTrack->getKey(),
+                    'ref_study_program_id' => $programA->getKey(),
+                    'ref_selection_type_id' => $raporSelection->getKey(),
+                ],
+                [
+                    'sequence_order' => 2,
+                    'weight_percentage' => 60.00,
+                    'start_date' => $scholarshipTrack->start_date?->toDateString(),
+                    'end_date' => $scholarshipTrack->end_date?->toDateString(),
+                ],
+            );
+        }
+
+        if ($programB !== null && $wkSelection !== null) {
+            AdmissionTrackSelection::query()->updateOrCreate(
+                [
+                    'admission_track_id' => $scholarshipTrack->getKey(),
+                    'ref_study_program_id' => $programB->getKey(),
+                    'ref_selection_type_id' => $wkSelection->getKey(),
+                ],
+                [
+                    'sequence_order' => 1,
+                    'weight_percentage' => 100.00,
+                    'start_date' => $scholarshipTrack->start_date?->toDateString(),
+                    'end_date' => $scholarshipTrack->end_date?->toDateString(),
+                ],
+            );
+        }
+
+        $comp02 = RefSelectionComposition::query()->where('code', '02')->first();
+        $comp03 = RefSelectionComposition::query()->where('code', '03')->first();
+        $tpaSelection = RefSelectionType::query()->where('code', 'TPA')->first();
+
+        if ($tpaSelection !== null && $ipaProgramType !== null && $comp02 !== null && $comp03 !== null) {
+            AdmissionTrackSelectionComposition::query()->updateOrCreate(
+                [
+                    'admission_track_id' => $scholarshipTrack->getKey(),
+                    'ref_selection_type_id' => $tpaSelection->getKey(),
+                    'ref_program_type_id' => $ipaProgramType->getKey(),
+                    'ref_selection_composition_id' => $comp02->getKey(),
+                ],
+                ['weight_percentage' => 50.00],
+            );
+            AdmissionTrackSelectionComposition::query()->updateOrCreate(
+                [
+                    'admission_track_id' => $scholarshipTrack->getKey(),
+                    'ref_selection_type_id' => $tpaSelection->getKey(),
+                    'ref_program_type_id' => $ipaProgramType->getKey(),
+                    'ref_selection_composition_id' => $comp03->getKey(),
+                ],
+                ['weight_percentage' => 50.00],
+            );
+        }
+
+        $admReqType = RefRequirementType::query()->where('code', 'ADM')->first();
+        $aktaReq = RefSelectionRequirement::query()->where('code', 'AKTA')->first();
+
+        if ($admReqType !== null && $aktaReq !== null) {
+            AdmissionTrackRequirement::query()->updateOrCreate(
+                [
+                    'admission_track_id' => $scholarshipTrack->getKey(),
+                    'ref_requirement_type_id' => $admReqType->getKey(),
+                    'ref_selection_requirement_id' => $aktaReq->getKey(),
+                ],
+                [
+                    'is_mandatory' => true,
+                    'requires_upload' => true,
+                    'document_count' => 1,
+                ],
+            );
+        }
+
+        $pesantrenQuestion = RefQuestionnaireQuestion::query()->where('code', '10')->first();
+
+        if ($pesantrenQuestion !== null) {
+            AdmissionTrackQuestionnaire::query()->updateOrCreate(
+                [
+                    'admission_track_id' => $scholarshipTrack->getKey(),
+                    'ref_questionnaire_question_id' => $pesantrenQuestion->getKey(),
+                ],
+                [
+                    'question' => $pesantrenQuestion->question,
+                    'is_required' => $pesantrenQuestion->is_required,
+                    'sort_order' => 4,
+                ],
+            );
+        }
     }
 
     /**

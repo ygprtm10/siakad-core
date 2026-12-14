@@ -2,8 +2,11 @@
 
 namespace Database\Seeders;
 
+use App\Enums\QuestionnaireAnswerType;
 use App\Models\Reference\RefAdmissionReferrer;
 use App\Models\Reference\RefExamRoom;
+use App\Models\Reference\RefQuestionnaireAnswer;
+use App\Models\Reference\RefQuestionnaireQuestion;
 use App\Models\Reference\RefReferralWebsite;
 use App\Models\Reference\RefSchool;
 use Illuminate\Database\Seeder;
@@ -23,6 +26,7 @@ class SpmbComplementaryReferenceSeeder extends Seeder
         $this->seedExamRooms();
         $this->seedAdmissionReferrers();
         $this->seedReferralWebsites();
+        $this->seedQuestionnaireQuestions();
     }
 
     /**
@@ -116,6 +120,91 @@ class SpmbComplementaryReferenceSeeder extends Seeder
                     'website_url' => $website['website_url'],
                 ],
             );
+        }
+    }
+
+    /**
+     * Seed realistic master SPMB questionnaire questions and answer choices (Pertanyaan Kuesioner).
+     */
+    private function seedQuestionnaireQuestions(): void
+    {
+        $questions = [
+            [
+                'code' => '1',
+                'question' => 'Darimana anda mengetahui PMB UNU Kalbar?',
+                'points' => 10.00,
+                'answer_type' => QuestionnaireAnswerType::SingleChoice->value,
+                'is_required' => true,
+                'answers' => [
+                    ['code' => 'A', 'answer_text' => 'Website Resmi Kampus', 'points' => 2.00, 'sort_order' => 1],
+                    ['code' => 'B', 'answer_text' => 'Media Sosial (Instagram / TikTok / Facebook)', 'points' => 2.00, 'sort_order' => 2],
+                    ['code' => 'C', 'answer_text' => 'Teman / Keluarga / Alumni', 'points' => 3.00, 'sort_order' => 3],
+                    ['code' => 'D', 'answer_text' => 'Guru / Sosialisasi Sekolah', 'points' => 3.00, 'sort_order' => 4],
+                    ['code' => 'E', 'answer_text' => 'Brosur / Spanduk', 'points' => 1.00, 'sort_order' => 5],
+                ],
+            ],
+            [
+                'code' => '2',
+                'question' => 'Seberapa mudah pelayanan Sistem Penerimaan Mahasiswa Baru?',
+                'points' => 10.00,
+                'answer_type' => QuestionnaireAnswerType::SingleChoice->value,
+                'is_required' => true,
+                'answers' => [
+                    ['code' => 'A', 'answer_text' => 'Sangat Mudah', 'points' => 4.00, 'sort_order' => 1],
+                    ['code' => 'B', 'answer_text' => 'Mudah', 'points' => 3.00, 'sort_order' => 2],
+                    ['code' => 'C', 'answer_text' => 'Cukup Mudah', 'points' => 2.00, 'sort_order' => 3],
+                    ['code' => 'D', 'answer_text' => 'Perlu Peningkatan', 'points' => 1.00, 'sort_order' => 4],
+                ],
+            ],
+            [
+                'code' => '8',
+                'question' => 'Siapa yang merekomendasikan masuk kampus ini?',
+                'points' => 5.00,
+                'answer_type' => QuestionnaireAnswerType::SingleChoice->value,
+                'is_required' => true,
+                'answers' => [
+                    ['code' => 'A', 'answer_text' => 'Orang Tua / Keluarga', 'points' => 2.00, 'sort_order' => 1],
+                    ['code' => 'B', 'answer_text' => 'Guru BK / Sekolah Asal', 'points' => 3.00, 'sort_order' => 2],
+                    ['code' => 'C', 'answer_text' => 'Dosen / Pegawai Kampus', 'points' => 3.00, 'sort_order' => 3],
+                    ['code' => 'D', 'answer_text' => 'Mahasiswa / Alumni', 'points' => 2.00, 'sort_order' => 4],
+                    ['code' => 'E', 'answer_text' => 'Keinginan Sendiri', 'points' => 1.00, 'sort_order' => 5],
+                ],
+            ],
+            [
+                'code' => '10',
+                'question' => 'Asal pondok pesantren?',
+                'points' => 0.00,
+                'answer_type' => QuestionnaireAnswerType::Essay->value,
+                'is_required' => false,
+                'answers' => [],
+            ],
+        ];
+
+        foreach ($questions as $item) {
+            /** @var RefQuestionnaireQuestion $question */
+            $question = RefQuestionnaireQuestion::query()->updateOrCreate(
+                ['code' => $item['code']],
+                [
+                    'question' => $item['question'],
+                    'points' => $item['points'],
+                    'answer_type' => $item['answer_type'],
+                    'is_required' => $item['is_required'],
+                ],
+            );
+
+            foreach ($item['answers'] as $answer) {
+                RefQuestionnaireAnswer::query()->updateOrCreate(
+                    [
+                        'ref_questionnaire_question_id' => $question->getKey(),
+                        'code' => $answer['code'],
+                    ],
+                    [
+                        'answer_text' => $answer['answer_text'],
+                        'points' => $answer['points'],
+                        'sort_order' => $answer['sort_order'],
+                    ],
+                );
+            }
         }
     }
 }

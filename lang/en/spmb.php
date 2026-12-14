@@ -221,6 +221,7 @@ return [
             'learning_system' => 'Learning System',
             'status' => 'Status',
             'registration_status' => 'Registration Status',
+            'all' => 'All',
         ],
         'statuses' => [
             'active' => 'Active',
@@ -265,6 +266,16 @@ return [
         'actions' => [
             'back' => 'Back',
             'back_to_list' => 'Back to List',
+            'copy' => 'Copy',
+        ],
+        'copy' => [
+            'overwrite_existing' => 'Overwrite existing records on this period',
+            'source_empty_selections' => 'The selected source registration period has no selection stages to copy.',
+            'source_empty_compositions' => 'The selected source registration period has no selection compositions to copy.',
+            'source_empty_requirements' => 'The selected source registration period has no registration requirements to copy.',
+            'notifications' => [
+                'copied' => 'Data copied successfully: :created added, :updated updated, :skipped skipped.',
+            ],
         ],
         'units' => [
             'days' => 'days',
@@ -426,22 +437,121 @@ return [
             'program_type' => 'Program Type',
             'choice_count' => 'Choice Count',
             'amount' => 'Tariff Amount',
+            'end_date' => 'End Date',
             'create' => 'Add Tariff',
+            'actions' => [
+                'create' => 'Add',
+            ],
+        ],
+        'study_programs' => [
+            'actions' => [
+                'create' => 'Add Data',
+            ],
+            'fields' => [
+                'program_type' => 'Program Type',
+            ],
+            'columns' => [
+                'program_type' => 'Program Type',
+            ],
+        ],
+        'selections' => [
+            'title' => 'Selection Stages',
+            'notice' => 'After adding Selection Stages, the next step is to add the Selection Schedule here',
+            'notice_link_label' => 'Open Selection Types Reference',
+            'filters' => [
+                'study_program' => 'Study Program',
+            ],
+            'fields' => [
+                'study_program' => 'Study Program',
+                'selection_type' => 'Selection',
+                'sequence_order' => 'Order',
+                'weight_percentage' => 'Weight (%)',
+                'start_date' => 'Start Date',
+                'end_date' => 'End Date',
+            ],
+            'columns' => [
+                'selection' => 'Selection',
+                'sequence_order' => 'Order',
+                'weight_percentage' => 'Weight (%)',
+                'start_date' => 'Start Date',
+                'end_date' => 'End Date',
+            ],
+            'actions' => [
+                'create' => 'Add',
+            ],
+            'copy_modal' => [
+                'heading' => 'Copy Selection Stages',
+                'description' => 'Copy selection stage rows from another registration period into this period.',
+            ],
+        ],
+        'selection_composition' => [
+            'title' => 'Selection Composition',
+            'filters' => [
+                'selection_type' => 'Selection Type',
+            ],
+            'fields' => [
+                'selection_type' => 'Selection Type',
+                'program_type' => 'Program Type',
+                'composition' => 'Composition',
+                'weight_percentage' => 'Weight (%)',
+            ],
+            'columns' => [
+                'program_type' => 'Program Type',
+                'composition' => 'Composition',
+                'weight_percentage' => 'Weight (%)',
+            ],
+            'actions' => [
+                'create' => 'Add',
+            ],
+            'copy_modal' => [
+                'heading' => 'Copy Selection Compositions',
+                'description' => 'Copy selection weight compositions from another registration period into this period.',
+            ],
         ],
         'requirements' => [
             'title' => 'Registration Requirements',
+            'notice' => 'Requirements and requirement groups can be added here',
             'document_type' => 'Document Type',
             'stage' => 'Stage',
             'is_required' => 'Required',
             'notes' => 'Notes',
             'attach' => 'Add Required Document',
+            'filters' => [
+                'requirement_type' => 'Requirement Type',
+            ],
+            'fields' => [
+                'requirement_type' => 'Requirement Type',
+                'requirement' => 'Requirement',
+                'is_mandatory' => 'Mandatory?',
+                'requires_upload' => 'Upload Document?',
+                'document_count' => 'Document Count',
+            ],
+            'columns' => [
+                'requirement' => 'Requirement',
+                'is_mandatory' => 'Mandatory?',
+                'requires_upload' => 'Upload Document?',
+                'document_count' => 'Document Count',
+            ],
+            'actions' => [
+                'create' => 'Add',
+            ],
+            'copy_modal' => [
+                'heading' => 'Copy Registration Requirements',
+                'description' => 'Copy registration requirements from another registration period into this period.',
+            ],
         ],
         'questionnaires' => [
-            'title' => 'Registration Questionnaires',
-            'question' => 'Questionnaire Question',
+            'title' => 'Questionnaires',
+            'question' => 'Question',
             'is_required' => 'Required',
             'sort_order' => 'Sort Order',
             'create' => 'Add Question',
+            'columns' => [
+                'question' => 'Question',
+            ],
+            'actions' => [
+                'create' => 'Add',
+            ],
         ],
         'choice_types' => [
             'Semua' => 'All',
@@ -966,6 +1076,31 @@ return [
                 'code' => 'Reference Code',
                 'name' => 'Reference Name',
                 'website_url' => 'Website URL',
+            ],
+        ],
+        'questionnaire_questions' => [
+            'navigation_label' => 'Questionnaire Questions',
+            'label' => 'Questionnaire Question',
+            'plural_label' => 'Questionnaire Questions',
+            'fields' => [
+                'code' => 'Code',
+                'question' => 'Question',
+                'answer_type' => 'Answer Type',
+                'points' => 'Points',
+                'is_required' => 'Required',
+                'answers_count' => 'Choice Count',
+                'answers' => 'Questionnaire Answers',
+                'answer_code' => 'Answer Code',
+                'answer_text' => 'Answer Text',
+                'answer_points' => 'Points',
+            ],
+            'actions' => [
+                'add_answer' => 'Add Answer',
+            ],
+            'answer_types' => [
+                'single_choice' => 'Single Choice',
+                'multiple_choice' => 'Multiple Choice',
+                'essay' => 'Essay',
             ],
         ],
     ],

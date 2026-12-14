@@ -28,6 +28,9 @@ use App\Models\Admission\AdmissionInterest;
 use App\Models\Admission\AdmissionTrack;
 use App\Models\Admission\AdmissionTrackProgramType;
 use App\Models\Admission\AdmissionTrackQuestionnaire;
+use App\Models\Admission\AdmissionTrackRequirement;
+use App\Models\Admission\AdmissionTrackSelection;
+use App\Models\Admission\AdmissionTrackSelectionComposition;
 use App\Models\Admission\AdmissionTrackStudyProgram;
 use App\Models\Admission\AdmissionTrackTariff;
 use App\Models\Admission\AdmissionWave;
@@ -38,6 +41,12 @@ use App\Models\Reference\RefAdmissionTrack;
 use App\Models\Reference\RefAdmissionWave;
 use App\Models\Reference\RefLearningSystem;
 use App\Models\Reference\RefProgramType;
+use App\Models\Reference\RefQuestionnaireAnswer;
+use App\Models\Reference\RefQuestionnaireQuestion;
+use App\Models\Reference\RefRequirementType;
+use App\Models\Reference\RefSelectionComposition;
+use App\Models\Reference\RefSelectionRequirement;
+use App\Models\Reference\RefSelectionType;
 use App\Models\Reference\Region;
 use App\Models\Reference\StudyProgram;
 use App\Models\User;
@@ -384,16 +393,16 @@ class SpmbSettingsResourcesTest extends TestCase
         Livewire::test(ManageRegistrationPeriodTariffs::class, ['record' => $track->getKey()])
             ->assertOk()
             ->callTableAction(CreateAction::class, data: [
-                'program_type' => 'Kelas Eksekutif',
-                'choice_count' => 3,
+                'ref_program_type_id' => $ipcProgramType->getKey(),
                 'amount' => 450000,
+                'end_date' => '2026-12-31',
             ])
             ->assertHasNoTableActionErrors();
 
         $this->assertDatabaseHas('admission_track_tariffs', [
             'admission_track_id' => $track->getKey(),
-            'program_type' => 'Kelas Eksekutif',
-            'choice_count' => 3,
+            'ref_program_type_id' => $ipcProgramType->getKey(),
+            'amount' => 450000.00,
         ]);
 
         // 4. Program Studi (scoped to this period)
@@ -401,7 +410,10 @@ class SpmbSettingsResourcesTest extends TestCase
         Livewire::test(ManageRegistrationPeriodStudyPrograms::class, ['record' => $track->getKey()])
             ->assertOk();
 
-        // 5. Seleksi Pendaftaran & Komposisi Seleksi
+        // 5. Seleksi Pendaftaran
+        $ifProgram = StudyProgram::query()->withoutUnitScope()->where('code', 'IF')->firstOrFail();
+        $wkSelection = RefSelectionType::query()->where('code', 'WK')->firstOrFail();
+
         $this->get('/spmb/registration-periods/'.$track->getKey().'/selections')
             ->assertOk()
             ->assertSee('Seleksi Pendaftaran')
@@ -409,45 +421,85 @@ class SpmbSettingsResourcesTest extends TestCase
 
         Livewire::test(ManageRegistrationPeriodSelections::class, ['record' => $track->getKey()])
             ->assertOk()
-            ->fillForm([
-                'selection_process_type' => 'Seleksi Mandiri & Wawancara',
-                'uses_report_card_scoring' => true,
+            ->callTableAction(CreateAction::class, data: [
+                'ref_study_program_id' => $ifProgram->getKey(),
+                'ref_selection_type_id' => $wkSelection->getKey(),
+                'sequence_order' => 3,
+                'weight_percentage' => 25,
+                'start_date' => '2026-12-01',
+                'end_date' => '2026-12-15',
             ])
-            ->call('save')
-            ->assertHasNoFormErrors();
+            ->assertHasNoTableActionErrors();
 
-        $this->assertSame('Seleksi Mandiri & Wawancara', $track->fresh()->selection_process_type);
+        $this->assertDatabaseHas('admission_track_selections', [
+            'admission_track_id' => $track->getKey(),
+            'ref_study_program_id' => $ifProgram->getKey(),
+            'ref_selection_type_id' => $wkSelection->getKey(),
+            'sequence_order' => 3,
+        ]);
 
         // 5b. Komposisi Seleksi
+        $comp04 = RefSelectionComposition::query()->where('code', '04')->firstOrFail();
+
         $this->get('/spmb/registration-periods/'.$track->getKey().'/selection-composition')
             ->assertOk()
             ->assertSee('Komposisi Seleksi');
 
         Livewire::test(ManageRegistrationPeriodSelectionComposition::class, ['record' => $track->getKey()])
             ->assertOk()
-            ->call('save')
-            ->assertHasNoFormErrors();
+            ->callTableAction(CreateAction::class, data: [
+                'ref_selection_type_id' => $wkSelection->getKey(),
+                'ref_program_type_id' => $ipcProgramType->getKey(),
+                'ref_selection_composition_id' => $comp04->getKey(),
+                'weight_percentage' => 100,
+            ])
+            ->assertHasNoTableActionErrors();
+
+        $this->assertDatabaseHas('admission_track_selection_compositions', [
+            'admission_track_id' => $track->getKey(),
+            'ref_selection_type_id' => $wkSelection->getKey(),
+            'ref_program_type_id' => $ipcProgramType->getKey(),
+            'ref_selection_composition_id' => $comp04->getKey(),
+        ]);
 
         // 6. Syarat Pendaftaran
+        $bmType = RefRequirementType::query()->where('code', 'BM')->firstOrFail();
+        $kipRequirement = RefSelectionRequirement::query()->where('code', 'KIP')->firstOrFail();
+
         $this->get('/spmb/registration-periods/'.$track->getKey().'/requirements')->assertOk();
         Livewire::test(ManageRegistrationPeriodRequirements::class, ['record' => $track->getKey()])
-            ->assertOk();
+            ->assertOk()
+            ->callTableAction(CreateAction::class, data: [
+                'ref_requirement_type_id' => $bmType->getKey(),
+                'ref_selection_requirement_id' => $kipRequirement->getKey(),
+                'is_mandatory' => true,
+                'requires_upload' => true,
+                'document_count' => 2,
+            ])
+            ->assertHasNoTableActionErrors();
+
+        $this->assertDatabaseHas('admission_track_requirements', [
+            'admission_track_id' => $track->getKey(),
+            'ref_requirement_type_id' => $bmType->getKey(),
+            'ref_selection_requirement_id' => $kipRequirement->getKey(),
+            'document_count' => 2,
+        ]);
 
         // 7. Kuesioner
+        $pesantrenQuestion = RefQuestionnaireQuestion::query()->where('code', '10')->firstOrFail();
+
         $this->get('/spmb/registration-periods/'.$track->getKey().'/questionnaires')->assertOk();
         Livewire::test(ManageRegistrationPeriodQuestionnaires::class, ['record' => $track->getKey()])
             ->assertOk()
             ->callTableAction(CreateAction::class, data: [
-                'question' => 'Apakah Anda berminat mengikuti kelas persiapan karir?',
-                'sort_order' => 10,
-                'is_required' => false,
+                'ref_questionnaire_question_id' => $pesantrenQuestion->getKey(),
             ])
             ->assertHasNoTableActionErrors();
 
         $this->assertDatabaseHas('admission_track_questionnaires', [
             'admission_track_id' => $track->getKey(),
-            'question' => 'Apakah Anda berminat mengikuti kelas persiapan karir?',
-            'sort_order' => 10,
+            'ref_questionnaire_question_id' => $pesantrenQuestion->getKey(),
+            'question' => $pesantrenQuestion->question,
         ]);
     }
 
@@ -590,13 +642,21 @@ class SpmbSettingsResourcesTest extends TestCase
     {
         $this->seed(UatDemoSeeder::class);
 
+        $this->assertGreaterThan(0, RefQuestionnaireQuestion::query()->count());
+        $this->assertGreaterThan(0, RefQuestionnaireAnswer::query()->count());
         $this->assertGreaterThan(0, AdmissionTrackProgramType::query()->count());
         $this->assertGreaterThan(0, AdmissionTrackStudyProgram::query()->count());
         $this->assertGreaterThan(0, AdmissionTrackTariff::query()->count());
+        $this->assertGreaterThan(0, AdmissionTrackSelection::query()->count());
+        $this->assertGreaterThan(0, AdmissionTrackSelectionComposition::query()->count());
+        $this->assertGreaterThan(0, AdmissionTrackRequirement::query()->count());
         $this->assertGreaterThan(0, AdmissionTrackQuestionnaire::query()->count());
 
         $scholarshipTrack = AdmissionTrack::query()->where('code', 'SCHOLARSHIP')->firstOrFail();
+        $ipaProgramType = RefProgramType::query()->where('code', 'IPA')->firstOrFail();
         $ipcProgramType = RefProgramType::query()->where('code', 'IPC')->firstOrFail();
+        $pesantrenQuestion = RefQuestionnaireQuestion::query()->where('code', '10')->firstOrFail();
+
         $this->assertDatabaseHas('admission_track_program_types', [
             'admission_track_id' => $scholarshipTrack->getKey(),
             'ref_program_type_id' => $ipcProgramType->getKey(),
@@ -609,11 +669,12 @@ class SpmbSettingsResourcesTest extends TestCase
         ]);
         $this->assertDatabaseHas('admission_track_tariffs', [
             'admission_track_id' => $scholarshipTrack->getKey(),
-            'program_type' => 'Reguler Beasiswa',
-            'choice_count' => 1,
+            'ref_program_type_id' => $ipaProgramType->getKey(),
+            'amount' => 150000.00,
         ]);
         $this->assertDatabaseHas('admission_track_questionnaires', [
             'admission_track_id' => $scholarshipTrack->getKey(),
+            'ref_questionnaire_question_id' => $pesantrenQuestion->getKey(),
             'sort_order' => 4,
         ]);
     }
