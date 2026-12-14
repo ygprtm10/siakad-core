@@ -90,6 +90,8 @@ class Applicant extends Model
         'nim_generated_at',
         'student_id',
         'enrolled_at',
+        'is_student_generated',
+        'student_generated_at',
         'ukt_accepted_docs',
         'ukt_score',
         'ukt_group_name',
@@ -121,6 +123,8 @@ class Applicant extends Model
             'reregistered_at' => 'datetime',
             'nim_generated_at' => 'datetime',
             'enrolled_at' => 'datetime',
+            'is_student_generated' => 'boolean',
+            'student_generated_at' => 'datetime',
             'ukt_accepted_docs' => 'integer',
             'ukt_score' => 'decimal:2',
             'ukt_amount' => 'decimal:2',
@@ -322,6 +326,17 @@ class Applicant extends Model
     public function applicantRequirements(): HasMany
     {
         return $this->hasMany(AdmissionApplicantRequirement::class, 'admission_applicant_id');
+    }
+
+    /**
+     * Get all study program choice recommendation records (PIL 1, 2, 3) for this applicant.
+     *
+     * @return HasMany<AdmissionApplicantChoice, $this>
+     */
+    public function choices(): HasMany
+    {
+        return $this->hasMany(AdmissionApplicantChoice::class, 'admission_applicant_id')
+            ->orderBy('choice_number');
     }
 
     /**

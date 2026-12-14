@@ -2,8 +2,6 @@
 
 namespace App\Providers\Filament;
 
-use App\Enums\ApplicantStatus;
-use App\Filament\Resources\Admission\Applicants\ApplicantResource;
 use App\Filament\Spmb\Pages\LoginAsApplicantPage;
 use App\Filament\Spmb\Pages\OneDayServicePage;
 use App\Filament\Spmb\Pages\SpmbDashboard;
@@ -57,20 +55,6 @@ class SpmbPanelProvider extends PanelProvider
                 NavigationGroup::make(static fn (): string => __('spmb.navigation.groups.reports')),
             ])
             ->navigationItems([
-                NavigationItem::make('graduation_passed')
-                    ->label(static fn (): string => __('spmb.navigation.items.graduation_passed'))
-                    ->group(static fn (): string => __('spmb.navigation.groups.graduation'))
-                    ->icon(Heroicon::OutlinedAcademicCap)
-                    ->sort(1)
-                    ->url(static fn (): string => ApplicantResource::getUrl('index', [
-                        'filters' => ['status' => ['value' => ApplicantStatus::Passed->value]],
-                    ])),
-                NavigationItem::make('graduation_reregistration')
-                    ->label(static fn (): string => __('spmb.navigation.items.graduation_reregistration'))
-                    ->group(static fn (): string => __('spmb.navigation.groups.graduation'))
-                    ->icon(Heroicon::OutlinedIdentification)
-                    ->sort(2)
-                    ->url(static fn (): string => OneDayServicePage::getUrl(['stage' => 'reregistration'])),
                 NavigationItem::make('reports_summary')
                     ->label(static fn (): string => __('spmb.navigation.items.reports_summary'))
                     ->group(static fn (): string => __('spmb.navigation.groups.reports'))

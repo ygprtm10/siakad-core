@@ -144,6 +144,8 @@ class StudentEnrollmentService
                 'student_id' => $student->getKey(),
                 'status' => ApplicantStatus::Enrolled,
                 'enrolled_at' => now(),
+                'is_student_generated' => true,
+                'student_generated_at' => now(),
             ])->save();
 
             return $student->refresh();
@@ -216,6 +218,8 @@ class StudentEnrollmentService
                 'student_id' => null,
                 'enrolled_at' => null,
                 'status' => ApplicantStatus::Passed,
+                'is_student_generated' => false,
+                'student_generated_at' => null,
             ])->save();
 
             $student->delete();

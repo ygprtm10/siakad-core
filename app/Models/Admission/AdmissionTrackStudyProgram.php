@@ -35,6 +35,7 @@ class AdmissionTrackStudyProgram extends Model
         'passing_grade',
         'nim_prefix',
         'nim_sequence_digits',
+        'nim_last_sequence',
     ];
 
     /**
@@ -48,6 +49,7 @@ class AdmissionTrackStudyProgram extends Model
             'quota' => 'integer',
             'passing_grade' => 'decimal:2',
             'nim_sequence_digits' => 'integer',
+            'nim_last_sequence' => 'integer',
         ];
     }
 

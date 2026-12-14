@@ -138,6 +138,7 @@ class UatDemoSeeder extends Seeder
         $this->seedSpmbPeriodSettingsDemo($programA, $programB);
         $this->seedSpmbSelectionReferenceDemo();
         $this->seedSpmbSelectionOperationsDemo($admins['admission']);
+        $this->call(SpmbGraduationOperationSeeder::class);
         $this->seedSpmbEducationReferenceDemo();
         $this->seedStorefrontSettings();
 

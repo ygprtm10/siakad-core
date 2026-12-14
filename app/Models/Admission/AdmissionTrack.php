@@ -656,6 +656,16 @@ class AdmissionTrack extends Model
     }
 
     /**
+     * Get cancelled NIM records associated with this registration period track.
+     *
+     * @return HasMany<AdmissionCancelledNim, $this>
+     */
+    public function cancelledNims(): HasMany
+    {
+        return $this->hasMany(AdmissionCancelledNim::class, 'admission_track_id');
+    }
+
+    /**
      * Get document requirements configured for this registration period.
      *
      * @return BelongsToMany<DocumentType, $this>
