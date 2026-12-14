@@ -26,6 +26,7 @@ class DatabaseSeeder extends Seeder
             AdmissionSeeder::class,
             AdmissionPeriodSettingsSeeder::class,
             AdmissionTrackProgramTypeSeeder::class,
+            SpmbSelectionOperationSeeder::class,
             FinanceSeeder::class,
             AcademicSeeder::class,
         ]);

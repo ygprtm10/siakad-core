@@ -57,20 +57,6 @@ class SpmbPanelProvider extends PanelProvider
                 NavigationGroup::make(static fn (): string => __('spmb.navigation.groups.reports')),
             ])
             ->navigationItems([
-                NavigationItem::make('selection_participants')
-                    ->label(static fn (): string => __('spmb.navigation.items.selection_participants'))
-                    ->group(static fn (): string => __('spmb.navigation.groups.selection'))
-                    ->icon(Heroicon::OutlinedClipboardDocumentCheck)
-                    ->sort(1)
-                    ->url(static fn (): string => ApplicantResource::getUrl('index', [
-                        'filters' => ['status' => ['value' => ApplicantStatus::Verified->value]],
-                    ])),
-                NavigationItem::make('selection_ods')
-                    ->label(static fn (): string => __('spmb.navigation.items.selection_ods'))
-                    ->group(static fn (): string => __('spmb.navigation.groups.selection'))
-                    ->icon(Heroicon::OutlinedBolt)
-                    ->sort(2)
-                    ->url(static fn (): string => OneDayServicePage::getUrl(['stage' => 'selection'])),
                 NavigationItem::make('graduation_passed')
                     ->label(static fn (): string => __('spmb.navigation.items.graduation_passed'))
                     ->group(static fn (): string => __('spmb.navigation.groups.graduation'))

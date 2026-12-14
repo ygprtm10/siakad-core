@@ -12,8 +12,11 @@ use App\Enums\FeederFinancingCode;
 use App\Enums\FinalProjectStatus;
 use App\Enums\Gender;
 use App\Enums\InvoiceStatus;
+use App\Enums\KipkPassingStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Enums\RequirementVerificationStatus;
+use App\Enums\SelectionPassingStatus;
 use App\Enums\SelectionRequirementInputType;
 use App\Enums\SemesterType;
 use App\Enums\StudentStatus;
@@ -35,6 +38,8 @@ use App\Models\Academic\Room;
 use App\Models\Academic\Student;
 use App\Models\Academic\StudyPlan;
 use App\Models\Academic\StudyPlanItem;
+use App\Models\Admission\AdmissionApplicantRequirement;
+use App\Models\Admission\AdmissionApplicantSelection;
 use App\Models\Admission\AdmissionTrack;
 use App\Models\Admission\AdmissionTrackProgramType;
 use App\Models\Admission\AdmissionTrackQuestionnaire;
@@ -132,6 +137,7 @@ class UatDemoSeeder extends Seeder
         $this->seedApplicants($admins['admission'], $programA, $programB);
         $this->seedSpmbPeriodSettingsDemo($programA, $programB);
         $this->seedSpmbSelectionReferenceDemo();
+        $this->seedSpmbSelectionOperationsDemo($admins['admission']);
         $this->seedSpmbEducationReferenceDemo();
         $this->seedStorefrontSettings();
 
@@ -419,6 +425,102 @@ class UatDemoSeeder extends Seeder
         $incomeCategory->requirementTypes()->sync([
             $uktType->getKey() => ['is_required' => true],
         ]);
+    }
+
+    /**
+     * Ensure UAT demo applicants have realistic SPMB selection scores and ADM/UKT/BM requirement records.
+     */
+    private function seedSpmbSelectionOperationsDemo(User $admissionAdmin): void
+    {
+        $readyApplicant = Applicant::query()->where('registration_number', 'PMB-2026-UAT-0002')->first();
+
+        if ($readyApplicant === null) {
+            return;
+        }
+
+        $admSel = RefSelectionType::query()->where('code', 'ADM')->first();
+        $tpaSel = RefSelectionType::query()->where('code', 'TPA')->first();
+        $admReqType = RefRequirementType::query()->where('code', 'ADM')->first();
+        $uktReqType = RefRequirementType::query()->where('code', 'UKT')->first();
+        $aktaReq = RefSelectionRequirement::query()->where('code', 'AKTA')->first();
+        $uktIncReq = RefSelectionRequirement::query()->where('code', 'UKT_INC')->first();
+
+        if ($admSel !== null) {
+            AdmissionApplicantSelection::query()->updateOrCreate(
+                [
+                    'admission_applicant_id' => $readyApplicant->getKey(),
+                    'ref_selection_type_id' => $admSel->getKey(),
+                ],
+                [
+                    'exam_number' => 'UAT260002',
+                    'score' => 95.00,
+                    'passing_status' => SelectionPassingStatus::Passed,
+                    'notes' => 'Berkas administrasi lengkap dan sah.',
+                ],
+            );
+        }
+
+        if ($tpaSel !== null) {
+            AdmissionApplicantSelection::query()->updateOrCreate(
+                [
+                    'admission_applicant_id' => $readyApplicant->getKey(),
+                    'ref_selection_type_id' => $tpaSel->getKey(),
+                ],
+                [
+                    'exam_number' => 'UAT260002',
+                    'score' => 89.50,
+                    'passing_status' => SelectionPassingStatus::Passed,
+                    'notes' => 'Nilai TPA di atas passing grade Informatika.',
+                ],
+            );
+        }
+
+        if ($admReqType !== null && $aktaReq !== null) {
+            AdmissionApplicantRequirement::query()->updateOrCreate(
+                [
+                    'admission_applicant_id' => $readyApplicant->getKey(),
+                    'ref_selection_requirement_id' => $aktaReq->getKey(),
+                ],
+                [
+                    'ref_requirement_type_id' => $admReqType->getKey(),
+                    'file_path' => 'spmb/requirements/uat-0002-akta.pdf',
+                    'verification_status' => RequirementVerificationStatus::Accepted,
+                    'requirement_points' => 25.00,
+                    'choice_points' => 0.00,
+                    'notes' => 'Akta kelahiran terverifikasi.',
+                    'verified_by' => $admissionAdmin->getKey(),
+                    'verified_at' => now()->subDays(4),
+                ],
+            );
+        }
+
+        if ($uktReqType !== null && $uktIncReq !== null) {
+            AdmissionApplicantRequirement::query()->updateOrCreate(
+                [
+                    'admission_applicant_id' => $readyApplicant->getKey(),
+                    'ref_selection_requirement_id' => $uktIncReq->getKey(),
+                ],
+                [
+                    'ref_requirement_type_id' => $uktReqType->getKey(),
+                    'selected_option' => 'Rp 2.000.000 - Rp 5.000.000',
+                    'verification_status' => RequirementVerificationStatus::Accepted,
+                    'requirement_points' => 20.00,
+                    'choice_points' => 25.00,
+                    'notes' => 'Data ekonomi orang tua valid.',
+                    'verified_by' => $admissionAdmin->getKey(),
+                    'verified_at' => now()->subDays(4),
+                ],
+            );
+
+            $readyApplicant->forceFill([
+                'ukt_accepted_docs' => 1,
+                'ukt_score' => 45.00,
+                'ukt_group_name' => 'Kelompok UKT 3',
+                'ukt_amount' => 2500000.00,
+                'is_ukt_validated' => true,
+                'kipk_status' => KipkPassingStatus::Pending,
+            ])->save();
+        }
     }
 
     /**

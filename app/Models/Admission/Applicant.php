@@ -6,6 +6,7 @@ use App\Enums\ApplicantStatus;
 use App\Enums\FeeBlockingStage;
 use App\Enums\Gender;
 use App\Enums\InvoiceStatus;
+use App\Enums\KipkPassingStatus;
 use App\Models\Academic\Student;
 use App\Models\Finance\Invoice;
 use App\Models\Reference\RefAdmissionReferrer;
@@ -89,6 +90,15 @@ class Applicant extends Model
         'nim_generated_at',
         'student_id',
         'enrolled_at',
+        'ukt_accepted_docs',
+        'ukt_score',
+        'ukt_group_name',
+        'ukt_amount',
+        'is_ukt_validated',
+        'is_kipk_applicant',
+        'kipk_accepted_docs',
+        'kipk_score',
+        'kipk_status',
     ];
 
     /**
@@ -111,6 +121,14 @@ class Applicant extends Model
             'reregistered_at' => 'datetime',
             'nim_generated_at' => 'datetime',
             'enrolled_at' => 'datetime',
+            'ukt_accepted_docs' => 'integer',
+            'ukt_score' => 'decimal:2',
+            'ukt_amount' => 'decimal:2',
+            'is_ukt_validated' => 'boolean',
+            'is_kipk_applicant' => 'boolean',
+            'kipk_accepted_docs' => 'integer',
+            'kipk_score' => 'decimal:2',
+            'kipk_status' => KipkPassingStatus::class,
         ];
     }
 
@@ -284,6 +302,26 @@ class Applicant extends Model
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class, 'applicant_id');
+    }
+
+    /**
+     * Get all selection stage score records belonging to this applicant.
+     *
+     * @return HasMany<AdmissionApplicantSelection, $this>
+     */
+    public function applicantSelections(): HasMany
+    {
+        return $this->hasMany(AdmissionApplicantSelection::class, 'admission_applicant_id');
+    }
+
+    /**
+     * Get all selection requirement verification records belonging to this applicant.
+     *
+     * @return HasMany<AdmissionApplicantRequirement, $this>
+     */
+    public function applicantRequirements(): HasMany
+    {
+        return $this->hasMany(AdmissionApplicantRequirement::class, 'admission_applicant_id');
     }
 
     /**

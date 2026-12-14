@@ -391,6 +391,20 @@ class SpmbSelectionReferenceSeeder extends Seeder
                 'choice_options' => null,
                 'stages' => ['ADM' => true, 'DFU' => true, 'PRT' => true],
             ],
+            [
+                'code' => 'UKT_INC',
+                'name' => 'Kategori Penghasilan Orang Tua',
+                'requirement_input_type' => SelectionRequirementInputType::OptionChoice->value,
+                'type_code' => 'UKT',
+                'requirement_group' => null,
+                'points' => 20.00,
+                'choice_options' => [
+                    '< Rp 2.000.000',
+                    'Rp 2.000.000 - Rp 5.000.000',
+                    '> Rp 5.000.000',
+                ],
+                'stages' => ['UKT' => true],
+            ],
         ];
 
         foreach ($requirements as $item) {
