@@ -3,11 +3,13 @@
 namespace App\Services\Feeder;
 
 use App\Exceptions\FeederException;
+use App\Models\BridgeFeeder\BridgefeederConnection;
 use App\Services\Feeder\Mappers\FeederProtocolMapper;
 use App\Settings\IntegrationSettings;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Direct HTTP JSON client for Neo Feeder PDDikti Web Service (sandbox2.php / live2.php) with token caching.
@@ -29,13 +31,14 @@ class NeoFeederClient
      */
     public function resolveEndpointUrl(): string
     {
-        $baseUrl = trim((string) ($this->settings->feeder_base_url ?? ''));
+        $config = $this->resolveConnectionConfig();
+        $baseUrl = $config['endpoint_url'];
 
         if ($baseUrl === '') {
             throw new FeederException(__('feeder.errors.missing_base_url'), '900');
         }
 
-        $targetScript = $this->settings->feeder_sandbox_mode ? 'sandbox2.php' : 'live2.php';
+        $targetScript = $config['sandbox_mode'] ? 'sandbox2.php' : 'live2.php';
         $normalized = rtrim($baseUrl, '/');
 
         if (preg_match('#/(sandbox2|live2)\.php$#i', $normalized) === 1) {
@@ -64,8 +67,9 @@ class NeoFeederClient
             }
         }
 
-        $username = trim((string) ($this->settings->feeder_username ?? ''));
-        $password = (string) ($this->settings->feeder_password ?? '');
+        $config = $this->resolveConnectionConfig();
+        $username = $config['username'];
+        $password = $config['password'];
 
         if ($username === '' || $password === '') {
             $translated = $this->errorTranslator->translate('102', 'Missing Neo Feeder credentials.');
@@ -201,10 +205,12 @@ class NeoFeederClient
         $functions = $this->listFunctions();
         $data = is_array($functions['data'] ?? null) ? $functions['data'] : [];
 
+        $config = $this->resolveConnectionConfig();
+
         return [
             'connected' => true,
             'endpoint' => $endpoint,
-            'sandbox_mode' => $this->settings->feeder_sandbox_mode,
+            'sandbox_mode' => $config['sandbox_mode'],
             'token_acquired' => true,
             'functions_count' => count($data),
         ];
@@ -309,14 +315,48 @@ class NeoFeederClient
     }
 
     /**
+     * Resolve authoritative Neo Feeder connection credentials from BridgefeederConnection,
+     * falling back to IntegrationSettings only when no active BridgefeederConnection record exists.
+     *
+     * @return array{endpoint_url: string, sandbox_mode: bool, username: string, password: string}
+     */
+    private function resolveConnectionConfig(): array
+    {
+        if (Schema::hasTable('bridgefeeder_connections')) {
+            $connection = BridgefeederConnection::query()
+                ->where('is_active', true)
+                ->orderBy('id')
+                ->first();
+
+            if ($connection !== null) {
+                return [
+                    'endpoint_url' => trim((string) $connection->endpoint_url),
+                    'sandbox_mode' => $connection->mode !== 'live',
+                    'username' => trim((string) $connection->username),
+                    'password' => (string) ($connection->getPlainPassword() ?? ''),
+                ];
+            }
+        }
+
+        return [
+            'endpoint_url' => trim((string) ($this->settings->feeder_base_url ?? '')),
+            'sandbox_mode' => (bool) $this->settings->feeder_sandbox_mode,
+            'username' => trim((string) ($this->settings->feeder_username ?? '')),
+            'password' => (string) ($this->settings->feeder_password ?? ''),
+        ];
+    }
+
+    /**
      * Build a deterministic cache key scoped to the configured endpoint, environment mode, and username.
      */
     private function tokenCacheKey(): string
     {
+        $config = $this->resolveConnectionConfig();
+
         $signature = hash('sha256', implode('|', [
-            $this->settings->feeder_sandbox_mode ? 'sandbox' : 'live',
-            trim((string) ($this->settings->feeder_base_url ?? '')),
-            trim((string) ($this->settings->feeder_username ?? '')),
+            $config['sandbox_mode'] ? 'sandbox' : 'live',
+            $config['endpoint_url'],
+            $config['username'],
         ]));
 
         return 'feeder:token:'.$signature;

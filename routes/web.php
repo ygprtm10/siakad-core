@@ -62,6 +62,7 @@ Route::redirect('/admin/login', '/gate/login');
 Route::redirect('/academic/login', '/gate/login');
 Route::redirect('/finance/login', '/gate/login');
 Route::redirect('/spmb/login', '/gate/login');
+Route::redirect('/bridgefeeder/login', '/gate/login');
 Route::redirect('/admission/login', '/gate/login');
 Route::redirect('/student/login', '/gate/login');
 Route::redirect('/lecturer/login', '/gate/login');

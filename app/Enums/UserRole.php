@@ -120,4 +120,17 @@ enum UserRole: string implements HasLabel
             self::AdmissionAdmin->value,
         ];
     }
+
+    /**
+     * Get role values allowed to access the dedicated SIM BridgeFeeder (/bridgefeeder) panel.
+     *
+     * @return array<int, string>
+     */
+    public static function bridgefeederPanelRoles(): array
+    {
+        return [
+            self::SuperAdmin->value,
+            self::AcademicAdmin->value,
+        ];
+    }
 }

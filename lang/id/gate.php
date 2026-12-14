@@ -10,6 +10,7 @@ return [
         'admission' => 'SIAKAD Core — SIM Seleksi Penerimaan Mahasiswa Baru',
         'student' => 'SIAKAD Core — Portal Mahasiswa',
         'spmbfront' => 'SIAKAD Core — Portal Pendaftar PMB',
+        'bridgefeeder' => 'SIM BridgeFeeder',
     ],
 
     'auth' => [
@@ -62,6 +63,11 @@ return [
                 'title' => 'Portal Mahasiswa',
                 'description' => 'KRS interaktif, KHS & EDOM langsung, tagihan & pembayaran Midtrans, kartu ujian, dan tugas akhir.',
                 'badge' => 'Mahasiswa',
+            ],
+            'bridgefeeder' => [
+                'title' => 'SIM BridgeFeeder',
+                'description' => 'Pelaporan PDDikti Neo Feeder terpadu: staging 4-kotak, validasi, komparasi, pemetaan prodi & sumber.',
+                'badge' => 'PDDikti',
             ],
         ],
     ],

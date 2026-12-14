@@ -7,8 +7,9 @@ use App\Enums\Gender;
 use App\Enums\RegionLevel;
 use App\Enums\StudentStatus;
 use App\Enums\UserRole;
-use App\Filament\Pages\Feeder\FeederBridgePage;
-use App\Filament\Resources\Feeder\FeederSyncLogs\Pages\ListFeederSyncLogs;
+use App\Filament\BridgeFeeder\Pages\BridgefeederDashboardPage;
+use App\Filament\BridgeFeeder\Resources\SyncLogs\Pages\ListSyncLogs;
+use App\Filament\BridgeFeeder\Resources\SyncLogs\SyncLogResource;
 use App\Models\Academic\Curriculum;
 use App\Models\Academic\Lecturer;
 use App\Models\Academic\Student;
@@ -247,20 +248,33 @@ class FeederPullMatchingTest extends TestCase
         $this->assertSame(2, $lecturerMatchBatch->success_count);
     }
 
-    public function test_admin_profeeder_dashboard_and_logs_render_for_authorized_admin(): void
+    public function test_profeeder_removed_from_academic_and_sync_logs_render_in_bridgefeeder(): void
     {
+        $academicPanel = Filament::getPanel('academic');
+
+        foreach ($academicPanel->getPages() as $pageClass) {
+            $this->assertStringNotContainsString('FeederBridgePage', $pageClass);
+        }
+
+        foreach ($academicPanel->getResources() as $resourceClass) {
+            $this->assertStringNotContainsString('FeederSyncLogResource', $resourceClass);
+        }
+
         $superAdmin = User::query()->where('email', 'superadmin@siakad.test')->firstOrFail();
         $this->actingAs($superAdmin);
 
-        Filament::setCurrentPanel(Filament::getPanel('academic'));
+        $this->get('/academic/feeder-bridge-page')->assertNotFound();
+        $this->get('/bridgefeeder/pengaturan/log-sinkronisasi')->assertOk();
 
-        Livewire::test(FeederBridgePage::class)
+        Filament::setCurrentPanel(Filament::getPanel('bridgefeeder'));
+
+        Livewire::test(BridgefeederDashboardPage::class)
             ->assertSuccessful();
 
-        Livewire::test(ListFeederSyncLogs::class)
+        Livewire::test(ListSyncLogs::class)
             ->assertSuccessful();
 
-        // Unauthorized FinanceAdmin should not access FeederBridgePage.
+        // Unauthorized FinanceAdmin should not access BridgeFeeder SyncLogResource.
         $financeUser = User::query()->create([
             'name' => 'Finance Only',
             'username' => 'finance_only_feeder_test',
@@ -270,7 +284,9 @@ class FeederPullMatchingTest extends TestCase
         ]);
         $financeUser->assignRole(UserRole::FinanceAdmin->value);
 
+        $this->flushSession();
         $this->actingAs($financeUser);
-        $this->assertFalse(FeederBridgePage::canAccess());
+        $this->assertFalse(SyncLogResource::canAccess());
+        $this->get('/bridgefeeder/pengaturan/log-sinkronisasi')->assertForbidden();
     }
 }

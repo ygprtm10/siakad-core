@@ -1,13 +1,13 @@
 <?php
 
-namespace App\Filament\Resources\Feeder\FeederSyncLogs;
+namespace App\Filament\BridgeFeeder\Resources\SyncLogs;
 
 use App\Enums\FeederEntityType;
 use App\Enums\FeederLogStatus;
 use App\Enums\FeederSyncDirection;
 use App\Enums\UserRole;
-use App\Filament\Resources\Feeder\FeederSyncLogs\Pages\ListFeederSyncLogs;
-use App\Filament\Resources\Feeder\FeederSyncLogs\Pages\ViewFeederSyncLog;
+use App\Filament\BridgeFeeder\Resources\SyncLogs\Pages\ListSyncLogs;
+use App\Filament\BridgeFeeder\Resources\SyncLogs\Pages\ViewSyncLog;
 use App\Models\Feeder\FeederSyncLog;
 use App\Models\User;
 use BackedEnum;
@@ -16,32 +16,41 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Read-only Filament resource for inspecting Neo Feeder pull/push sync logs and translated errors.
+ * Read-only Sync Logs (Log Sinkronisasi) resource consolidated inside the SIM BridgeFeeder panel
+ * for auditing every Unduh, Kirim, and Pre-Flight validation execution.
  */
-class FeederSyncLogResource extends Resource
+class SyncLogResource extends Resource
 {
     protected static ?string $model = FeederSyncLog::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentMagnifyingGlass;
+    protected static ?string $slug = 'pengaturan/log-sinkronisasi';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 5;
+
+    protected static string|BackedEnum|null $navigationIcon = null;
+
+    public static function getNavigationIcon(): string|BackedEnum|Htmlable|null
+    {
+        return null;
+    }
 
     public static function getNavigationGroup(): ?string
     {
-        return __('gate.navigation.feeder');
+        return __('bridgefeeder.navigation.groups.settings');
     }
 
     public static function getNavigationLabel(): string
     {
-        return __('feeder.logs.navigation_label');
+        return __('bridgefeeder.navigation.items.sync_logs');
     }
 
     public static function getModelLabel(): string
@@ -59,7 +68,7 @@ class FeederSyncLogResource extends Resource
         $user = Auth::user();
 
         return $user instanceof User
-            && ($user->hasRole(UserRole::SuperAdmin->value) || $user->can('ViewAny:FeederSyncLog'));
+            && $user->hasAnyRole(UserRole::bridgefeederPanelRoles());
     }
 
     public static function canCreate(): bool
@@ -151,6 +160,7 @@ class FeederSyncLogResource extends Resource
     {
         return $table
             ->defaultSort('id', 'desc')
+            ->defaultPaginationPageOption(25)
             ->columns([
                 TextColumn::make('id')
                     ->label('#')
@@ -198,7 +208,8 @@ class FeederSyncLogResource extends Resource
                 SelectFilter::make('entity_type')
                     ->label(__('feeder.logs.fields.entity_type'))
                     ->options(FeederEntityType::options()),
-            ])
+            ], layout: FiltersLayout::AboveContent)
+            ->filtersFormColumns(3)
             ->recordActions([
                 ViewAction::make(),
             ]);
@@ -207,8 +218,8 @@ class FeederSyncLogResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index' => ListFeederSyncLogs::route('/'),
-            'view' => ViewFeederSyncLog::route('/{record}'),
+            'index' => ListSyncLogs::route('/'),
+            'view' => ViewSyncLog::route('/{record}'),
         ];
     }
 }

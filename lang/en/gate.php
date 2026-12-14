@@ -10,6 +10,7 @@ return [
         'admission' => 'SIAKAD Core — New Student Admission System',
         'student' => 'SIAKAD Core — Student Portal',
         'spmbfront' => 'SIAKAD Core — Applicant Portal',
+        'bridgefeeder' => 'SIM BridgeFeeder',
     ],
 
     'auth' => [
@@ -62,6 +63,11 @@ return [
                 'title' => 'Student Portal',
                 'description' => 'Interactive KRS, KHS & inline EDOM, billing & Midtrans payments, exam cards, and thesis.',
                 'badge' => 'Student',
+            ],
+            'bridgefeeder' => [
+                'title' => 'SIM BridgeFeeder',
+                'description' => 'Dedicated PDDikti Neo Feeder reporting hub: 4-box staging, validation, comparison, and source mapping.',
+                'badge' => 'PDDikti',
             ],
         ],
     ],

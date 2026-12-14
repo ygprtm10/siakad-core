@@ -30,6 +30,7 @@ class DatabaseSeeder extends Seeder
             SpmbGraduationOperationSeeder::class,
             FinanceSeeder::class,
             AcademicSeeder::class,
+            BridgefeederSeeder::class,
         ]);
     }
 }

@@ -141,6 +141,7 @@ class UatDemoSeeder extends Seeder
         $this->call(SpmbGraduationOperationSeeder::class);
         $this->seedSpmbEducationReferenceDemo();
         $this->seedStorefrontSettings();
+        $this->call(BridgefeederSeeder::class);
 
         $this->printCredentialsSummary($programA);
     }

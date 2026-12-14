@@ -78,6 +78,7 @@ class User extends Authenticatable implements FilamentUser
             'academic' => $this->hasAnyRole(UserRole::academicPanelRoles()),
             'finance' => $this->hasAnyRole(UserRole::financePanelRoles()),
             'spmb' => $this->hasAnyRole(UserRole::admissionPanelRoles()),
+            'bridgefeeder' => $this->hasAnyRole(UserRole::bridgefeederPanelRoles()),
             'student' => $this->hasRole(UserRole::Student->value),
             'spmbfront' => $this->hasRole(UserRole::Applicant->value),
             default => false,

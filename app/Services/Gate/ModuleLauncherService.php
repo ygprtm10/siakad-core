@@ -88,6 +88,19 @@ class ModuleLauncherService
             ];
         }
 
+        if ($user->hasAnyRole(UserRole::bridgefeederPanelRoles())) {
+            $modules[] = [
+                'key' => 'bridgefeeder',
+                'panel' => 'bridgefeeder',
+                'title' => __('gate.launcher.modules.bridgefeeder.title'),
+                'description' => __('gate.launcher.modules.bridgefeeder.description'),
+                'badge' => __('gate.launcher.modules.bridgefeeder.badge'),
+                'color' => 'info',
+                'icon' => Heroicon::OutlinedCloudArrowUp,
+                'url' => url('/bridgefeeder'),
+            ];
+        }
+
         if ($user->hasRole(UserRole::Student->value)) {
             $modules[] = [
                 'key' => 'student',

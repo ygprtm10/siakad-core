@@ -43,6 +43,7 @@ class GateSsoAndModuleLauncherTest extends TestCase
             'academic' => ['/academic'],
             'finance' => ['/finance'],
             'spmb' => ['/spmb'],
+            'bridgefeeder' => ['/bridgefeeder'],
             'student' => ['/student'],
             'gate' => ['/gate'],
         ];
@@ -68,6 +69,7 @@ class GateSsoAndModuleLauncherTest extends TestCase
             'lecturer_login' => ['/lecturer/login'],
             'student_login' => ['/student/login'],
             'spmb_login' => ['/spmb/login'],
+            'bridgefeeder_login' => ['/bridgefeeder/login'],
             'admission_login' => ['/admission/login'],
         ];
     }
@@ -195,7 +197,7 @@ class GateSsoAndModuleLauncherTest extends TestCase
 
         $modules = app(ModuleLauncherService::class)->getModulesForUser($superAdmin);
         $this->assertSame(
-            ['gate_admin', 'academic', 'finance', 'spmb'],
+            ['gate_admin', 'academic', 'finance', 'spmb', 'bridgefeeder'],
             array_column($modules, 'key'),
         );
 
@@ -205,6 +207,7 @@ class GateSsoAndModuleLauncherTest extends TestCase
         $response->assertSee(url('/academic'));
         $response->assertSee(url('/finance'));
         $response->assertSee(url('/spmb'));
+        $response->assertSee(url('/bridgefeeder'));
     }
 
     public function test_gate_login_rejects_invalid_credentials_and_inactive_users(): void
@@ -261,6 +264,7 @@ class GateSsoAndModuleLauncherTest extends TestCase
             'academic' => ['/academic', UserRole::Lecturer->value],
             'finance' => ['/finance', UserRole::FinanceAdmin->value],
             'spmb' => ['/spmb', UserRole::AdmissionAdmin->value],
+            'bridgefeeder' => ['/bridgefeeder', UserRole::AcademicAdmin->value],
             'student' => ['/student', UserRole::Student->value],
         ];
     }
@@ -290,6 +294,7 @@ class GateSsoAndModuleLauncherTest extends TestCase
             'academic' => ['/academic/logout', UserRole::Lecturer->value],
             'finance' => ['/finance/logout', UserRole::FinanceAdmin->value],
             'spmb' => ['/spmb/logout', UserRole::AdmissionAdmin->value],
+            'bridgefeeder' => ['/bridgefeeder/logout', UserRole::AcademicAdmin->value],
             'student' => ['/student/logout', UserRole::Student->value],
         ];
     }
