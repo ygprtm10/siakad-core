@@ -14,7 +14,7 @@ use App\Filament\Spmb\Clusters\RegistrationReference\Resources\TrackReferences\T
 use App\Filament\Spmb\Clusters\RegistrationReference\Resources\WaveReferences\Pages\ManageWaveReferences;
 use App\Filament\Spmb\Clusters\RegistrationReference\Resources\WaveReferences\WaveReferenceResource;
 use App\Filament\Spmb\Clusters\RegistrationReferenceCluster;
-use App\Filament\Spmb\Pages\LoginAsApplicantPage;
+use App\Filament\Spmb\Pages\LoginAsPage;
 use App\Filament\Spmb\Pages\OneDayServicePage;
 use App\Filament\Spmb\Pages\SpmbDashboard;
 use App\Filament\Spmb\Resources\RegistrationPeriods\Pages\CreateRegistrationPeriod;
@@ -359,7 +359,7 @@ class SpmbRegistrationReferenceTest extends TestCase
         $this->assertNull(SpmbDashboard::getNavigationIcon());
         $this->assertNull(ApplicantResource::getNavigationIcon());
         $this->assertNull(OneDayServicePage::getNavigationIcon());
-        $this->assertNull(LoginAsApplicantPage::getNavigationIcon());
+        $this->assertNull(LoginAsPage::getNavigationIcon());
         $this->assertNull(RegistrationReferenceCluster::getNavigationIcon());
 
         // Clustered left sub-navigation resources retain their sidebar icons.

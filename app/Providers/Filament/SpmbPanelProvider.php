@@ -2,7 +2,7 @@
 
 namespace App\Providers\Filament;
 
-use App\Filament\Spmb\Pages\LoginAsApplicantPage;
+use App\Filament\Spmb\Pages\LoginAsPage;
 use App\Filament\Spmb\Pages\OneDayServicePage;
 use App\Filament\Spmb\Pages\SpmbDashboard;
 use App\Filament\Spmb\Widgets\SpmbStatsOverviewWidget;
@@ -75,7 +75,7 @@ class SpmbPanelProvider extends PanelProvider
             ->pages([
                 SpmbDashboard::class,
                 OneDayServicePage::class,
-                LoginAsApplicantPage::class,
+                LoginAsPage::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Spmb/Widgets'), for: 'App\Filament\Spmb\Widgets')
             ->widgets([

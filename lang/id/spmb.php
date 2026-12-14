@@ -196,10 +196,49 @@ return [
     'login_as' => [
         'navigation_label' => 'Login As',
         'title' => 'Login As Pendaftar',
-        'subheading' => 'Masuk ke Portal Pendaftar (/spmbfront) atas nama akun pendaftar tertentu untuk bantuan operasional.',
+        'subheading' => 'Cari pendaftar dan masuk ke Portal Pendaftar (/spmbfront) tanpa memerlukan PIN pendaftar.',
         'action_label' => 'Masuk ke /spmbfront',
         'empty_heading' => 'Belum Ada Akun Pendaftar Aktif',
         'empty_description' => 'Pendaftar yang memiliki akun aktif dengan peran Pendaftar PMB akan tampil di sini.',
+        'search' => [
+            'section_title' => 'Nama / ID Pendaftar',
+            'section_description' => 'Cari pendaftar berdasarkan ID Pendaftar, nama lengkap, atau alamat email.',
+            'field_label' => 'Nama / ID Pendaftar',
+            'placeholder' => 'Masukkan Kode / Nama Pendaftar',
+            'search_prompt' => 'Ketik kode pendaftar, nama lengkap, atau email...',
+            'no_results' => 'Pendaftar tidak ditemukan.',
+        ],
+        'actions' => [
+            'search' => 'Cari',
+            'reset' => 'Reset',
+            'login_as_applicant' => 'Login Sebagai Pendaftar',
+        ],
+        'preview' => [
+            'section_title' => 'Pratinjau Data Pendaftar',
+            'section_description' => 'Pastikan identitas, pilihan prodi, dan informasi pendaftaran sudah sesuai sebelum masuk.',
+            'empty_badge' => 'Belum Dipilih',
+            'choice_item' => 'Pilihan :number: :program',
+            'fields' => [
+                'registration_number' => 'ID Pendaftar',
+                'full_name' => 'Nama',
+                'study_programs' => 'Prodi Pilihan',
+                'information' => 'Informasi',
+            ],
+        ],
+        'banner' => [
+            'badge' => 'Mode Login As',
+            'message' => 'Anda sedang melihat Portal Pendaftar sebagai :name (:code).',
+            'return_button' => 'Kembali ke Panel SPMB',
+        ],
+        'notifications' => [
+            'select_required' => 'Pilih pendaftar terlebih dahulu sebelum melanjutkan.',
+            'not_found' => 'Data pendaftar yang dipilih tidak ditemukan.',
+        ],
+        'errors' => [
+            'unauthorized' => 'Akun Anda tidak memiliki izin untuk menggunakan fitur Login As.',
+            'cannot_impersonate_super_admin' => 'Akun Super Admin tidak dapat diakses melalui fitur Login As.',
+            'inactive_account' => 'Akun pengguna pendaftar dalam status nonaktif.',
+        ],
     ],
 
     'registration_periods' => [

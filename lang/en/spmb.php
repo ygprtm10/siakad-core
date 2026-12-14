@@ -196,10 +196,49 @@ return [
     'login_as' => [
         'navigation_label' => 'Login As',
         'title' => 'Login As Applicant',
-        'subheading' => 'Impersonate an active applicant account directly into the Applicant Portal (/spmbfront).',
+        'subheading' => 'Search an applicant and enter the Applicant Portal (/spmbfront) seamlessly without requiring their PIN.',
         'action_label' => 'Open /spmbfront',
         'empty_heading' => 'No Active Applicant Accounts',
         'empty_description' => 'Applicants linked to an active user account with the Applicant role will appear here.',
+        'search' => [
+            'section_title' => 'Applicant Name / ID',
+            'section_description' => 'Search applicants by registration code, full name, or email address.',
+            'field_label' => 'Applicant Name / ID',
+            'placeholder' => 'Enter Applicant Code / Name',
+            'search_prompt' => 'Type registration code, full name, or email...',
+            'no_results' => 'No matching applicant found.',
+        ],
+        'actions' => [
+            'search' => 'Search',
+            'reset' => 'Reset',
+            'login_as_applicant' => 'Login as Applicant',
+        ],
+        'preview' => [
+            'section_title' => 'Applicant Preview',
+            'section_description' => 'Verify applicant identity, selected programs, and registration details before continuing.',
+            'empty_badge' => 'Not Selected',
+            'choice_item' => 'Choice :number: :program',
+            'fields' => [
+                'registration_number' => 'Applicant ID',
+                'full_name' => 'Name',
+                'study_programs' => 'Selected Study Programs',
+                'information' => 'Information',
+            ],
+        ],
+        'banner' => [
+            'badge' => 'Login As Mode',
+            'message' => 'You are currently viewing the Applicant Portal as :name (:code).',
+            'return_button' => 'Return to SPMB Panel',
+        ],
+        'notifications' => [
+            'select_required' => 'Please select an applicant first before continuing.',
+            'not_found' => 'The selected applicant could not be found.',
+        ],
+        'errors' => [
+            'unauthorized' => 'Your account is not authorized to use Login As.',
+            'cannot_impersonate_super_admin' => 'Super Admin accounts cannot be impersonated via Login As.',
+            'inactive_account' => 'The applicant user account is currently inactive.',
+        ],
     ],
 
     'registration_periods' => [

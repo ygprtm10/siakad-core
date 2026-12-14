@@ -9,7 +9,7 @@ use App\Enums\FeeBlockingStage;
 use App\Enums\InvoiceStatus;
 use App\Enums\UserRole;
 use App\Filament\Resources\Admission\Applicants\Pages\ListApplicants;
-use App\Filament\Spmb\Pages\LoginAsApplicantPage;
+use App\Filament\Spmb\Pages\LoginAsPage;
 use App\Filament\Spmb\Pages\OneDayServicePage;
 use App\Filament\Spmb\Pages\SpmbDashboard;
 use App\Filament\Spmb\Widgets\SpmbStatsOverviewWidget;
@@ -87,13 +87,13 @@ class SpmbPanelPhase1Test extends TestCase
         $response->assertSee('Laporan');
         $response->assertSee(url('/gate'));
 
-        // Verify Login As page renders active applicant accounts.
+        // Verify Login As page renders SEVIMA set-loginas search and preview cards.
         $this->actingAs($this->admissionAdmin)
-            ->get('/spmb/login-as')
+            ->get('/spmb/set-loginas')
             ->assertOk();
 
         Filament::setCurrentPanel($panel);
-        Livewire::test(LoginAsApplicantPage::class)->assertOk();
+        Livewire::test(LoginAsPage::class)->assertOk();
     }
 
     public function test_spmb_dashboard_and_stats_overview_widget_filter_by_period_and_study_program(): void
