@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\Spmbfront\Pages\ApplicantJourneyPage;
 use App\Filament\Spmbfront\Pages\Auth\SpmbfrontLogin;
 use App\Services\Admission\ApplicantImpersonationService;
+use App\Services\Gate\AdminImpersonationService;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -39,6 +40,13 @@ class SpmbfrontPanelProvider extends PanelProvider
             ])
             ->navigation(false)
             ->renderHook(
+                PanelsRenderHook::USER_MENU_BEFORE,
+                static fn (): View => view('filament.components.admin-impersonation-return-action', [
+                    'isImpersonating' => app(AdminImpersonationService::class)->isImpersonating(),
+                    'leaveUrl' => route('admin.impersonation.leave'),
+                ]),
+            )
+            ->renderHook(
                 PanelsRenderHook::CONTENT_START,
                 static fn (): View|string => app(ApplicantImpersonationService::class)->isImpersonating()
                     ? view('filament.spmbfront.components.impersonation-banner', [
@@ -67,4 +75,3 @@ class SpmbfrontPanelProvider extends PanelProvider
             ]);
     }
 }
-

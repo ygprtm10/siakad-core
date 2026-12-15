@@ -21,6 +21,8 @@ use BezhanSalleh\LanguageSwitch\Events\LocaleChanged;
 use BezhanSalleh\LanguageSwitch\LanguageSwitch;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse as LoginResponseContract;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse as LogoutResponseContract;
+use Filament\Facades\Filament;
+use Filament\Navigation\NavigationManager;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Support\Facades\Auth;
@@ -59,6 +61,10 @@ class AppServiceProvider extends ServiceProvider
 
         $this->configureLanguageSwitch();
         $this->registerAuditListeners();
+
+        Filament::serving(static function (): void {
+            app()->forgetInstance(NavigationManager::class);
+        });
 
         View::composer('layouts.pmb', static function (\Illuminate\View\View $view): void {
             $view->with('pmbBranding', app(PmbStorefrontService::class)->getBrandingData());

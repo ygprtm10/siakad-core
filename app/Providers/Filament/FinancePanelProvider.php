@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Http\Middleware\AuthenticateToGate;
+use App\Services\Gate\AdminImpersonationService;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
@@ -36,6 +37,13 @@ class FinancePanelProvider extends PanelProvider
             ])
             ->renderHook(
                 PanelsRenderHook::USER_MENU_BEFORE,
+                static fn (): View => view('filament.components.admin-impersonation-return-action', [
+                    'isImpersonating' => app(AdminImpersonationService::class)->isImpersonating(),
+                    'leaveUrl' => route('admin.impersonation.leave'),
+                ]),
+            )
+            ->renderHook(
+                PanelsRenderHook::USER_MENU_BEFORE,
                 static fn (): View => view('filament.components.switch-module-action'),
             )
             ->discoverResources(in: app_path('Filament/Resources/Finance'), for: 'App\Filament\Resources\Finance')
@@ -63,4 +71,3 @@ class FinancePanelProvider extends PanelProvider
             ]);
     }
 }
-

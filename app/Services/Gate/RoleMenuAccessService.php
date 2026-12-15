@@ -375,11 +375,91 @@ class RoleMenuAccessService
     }
 
     /**
-     * Upsert role_menu_permissions for (role_id, panel_id) and synchronize Spatie permissions.
+     * Get the ordered list of discovered menu keys for a panel.
      *
-     * @param  array<int, array<string, mixed>>  $rows
+     * @return list<string>
      */
-    public function saveMatrix(Role $role, string $panelId, array $rows): void
+    public function getOrderedMenuKeys(string $panelId): array
+    {
+        return array_values(array_map(
+            static fn (array $row): string => $row['menu_key'],
+            $this->discoverPanelMenus($panelId),
+        ));
+    }
+
+    /**
+     * Ensure role_menu_permissions rows exist and stay synchronized with discovered panel menus
+     * for the given (role, panel) pair without overwriting saved permission flags.
+     */
+    public function ensureMatrixRowsForRole(Role $role, string $panelId): void
+    {
+        $hydrated = $this->buildMatrixForRole($role, $panelId);
+
+        if ($hydrated === []) {
+            return;
+        }
+
+        $discoveredKeys = array_values(array_map(
+            static fn (array $row): string => $row['menu_key'],
+            $hydrated,
+        ));
+
+        DB::transaction(static function () use ($role, $panelId, $hydrated, $discoveredKeys): void {
+            RoleMenuPermission::query()
+                ->where('role_id', $role->getKey())
+                ->where('panel_id', $panelId)
+                ->whereNotIn('menu_key', $discoveredKeys)
+                ->delete();
+
+            $existing = RoleMenuPermission::query()
+                ->where('role_id', $role->getKey())
+                ->where('panel_id', $panelId)
+                ->get()
+                ->keyBy('menu_key');
+
+            foreach ($hydrated as $row) {
+                $record = $existing->get($row['menu_key']);
+
+                if ($record instanceof RoleMenuPermission) {
+                    $needsMetadataSync = $record->menu_group !== $row['menu_group']
+                        || $record->menu_label !== $row['menu_label']
+                        || (bool) $record->is_group_header !== (bool) $row['is_group_header'];
+
+                    if ($needsMetadataSync) {
+                        $record->forceFill([
+                            'menu_group' => $row['menu_group'],
+                            'menu_label' => $row['menu_label'],
+                            'is_group_header' => (bool) $row['is_group_header'],
+                        ])->save();
+                    }
+
+                    continue;
+                }
+
+                RoleMenuPermission::query()->create([
+                    'role_id' => $role->getKey(),
+                    'panel_id' => $panelId,
+                    'menu_group' => $row['menu_group'],
+                    'menu_key' => $row['menu_key'],
+                    'menu_label' => $row['menu_label'],
+                    'is_group_header' => (bool) $row['is_group_header'],
+                    'show_in_menu' => (bool) $row['show_in_menu'],
+                    'can_read' => (bool) $row['can_read'],
+                    'can_insert' => (bool) $row['can_insert'],
+                    'can_update' => (bool) $row['can_update'],
+                    'can_delete' => (bool) $row['can_delete'],
+                    'can_validate' => (bool) $row['can_validate'],
+                    'can_other' => (bool) $row['can_other'],
+                ]);
+            }
+        });
+    }
+
+    /**
+     * Synchronize Spatie matrix and Filament Shield policy permissions from persisted
+     * role_menu_permissions rows for the given role and panel.
+     */
+    public function syncSpatiePermissions(Role $role, string $panelId): void
     {
         $discoveredByKey = collect($this->discoverPanelMenus($panelId))->keyBy('menu_key');
 
@@ -387,61 +467,31 @@ class RoleMenuAccessService
             return;
         }
 
-        $submittedByKey = collect($rows)
-            ->filter(static fn (mixed $row): bool => is_array($row) && filled($row['menu_key'] ?? null))
-            ->keyBy(static fn (array $row): string => (string) $row['menu_key']);
+        $savedByKey = RoleMenuPermission::query()
+            ->where('role_id', $role->getKey())
+            ->where('panel_id', $panelId)
+            ->get()
+            ->keyBy('menu_key');
 
         $guardName = filled($role->guard_name) ? (string) $role->guard_name : 'web';
 
-        DB::transaction(function () use ($role, $panelId, $discoveredByKey, $submittedByKey, $guardName): void {
+        DB::transaction(function () use ($role, $panelId, $discoveredByKey, $savedByKey, $guardName): void {
             $permissionsToGrant = [];
             $permissionsToRevoke = [];
 
             foreach ($discoveredByKey as $menuKey => $meta) {
-                $input = $submittedByKey->get($menuKey, []);
-                $isGroupHeader = (bool) $meta['is_group_header'];
-
-                $canRead = ! $isGroupHeader && (bool) ($input['can_read'] ?? false);
-                $canInsert = ! $isGroupHeader && (bool) ($input['can_insert'] ?? false);
-                $canUpdate = ! $isGroupHeader && (bool) ($input['can_update'] ?? false);
-                $canDelete = ! $isGroupHeader && (bool) ($input['can_delete'] ?? false);
-                $canValidate = ! $isGroupHeader && (bool) ($input['can_validate'] ?? false);
-                $canOther = ! $isGroupHeader && (bool) ($input['can_other'] ?? false);
-                $showInMenu = $isGroupHeader
-                    ? (bool) ($input['show_in_menu'] ?? false)
-                    : ($canRead || (bool) ($input['show_in_menu'] ?? false));
-
-                RoleMenuPermission::query()->updateOrCreate(
-                    [
-                        'role_id' => $role->getKey(),
-                        'panel_id' => $panelId,
-                        'menu_key' => $menuKey,
-                    ],
-                    [
-                        'menu_group' => $meta['menu_group'],
-                        'menu_label' => $meta['menu_label'],
-                        'is_group_header' => $isGroupHeader,
-                        'show_in_menu' => $showInMenu,
-                        'can_read' => $canRead,
-                        'can_insert' => $canInsert,
-                        'can_update' => $canUpdate,
-                        'can_delete' => $canDelete,
-                        'can_validate' => $canValidate,
-                        'can_other' => $canOther,
-                    ],
-                );
-
-                if ($isGroupHeader) {
+                if ((bool) $meta['is_group_header']) {
                     continue;
                 }
 
+                $saved = $savedByKey->get($menuKey);
                 $abilityValues = [
-                    'read' => $canRead,
-                    'insert' => $canInsert,
-                    'update' => $canUpdate,
-                    'delete' => $canDelete,
-                    'validate' => $canValidate,
-                    'other' => $canOther,
+                    'read' => $saved instanceof RoleMenuPermission && (bool) $saved->can_read,
+                    'insert' => $saved instanceof RoleMenuPermission && (bool) $saved->can_insert,
+                    'update' => $saved instanceof RoleMenuPermission && (bool) $saved->can_update,
+                    'delete' => $saved instanceof RoleMenuPermission && (bool) $saved->can_delete,
+                    'validate' => $saved instanceof RoleMenuPermission && (bool) $saved->can_validate,
+                    'other' => $saved instanceof RoleMenuPermission && (bool) $saved->can_other,
                 ];
 
                 foreach ($abilityValues as $ability => $enabled) {
@@ -495,6 +545,103 @@ class RoleMenuAccessService
         });
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
+
+    /**
+     * Enable or disable every menu permission row for the given role and panel, then sync Spatie.
+     */
+    public function setAllPermissions(Role $role, string $panelId, bool $enabled): void
+    {
+        $this->ensureMatrixRowsForRole($role, $panelId);
+
+        DB::transaction(static function () use ($role, $panelId, $enabled): void {
+            RoleMenuPermission::query()
+                ->where('role_id', $role->getKey())
+                ->where('panel_id', $panelId)
+                ->where('is_group_header', true)
+                ->update([
+                    'show_in_menu' => $enabled,
+                    'can_read' => false,
+                    'can_insert' => false,
+                    'can_update' => false,
+                    'can_delete' => false,
+                    'can_validate' => false,
+                    'can_other' => false,
+                ]);
+
+            RoleMenuPermission::query()
+                ->where('role_id', $role->getKey())
+                ->where('panel_id', $panelId)
+                ->where('is_group_header', false)
+                ->update([
+                    'show_in_menu' => $enabled,
+                    'can_read' => $enabled,
+                    'can_insert' => $enabled,
+                    'can_update' => $enabled,
+                    'can_delete' => $enabled,
+                    'can_validate' => $enabled,
+                    'can_other' => $enabled,
+                ]);
+        });
+
+        $this->syncSpatiePermissions($role, $panelId);
+    }
+
+    /**
+     * Upsert role_menu_permissions for (role_id, panel_id) and synchronize Spatie permissions.
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     */
+    public function saveMatrix(Role $role, string $panelId, array $rows): void
+    {
+        $discoveredByKey = collect($this->discoverPanelMenus($panelId))->keyBy('menu_key');
+
+        if ($discoveredByKey->isEmpty()) {
+            return;
+        }
+
+        $submittedByKey = collect($rows)
+            ->filter(static fn (mixed $row): bool => is_array($row) && filled($row['menu_key'] ?? null))
+            ->keyBy(static fn (array $row): string => (string) $row['menu_key']);
+
+        DB::transaction(static function () use ($role, $panelId, $discoveredByKey, $submittedByKey): void {
+            foreach ($discoveredByKey as $menuKey => $meta) {
+                $input = $submittedByKey->get($menuKey, []);
+                $isGroupHeader = (bool) $meta['is_group_header'];
+
+                $canRead = ! $isGroupHeader && (bool) ($input['can_read'] ?? false);
+                $canInsert = ! $isGroupHeader && (bool) ($input['can_insert'] ?? false);
+                $canUpdate = ! $isGroupHeader && (bool) ($input['can_update'] ?? false);
+                $canDelete = ! $isGroupHeader && (bool) ($input['can_delete'] ?? false);
+                $canValidate = ! $isGroupHeader && (bool) ($input['can_validate'] ?? false);
+                $canOther = ! $isGroupHeader && (bool) ($input['can_other'] ?? false);
+                $showInMenu = $isGroupHeader
+                    ? (bool) ($input['show_in_menu'] ?? false)
+                    : ($canRead || (bool) ($input['show_in_menu'] ?? false));
+
+                RoleMenuPermission::query()->updateOrCreate(
+                    [
+                        'role_id' => $role->getKey(),
+                        'panel_id' => $panelId,
+                        'menu_key' => $menuKey,
+                    ],
+                    [
+                        'menu_group' => $meta['menu_group'],
+                        'menu_label' => $meta['menu_label'],
+                        'is_group_header' => $isGroupHeader,
+                        'show_in_menu' => $showInMenu,
+                        'can_read' => $canRead,
+                        'can_insert' => $canInsert,
+                        'can_update' => $canUpdate,
+                        'can_delete' => $canDelete,
+                        'can_validate' => $canValidate,
+                        'can_other' => $canOther,
+                    ],
+                );
+            }
+        });
+
+        $this->syncSpatiePermissions($role, $panelId);
     }
 
     /**
@@ -661,7 +808,7 @@ class RoleMenuAccessService
     /**
      * Safely resolve a Resource or Page slug for the given Filament Panel.
      *
-     * @param  class-string<Resource|Page>  $entityClass
+     * @param  class-string<resource|Page>  $entityClass
      */
     protected function resolveEntitySlug(string $entityClass, Panel $panel): string
     {

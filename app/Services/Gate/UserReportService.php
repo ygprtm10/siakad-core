@@ -2,13 +2,13 @@
 
 namespace App\Services\Gate;
 
+use App\Models\Gate\Role;
 use App\Models\Reference\RefWorkUnit;
 use App\Models\User;
 use App\Settings\CampusSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\File;
-use Spatie\Permission\Models\Role;
 use Throwable;
 
 /**
@@ -137,7 +137,7 @@ class UserReportService
         }
 
         $roleLabel = $roleId !== null
-            ? (Role::query()->find($roleId)?->name ?? '-')
+            ? (Role::query()->find($roleId)?->display_label ?? '-')
             : __('gate.user_report.filters.all_roles');
 
         $workUnitLabel = $workUnitId !== null

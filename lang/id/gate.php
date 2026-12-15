@@ -135,6 +135,7 @@ return [
     'access_matrix' => [
         'title' => 'Hak Akses',
         'ungrouped_label' => 'Menu Utama',
+        'group_header_badge' => 'Grup Menu',
         'empty' => 'Tidak ada menu yang terdaftar untuk aplikasi yang dipilih.',
         'sections' => [
             'filters' => 'Filter Aplikasi & Role',
@@ -146,6 +147,18 @@ return [
         ],
         'actions' => [
             'save' => 'Simpan',
+            'enable_all' => 'Aktifkan Semua',
+            'disable_all' => 'Nonaktifkan Semua',
+        ],
+        'modals' => [
+            'enable_all' => [
+                'heading' => 'Aktifkan Semua Hak Akses?',
+                'description' => 'Semua menu dan izin akses untuk role :role pada :application akan diaktifkan dan langsung disinkronkan.',
+            ],
+            'disable_all' => [
+                'heading' => 'Nonaktifkan Semua Hak Akses?',
+                'description' => 'Semua menu dan izin akses untuk role :role pada :application akan dinonaktifkan dan langsung disinkronkan.',
+            ],
         ],
         'columns' => [
             'menu' => 'Nama Menu',
@@ -171,7 +184,31 @@ return [
         ],
         'notifications' => [
             'saved_title' => 'Hak akses berhasil disimpan',
+            'enabled_all_title' => 'Semua hak akses berhasil diaktifkan',
+            'disabled_all_title' => 'Semua hak akses berhasil dinonaktifkan',
             'saved_body' => 'Matriks hak akses untuk role :role pada :application telah diperbarui dan disinkronkan.',
+        ],
+    ],
+
+    'admin_login_as' => [
+        'title' => 'Login As',
+        'notice_heading' => 'Informasi Login As',
+        'notice_html' => 'Hanya user <strong>aktif</strong> dan <strong>memiliki role</strong> yang akan muncul pada daftar pilihan.',
+        'section_heading' => 'Pilih Pengguna',
+        'section_description' => 'Cari dan pilih akun pengguna aktif untuk masuk ke panelnya tanpa mengubah kata sandi.',
+        'fields' => [
+            'user' => 'Pengguna',
+            'user_placeholder' => 'Cari username, nama, email, atau role...',
+        ],
+        'actions' => [
+            'login' => 'Login',
+            'return_to_admin' => 'Kembali ke Panel Admin',
+        ],
+        'errors' => [
+            'select_user_first' => 'Silakan pilih pengguna terlebih dahulu.',
+            'unauthorized' => 'Anda tidak memiliki hak untuk menggunakan fitur Login As.',
+            'cannot_impersonate_self' => 'Anda tidak dapat melakukan Login As ke akun sendiri.',
+            'ineligible_target' => 'Pengguna yang dipilih tidak aktif atau belum memiliki role.',
         ],
     ],
 
@@ -184,6 +221,26 @@ return [
         'configured_roles' => 'Peran RBAC terdaftar',
         'recent_activities' => 'Log Aktivitas',
         'recent_login_heading' => 'Aktivitas Login Pengguna Terbaru',
+        'stats' => [
+            'students_today' => 'Mahasiswa Login hari ini',
+            'students_30_days' => 'Mahasiswa Login 30 hari terakhir',
+            'lecturers_today' => 'Dosen Login hari ini',
+            'lecturers_30_days' => 'Dosen Login 30 hari terakhir',
+            'today_description' => 'Login unik hari ini',
+            'last_30_days_description' => 'Login unik 30 hari terakhir',
+        ],
+        'chart' => [
+            'heading' => 'Statistik Login Pengguna 30 Hari Terakhir',
+            'description' => 'History Login 1 Bulan Terakhir',
+            'series' => [
+                'student' => 'Mahasiswa',
+                'lecturer' => 'Dosen',
+                'super_admin' => 'Admin PT',
+                'academic_admin' => 'Admin Akademik',
+                'finance_admin' => 'Admin Keuangan',
+                'other' => 'Role Lain',
+            ],
+        ],
     ],
 
     'locales' => [
@@ -329,14 +386,15 @@ return [
         'document_title' => 'DAFTAR AKUN PENGGUNA (USER)',
         'document_subtitle' => 'Laporan Data Pengguna Sistem Informasi Akademik',
         'sections' => [
-            'filters' => 'Filter Laporan Daftar User',
+            'filters' => 'Parameter Laporan Daftar User',
+            'filters_description' => 'Atur filter dan format keluaran laporan, lalu pilih Tampilkan atau Lihat di Tab Baru.',
             'preview' => 'Pratinjau Laporan Daftar User',
         ],
         'filters' => [
             'role' => 'Role',
-            'all_roles' => 'Semua Role',
+            'all_roles' => '-- Semua Role --',
             'work_unit' => 'Unit Kerja',
-            'all_work_units' => 'Semua Unit Kerja',
+            'all_work_units' => '-- Semua Unit Kerja --',
             'status' => 'Status User',
             'all_statuses' => 'Semua Status',
             'format' => 'Format',
@@ -393,7 +451,8 @@ return [
         'document_title' => 'LAPORAN LOG LOGIN USER',
         'document_subtitle' => 'Laporan Aktivitas Login & Logout Pengguna Sistem Informasi Akademik',
         'sections' => [
-            'filters' => 'Filter Laporan Log Login User',
+            'filters' => 'Parameter Laporan Log Login User',
+            'filters_description' => 'Atur filter peran, rentang tanggal, dan format keluaran, lalu pilih Tampilkan atau Lihat di Tab Baru.',
             'preview' => 'Pratinjau Laporan Log Login User',
         ],
         'filters' => [

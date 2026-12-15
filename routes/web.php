@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AcademicDocumentPdfController;
+use App\Http\Controllers\Admin\AdminImpersonationController;
 use App\Http\Controllers\Admin\LoginLogReportController;
 use App\Http\Controllers\Admin\UserReportController;
 use App\Http\Controllers\SpmbImpersonationController;
@@ -85,8 +86,17 @@ Route::get('/admission/{any}', static fn (string $any): RedirectResponse => redi
 Route::middleware(['auth'])->post('/spmbfront/exit-impersonation', [SpmbImpersonationController::class, 'leave'])
     ->name('spmbfront.impersonation.leave');
 
+Route::middleware(['auth'])->post('/admin/impersonation/leave', [AdminImpersonationController::class, 'leave'])
+    ->name('admin.impersonation.leave');
+
+Route::middleware(['auth'])->get('/admin/reports/users/output', [UserReportController::class, 'export'])
+    ->name('admin.reports.users.output');
+
 Route::middleware(['auth'])->get('/admin/reports/users/export', [UserReportController::class, 'export'])
     ->name('admin.reports.users.export');
+
+Route::middleware(['auth'])->get('/admin/reports/login-logs/output', [LoginLogReportController::class, 'export'])
+    ->name('admin.reports.login-logs.output');
 
 Route::middleware(['auth'])->get('/admin/reports/login-logs/export', [LoginLogReportController::class, 'export'])
     ->name('admin.reports.login-logs.export');

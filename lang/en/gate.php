@@ -135,6 +135,7 @@ return [
     'access_matrix' => [
         'title' => 'Access Rights',
         'ungrouped_label' => 'Main Menu',
+        'group_header_badge' => 'Menu Group',
         'empty' => 'No menu items are registered for the selected application.',
         'sections' => [
             'filters' => 'Application & Role Filter',
@@ -146,6 +147,18 @@ return [
         ],
         'actions' => [
             'save' => 'Save',
+            'enable_all' => 'Enable All',
+            'disable_all' => 'Disable All',
+        ],
+        'modals' => [
+            'enable_all' => [
+                'heading' => 'Enable All Permissions?',
+                'description' => 'All menu visibility and access permissions for role :role on :application will be enabled and synchronized immediately.',
+            ],
+            'disable_all' => [
+                'heading' => 'Disable All Permissions?',
+                'description' => 'All menu visibility and access permissions for role :role on :application will be revoked and synchronized immediately.',
+            ],
         ],
         'columns' => [
             'menu' => 'Menu Name',
@@ -171,7 +184,31 @@ return [
         ],
         'notifications' => [
             'saved_title' => 'Access rights saved',
+            'enabled_all_title' => 'All permissions enabled',
+            'disabled_all_title' => 'All permissions disabled',
             'saved_body' => 'Menu permission matrix for role :role on :application has been updated and synchronized.',
+        ],
+    ],
+
+    'admin_login_as' => [
+        'title' => 'Login As',
+        'notice_heading' => 'Login As Notice',
+        'notice_html' => 'Only <strong>active</strong> users who <strong>have an assigned role</strong> appear in the selection list.',
+        'section_heading' => 'Select User',
+        'section_description' => 'Search and choose an active user account to enter their panel without changing their password.',
+        'fields' => [
+            'user' => 'User',
+            'user_placeholder' => 'Search by username, name, email, or role...',
+        ],
+        'actions' => [
+            'login' => 'Login',
+            'return_to_admin' => 'Return to Admin Panel',
+        ],
+        'errors' => [
+            'select_user_first' => 'Please select a user first.',
+            'unauthorized' => 'You are not authorized to use Login As.',
+            'cannot_impersonate_self' => 'You cannot impersonate your own account.',
+            'ineligible_target' => 'The selected user is inactive or has no assigned role.',
         ],
     ],
 
@@ -184,6 +221,26 @@ return [
         'configured_roles' => 'Configured RBAC roles',
         'recent_activities' => 'Audit Events',
         'recent_login_heading' => 'Recent User Login Activity',
+        'stats' => [
+            'students_today' => 'Students Logged In Today',
+            'students_30_days' => 'Students Logged In (Last 30 Days)',
+            'lecturers_today' => 'Lecturers Logged In Today',
+            'lecturers_30_days' => 'Lecturers Logged In (Last 30 Days)',
+            'today_description' => 'Unique logins today',
+            'last_30_days_description' => 'Unique logins in last 30 days',
+        ],
+        'chart' => [
+            'heading' => 'User Login Statistics (Last 30 Days)',
+            'description' => 'Login History Over the Last 1 Month',
+            'series' => [
+                'student' => 'Students',
+                'lecturer' => 'Lecturers',
+                'super_admin' => 'University Admin',
+                'academic_admin' => 'Academic Admin',
+                'finance_admin' => 'Finance Admin',
+                'other' => 'Other Roles',
+            ],
+        ],
     ],
 
     'locales' => [
@@ -329,14 +386,15 @@ return [
         'document_title' => 'USER ACCOUNT REPORT',
         'document_subtitle' => 'Academic Information System User Directory Report',
         'sections' => [
-            'filters' => 'User Report Filters',
+            'filters' => 'User Report Parameters',
+            'filters_description' => 'Configure filters and output format, then choose Show or Open in New Tab.',
             'preview' => 'User Report Preview',
         ],
         'filters' => [
             'role' => 'Role',
-            'all_roles' => 'All Roles',
+            'all_roles' => '-- All Roles --',
             'work_unit' => 'Work Unit',
-            'all_work_units' => 'All Work Units',
+            'all_work_units' => '-- All Work Units --',
             'status' => 'User Status',
             'all_statuses' => 'All Statuses',
             'format' => 'Format',
@@ -393,7 +451,8 @@ return [
         'document_title' => 'USER LOGIN LOG REPORT',
         'document_subtitle' => 'Academic Information System User Login & Logout Activity Report',
         'sections' => [
-            'filters' => 'User Login Log Report Filters',
+            'filters' => 'User Login Log Report Parameters',
+            'filters_description' => 'Configure role, date range, and output format, then choose Show or Open in New Tab.',
             'preview' => 'User Login Log Report Preview',
         ],
         'filters' => [

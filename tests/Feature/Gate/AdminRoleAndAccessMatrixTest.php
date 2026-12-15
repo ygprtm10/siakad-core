@@ -147,7 +147,9 @@ class AdminRoleAndAccessMatrixTest extends TestCase
             ->assertOk()
             ->assertSee('Hak Akses')
             ->assertSee('Administrasi Aplikasi')
-            ->assertSee('Simpan');
+            ->assertSee('Tampilkan di Menu')
+            ->assertSee('Aktifkan Semua')
+            ->assertSee('Nonaktifkan Semua');
 
         // Verify RoleMenuAccessService discovers menus across all 9 configured applications.
         $service = app(RoleMenuAccessService::class);
@@ -175,86 +177,57 @@ class AdminRoleAndAccessMatrixTest extends TestCase
             'guard_name' => 'web',
         ]);
 
-        // Give the role an unrelated finance panel permission that must be preserved when saving the academic panel.
+        // Give the role an unrelated finance panel permission that must be preserved when syncing the academic panel.
         $customRole->givePermissionTo('ViewAny:Invoice');
 
         $operator = User::factory()->create(['is_active' => true]);
         $operator->assignRole($customRole);
 
-        // Before saving academic matrix, operator cannot view or create academic courses.
+        // Before toggling academic matrix, operator cannot view or create academic courses.
         $this->actingAs($operator->fresh());
         Filament::setCurrentPanel(Filament::getPanel('academic'));
         $this->assertFalse(CourseResource::canViewAny());
         $this->assertFalse(CourseResource::canCreate());
 
-        // Switch back to Super Admin on /admin/set-akses and configure SIM Akademik for customRole.
+        // Switch back to Super Admin on /admin/set-akses and select SIM Akademik for customRole.
         $this->actingAs($superAdmin);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
 
         $component = Livewire::test(RoleAccessMatrixPage::class)
             ->assertOk()
             ->set('filters.panel_id', 'academic')
-            ->set('filters.role_id', $customRole->id)
-            ->call('loadMatrix');
+            ->set('filters.role_id', $customRole->id);
 
-        /** @var list<array<string, mixed>> $rows */
-        $rows = $component->get('matrixRows');
-        $courseRowIndex = null;
-        $courseMenuKey = null;
-        $groupRowIndex = null;
-        $groupMenuKey = null;
-
-        foreach ($rows as $idx => $row) {
-            if (($row['is_group_header'] ?? false) === true && $groupRowIndex === null) {
-                $groupRowIndex = $idx;
-                $groupMenuKey = (string) $row['menu_key'];
-            }
-
-            if (($row['is_group_header'] ?? false) === false && str_ends_with((string) $row['menu_key'], 'courses')) {
-                $courseRowIndex = $idx;
-                $courseMenuKey = (string) $row['menu_key'];
-            }
-        }
-
-        $this->assertNotNull($groupRowIndex);
-        $this->assertNotNull($courseRowIndex);
-        $this->assertNotNull($courseMenuKey);
-
-        // Verify toggleRow and toggleColumn helpers work cleanly before setting exact test flags.
-        $component
-            ->call('toggleRow', $courseRowIndex)
-            ->assertSet("matrixRows.{$courseRowIndex}.row_all", true)
-            ->assertSet("matrixRows.{$courseRowIndex}.can_read", true)
-            ->call('toggleRow', $courseRowIndex)
-            ->assertSet("matrixRows.{$courseRowIndex}.row_all", false)
-            ->call('toggleColumn', 'can_validate')
-            ->assertSet('columnToggles.can_validate', true)
-            ->call('toggleColumn', 'can_validate')
-            ->assertSet('columnToggles.can_validate', false)
-            ->set("matrixRows.{$groupRowIndex}.show_in_menu", true)
-            ->set("matrixRows.{$courseRowIndex}.can_read", true)
-            ->set("matrixRows.{$courseRowIndex}.can_insert", true)
-            ->set("matrixRows.{$courseRowIndex}.can_update", false)
-            ->set("matrixRows.{$courseRowIndex}.can_delete", false)
-            ->set("matrixRows.{$courseRowIndex}.can_validate", true)
-            ->set("matrixRows.{$courseRowIndex}.can_other", true)
-            ->call('savePermissions')
-            ->assertNotified();
-
-        // Verify role_menu_permissions rows were persisted cleanly.
+        // Selecting (academic, customRole) auto-seeds RoleMenuPermission rows in the database.
         $savedGroup = RoleMenuPermission::query()
             ->where('role_id', $customRole->id)
             ->where('panel_id', 'academic')
-            ->where('menu_key', $groupMenuKey)
+            ->where('is_group_header', true)
             ->firstOrFail();
-        $this->assertTrue($savedGroup->is_group_header);
-        $this->assertTrue($savedGroup->show_in_menu);
 
         $savedCourse = RoleMenuPermission::query()
             ->where('role_id', $customRole->id)
             ->where('panel_id', 'academic')
-            ->where('menu_key', $courseMenuKey)
+            ->where('is_group_header', false)
+            ->where('menu_key', 'like', '%courses')
             ->firstOrFail();
+
+        $courseMenuKey = (string) $savedCourse->menu_key;
+
+        $component
+            ->assertCanSeeTableRecords([$savedGroup, $savedCourse])
+            ->call('updateTableColumnState', 'show_in_menu', (string) $savedGroup->getKey(), true)
+            ->call('updateTableColumnState', 'can_read', (string) $savedCourse->getKey(), true)
+            ->call('updateTableColumnState', 'can_insert', (string) $savedCourse->getKey(), true)
+            ->call('updateTableColumnState', 'can_validate', (string) $savedCourse->getKey(), true)
+            ->call('updateTableColumnState', 'can_other', (string) $savedCourse->getKey(), true);
+
+        // Verify role_menu_permissions rows were live auto-saved cleanly.
+        $savedGroup->refresh();
+        $this->assertTrue($savedGroup->is_group_header);
+        $this->assertTrue($savedGroup->show_in_menu);
+
+        $savedCourse->refresh();
         $this->assertFalse($savedCourse->is_group_header);
         $this->assertTrue($savedCourse->show_in_menu);
         $this->assertTrue($savedCourse->can_read);
@@ -276,30 +249,42 @@ class AdminRoleAndAccessMatrixTest extends TestCase
         // Unrelated panel permission was preserved.
         $this->assertTrue($freshRole->hasPermissionTo('ViewAny:Invoice'));
 
-        // Filament resource authorization immediately reflects the saved matrix.
+        // Filament resource authorization immediately reflects the live toggle state.
         $this->actingAs($operator->fresh());
         Filament::setCurrentPanel(Filament::getPanel('academic'));
         $this->assertTrue(CourseResource::canViewAny());
         $this->assertTrue(CourseResource::canCreate());
 
-        // Revoking can_read & can_insert updates role_menu_permissions and revokes Spatie/Filament access.
+        // Header table actions Enable All & Disable All toggle all rows and sync Spatie permissions.
         $this->actingAs($superAdmin);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
 
         Livewire::test(RoleAccessMatrixPage::class)
             ->set('filters.panel_id', 'academic')
             ->set('filters.role_id', $customRole->id)
-            ->call('loadMatrix')
-            ->set("matrixRows.{$courseRowIndex}.can_read", false)
-            ->set("matrixRows.{$courseRowIndex}.can_insert", false)
-            ->call('savePermissions')
+            ->callTableAction('enableAll')
             ->assertNotified();
+
+        $this->assertTrue($savedCourse->fresh()->can_update);
+        $this->assertTrue($savedCourse->fresh()->can_delete);
+        $this->assertTrue($customRole->fresh()->hasPermissionTo("academic.{$courseMenuKey}.delete"));
+
+        Livewire::test(RoleAccessMatrixPage::class)
+            ->set('filters.panel_id', 'academic')
+            ->set('filters.role_id', $customRole->id)
+            ->callTableAction('disableAll')
+            ->assertNotified();
+
+        $this->assertFalse($savedCourse->fresh()->can_read);
+        $this->assertFalse($savedCourse->fresh()->can_insert);
+        $this->assertFalse($savedCourse->fresh()->show_in_menu);
 
         $this->actingAs($operator->fresh());
         Filament::setCurrentPanel(Filament::getPanel('academic'));
         $this->assertFalse(CourseResource::canViewAny());
         $this->assertFalse(CourseResource::canCreate());
         $this->assertFalse($operator->fresh()->can("academic.{$courseMenuKey}.read"));
+        $this->assertTrue($operator->fresh()->can('ViewAny:Invoice'));
     }
 
     public function test_zero_php_directives_exist_across_all_blade_views(): void

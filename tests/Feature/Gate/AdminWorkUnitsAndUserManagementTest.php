@@ -5,6 +5,7 @@ namespace Tests\Feature\Gate;
 use App\Enums\UserRole;
 use App\Enums\WorkUnitLevel;
 use App\Filament\Admin\Pages\AdminDashboard;
+use App\Filament\Admin\Pages\AdminLoginAsPage;
 use App\Filament\Admin\Pages\RoleAccessMatrixPage;
 use App\Filament\Admin\Pages\UserReportPage;
 use App\Filament\Admin\Resources\RoleResource;
@@ -75,15 +76,24 @@ class AdminWorkUnitsAndUserManagementTest extends TestCase
 
         $this->assertSame('Laporan', UserReportPage::getNavigationGroup());
         $this->assertSame('Daftar User', UserReportPage::getNavigationLabel());
+        $this->assertSame('repp-user', UserReportPage::getSlug());
+
+        $this->assertNull(AdminLoginAsPage::getNavigationGroup());
+        $this->assertNull(AdminLoginAsPage::getNavigationIcon());
+        $this->assertSame(99, AdminLoginAsPage::getNavigationSort());
+        $this->assertSame('Login As', AdminLoginAsPage::getNavigationLabel());
+        $this->assertSame('set-loginas', AdminLoginAsPage::getSlug());
 
         $this->get('/admin')
             ->assertOk()
-            ->assertSee('Dashboard')
-            ->assertSee('Pengguna')
-            ->assertSee('Log')
-            ->assertSee('Pengaturan')
-            ->assertSee('Laporan')
-            ->assertSee('Login As');
+            ->assertSeeInOrder([
+                'Dashboard',
+                'Pengguna',
+                'Log',
+                'Pengaturan',
+                'Laporan',
+                'Login As',
+            ]);
     }
 
     public function test_work_unit_sync_service_mirrors_hierarchy_and_reacts_to_faculty_and_program_events(): void
@@ -378,6 +388,14 @@ class AdminWorkUnitsAndUserManagementTest extends TestCase
         $this->actingAs($superAdmin);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
 
+        $this->get('/admin/repp-user')
+            ->assertOk()
+            ->assertSee('Laporan Daftar User')
+            ->assertSee('Tampilkan')
+            ->assertSee('Lihat di Tab Baru')
+            ->assertSee('Gunakan KOP')
+            ->assertDontSee('<table', false);
+
         Livewire::test(UserReportPage::class)
             ->assertOk()
             ->fillForm([
@@ -385,12 +403,15 @@ class AdminWorkUnitsAndUserManagementTest extends TestCase
                 'format' => 'html',
                 'use_letterhead' => true,
             ])
-            ->call('previewReport')
-            ->assertSee('Pengguna Nonaktif Laporan')
-            ->assertDontSee('superadmin@siakad.test');
+            ->call('showReport')
+            ->assertRedirect(route('admin.reports.users.output', [
+                'status' => 'inactive',
+                'format' => 'html',
+                'use_letterhead' => '1',
+            ]));
 
-        // HTML export with KOP and without KOP.
-        $this->get(route('admin.reports.users.export', [
+        // HTML output with KOP and without KOP.
+        $this->get(route('admin.reports.users.output', [
             'status' => 'inactive',
             'format' => 'html',
             'use_letterhead' => '1',
@@ -400,7 +421,7 @@ class AdminWorkUnitsAndUserManagementTest extends TestCase
             ->assertSee('Pengguna Nonaktif Laporan')
             ->assertSee('letterhead');
 
-        $this->get(route('admin.reports.users.export', [
+        $this->get(route('admin.reports.users.output', [
             'status' => 'inactive',
             'format' => 'html',
             'use_letterhead' => '0',
@@ -409,8 +430,8 @@ class AdminWorkUnitsAndUserManagementTest extends TestCase
             ->assertSee('Pengguna Nonaktif Laporan')
             ->assertDontSee('<div class="letterhead">', false);
 
-        // PDF export streams valid application/pdf content.
-        $pdfResponse = $this->get(route('admin.reports.users.export', [
+        // PDF output streams valid application/pdf content.
+        $pdfResponse = $this->get(route('admin.reports.users.output', [
             'status' => 'active',
             'format' => 'pdf',
             'use_letterhead' => '1',
@@ -418,8 +439,8 @@ class AdminWorkUnitsAndUserManagementTest extends TestCase
         $pdfResponse->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $pdfResponse->headers->get('content-type'));
 
-        // CSV export downloads valid CSV containing filtered user.
-        $csvResponse = $this->get(route('admin.reports.users.export', [
+        // CSV output downloads valid CSV containing filtered user.
+        $csvResponse = $this->get(route('admin.reports.users.output', [
             'status' => 'inactive',
             'format' => 'csv',
         ]));
@@ -427,12 +448,12 @@ class AdminWorkUnitsAndUserManagementTest extends TestCase
         $this->assertStringContainsString('text/csv', (string) $csvResponse->headers->get('content-type'));
         $this->assertStringContainsString('report.inactive@siakad.test', (string) $csvResponse->getContent());
 
-        // Non-admin cannot export user report.
+        // Non-admin cannot access user report output.
         $student = User::factory()->create(['is_active' => true]);
         $student->assignRole(UserRole::Student->value);
 
         $this->actingAs($student)
-            ->get(route('admin.reports.users.export', ['format' => 'html']))
+            ->get(route('admin.reports.users.output', ['format' => 'html']))
             ->assertForbidden();
     }
 

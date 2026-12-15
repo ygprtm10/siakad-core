@@ -6,7 +6,6 @@ use App\Enums\UserRole;
 use App\Filament\Admin\Resources\LoginLogResource;
 use App\Models\Gate\Role;
 use App\Models\User;
-use App\Services\Gate\LoginLogReportService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
@@ -15,16 +14,18 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Pages\Page;
-use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
+use Livewire\Features\SupportRedirects\Redirector;
 
 /**
- * Filterable and printable User Login Log Report page (Laporan > Log Login User) supporting
- * inline preview, print-ready HTML tab, DomPDF export, and CSV download.
+ * Parameter-only User Login Log Report page (Laporan > Log Login User / repp-log)
+ * routing to the standalone print-ready HTML, PDF, and CSV output controller endpoint.
  *
  * @property-read Schema $form
  */
@@ -41,16 +42,11 @@ class LoginLogReportPage extends Page implements HasForms
     protected string $view = 'filament.admin.pages.login-log-report-page';
 
     /**
-     * Filter form state bag.
+     * Report parameter form state bag.
      *
      * @var array<string, mixed>|null
      */
     public ?array $data = [];
-
-    /**
-     * Whether the inline report preview table has been generated.
-     */
-    public bool $hasPreview = true;
 
     public static function getNavigationGroup(): ?string
     {
@@ -106,8 +102,7 @@ class LoginLogReportPage extends Page implements HasForms
         return $schema
             ->statePath('data')
             ->components([
-                Section::make(__('gate.login_log_report.sections.filters'))
-                    ->columns(['default' => 1, 'md' => 2, 'lg' => 4])
+                Grid::make(['default' => 1, 'md' => 2])
                     ->schema([
                         Select::make('role_id')
                             ->label(__('gate.login_log_report.filters.role'))
@@ -120,14 +115,6 @@ class LoginLogReportPage extends Page implements HasForms
                             ->searchable()
                             ->preload()
                             ->live(),
-                        DatePicker::make('start_date')
-                            ->label(__('gate.login_log_report.filters.start_date'))
-                            ->native(false)
-                            ->live(),
-                        DatePicker::make('end_date')
-                            ->label(__('gate.login_log_report.filters.end_date'))
-                            ->native(false)
-                            ->live(),
                         Select::make('format')
                             ->label(__('gate.login_log_report.filters.format'))
                             ->options([
@@ -137,6 +124,14 @@ class LoginLogReportPage extends Page implements HasForms
                             ])
                             ->default('html')
                             ->required()
+                            ->live(),
+                        DatePicker::make('start_date')
+                            ->label(__('gate.login_log_report.filters.start_date'))
+                            ->native(false)
+                            ->live(),
+                        DatePicker::make('end_date')
+                            ->label(__('gate.login_log_report.filters.end_date'))
+                            ->native(false)
                             ->live(),
                         Checkbox::make('use_letterhead')
                             ->label(__('gate.login_log_report.filters.use_letterhead'))
@@ -148,40 +143,20 @@ class LoginLogReportPage extends Page implements HasForms
     }
 
     /**
-     * Refresh the inline report preview table based on the active filter selections.
+     * Validate parameters and open the standalone report output endpoint in the current tab.
      */
-    public function previewReport(): void
+    public function showReport(): RedirectResponse|Redirector
     {
-        $this->hasPreview = true;
-        unset($this->reportData, $this->exportUrl);
+        $this->form->getState();
+
+        return redirect()->to($this->outputUrl);
     }
 
     /**
-     * Compute the print-ready report payload for the inline preview table.
-     *
-     * @return array<string, mixed>
+     * Build the authenticated standalone output URL for HTML, PDF, or CSV export.
      */
     #[Computed]
-    public function reportData(): array
-    {
-        $roleId = filled($this->data['role_id'] ?? null) ? (int) $this->data['role_id'] : null;
-        $startDate = filled($this->data['start_date'] ?? null) ? (string) $this->data['start_date'] : null;
-        $endDate = filled($this->data['end_date'] ?? null) ? (string) $this->data['end_date'] : null;
-        $useLetterhead = (bool) ($this->data['use_letterhead'] ?? true);
-
-        return app(LoginLogReportService::class)->buildReportPayload(
-            roleId: $roleId,
-            startDate: $startDate,
-            endDate: $endDate,
-            useLetterhead: $useLetterhead,
-        );
-    }
-
-    /**
-     * Build the authenticated export URL for opening HTML, PDF, or CSV output in a new browser tab.
-     */
-    #[Computed]
-    public function exportUrl(): string
+    public function outputUrl(): string
     {
         $params = array_filter([
             'role_id' => filled($this->data['role_id'] ?? null) ? (int) $this->data['role_id'] : null,
@@ -191,6 +166,6 @@ class LoginLogReportPage extends Page implements HasForms
             'use_letterhead' => (bool) ($this->data['use_letterhead'] ?? true) ? '1' : '0',
         ], static fn (mixed $value): bool => $value !== null && $value !== '');
 
-        return route('admin.reports.login-logs.export', $params);
+        return route('admin.reports.login-logs.output', $params);
     }
 }

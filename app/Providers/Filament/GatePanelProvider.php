@@ -5,12 +5,15 @@ namespace App\Providers\Filament;
 use App\Filament\Gate\Pages\Auth\GateLogin;
 use App\Filament\Gate\Pages\GateDashboard;
 use App\Http\Middleware\AuthenticateToGate;
+use App\Services\Gate\AdminImpersonationService;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
+use Illuminate\Contracts\View\View;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -35,6 +38,13 @@ class GatePanelProvider extends PanelProvider
                 'primary' => Color::Amber,
             ])
             ->navigation(false)
+            ->renderHook(
+                PanelsRenderHook::USER_MENU_BEFORE,
+                static fn (): View => view('filament.components.admin-impersonation-return-action', [
+                    'isImpersonating' => app(AdminImpersonationService::class)->isImpersonating(),
+                    'leaveUrl' => route('admin.impersonation.leave'),
+                ]),
+            )
             ->discoverResources(in: app_path('Filament/Gate/Resources'), for: 'App\Filament\Gate\Resources')
             ->discoverPages(in: app_path('Filament/Gate/Pages'), for: 'App\Filament\Gate\Pages')
             ->pages([

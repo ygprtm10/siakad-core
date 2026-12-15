@@ -201,7 +201,8 @@ class AdminLoginAndTransactionLogTest extends TestCase
             ->assertSee('Laporan Log Login User')
             ->assertSee('Tampilkan')
             ->assertSee('Lihat di Tab Baru')
-            ->assertSee('Gunakan KOP');
+            ->assertSee('Gunakan KOP')
+            ->assertDontSee('<table', false);
 
         Livewire::test(LoginLogReportPage::class)
             ->assertOk()
@@ -212,13 +213,17 @@ class AdminLoginAndTransactionLogTest extends TestCase
                 'format' => 'html',
                 'use_letterhead' => true,
             ])
-            ->call('previewReport')
-            ->assertSee('Dosen Laporan Login')
-            ->assertSee('172.16.0.99')
-            ->assertDontSee('Super Administrator');
+            ->call('showReport')
+            ->assertRedirect(route('admin.reports.login-logs.output', [
+                'role_id' => $lecturerRole->id,
+                'start_date' => $targetDate,
+                'end_date' => $targetDate,
+                'format' => 'html',
+                'use_letterhead' => '1',
+            ]));
 
-        // HTML export with and without KOP.
-        $this->get(route('admin.reports.login-logs.export', [
+        // HTML output with and without KOP.
+        $this->get(route('admin.reports.login-logs.output', [
             'role_id' => $lecturerRole->id,
             'start_date' => $targetDate,
             'end_date' => $targetDate,
@@ -230,7 +235,7 @@ class AdminLoginAndTransactionLogTest extends TestCase
             ->assertSee('Dosen Laporan Login')
             ->assertSee('<div class="letterhead">', false);
 
-        $this->get(route('admin.reports.login-logs.export', [
+        $this->get(route('admin.reports.login-logs.output', [
             'role_id' => $lecturerRole->id,
             'start_date' => $targetDate,
             'end_date' => $targetDate,
@@ -241,8 +246,8 @@ class AdminLoginAndTransactionLogTest extends TestCase
             ->assertSee('Dosen Laporan Login')
             ->assertDontSee('<div class="letterhead">', false);
 
-        // PDF export streams valid application/pdf content.
-        $pdfResponse = $this->get(route('admin.reports.login-logs.export', [
+        // PDF output streams valid application/pdf content.
+        $pdfResponse = $this->get(route('admin.reports.login-logs.output', [
             'role_id' => $lecturerRole->id,
             'format' => 'pdf',
             'use_letterhead' => '1',
@@ -250,8 +255,8 @@ class AdminLoginAndTransactionLogTest extends TestCase
         $pdfResponse->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $pdfResponse->headers->get('content-type'));
 
-        // CSV export returns filtered rows.
-        $csvResponse = $this->get(route('admin.reports.login-logs.export', [
+        // CSV output returns filtered rows.
+        $csvResponse = $this->get(route('admin.reports.login-logs.output', [
             'role_id' => $lecturerRole->id,
             'start_date' => $targetDate,
             'end_date' => $targetDate,
@@ -267,7 +272,7 @@ class AdminLoginAndTransactionLogTest extends TestCase
         $student->assignRole(UserRole::Student->value);
 
         $this->actingAs($student)
-            ->get(route('admin.reports.login-logs.export', ['format' => 'html']))
+            ->get(route('admin.reports.login-logs.output', ['format' => 'html']))
             ->assertForbidden();
     }
 
