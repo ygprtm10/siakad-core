@@ -30,11 +30,11 @@ class RegistrationTypeResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedIdentification;
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 15;
 
     public static function getNavigationGroup(): ?string
     {
-        return __('gate.navigation.reference');
+        return __('gate.admin_nav.groups.settings');
     }
 
     public static function getNavigationLabel(): string

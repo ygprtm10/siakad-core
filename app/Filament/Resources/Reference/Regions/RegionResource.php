@@ -30,11 +30,11 @@ class RegionResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedMapPin;
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 16;
 
     public static function getNavigationGroup(): ?string
     {
-        return __('gate.navigation.reference');
+        return __('gate.admin_nav.groups.settings');
     }
 
     public static function getNavigationLabel(): string

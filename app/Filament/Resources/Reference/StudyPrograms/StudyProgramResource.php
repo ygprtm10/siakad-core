@@ -34,11 +34,11 @@ class StudyProgramResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedAcademicCap;
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 12;
 
     public static function getNavigationGroup(): ?string
     {
-        return __('gate.navigation.reference');
+        return __('gate.admin_nav.groups.settings');
     }
 
     public static function getNavigationLabel(): string

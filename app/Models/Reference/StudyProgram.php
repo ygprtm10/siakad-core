@@ -5,6 +5,7 @@ namespace App\Models\Reference;
 use App\Models\Concerns\HasUnitScope;
 use App\Models\Gate\UserUnitScope;
 use App\Models\User;
+use App\Services\Gate\WorkUnitSyncService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -109,6 +110,14 @@ class StudyProgram extends Model
             }
 
             $program->slug = $candidate;
+        });
+
+        static::saved(static function (): void {
+            app(WorkUnitSyncService::class)->sync();
+        });
+
+        static::deleted(static function (): void {
+            app(WorkUnitSyncService::class)->sync();
         });
     }
 

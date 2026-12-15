@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Services\Gate\WorkUnitSyncService;
 use Illuminate\Database\Seeder;
 
 /**
@@ -32,5 +33,7 @@ class DatabaseSeeder extends Seeder
             AcademicSeeder::class,
             BridgefeederSeeder::class,
         ]);
+
+        app(WorkUnitSyncService::class)->sync();
     }
 }

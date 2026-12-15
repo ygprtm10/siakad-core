@@ -28,7 +28,7 @@ class ManageCampusSettings extends SettingsPage
 
     public static function getNavigationGroup(): ?string
     {
-        return __('gate.navigation.settings');
+        return __('gate.admin_nav.groups.settings');
     }
 
     public static function getNavigationLabel(): string

@@ -39,6 +39,9 @@ class RoleAndPermissionSeeder extends Seeder
             'ViewAny:Activity',
             'View:Activity',
 
+            'ViewAny:RefWorkUnit',
+            'View:RefWorkUnit',
+
             'ViewAny:Faculty',
             'View:Faculty',
             'Create:Faculty',
@@ -697,6 +700,8 @@ class RoleAndPermissionSeeder extends Seeder
                 'name' => 'Super Administrator',
                 'username' => 'superadmin',
                 'password' => Hash::make('password'),
+                'default_password_plain' => 'password',
+                'is_email_valid' => true,
                 'locale' => 'id',
                 'is_active' => true,
                 'email_verified_at' => now(),

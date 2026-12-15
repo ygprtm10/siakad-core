@@ -5,47 +5,58 @@ namespace App\Filament\Resources\Gate\Users;
 use App\Filament\Resources\Gate\Users\Pages\CreateUser;
 use App\Filament\Resources\Gate\Users\Pages\EditUser;
 use App\Filament\Resources\Gate\Users\Pages\ListUsers;
-use App\Models\Reference\StudyProgram;
+use App\Filament\Resources\Gate\Users\Pages\ViewUser;
 use App\Models\User;
+use App\Services\Gate\UnitScopeService;
+use App\Services\Gate\UserPasswordService;
+use App\Services\Gate\WorkUnitSyncService;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
+use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
+use Filament\Infolists\Components\IconEntry;
+use Filament\Infolists\Components\RepeatableEntry;
+use Filament\Infolists\Components\RepeatableEntry\TableColumn;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
-use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use STS\FilamentImpersonate\Actions\Impersonate;
 
 /**
- * Filament resource for managing system users, role assignments, unit scopes, and impersonation.
+ * Full SEVIMA-aligned Filament 5 resource for managing user accounts, password resets/changes,
+ * multi-role assignments, and hierarchical work unit scopes (Pengguna > User).
  */
 class UserResource extends Resource
 {
     protected static ?string $model = User::class;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUsers;
+    protected static string|BackedEnum|null $navigationIcon = null;
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 2;
 
     public static function getNavigationGroup(): ?string
     {
-        return __('gate.navigation.gate');
+        return __('gate.admin_nav.groups.users');
     }
 
     public static function getNavigationLabel(): string
     {
-        return __('gate.users.navigation_label');
+        return __('gate.users.menu_label');
     }
 
     public static function getModelLabel(): string
@@ -58,67 +69,147 @@ class UserResource extends Resource
         return __('gate.users.plural_label');
     }
 
+    /**
+     * Eager-load roles and unit scopes to keep user list and detail queries N+1 free.
+     *
+     * @return Builder<User>
+     */
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->with(['roles', 'unitScopes.studyProgram']);
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Section::make(__('gate.users.sections.account'))
-                ->columns(2)
+            Grid::make(['default' => 1, 'lg' => 2])
+                ->columnSpanFull()
                 ->schema([
-                    TextInput::make('name')
-                        ->label(__('gate.users.fields.name'))
-                        ->required()
-                        ->maxLength(255),
-                    TextInput::make('username')
-                        ->label(__('gate.users.fields.username'))
-                        ->maxLength(60)
-                        ->unique(ignoreRecord: true),
-                    TextInput::make('email')
-                        ->label(__('gate.users.fields.email'))
-                        ->email()
-                        ->required()
-                        ->maxLength(255)
-                        ->unique(ignoreRecord: true),
-                    TextInput::make('password')
-                        ->label(__('gate.users.fields.password'))
-                        ->password()
-                        ->revealable()
-                        ->required(static fn (string $operation): bool => $operation === 'create')
-                        ->dehydrated(static fn (?string $state): bool => filled($state))
-                        ->minLength(8)
-                        ->maxLength(255),
-                    Select::make('locale')
-                        ->label(__('gate.users.fields.locale'))
-                        ->options([
-                            'id' => __('gate.locales.id'),
-                            'en' => __('gate.locales.en'),
-                        ])
-                        ->default('id')
-                        ->required(),
-                    Toggle::make('is_active')
-                        ->label(__('gate.users.fields.is_active'))
-                        ->default(true),
+                    Section::make(__('gate.users.sections.profile'))
+                        ->schema([
+                            TextInput::make('username')
+                                ->label(__('gate.users.fields.username_short'))
+                                ->required()
+                                ->maxLength(60)
+                                ->unique(ignoreRecord: true),
+                            TextInput::make('name')
+                                ->label(__('gate.users.fields.display_name'))
+                                ->required()
+                                ->maxLength(255),
+                            Checkbox::make('is_active')
+                                ->label(__('gate.users.fields.is_active_question'))
+                                ->helperText(__('gate.users.fields.is_active_helper'))
+                                ->default(true),
+                            DatePicker::make('expired_at')
+                                ->label(__('gate.users.fields.expired_at')),
+                            TextInput::make('phone')
+                                ->label(__('gate.users.fields.phone'))
+                                ->tel()
+                                ->maxLength(30),
+                            TextInput::make('email')
+                                ->label(__('gate.users.fields.email'))
+                                ->email()
+                                ->required()
+                                ->maxLength(255)
+                                ->unique(ignoreRecord: true),
+                        ]),
+                    Section::make(__('gate.users.sections.security_and_roles'))
+                        ->schema([
+                            Checkbox::make('is_email_valid')
+                                ->label(__('gate.users.fields.is_email_valid'))
+                                ->default(false),
+                            Checkbox::make('generate_default_password')
+                                ->label(__('gate.users.fields.generate_default_password'))
+                                ->helperText(__('gate.users.fields.generate_default_password_helper'))
+                                ->live()
+                                ->dehydrated(false)
+                                ->afterStateUpdated(static function (bool $state, Set $set): void {
+                                    if ($state) {
+                                        $set('default_password_plain', app(UserPasswordService::class)->generateDefaultPassword(8));
+                                    }
+                                }),
+                            TextInput::make('default_password_plain')
+                                ->label(__('gate.users.fields.default_password'))
+                                ->required(static fn (string $operation): bool => $operation === 'create')
+                                ->minLength(8)
+                                ->maxLength(100),
+                            Select::make('roles')
+                                ->label(__('gate.users.fields.user_roles'))
+                                ->relationship('roles', 'name')
+                                ->multiple()
+                                ->preload()
+                                ->searchable(),
+                            Select::make('work_unit_ids')
+                                ->label(__('gate.users.fields.user_work_units'))
+                                ->helperText(__('gate.users.fields.user_work_units_helper'))
+                                ->multiple()
+                                ->searchable()
+                                ->preload()
+                                ->options(static fn (): array => app(WorkUnitSyncService::class)->getSelectOptions())
+                                ->dehydrated(false),
+                        ]),
                 ]),
-            Section::make(__('gate.users.sections.access'))
+        ]);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make(__('gate.users.sections.profile'))
                 ->columns(2)
+                ->columnSpanFull()
                 ->schema([
-                    Select::make('roles')
-                        ->label(__('gate.users.fields.roles'))
-                        ->relationship('roles', 'name')
-                        ->multiple()
-                        ->preload()
-                        ->searchable(),
-                    Select::make('study_program_ids')
-                        ->label(__('gate.users.fields.study_programs'))
-                        ->helperText(__('gate.users.fields.study_programs_helper'))
-                        ->multiple()
-                        ->searchable()
-                        ->preload()
-                        ->options(static fn (): array => StudyProgram::query()
-                            ->withoutUnitScope()
-                            ->orderBy('name')
-                            ->pluck('name', 'id')
-                            ->all())
-                        ->dehydrated(false),
+                    TextEntry::make('username')
+                        ->label(__('gate.users.fields.username_short'))
+                        ->placeholder('-'),
+                    TextEntry::make('name')
+                        ->label(__('gate.users.fields.display_name')),
+                    IconEntry::make('is_active')
+                        ->label(__('gate.users.fields.is_active_question'))
+                        ->boolean(),
+                    TextEntry::make('expired_at')
+                        ->label(__('gate.users.fields.expired_at'))
+                        ->date('d M Y')
+                        ->placeholder('-'),
+                    TextEntry::make('phone')
+                        ->label(__('gate.users.fields.phone'))
+                        ->placeholder('-'),
+                    TextEntry::make('email')
+                        ->label(__('gate.users.fields.email')),
+                    IconEntry::make('is_email_valid')
+                        ->label(__('gate.users.fields.is_email_valid'))
+                        ->boolean(),
+                    TextEntry::make('default_password_plain')
+                        ->label(__('gate.users.fields.default_password'))
+                        ->placeholder('-')
+                        ->copyable(),
+                    TextEntry::make('last_login_at')
+                        ->label(__('gate.users.fields.last_login_at'))
+                        ->dateTime('d M Y H:i:s')
+                        ->placeholder('-'),
+                    TextEntry::make('last_login_ip')
+                        ->label(__('gate.users.fields.last_login_ip'))
+                        ->placeholder('-'),
+                ]),
+            Section::make(__('gate.users.sections.user_roles'))
+                ->columnSpanFull()
+                ->schema([
+                    RepeatableEntry::make('role_assignments')
+                        ->hiddenLabel()
+                        ->getStateUsing(static fn (User $record): array => app(UnitScopeService::class)->buildRoleAssignmentRows($record))
+                        ->placeholder(__('gate.users.role_table.empty'))
+                        ->table([
+                            TableColumn::make(__('gate.users.role_table.number')),
+                            TableColumn::make(__('gate.users.role_table.role')),
+                            TableColumn::make(__('gate.users.role_table.work_unit')),
+                            TableColumn::make(__('gate.users.role_table.user')),
+                        ])
+                        ->schema([
+                            TextEntry::make('number'),
+                            TextEntry::make('role')->badge(),
+                            TextEntry::make('work_unit'),
+                            TextEntry::make('user'),
+                        ]),
                 ]),
         ]);
     }
@@ -127,77 +218,134 @@ class UserResource extends Resource
     {
         return $table
             ->columns([
-                TextColumn::make('name')
-                    ->label(__('gate.users.fields.name'))
-                    ->searchable()
-                    ->sortable(),
                 TextColumn::make('username')
-                    ->label(__('gate.users.fields.username'))
+                    ->label(__('gate.users.fields.username_short'))
                     ->searchable()
                     ->sortable()
                     ->placeholder('-'),
+                TextColumn::make('name')
+                    ->label(__('gate.users.fields.display_name'))
+                    ->searchable()
+                    ->sortable(),
                 TextColumn::make('email')
                     ->label(__('gate.users.fields.email'))
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('roles.name')
-                    ->label(__('gate.users.fields.roles'))
+                TextColumn::make('is_active')
+                    ->label(__('gate.users.fields.status'))
                     ->badge()
-                    ->separator(','),
-                TextColumn::make('studyPrograms.name')
-                    ->label(__('gate.users.fields.study_programs'))
-                    ->badge()
-                    ->color('info')
-                    ->placeholder('-'),
-                TextColumn::make('locale')
-                    ->label(__('gate.users.fields.locale'))
-                    ->badge()
-                    ->formatStateUsing(static fn (string $state): string => strtoupper($state)),
-                IconColumn::make('is_active')
-                    ->label(__('gate.users.fields.is_active'))
-                    ->boolean()
+                    ->formatStateUsing(static fn (bool $state): string => $state
+                        ? __('gate.users.statuses.active')
+                        : __('gate.users.statuses.inactive'))
+                    ->color(static fn (bool $state): string => $state ? 'success' : 'danger')
                     ->sortable(),
+                TextColumn::make('roles.name')
+                    ->label(__('gate.users.fields.role_user'))
+                    ->badge()
+                    ->separator(',')
+                    ->placeholder('-'),
                 TextColumn::make('last_login_at')
                     ->label(__('gate.users.fields.last_login_at'))
-                    ->dateTime()
+                    ->dateTime('d M Y H:i')
                     ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('created_at')
-                    ->label(__('gate.users.fields.created_at'))
-                    ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->placeholder('-'),
             ])
             ->filters([
                 SelectFilter::make('roles')
                     ->label(__('gate.users.filters.role'))
                     ->relationship('roles', 'name')
-                    ->multiple()
+                    ->searchable()
                     ->preload(),
-                SelectFilter::make('study_program_id')
-                    ->label(__('gate.users.filters.study_program'))
-                    ->options(static fn (): array => StudyProgram::query()
-                        ->withoutUnitScope()
-                        ->orderBy('name')
-                        ->pluck('name', 'id')
-                        ->all())
+                SelectFilter::make('work_unit_id')
+                    ->label(__('gate.users.filters.work_unit'))
+                    ->options(static fn (): array => app(WorkUnitSyncService::class)->getSelectOptions())
+                    ->searchable()
                     ->query(static fn (Builder $query, array $data): Builder => filled($data['value'] ?? null)
-                        ? $query->whereHas('unitScopes', static fn (Builder $scopeQuery): Builder => $scopeQuery->where('study_program_id', $data['value']))
+                        ? app(UnitScopeService::class)->filterUsersByWorkUnit($query, (int) $data['value'])
                         : $query),
-                TernaryFilter::make('is_active')
-                    ->label(__('gate.users.filters.is_active')),
-            ])
+                SelectFilter::make('is_active')
+                    ->label(__('gate.users.filters.status'))
+                    ->options([
+                        '1' => __('gate.users.statuses.active'),
+                        '0' => __('gate.users.statuses.inactive'),
+                    ])
+                    ->query(static function (Builder $query, array $data): Builder {
+                        $value = $data['value'] ?? null;
+
+                        if ($value === '1') {
+                            return $query->where('is_active', true);
+                        }
+
+                        if ($value === '0') {
+                            return $query->where('is_active', false);
+                        }
+
+                        return $query;
+                    }),
+            ], layout: FiltersLayout::AboveContent)
+            ->filtersFormColumns(3)
             ->recordActions([
-                Impersonate::make()
-                    ->label(__('gate.users.actions.impersonate'))
-                    ->redirectTo(static fn (User $record): string => $record->getPrimaryPanelPath())
-                    ->backTo(static fn (): string => static::getUrl('index')),
-                EditAction::make(),
-                DeleteAction::make(),
+                ViewAction::make(),
+                Action::make('resetPassword')
+                    ->label(__('gate.users.actions.reset_password'))
+                    ->icon(Heroicon::OutlinedArrowPath)
+                    ->color('warning')
+                    ->requiresConfirmation()
+                    ->modalHeading(__('gate.users.modals.reset_password.heading'))
+                    ->modalDescription(__('gate.users.modals.reset_password.description'))
+                    ->modalSubmitActionLabel(__('gate.users.modals.reset_password.submit'))
+                    ->visible(static fn (User $record): bool => static::canEdit($record))
+                    ->action(static function (User $record): void {
+                        app(UserPasswordService::class)->resetToDefaultPassword($record);
+
+                        Notification::make()
+                            ->success()
+                            ->title(__('gate.users.notifications.password_reset', ['name' => $record->name]))
+                            ->send();
+                    }),
+                Action::make('changePassword')
+                    ->label(__('gate.users.actions.change_password'))
+                    ->icon(Heroicon::OutlinedKey)
+                    ->color('info')
+                    ->modalHeading(__('gate.users.modals.change_password.heading'))
+                    ->modalSubmitActionLabel(__('gate.users.modals.change_password.submit'))
+                    ->modalCancelActionLabel(__('gate.users.modals.change_password.cancel'))
+                    ->visible(static fn (User $record): bool => static::canEdit($record))
+                    ->schema([
+                        TextInput::make('username')
+                            ->label(__('gate.users.fields.username_short'))
+                            ->default(static fn (User $record): string => (string) ($record->username ?: $record->email))
+                            ->disabled()
+                            ->dehydrated(false),
+                        TextInput::make('new_password')
+                            ->label(__('gate.users.fields.new_password'))
+                            ->password()
+                            ->revealable()
+                            ->required()
+                            ->minLength(8)
+                            ->maxLength(100),
+                        TextInput::make('new_password_confirmation')
+                            ->label(__('gate.users.fields.confirm_password'))
+                            ->password()
+                            ->revealable()
+                            ->required()
+                            ->same('new_password'),
+                    ])
+                    ->action(static function (User $record, array $data): void {
+                        app(UserPasswordService::class)->changePassword($record, (string) $data['new_password']);
+
+                        Notification::make()
+                            ->success()
+                            ->title(__('gate.users.notifications.password_changed', ['name' => $record->name]))
+                            ->send();
+                    }),
+                DeleteAction::make()
+                    ->label(__('gate.users.actions.delete')),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->label(__('gate.users.actions.delete')),
                 ]),
             ]);
     }
@@ -207,6 +355,7 @@ class UserResource extends Resource
         return [
             'index' => ListUsers::route('/'),
             'create' => CreateUser::route('/create'),
+            'view' => ViewUser::route('/{record}'),
             'edit' => EditUser::route('/{record}/edit'),
         ];
     }

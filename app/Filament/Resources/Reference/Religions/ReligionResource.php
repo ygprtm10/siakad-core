@@ -30,11 +30,11 @@ class ReligionResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBookOpen;
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 14;
 
     public static function getNavigationGroup(): ?string
     {
-        return __('gate.navigation.reference');
+        return __('gate.admin_nav.groups.settings');
     }
 
     public static function getNavigationLabel(): string

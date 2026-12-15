@@ -3,15 +3,19 @@
 namespace Tests\Feature\Gate;
 
 use App\Enums\UserRole;
+use App\Enums\WorkUnitLevel;
 use App\Filament\Resources\Gate\Users\Pages\CreateUser;
 use App\Filament\Resources\Gate\Users\Pages\EditUser;
 use App\Filament\Resources\Gate\Users\Pages\ListUsers;
+use App\Models\Reference\RefWorkUnit;
 use App\Models\Reference\StudyProgram;
 use App\Models\User;
+use App\Services\Gate\WorkUnitSyncService;
 use Database\Seeders\ReferenceSeeder;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -28,6 +32,8 @@ class UserManagementTest extends TestCase
             RoleAndPermissionSeeder::class,
             ReferenceSeeder::class,
         ]);
+
+        app(WorkUnitSyncService::class)->sync();
     }
 
     public function test_super_admin_can_create_and_edit_user_with_roles_and_unit_scopes(): void
@@ -37,6 +43,15 @@ class UserManagementTest extends TestCase
         $informatics = StudyProgram::query()->withoutUnitScope()->where('code', 'IF')->firstOrFail();
         $management = StudyProgram::query()->withoutUnitScope()->where('code', 'MN')->firstOrFail();
 
+        $informaticsUnit = RefWorkUnit::query()
+            ->where('unit_level', WorkUnitLevel::StudyProgram->value)
+            ->where('ref_study_program_id', $informatics->id)
+            ->firstOrFail();
+        $managementUnit = RefWorkUnit::query()
+            ->where('unit_level', WorkUnitLevel::StudyProgram->value)
+            ->where('ref_study_program_id', $management->id)
+            ->firstOrFail();
+
         $this->actingAs($superAdmin);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
 
@@ -45,11 +60,12 @@ class UserManagementTest extends TestCase
                 'name' => 'Informatics Operator',
                 'username' => 'op_if',
                 'email' => 'op.if@siakad.test',
-                'password' => 'SecretPass123!',
-                'locale' => 'id',
+                'phone' => '081234567890',
+                'default_password_plain' => 'SecretPass123',
                 'is_active' => true,
+                'is_email_valid' => true,
                 'roles' => [$academicRole->id],
-                'study_program_ids' => [$informatics->id],
+                'work_unit_ids' => [$informaticsUnit->id],
             ])
             ->call('create')
             ->assertHasNoFormErrors();
@@ -58,11 +74,13 @@ class UserManagementTest extends TestCase
 
         $this->assertTrue($operator->hasRole(UserRole::AcademicAdmin->value));
         $this->assertSame([$informatics->id], $operator->assignedStudyProgramIds());
+        $this->assertSame('SecretPass123', $operator->default_password_plain);
+        $this->assertTrue(Hash::check('SecretPass123', $operator->password));
 
         Livewire::test(EditUser::class, ['record' => $operator->getRouteKey()])
             ->assertOk()
             ->fillForm([
-                'study_program_ids' => [$management->id],
+                'work_unit_ids' => [$managementUnit->id],
             ])
             ->call('save')
             ->assertHasNoFormErrors();

@@ -2,6 +2,7 @@
 
 namespace App\Models\Reference;
 
+use App\Services\Gate\WorkUnitSyncService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
@@ -41,6 +42,20 @@ class Faculty extends Model
         return [
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * Keep hierarchical work units synchronized whenever a faculty is saved or deleted.
+     */
+    protected static function booted(): void
+    {
+        static::saved(static function (): void {
+            app(WorkUnitSyncService::class)->sync();
+        });
+
+        static::deleted(static function (): void {
+            app(WorkUnitSyncService::class)->sync();
+        });
     }
 
     /**

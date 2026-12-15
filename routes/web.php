@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AcademicDocumentPdfController;
+use App\Http\Controllers\Admin\UserReportController;
 use App\Http\Controllers\SpmbImpersonationController;
 use App\Http\Middleware\CapturePmbReferral;
 use App\Http\Middleware\SetPublicLocale;
@@ -82,6 +83,9 @@ Route::get('/admission/{any}', static fn (string $any): RedirectResponse => redi
 
 Route::middleware(['auth'])->post('/spmbfront/exit-impersonation', [SpmbImpersonationController::class, 'leave'])
     ->name('spmbfront.impersonation.leave');
+
+Route::middleware(['auth'])->get('/admin/reports/users/export', [UserReportController::class, 'export'])
+    ->name('admin.reports.users.export');
 
 Route::middleware(['auth'])->prefix('documents')->name('documents.')->group(function (): void {
     Route::get('/study-plan/{studyPlan}/pdf', [AcademicDocumentPdfController::class, 'studyPlan'])

@@ -79,6 +79,7 @@ use App\Models\Reference\StudyProgram;
 use App\Models\User;
 use App\Services\Academic\GradeCalculationService;
 use App\Services\Gate\UnitScopeService;
+use App\Services\Gate\WorkUnitSyncService;
 use App\Settings\CampusSettings;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -142,6 +143,7 @@ class UatDemoSeeder extends Seeder
         $this->seedSpmbEducationReferenceDemo();
         $this->seedStorefrontSettings();
         $this->call(BridgefeederSeeder::class);
+        app(WorkUnitSyncService::class)->sync();
 
         $this->printCredentialsSummary($programA);
     }

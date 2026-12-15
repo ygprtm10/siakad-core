@@ -7,6 +7,8 @@ use App\Http\Responses\GateLogoutResponse;
 use App\Models\User;
 use App\Policies\ActivityPolicy;
 use App\Services\Admission\PmbStorefrontService;
+use App\Services\Gate\WorkUnitSyncService;
+use App\Settings\CampusSettings;
 use BezhanSalleh\LanguageSwitch\Events\LocaleChanged;
 use BezhanSalleh\LanguageSwitch\LanguageSwitch;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse as LoginResponseContract;
@@ -82,7 +84,10 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(Login::class, static function (Login $event): void {
             if ($event->user instanceof User) {
                 $event->user->disableLogging();
-                $event->user->forceFill(['last_login_at' => now()])->save();
+                $event->user->forceFill([
+                    'last_login_at' => now(),
+                    'last_login_ip' => request()?->ip(),
+                ])->save();
                 $event->user->enableLogging();
             }
         });
@@ -137,6 +142,10 @@ class AppServiceProvider extends ServiceProvider
             }
 
             $logger->log(sprintf('Updated %s settings', $settings::group()));
+
+            if ($settings instanceof CampusSettings) {
+                app(WorkUnitSyncService::class)->sync();
+            }
         });
     }
 }
