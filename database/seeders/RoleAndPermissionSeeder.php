@@ -2,12 +2,13 @@
 
 namespace Database\Seeders;
 
+use App\Enums\AdminLevel;
 use App\Enums\UserRole;
+use App\Models\Gate\Role;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
@@ -364,12 +365,79 @@ class RoleAndPermissionSeeder extends Seeder
             ]);
         }
 
+        $roleMetadata = [
+            UserRole::SuperAdmin->value => [
+                'code' => 'admpt',
+                'display_name' => 'Admin Perguruan Tinggi',
+                'admin_level' => AdminLevel::AppAdmin->value,
+                'has_live_chat' => true,
+                'is_system' => true,
+            ],
+            UserRole::AcademicAdmin->value => [
+                'code' => 'admak',
+                'display_name' => 'Admin Akademik',
+                'admin_level' => AdminLevel::AppAdmin->value,
+                'has_live_chat' => true,
+                'is_system' => true,
+            ],
+            UserRole::FacultyAdmin->value => [
+                'code' => 'adfak',
+                'display_name' => 'Admin Fakultas / Prodi',
+                'admin_level' => AdminLevel::UserAdmin->value,
+                'has_live_chat' => true,
+                'is_system' => true,
+            ],
+            UserRole::FinanceAdmin->value => [
+                'code' => 'adkeu',
+                'display_name' => 'Admin Keuangan Akademik',
+                'admin_level' => AdminLevel::AppAdmin->value,
+                'has_live_chat' => true,
+                'is_system' => true,
+            ],
+            UserRole::AdmissionAdmin->value => [
+                'code' => 'adpmb',
+                'display_name' => 'Admin PMB',
+                'admin_level' => AdminLevel::AppAdmin->value,
+                'has_live_chat' => true,
+                'is_system' => true,
+            ],
+            UserRole::Lecturer->value => [
+                'code' => 'dosen',
+                'display_name' => 'Dosen',
+                'admin_level' => AdminLevel::NonAdmin->value,
+                'has_live_chat' => true,
+                'is_system' => true,
+            ],
+            UserRole::Student->value => [
+                'code' => 'mhs',
+                'display_name' => 'Mahasiswa',
+                'admin_level' => AdminLevel::NonAdmin->value,
+                'has_live_chat' => true,
+                'is_system' => true,
+            ],
+            UserRole::Applicant->value => [
+                'code' => 'pendaftar',
+                'display_name' => 'Pendaftar PMB',
+                'admin_level' => AdminLevel::NonAdmin->value,
+                'has_live_chat' => false,
+                'is_system' => true,
+            ],
+        ];
+
         $roles = [];
         foreach (UserRole::values() as $roleName) {
-            $roles[$roleName] = Role::query()->firstOrCreate([
-                'name' => $roleName,
-                'guard_name' => 'web',
-            ]);
+            $roles[$roleName] = Role::query()->updateOrCreate(
+                [
+                    'name' => $roleName,
+                    'guard_name' => 'web',
+                ],
+                $roleMetadata[$roleName] ?? [
+                    'display_name' => $roleName,
+                    'admin_level' => AdminLevel::NonAdmin->value,
+                    'has_live_chat' => true,
+                    'is_system' => false,
+                ],
+            );
         }
 
         $roles[UserRole::SuperAdmin->value]->syncPermissions($permissions);

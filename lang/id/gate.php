@@ -110,6 +110,70 @@ return [
         'applicant' => 'Pendaftar PMB',
     ],
 
+    'roles_management' => [
+        'label' => 'Role',
+        'plural_label' => 'Daftar Role (Peran/Kelompok)',
+        'fields' => [
+            'code' => 'Kode',
+            'display_name' => 'Nama Role',
+            'admin_level' => 'Level Admin',
+            'has_live_chat' => 'Live Chat?',
+        ],
+        'actions' => [
+            'create' => 'Tambah',
+        ],
+        'admin_levels' => [
+            'non_admin' => 'Non Admin',
+            'user_admin' => 'Admin Pengguna',
+            'app_admin' => 'Admin Aplikasi',
+            'edlink_admin' => 'Admin Edlink',
+            'career_admin' => 'Admin KarirLink',
+        ],
+    ],
+
+    'access_matrix' => [
+        'title' => 'Hak Akses',
+        'ungrouped_label' => 'Menu Utama',
+        'empty' => 'Tidak ada menu yang terdaftar untuk aplikasi yang dipilih.',
+        'sections' => [
+            'filters' => 'Filter Aplikasi & Role',
+            'matrix' => 'Matriks Hak Akses Menu',
+        ],
+        'fields' => [
+            'application' => 'Aplikasi',
+            'role' => 'Role',
+        ],
+        'actions' => [
+            'save' => 'Simpan',
+        ],
+        'columns' => [
+            'menu' => 'Nama Menu',
+            'select_all' => 'Semua',
+            'show_in_menu' => 'Tampilkan di Menu',
+            'read' => 'Read',
+            'insert' => 'Insert',
+            'update' => 'Update',
+            'delete' => 'Delete',
+            'validate' => 'Validate',
+            'other' => 'Other',
+        ],
+        'applications' => [
+            'admin' => 'Administrasi Aplikasi',
+            'academic' => 'SIM Akademik',
+            'finance' => 'SIM Keuangan Mahasiswa',
+            'admission' => 'SIM Seleksi Penerimaan Mahasiswa Baru',
+            'bridgefeeder' => 'SIM BridgeFeeder',
+            'lecturer' => 'Portal Dosen',
+            'student' => 'Portal Mahasiswa',
+            'spmbfront' => 'Portal PMB Publik',
+            'gate' => 'Gate / SSO',
+        ],
+        'notifications' => [
+            'saved_title' => 'Hak akses berhasil disimpan',
+            'saved_body' => 'Matriks hak akses untuk role :role pada :application telah diperbarui dan disinkronkan.',
+        ],
+    ],
+
     'admin_dashboard' => [
         'total_users' => 'Total Pengguna',
         'active_users_count' => ':count akun aktif',

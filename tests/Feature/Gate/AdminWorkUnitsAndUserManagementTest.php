@@ -5,7 +5,9 @@ namespace Tests\Feature\Gate;
 use App\Enums\UserRole;
 use App\Enums\WorkUnitLevel;
 use App\Filament\Admin\Pages\AdminDashboard;
+use App\Filament\Admin\Pages\RoleAccessMatrixPage;
 use App\Filament\Admin\Pages\UserReportPage;
+use App\Filament\Admin\Resources\RoleResource;
 use App\Filament\Resources\Gate\Users\Pages\CreateUser;
 use App\Filament\Resources\Gate\Users\Pages\EditUser;
 use App\Filament\Resources\Gate\Users\Pages\ListUsers;
@@ -20,7 +22,6 @@ use App\Models\Reference\StudyProgram;
 use App\Models\User;
 use App\Services\Gate\WorkUnitSyncService;
 use App\Settings\CampusSettings;
-use BezhanSalleh\FilamentShield\Resources\Roles\RoleResource;
 use Database\Seeders\DatabaseSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Events\Login;
@@ -67,6 +68,10 @@ class AdminWorkUnitsAndUserManagementTest extends TestCase
         $this->assertSame('Pengguna', RoleResource::getNavigationGroup());
         $this->assertSame(3, RoleResource::getNavigationSort());
         $this->assertSame('Role', RoleResource::getNavigationLabel());
+
+        $this->assertSame('Pengguna', RoleAccessMatrixPage::getNavigationGroup());
+        $this->assertSame(4, RoleAccessMatrixPage::getNavigationSort());
+        $this->assertSame('Hak Akses', RoleAccessMatrixPage::getNavigationLabel());
 
         $this->assertSame('Laporan', UserReportPage::getNavigationGroup());
         $this->assertSame('Daftar User', UserReportPage::getNavigationLabel());

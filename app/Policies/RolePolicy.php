@@ -34,6 +34,10 @@ class RolePolicy
 
     public function delete(AuthUser $authUser, Role $role): bool
     {
+        if ((bool) ($role->getAttribute('is_system') ?? false) || $role->name === 'super_admin') {
+            return false;
+        }
+
         return $authUser->can('Delete:Role');
     }
 

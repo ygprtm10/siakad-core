@@ -110,6 +110,70 @@ return [
         'applicant' => 'Admission Applicant',
     ],
 
+    'roles_management' => [
+        'label' => 'Role',
+        'plural_label' => 'Role List (Groups)',
+        'fields' => [
+            'code' => 'Code',
+            'display_name' => 'Role Name',
+            'admin_level' => 'Admin Level',
+            'has_live_chat' => 'Live Chat?',
+        ],
+        'actions' => [
+            'create' => 'Add',
+        ],
+        'admin_levels' => [
+            'non_admin' => 'Non Admin',
+            'user_admin' => 'User Admin',
+            'app_admin' => 'Application Admin',
+            'edlink_admin' => 'Edlink Admin',
+            'career_admin' => 'CareerLink Admin',
+        ],
+    ],
+
+    'access_matrix' => [
+        'title' => 'Access Rights',
+        'ungrouped_label' => 'Main Menu',
+        'empty' => 'No menu items are registered for the selected application.',
+        'sections' => [
+            'filters' => 'Application & Role Filter',
+            'matrix' => 'Menu Access Permission Matrix',
+        ],
+        'fields' => [
+            'application' => 'Application',
+            'role' => 'Role',
+        ],
+        'actions' => [
+            'save' => 'Save',
+        ],
+        'columns' => [
+            'menu' => 'Menu Name',
+            'select_all' => 'All',
+            'show_in_menu' => 'Show in Menu',
+            'read' => 'Read',
+            'insert' => 'Insert',
+            'update' => 'Update',
+            'delete' => 'Delete',
+            'validate' => 'Validate',
+            'other' => 'Other',
+        ],
+        'applications' => [
+            'admin' => 'Application Administration',
+            'academic' => 'SIM Akademik',
+            'finance' => 'Student Finance SIM',
+            'admission' => 'New Student Admission SIM',
+            'bridgefeeder' => 'SIM BridgeFeeder',
+            'lecturer' => 'Lecturer Portal',
+            'student' => 'Student Portal',
+            'spmbfront' => 'Public PMB Portal',
+            'gate' => 'Gate / SSO',
+        ],
+        'notifications' => [
+            'saved_title' => 'Access rights saved',
+            'saved_body' => 'Menu permission matrix for role :role on :application has been updated and synchronized.',
+        ],
+    ],
+
     'admin_dashboard' => [
         'total_users' => 'Total Users',
         'active_users_count' => ':count active accounts',

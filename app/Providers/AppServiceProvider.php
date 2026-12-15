@@ -4,8 +4,10 @@ namespace App\Providers;
 
 use App\Http\Responses\GateLoginResponse;
 use App\Http\Responses\GateLogoutResponse;
+use App\Models\Gate\Role as GateRole;
 use App\Models\User;
 use App\Policies\ActivityPolicy;
+use App\Policies\RolePolicy;
 use App\Services\Admission\PmbStorefrontService;
 use App\Services\Gate\WorkUnitSyncService;
 use App\Settings\CampusSettings;
@@ -21,6 +23,7 @@ use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\LaravelSettings\Events\SettingsSaved;
+use Spatie\Permission\Models\Role as SpatieRole;
 use STS\FilamentImpersonate\Events\EnterImpersonation;
 use STS\FilamentImpersonate\Events\LeaveImpersonation;
 
@@ -41,6 +44,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(Activity::class, ActivityPolicy::class);
+        Gate::policy(GateRole::class, RolePolicy::class);
+        Gate::policy(SpatieRole::class, RolePolicy::class);
 
         $this->configureLanguageSwitch();
         $this->registerAuditListeners();
