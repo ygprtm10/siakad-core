@@ -175,8 +175,8 @@ class AdminRoleAndAccessMatrixTest extends TestCase
             'guard_name' => 'web',
         ]);
 
-        // Give the role an unrelated admin permission that must be preserved when saving the academic panel.
-        $customRole->givePermissionTo('ViewAny:Faculty');
+        // Give the role an unrelated finance panel permission that must be preserved when saving the academic panel.
+        $customRole->givePermissionTo('ViewAny:Invoice');
 
         $operator = User::factory()->create(['is_active' => true]);
         $operator->assignRole($customRole);
@@ -274,7 +274,7 @@ class AdminRoleAndAccessMatrixTest extends TestCase
         $this->assertFalse($freshRole->hasPermissionTo("academic.{$courseMenuKey}.delete"));
 
         // Unrelated panel permission was preserved.
-        $this->assertTrue($freshRole->hasPermissionTo('ViewAny:Faculty'));
+        $this->assertTrue($freshRole->hasPermissionTo('ViewAny:Invoice'));
 
         // Filament resource authorization immediately reflects the saved matrix.
         $this->actingAs($operator->fresh());

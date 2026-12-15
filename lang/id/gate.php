@@ -96,6 +96,7 @@ return [
             'user' => 'User',
             'role' => 'Role',
             'access_rights' => 'Hak Akses',
+            'application_settings' => 'Aplikasi',
         ],
     ],
 
@@ -499,6 +500,58 @@ return [
             'password_changed' => 'Ganti Kata Sandi',
         ],
         'system' => 'Sistem',
+    ],
+
+    'system_settings' => [
+        'label' => 'Pengaturan SIM',
+        'plural_label' => 'Daftar Pengaturan SIM',
+        'navigation_label' => 'Aplikasi',
+        'tabs' => [
+            'university' => 'Perguruan Tinggi',
+            'spmb' => 'Penerimaan Mahasiswa Baru',
+            'page' => 'Halaman',
+            'email' => 'Email',
+            'application' => 'Aplikasi',
+            'plugin' => 'Plugin / Addon',
+            'label' => 'Label',
+        ],
+        'columns' => [
+            'key' => 'Key',
+            'name' => 'Name',
+            'value' => 'Value',
+            'work_unit' => 'Unit Kerja',
+        ],
+        'boolean' => [
+            'yes' => 'Ya',
+            'no' => 'Tidak',
+        ],
+        'secret_placeholder' => 'Kosongkan untuk mempertahankan nilai terenkripsi saat ini',
+        'secret_helper' => 'Nilai akan disimpan terenkripsi. Kosongkan jika tidak ingin mengubah rahasia yang tersimpan.',
+        'modals' => [
+            'edit_heading' => 'Ubah Pengaturan: :name',
+        ],
+        'actions' => [
+            'send_test_email' => 'Kirim Email',
+        ],
+        'test_email' => [
+            'modal_heading' => 'Kirim Email Uji Coba (SMTP)',
+            'default_subject' => 'Test Konfigurasi Email SIAKAD',
+            'fields' => [
+                'recipient_email' => 'Email Tujuan',
+                'subject' => 'Subjek',
+            ],
+            'body_intro' => 'Ini adalah email uji coba untuk memverifikasi konfigurasi SMTP yang tersimpan pada Pengaturan Aplikasi SIAKAD Core.',
+            'smtp_host' => 'SMTP Host',
+            'smtp_port' => 'SMTP Port',
+            'smtp_security' => 'Enkripsi',
+            'sent_at' => 'Dikirim Pada',
+            'footer' => 'Email ini dikirim secara otomatis dari modul Administrasi Aplikasi SIAKAD Core.',
+            'notifications' => [
+                'sent_title' => 'Email uji coba berhasil dikirim',
+                'sent_body' => 'Email uji coba telah dikirim ke :email menggunakan konfigurasi SMTP tersimpan.',
+                'failed_title' => 'Gagal mengirim email uji coba',
+            ],
+        ],
     ],
 
     'settings' => [

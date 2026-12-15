@@ -41,6 +41,7 @@ class AcademicPanelProvider extends PanelProvider
                 static fn (): View => view('filament.components.switch-module-action'),
             )
             ->discoverResources(in: app_path('Filament/Resources/Academic'), for: 'App\Filament\Resources\Academic')
+            ->discoverResources(in: app_path('Filament/Academic/Resources'), for: 'App\Filament\Academic\Resources')
             ->discoverPages(in: app_path('Filament/Academic/Pages'), for: 'App\Filament\Academic\Pages')
             ->pages([
                 Dashboard::class,

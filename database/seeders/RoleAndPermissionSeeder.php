@@ -187,10 +187,11 @@ class RoleAndPermissionSeeder extends Seeder
             'Delete:RefAlmamaterSize',
             'DeleteAny:RefAlmamaterSize',
 
-            'View:ManageCampusSettings',
             'View:ManageAcademicSettings',
             'View:ManageFinanceSettings',
-            'View:ManageIntegrationSettings',
+            'ViewAny:SystemSetting',
+            'View:SystemSetting',
+            'Update:SystemSetting',
             'View:FeederBridgePage',
             'ViewAny:FeederSyncLog',
             'View:FeederSyncLog',

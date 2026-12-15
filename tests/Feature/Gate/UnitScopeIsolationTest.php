@@ -3,7 +3,7 @@
 namespace Tests\Feature\Gate;
 
 use App\Enums\UserRole;
-use App\Filament\Resources\Reference\StudyPrograms\Pages\ListStudyPrograms;
+use App\Filament\Academic\Resources\StudyPrograms\Pages\ListStudyPrograms;
 use App\Models\Reference\StudyProgram;
 use App\Models\User;
 use App\Services\Gate\UnitScopeService;
@@ -48,7 +48,7 @@ class UnitScopeIsolationTest extends TestCase
         $this->assertFalse($operator->can('view', $management));
         $this->assertFalse($operator->can('update', $management));
 
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setCurrentPanel(Filament::getPanel('academic'));
 
         Livewire::test(ListStudyPrograms::class)
             ->assertCanSeeTableRecords([$informatics])
@@ -74,7 +74,7 @@ class UnitScopeIsolationTest extends TestCase
 
         $this->assertCount($allPrograms->count(), StudyProgram::query()->get());
 
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setCurrentPanel(Filament::getPanel('academic'));
 
         Livewire::test(ListStudyPrograms::class)
             ->assertCanSeeTableRecords($allPrograms);

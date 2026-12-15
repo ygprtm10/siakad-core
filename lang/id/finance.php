@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'navigation' => [
+        'settings' => 'Pengaturan',
+    ],
+
     'financing_codes' => [
         '1' => '1 — Mandiri',
         '2' => '2 — Beasiswa Tidak Penuh',

@@ -143,6 +143,7 @@ class UatDemoSeeder extends Seeder
         $this->seedSpmbEducationReferenceDemo();
         $this->seedStorefrontSettings();
         $this->call(BridgefeederSeeder::class);
+        $this->call(SystemSettingSeeder::class);
         app(WorkUnitSyncService::class)->sync();
 
         $this->printCredentialsSummary($programA);

@@ -2,14 +2,16 @@
 
 namespace Tests\Feature\Gate;
 
-use App\Filament\Pages\Settings\ManageCampusSettings;
-use App\Filament\Pages\Settings\ManageFinanceSettings;
-use App\Filament\Pages\Settings\ManageIntegrationSettings;
+use App\Filament\Admin\Resources\SystemSettingResource\Pages\ManageSystemSettings;
+use App\Filament\Finance\Pages\ManageFinanceSettings;
+use App\Models\Gate\SystemSetting;
 use App\Models\User;
+use App\Services\Gate\SystemSettingService;
 use App\Settings\CampusSettings;
 use App\Settings\FinanceSettings;
 use App\Settings\IntegrationSettings;
 use Database\Seeders\RoleAndPermissionSeeder;
+use Database\Seeders\SystemSettingSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -25,7 +27,10 @@ class IntegrationSettingsEncryptionTest extends TestCase
     {
         parent::setUp();
 
-        $this->seed(RoleAndPermissionSeeder::class);
+        $this->seed([
+            RoleAndPermissionSeeder::class,
+            SystemSettingSeeder::class,
+        ]);
     }
 
     public function test_integration_credentials_are_stored_encrypted_and_decrypted_on_retrieval(): void
@@ -87,17 +92,33 @@ class IntegrationSettingsEncryptionTest extends TestCase
 
         Filament::setCurrentPanel(Filament::getPanel('admin'));
 
-        Livewire::test(ManageCampusSettings::class)
-            ->assertOk()
-            ->fillForm([
-                'institution_name' => 'Universitas Nusantara Digital',
-                'institution_code' => '041099',
-                'default_locale' => 'id',
-            ])
-            ->call('save')
-            ->assertHasNoFormErrors();
+        $universityName = SystemSetting::query()->where('key', 'university_name')->firstOrFail();
 
+        Livewire::test(ManageSystemSettings::class)
+            ->assertOk()
+            ->set('activeTab', SystemSetting::GROUP_UNIVERSITY)
+            ->callTableAction('edit', $universityName, data: [
+                'value' => 'Universitas Nusantara Digital',
+            ])
+            ->assertHasNoTableActionErrors();
+
+        $this->assertSame('Universitas Nusantara Digital', app(SystemSettingService::class)->get('university_name'));
         $this->assertSame('Universitas Nusantara Digital', app(CampusSettings::class)->refresh()->institution_name);
+
+        $midtransServerKey = SystemSetting::query()->where('key', 'midtrans_server_key')->firstOrFail();
+
+        Livewire::test(ManageSystemSettings::class)
+            ->assertOk()
+            ->set('activeTab', SystemSetting::GROUP_PLUGIN)
+            ->callTableAction('edit', $midtransServerKey, data: [
+                'value' => 'SB-Mid-server-LivewireSecret',
+            ])
+            ->assertHasNoTableActionErrors();
+
+        $this->assertSame('SB-Mid-server-LivewireSecret', app(SystemSettingService::class)->get('midtrans_server_key'));
+        $this->assertSame('SB-Mid-server-LivewireSecret', app(IntegrationSettings::class)->refresh()->midtrans_server_key);
+
+        Filament::setCurrentPanel(Filament::getPanel('finance'));
 
         Livewire::test(ManageFinanceSettings::class)
             ->assertOk()
@@ -113,23 +134,5 @@ class IntegrationSettingsEncryptionTest extends TestCase
         $finance = app(FinanceSettings::class)->refresh();
         $this->assertTrue($finance->pass_on_fee);
         $this->assertSame(5000.0, $finance->admin_fee_value);
-
-        Livewire::test(ManageIntegrationSettings::class)
-            ->assertOk()
-            ->fillForm([
-                'midtrans_environment' => 'sandbox',
-                'midtrans_server_key' => 'SB-Mid-server-LivewireSecret',
-                'feeder_sandbox_mode' => false,
-                'feeder_base_url' => 'https://feeder.campus.ac.id/ws/live2.php',
-                'feeder_password' => 'LiveFeederSecret!',
-                'feeder_batch_chunk_size' => 100,
-            ])
-            ->call('save')
-            ->assertHasNoFormErrors();
-
-        $integration = app(IntegrationSettings::class)->refresh();
-        $this->assertFalse($integration->feeder_sandbox_mode);
-        $this->assertSame('SB-Mid-server-LivewireSecret', $integration->midtrans_server_key);
-        $this->assertSame('LiveFeederSecret!', $integration->feeder_password);
     }
 }

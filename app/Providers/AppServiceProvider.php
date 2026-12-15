@@ -7,11 +7,13 @@ use App\Http\Responses\GateLogoutResponse;
 use App\Models\Gate\AdminLoginLog;
 use App\Models\Gate\AdminTransactionLog;
 use App\Models\Gate\Role as GateRole;
+use App\Models\Gate\SystemSetting;
 use App\Models\User;
 use App\Policies\ActivityPolicy;
 use App\Policies\AdminLoginLogPolicy;
 use App\Policies\AdminTransactionLogPolicy;
 use App\Policies\RolePolicy;
+use App\Policies\SystemSettingPolicy;
 use App\Services\Admission\PmbStorefrontService;
 use App\Services\Gate\WorkUnitSyncService;
 use App\Settings\CampusSettings;
@@ -53,6 +55,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(AdminTransactionLog::class, AdminTransactionLogPolicy::class);
         Gate::policy(GateRole::class, RolePolicy::class);
         Gate::policy(SpatieRole::class, RolePolicy::class);
+        Gate::policy(SystemSetting::class, SystemSettingPolicy::class);
 
         $this->configureLanguageSwitch();
         $this->registerAuditListeners();

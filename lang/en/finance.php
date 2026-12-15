@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'navigation' => [
+        'settings' => 'Settings',
+    ],
+
     'financing_codes' => [
         '1' => '1 — Self-Funded (Mandiri)',
         '2' => '2 — Partial Scholarship',

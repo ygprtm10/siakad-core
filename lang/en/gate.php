@@ -96,6 +96,7 @@ return [
             'user' => 'User',
             'role' => 'Role',
             'access_rights' => 'Access Rights',
+            'application_settings' => 'Application',
         ],
     ],
 
@@ -499,6 +500,58 @@ return [
             'password_changed' => 'Password Changed',
         ],
         'system' => 'System',
+    ],
+
+    'system_settings' => [
+        'label' => 'Application Setting',
+        'plural_label' => 'Application Settings List',
+        'navigation_label' => 'Application',
+        'tabs' => [
+            'university' => 'University',
+            'spmb' => 'New Student Admission',
+            'page' => 'Page',
+            'email' => 'Email',
+            'application' => 'Application',
+            'plugin' => 'Plugin / Addon',
+            'label' => 'Label',
+        ],
+        'columns' => [
+            'key' => 'Key',
+            'name' => 'Name',
+            'value' => 'Value',
+            'work_unit' => 'Work Unit',
+        ],
+        'boolean' => [
+            'yes' => 'Yes',
+            'no' => 'No',
+        ],
+        'secret_placeholder' => 'Leave blank to keep the existing encrypted value',
+        'secret_helper' => 'Stored encrypted at rest. Leave empty to preserve the current secret.',
+        'modals' => [
+            'edit_heading' => 'Edit Setting: :name',
+        ],
+        'actions' => [
+            'send_test_email' => 'Send Email',
+        ],
+        'test_email' => [
+            'modal_heading' => 'Send Test Email (SMTP)',
+            'default_subject' => 'Test Konfigurasi Email SIAKAD',
+            'fields' => [
+                'recipient_email' => 'Recipient Email',
+                'subject' => 'Subject',
+            ],
+            'body_intro' => 'This is a test email sent to verify the SMTP configuration stored in SIAKAD Core Application Settings.',
+            'smtp_host' => 'SMTP Host',
+            'smtp_port' => 'SMTP Port',
+            'smtp_security' => 'Security',
+            'sent_at' => 'Sent At',
+            'footer' => 'This message was sent automatically from the SIAKAD Core Application Administration panel.',
+            'notifications' => [
+                'sent_title' => 'Test email sent successfully',
+                'sent_body' => 'A verification email has been sent to :email using the saved SMTP settings.',
+                'failed_title' => 'Failed to send test email',
+            ],
+        ],
     ],
 
     'settings' => [

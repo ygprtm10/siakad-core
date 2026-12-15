@@ -8,12 +8,10 @@ use App\Filament\Admin\Pages\RoleAccessMatrixPage;
 use App\Filament\Admin\Pages\UserReportPage;
 use App\Filament\Admin\Resources\LoginLogResource;
 use App\Filament\Admin\Resources\RoleResource;
+use App\Filament\Admin\Resources\SystemSettingResource;
 use App\Filament\Admin\Resources\TransactionLogResource;
 use App\Filament\Admin\Widgets\RecentLoginActivityWidget;
 use App\Filament\Admin\Widgets\SystemSummaryStatsWidget;
-use App\Filament\Pages\Settings\ManageCampusSettings;
-use App\Filament\Pages\Settings\ManageFinanceSettings;
-use App\Filament\Pages\Settings\ManageIntegrationSettings;
 use App\Filament\Resources\Gate\Users\UserResource;
 use App\Http\Middleware\AuthenticateToGate;
 use Filament\Facades\Filament;
@@ -36,8 +34,8 @@ use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 /**
- * Slim Application Administration (/admin) Filament panel strictly scoped to system governance:
- * Login Statistics Dashboard, Users, Roles/Permissions, Unit Scopes, Activity Logs, Settings, and Master References.
+ * Slim Application Administration (/admin) Filament panel strictly scoped to SEVIMA system governance:
+ * Dashboard, Users/Work Units/Roles/Access Matrix, Activity/Login/Transaction Logs, Application Settings, and Reports.
  */
 class AdminPanelProvider extends PanelProvider
 {
@@ -74,17 +72,14 @@ class AdminPanelProvider extends PanelProvider
                 RoleResource::class,
                 LoginLogResource::class,
                 TransactionLogResource::class,
+                SystemSettingResource::class,
             ])
             ->discoverResources(in: app_path('Filament/Resources/Gate'), for: 'App\Filament\Resources\Gate')
-            ->discoverResources(in: app_path('Filament/Resources/Reference'), for: 'App\Filament\Resources\Reference')
             ->pages([
                 AdminDashboard::class,
                 RoleAccessMatrixPage::class,
                 UserReportPage::class,
                 LoginLogReportPage::class,
-                ManageCampusSettings::class,
-                ManageFinanceSettings::class,
-                ManageIntegrationSettings::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Admin/Widgets'), for: 'App\Filament\Admin\Widgets')
             ->widgets([
