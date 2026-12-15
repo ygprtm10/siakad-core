@@ -4,9 +4,13 @@ namespace App\Providers;
 
 use App\Http\Responses\GateLoginResponse;
 use App\Http\Responses\GateLogoutResponse;
+use App\Models\Gate\AdminLoginLog;
+use App\Models\Gate\AdminTransactionLog;
 use App\Models\Gate\Role as GateRole;
 use App\Models\User;
 use App\Policies\ActivityPolicy;
+use App\Policies\AdminLoginLogPolicy;
+use App\Policies\AdminTransactionLogPolicy;
 use App\Policies\RolePolicy;
 use App\Services\Admission\PmbStorefrontService;
 use App\Services\Gate\WorkUnitSyncService;
@@ -16,6 +20,7 @@ use BezhanSalleh\LanguageSwitch\LanguageSwitch;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse as LoginResponseContract;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse as LogoutResponseContract;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -44,6 +49,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(Activity::class, ActivityPolicy::class);
+        Gate::policy(AdminLoginLog::class, AdminLoginLogPolicy::class);
+        Gate::policy(AdminTransactionLog::class, AdminTransactionLogPolicy::class);
         Gate::policy(GateRole::class, RolePolicy::class);
         Gate::policy(SpatieRole::class, RolePolicy::class);
 
@@ -88,12 +95,36 @@ class AppServiceProvider extends ServiceProvider
 
         Event::listen(Login::class, static function (Login $event): void {
             if ($event->user instanceof User) {
+                $loggedAt = now();
+                $ipAddress = request()?->ip();
+                $userAgent = request()?->userAgent();
+
                 $event->user->disableLogging();
                 $event->user->forceFill([
-                    'last_login_at' => now(),
-                    'last_login_ip' => request()?->ip(),
+                    'last_login_at' => $loggedAt,
+                    'last_login_ip' => $ipAddress,
                 ])->save();
                 $event->user->enableLogging();
+
+                AdminLoginLog::recordForUser(
+                    user: $event->user,
+                    activity: 'login',
+                    ipAddress: $ipAddress,
+                    userAgent: $userAgent,
+                    loggedAt: $loggedAt,
+                );
+            }
+        });
+
+        Event::listen(Logout::class, static function (Logout $event): void {
+            if ($event->user instanceof User) {
+                AdminLoginLog::recordForUser(
+                    user: $event->user,
+                    activity: 'logout',
+                    ipAddress: request()?->ip(),
+                    userAgent: request()?->userAgent(),
+                    loggedAt: now(),
+                );
             }
         });
 

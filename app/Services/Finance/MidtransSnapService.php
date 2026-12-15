@@ -8,12 +8,14 @@ use App\Enums\PaymentStatus;
 use App\Exceptions\FinanceException;
 use App\Models\Finance\Invoice;
 use App\Models\Finance\Payment;
+use App\Models\Gate\AdminTransactionLog;
 use App\Services\Admission\ReregistrationService;
 use App\Settings\FinanceSettings;
 use App\Settings\IntegrationSettings;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Handles Midtrans Snap token generation, pass-on fee calculation, SHA512 signature verification, and webhooks.
@@ -308,120 +310,155 @@ class MidtransSnapService
      */
     public function handleWebhook(array $payload): Payment
     {
-        $orderId = (string) ($payload['order_id'] ?? '');
-        $statusCode = (string) ($payload['status_code'] ?? '');
-        $grossAmount = (string) ($payload['gross_amount'] ?? '');
-        $signatureKey = (string) ($payload['signature_key'] ?? '');
+        $startedAt = hrtime(true);
 
-        if (! $this->verifySignature($orderId, $statusCode, $grossAmount, $signatureKey)) {
-            throw new FinanceException(__('finance.errors.invalid_midtrans_signature'), 403);
-        }
+        try {
+            $orderId = (string) ($payload['order_id'] ?? '');
+            $statusCode = (string) ($payload['status_code'] ?? '');
+            $grossAmount = (string) ($payload['gross_amount'] ?? '');
+            $signatureKey = (string) ($payload['signature_key'] ?? '');
 
-        return DB::transaction(function () use ($orderId, $payload): Payment {
-            /** @var Payment|null $payment */
-            $payment = Payment::query()
-                ->with(['invoice.applicant'])
-                ->where('midtrans_order_id', $orderId)
-                ->lockForUpdate()
-                ->first();
+            if (! $this->verifySignature($orderId, $statusCode, $grossAmount, $signatureKey)) {
+                throw new FinanceException(__('finance.errors.invalid_midtrans_signature'), 403);
+            }
 
-            // Fallback: match by exact invoice_number or prefix segments when order_id encodes a channel attempt (SQLite & MySQL compatible).
-            if ($payment === null && $orderId !== '') {
-                $matchedInvoice = Invoice::query()
-                    ->where('invoice_number', $orderId)
+            $payment = DB::transaction(function () use ($orderId, $payload): Payment {
+                /** @var Payment|null $payment */
+                $payment = Payment::query()
+                    ->with(['invoice.applicant'])
+                    ->where('midtrans_order_id', $orderId)
+                    ->lockForUpdate()
                     ->first();
 
-                if ($matchedInvoice === null) {
-                    $segments = explode('-', $orderId);
+                // Fallback: match by exact invoice_number or prefix segments when order_id encodes a channel attempt (SQLite & MySQL compatible).
+                if ($payment === null && $orderId !== '') {
+                    $matchedInvoice = Invoice::query()
+                        ->where('invoice_number', $orderId)
+                        ->first();
 
-                    while (count($segments) > 2 && $matchedInvoice === null) {
-                        array_pop($segments);
-                        $candidate = implode('-', $segments);
-                        $matchedInvoice = Invoice::query()
-                            ->where('invoice_number', $candidate)
+                    if ($matchedInvoice === null) {
+                        $segments = explode('-', $orderId);
+
+                        while (count($segments) > 2 && $matchedInvoice === null) {
+                            array_pop($segments);
+                            $candidate = implode('-', $segments);
+                            $matchedInvoice = Invoice::query()
+                                ->where('invoice_number', $candidate)
+                                ->first();
+                        }
+                    }
+
+                    if ($matchedInvoice !== null) {
+                        $payment = Payment::query()
+                            ->with(['invoice.applicant'])
+                            ->where('invoice_id', $matchedInvoice->getKey())
+                            ->where('payment_method', PaymentMethod::MidtransSnap)
+                            ->orderByDesc('id')
+                            ->lockForUpdate()
                             ->first();
                     }
                 }
 
-                if ($matchedInvoice !== null) {
-                    $payment = Payment::query()
-                        ->with(['invoice.applicant'])
-                        ->where('invoice_id', $matchedInvoice->getKey())
-                        ->where('payment_method', PaymentMethod::MidtransSnap)
-                        ->orderByDesc('id')
-                        ->lockForUpdate()
-                        ->first();
-                }
-            }
-
-            if ($payment === null) {
-                throw new FinanceException(__('finance.errors.payment_not_found'), 422);
-            }
-
-            /** @var Invoice $invoice */
-            $invoice = Invoice::query()
-                ->with('applicant')
-                ->whereKey($payment->invoice_id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            // Enforce strict idempotency for already settled payments or paid invoices.
-            if ($payment->status === PaymentStatus::Verified || $invoice->status === InvoiceStatus::Paid) {
-                return $payment->load('invoice');
-            }
-
-            $transactionStatus = strtolower((string) ($payload['transaction_status'] ?? ''));
-            $fraudStatus = isset($payload['fraud_status']) ? strtolower((string) $payload['fraud_status']) : null;
-
-            $isSettled = $transactionStatus === 'settlement'
-                || ($transactionStatus === 'capture' && ($fraudStatus === null || $fraudStatus === 'accept'));
-
-            $payment->midtrans_transaction_id = isset($payload['transaction_id'])
-                ? (string) $payload['transaction_id']
-                : $payment->midtrans_transaction_id;
-            $payment->midtrans_payment_type = isset($payload['payment_type'])
-                ? (string) $payload['payment_type']
-                : $payment->midtrans_payment_type;
-            $payment->raw_webhook_payload = $payload;
-
-            if ($isSettled) {
-                $payment->status = PaymentStatus::Verified;
-                $payment->verified_at = now();
-                $payment->save();
-
-                $invoice->forceFill([
-                    'status' => InvoiceStatus::Paid,
-                    'paid_at' => now(),
-                ])->save();
-
-                if ($invoice->applicant !== null) {
-                    $this->reregistrationService->evaluateAndSync($invoice->applicant);
+                if ($payment === null) {
+                    throw new FinanceException(__('finance.errors.payment_not_found'), 422);
                 }
 
-                return $payment->refresh()->load('invoice');
-            }
+                /** @var Invoice $invoice */
+                $invoice = Invoice::query()
+                    ->with('applicant')
+                    ->whereKey($payment->invoice_id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            if ($transactionStatus === 'expire') {
-                $payment->status = PaymentStatus::Expired;
-                $payment->save();
+                // Enforce strict idempotency for already settled payments or paid invoices.
+                if ($payment->status === PaymentStatus::Verified || $invoice->status === InvoiceStatus::Paid) {
+                    return $payment->load('invoice');
+                }
 
-                if ($invoice->status === InvoiceStatus::Unpaid) {
+                $transactionStatus = strtolower((string) ($payload['transaction_status'] ?? ''));
+                $fraudStatus = isset($payload['fraud_status']) ? strtolower((string) $payload['fraud_status']) : null;
+
+                $isSettled = $transactionStatus === 'settlement'
+                    || ($transactionStatus === 'capture' && ($fraudStatus === null || $fraudStatus === 'accept'));
+
+                $payment->midtrans_transaction_id = isset($payload['transaction_id'])
+                    ? (string) $payload['transaction_id']
+                    : $payment->midtrans_transaction_id;
+                $payment->midtrans_payment_type = isset($payload['payment_type'])
+                    ? (string) $payload['payment_type']
+                    : $payment->midtrans_payment_type;
+                $payment->raw_webhook_payload = $payload;
+
+                if ($isSettled) {
+                    $payment->status = PaymentStatus::Verified;
+                    $payment->verified_at = now();
+                    $payment->save();
+
                     $invoice->forceFill([
-                        'status' => InvoiceStatus::Expired,
+                        'status' => InvoiceStatus::Paid,
+                        'paid_at' => now(),
                     ])->save();
+
+                    if ($invoice->applicant !== null) {
+                        $this->reregistrationService->evaluateAndSync($invoice->applicant);
+                    }
+
+                    return $payment->refresh()->load('invoice');
                 }
 
+                if ($transactionStatus === 'expire') {
+                    $payment->status = PaymentStatus::Expired;
+                    $payment->save();
+
+                    if ($invoice->status === InvoiceStatus::Unpaid) {
+                        $invoice->forceFill([
+                            'status' => InvoiceStatus::Expired,
+                        ])->save();
+                    }
+
+                    return $payment->refresh()->load('invoice');
+                }
+
+                if (in_array($transactionStatus, ['cancel', 'deny'], true)) {
+                    $payment->status = PaymentStatus::Failed;
+                }
+
+                $payment->save();
+
                 return $payment->refresh()->load('invoice');
-            }
+            });
 
-            if (in_array($transactionStatus, ['cancel', 'deny'], true)) {
-                $payment->status = PaymentStatus::Failed;
-            }
+            AdminTransactionLog::record(
+                transactionType: 'MIDTRANS',
+                transactionCode: 'midtrans_notification',
+                requestPayload: $payload,
+                responsePayload: [
+                    'status' => 'ok',
+                    'payment_id' => $payment->getKey(),
+                    'payment_status' => $payment->status->value,
+                    'invoice_status' => $payment->invoice->status->value,
+                ],
+                isSuccess: true,
+                executionTimeSeconds: (hrtime(true) - $startedAt) / 1_000_000_000,
+            );
 
-            $payment->save();
+            return $payment;
+        } catch (Throwable $exception) {
+            AdminTransactionLog::record(
+                transactionType: 'MIDTRANS',
+                transactionCode: 'midtrans_notification',
+                requestPayload: $payload,
+                responsePayload: [
+                    'status' => 'error',
+                    'code' => $exception->getCode(),
+                    'message' => $exception->getMessage(),
+                ],
+                isSuccess: false,
+                executionTimeSeconds: (hrtime(true) - $startedAt) / 1_000_000_000,
+            );
 
-            return $payment->refresh()->load('invoice');
-        });
+            throw $exception;
+        }
     }
 
     /**

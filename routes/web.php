@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AcademicDocumentPdfController;
+use App\Http\Controllers\Admin\LoginLogReportController;
 use App\Http\Controllers\Admin\UserReportController;
 use App\Http\Controllers\SpmbImpersonationController;
 use App\Http\Middleware\CapturePmbReferral;
@@ -86,6 +87,9 @@ Route::middleware(['auth'])->post('/spmbfront/exit-impersonation', [SpmbImperson
 
 Route::middleware(['auth'])->get('/admin/reports/users/export', [UserReportController::class, 'export'])
     ->name('admin.reports.users.export');
+
+Route::middleware(['auth'])->get('/admin/reports/login-logs/export', [LoginLogReportController::class, 'export'])
+    ->name('admin.reports.login-logs.export');
 
 Route::middleware(['auth'])->prefix('documents')->name('documents.')->group(function (): void {
     Route::get('/study-plan/{studyPlan}/pdf', [AcademicDocumentPdfController::class, 'studyPlan'])

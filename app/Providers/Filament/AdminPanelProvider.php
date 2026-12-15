@@ -3,9 +3,12 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Admin\Pages\AdminDashboard;
+use App\Filament\Admin\Pages\LoginLogReportPage;
 use App\Filament\Admin\Pages\RoleAccessMatrixPage;
 use App\Filament\Admin\Pages\UserReportPage;
+use App\Filament\Admin\Resources\LoginLogResource;
 use App\Filament\Admin\Resources\RoleResource;
+use App\Filament\Admin\Resources\TransactionLogResource;
 use App\Filament\Admin\Widgets\RecentLoginActivityWidget;
 use App\Filament\Admin\Widgets\SystemSummaryStatsWidget;
 use App\Filament\Pages\Settings\ManageCampusSettings;
@@ -69,6 +72,8 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->resources([
                 RoleResource::class,
+                LoginLogResource::class,
+                TransactionLogResource::class,
             ])
             ->discoverResources(in: app_path('Filament/Resources/Gate'), for: 'App\Filament\Resources\Gate')
             ->discoverResources(in: app_path('Filament/Resources/Reference'), for: 'App\Filament\Resources\Reference')
@@ -76,6 +81,7 @@ class AdminPanelProvider extends PanelProvider
                 AdminDashboard::class,
                 RoleAccessMatrixPage::class,
                 UserReportPage::class,
+                LoginLogReportPage::class,
                 ManageCampusSettings::class,
                 ManageFinanceSettings::class,
                 ManageIntegrationSettings::class,

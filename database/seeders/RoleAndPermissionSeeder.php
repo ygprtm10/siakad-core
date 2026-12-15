@@ -40,6 +40,13 @@ class RoleAndPermissionSeeder extends Seeder
             'ViewAny:Activity',
             'View:Activity',
 
+            'ViewAny:AdminLoginLog',
+            'View:AdminLoginLog',
+            'View:LoginLogReportPage',
+
+            'ViewAny:AdminTransactionLog',
+            'View:AdminTransactionLog',
+
             'ViewAny:RefWorkUnit',
             'View:RefWorkUnit',
 

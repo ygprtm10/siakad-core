@@ -365,6 +365,102 @@ return [
         ],
     ],
 
+    'login_logs' => [
+        'label' => 'Login Log',
+        'plural_label' => 'User Login Activity',
+        'navigation_label' => 'Login Log',
+        'columns' => [
+            'logged_at' => 'Timestamp',
+            'username' => 'Account',
+            'user_name' => 'User Name',
+            'activity' => 'Activity',
+            'activity_sequence' => 'Activity #',
+            'ip_address' => 'IP Address',
+        ],
+        'filters' => [
+            'role' => 'Role',
+            'all_roles' => '-- All Roles --',
+        ],
+        'actions' => [
+            'print' => 'Print',
+        ],
+    ],
+
+    'login_log_report' => [
+        'title' => 'User Login Log Report',
+        'navigation_label' => 'User Login Log',
+        'document_title' => 'USER LOGIN LOG REPORT',
+        'document_subtitle' => 'Academic Information System User Login & Logout Activity Report',
+        'sections' => [
+            'filters' => 'User Login Log Report Filters',
+            'preview' => 'User Login Log Report Preview',
+        ],
+        'filters' => [
+            'role' => 'Role',
+            'all_roles' => '-- All Roles --',
+            'start_date' => 'Start Date',
+            'end_date' => 'End Date',
+            'date_range' => 'Date Range',
+            'all_dates' => 'All Dates',
+            'format' => 'Format',
+            'use_letterhead' => 'Include Letterhead',
+        ],
+        'formats' => [
+            'html' => 'HTML',
+            'pdf' => 'PDF',
+            'csv' => 'CSV',
+        ],
+        'actions' => [
+            'preview' => 'Show Preview',
+            'open_new_tab' => 'Open in New Tab',
+            'print' => 'Print',
+            'back_to_logs' => 'Back to Login Log',
+        ],
+        'columns' => [
+            'number' => 'No.',
+        ],
+        'labels' => [
+            'total_records' => 'Total Activities',
+            'login_count' => 'Login',
+            'logout_count' => 'Logout',
+            'empty' => 'No login log records match the selected filters.',
+        ],
+    ],
+
+    'transaction_logs' => [
+        'label' => 'Transaction Log',
+        'plural_label' => 'Transaction Activity',
+        'navigation_label' => 'Transaction Log',
+        'columns' => [
+            'number' => 'No.',
+            'transaction' => 'Transaction',
+            'executed_at' => 'Transaction Timestamp',
+            'code' => 'ID',
+            'request_payload' => 'Request Payload',
+            'is_success' => 'Success?',
+            'response_payload' => 'Response',
+            'execution_time' => 'Execution Time (Seconds)',
+        ],
+        'filters' => [
+            'transaction_type' => 'Transaction Type',
+            'all_types' => '-- All Types --',
+            'executed_date' => 'Transaction Date',
+            'status' => 'Status',
+            'all_statuses' => '-- All Statuses --',
+        ],
+        'statuses' => [
+            'success' => 'Success',
+            'failed' => 'Failed',
+        ],
+        'actions' => [
+            'download' => 'Download',
+            'close' => 'Close',
+        ],
+        'modals' => [
+            'detail_heading' => 'Transaction Log Payload Detail',
+        ],
+    ],
+
     'activity_logs' => [
         'label' => 'Activity Log',
         'plural_label' => 'Activity Logs',

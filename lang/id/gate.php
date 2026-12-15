@@ -365,6 +365,102 @@ return [
         ],
     ],
 
+    'login_logs' => [
+        'label' => 'Log Login',
+        'plural_label' => 'Aktivitas Login Pengguna',
+        'navigation_label' => 'Log Login',
+        'columns' => [
+            'logged_at' => 'Waktu',
+            'username' => 'Akun',
+            'user_name' => 'Nama Pengguna',
+            'activity' => 'Aktivitas',
+            'activity_sequence' => 'Aktivitas Ke-',
+            'ip_address' => 'Alamat IP',
+        ],
+        'filters' => [
+            'role' => 'Role',
+            'all_roles' => '-- Semua Role --',
+        ],
+        'actions' => [
+            'print' => 'Cetak',
+        ],
+    ],
+
+    'login_log_report' => [
+        'title' => 'Laporan Log Login User',
+        'navigation_label' => 'Log Login User',
+        'document_title' => 'LAPORAN LOG LOGIN USER',
+        'document_subtitle' => 'Laporan Aktivitas Login & Logout Pengguna Sistem Informasi Akademik',
+        'sections' => [
+            'filters' => 'Filter Laporan Log Login User',
+            'preview' => 'Pratinjau Laporan Log Login User',
+        ],
+        'filters' => [
+            'role' => 'Role',
+            'all_roles' => '-- Semua Role --',
+            'start_date' => 'Tanggal Awal',
+            'end_date' => 'Tanggal Akhir',
+            'date_range' => 'Periode Tanggal',
+            'all_dates' => 'Semua Tanggal',
+            'format' => 'Format',
+            'use_letterhead' => 'Gunakan KOP',
+        ],
+        'formats' => [
+            'html' => 'HTML',
+            'pdf' => 'PDF',
+            'csv' => 'CSV',
+        ],
+        'actions' => [
+            'preview' => 'Tampilkan',
+            'open_new_tab' => 'Lihat di Tab Baru',
+            'print' => 'Cetak',
+            'back_to_logs' => 'Kembali ke Log Login',
+        ],
+        'columns' => [
+            'number' => 'No.',
+        ],
+        'labels' => [
+            'total_records' => 'Total Aktivitas',
+            'login_count' => 'Login',
+            'logout_count' => 'Logout',
+            'empty' => 'Tidak ada data log login yang sesuai dengan filter.',
+        ],
+    ],
+
+    'transaction_logs' => [
+        'label' => 'Log Transaksi',
+        'plural_label' => 'Aktivitas Transaksi',
+        'navigation_label' => 'Log Transaksi',
+        'columns' => [
+            'number' => 'No.',
+            'transaction' => 'Transaksi',
+            'executed_at' => 'Waktu Transaksi',
+            'code' => 'ID',
+            'request_payload' => 'Data Masuk',
+            'is_success' => 'Sukses?',
+            'response_payload' => 'Respon',
+            'execution_time' => 'Waktu Eksekusi (Detik)',
+        ],
+        'filters' => [
+            'transaction_type' => 'Tipe Transaksi',
+            'all_types' => '-- Semua Tipe --',
+            'executed_date' => 'Tgl Transaksi',
+            'status' => 'Status',
+            'all_statuses' => '-- Semua Status --',
+        ],
+        'statuses' => [
+            'success' => 'Sukses',
+            'failed' => 'Gagal',
+        ],
+        'actions' => [
+            'download' => 'Unduh',
+            'close' => 'Tutup',
+        ],
+        'modals' => [
+            'detail_heading' => 'Detail Payload Log Transaksi',
+        ],
+    ],
+
     'activity_logs' => [
         'label' => 'Log Aktivitas',
         'plural_label' => 'Log Aktivitas',

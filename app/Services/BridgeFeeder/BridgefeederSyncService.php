@@ -27,6 +27,7 @@ use App\Models\BridgeFeeder\BridgefeederRecord;
 use App\Models\Feeder\FeederSyncBatch;
 use App\Models\Feeder\FeederSyncLog;
 use App\Models\Finance\StudentScholarship;
+use App\Models\Gate\AdminTransactionLog;
 use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\StudyProgram;
 use Illuminate\Database\Eloquent\Builder;
@@ -55,6 +56,7 @@ class BridgefeederSyncService
         ?int $studyProgramId = null,
         bool $recordAuditLog = true,
     ): array {
+        $startedAt = hrtime(true);
         $entity = $this->resolveEntity($entityType);
         $connectedPrograms = $this->mappingService->getConnectedStudyProgramMap();
         $mappedSources = $this->mappingService->getMappedSourceLookup();
@@ -131,6 +133,7 @@ class BridgefeederSyncService
                 failedCount: $invalid,
                 payload: ['entity' => $entity->value, 'period_id' => $periodId, 'study_program_id' => $studyProgramId],
                 response: $summary,
+                executionTimeSeconds: (hrtime(true) - $startedAt) / 1_000_000_000,
             );
         }
 
@@ -148,6 +151,7 @@ class BridgefeederSyncService
         ?int $studyProgramId = null,
         bool $recordAuditLog = true,
     ): array {
+        $startedAt = hrtime(true);
         $entity = $this->resolveEntity($entityType);
         $connectedPrograms = $this->mappingService->getConnectedStudyProgramMap();
         $mappedSources = $this->mappingService->getMappedSourceLookup();
@@ -202,6 +206,7 @@ class BridgefeederSyncService
                 translatedMessage: $invalid > 0
                     ? __('bridgefeeder.notifications.validated', $summary)
                     : null,
+                executionTimeSeconds: (hrtime(true) - $startedAt) / 1_000_000_000,
             );
         }
 
@@ -219,6 +224,7 @@ class BridgefeederSyncService
         ?int $studyProgramId = null,
         bool $recordAuditLog = true,
     ): array {
+        $startedAt = hrtime(true);
         $entity = $this->resolveEntity($entityType);
         $connectedPrograms = $this->mappingService->getConnectedStudyProgramMap();
         $mappedSources = $this->mappingService->getMappedSourceLookup();
@@ -274,6 +280,7 @@ class BridgefeederSyncService
                 translatedMessage: $skipped > 0
                     ? __('bridgefeeder.notifications.pushed', $summary)
                     : null,
+                executionTimeSeconds: (hrtime(true) - $startedAt) / 1_000_000_000,
             );
         }
 
@@ -607,6 +614,7 @@ class BridgefeederSyncService
      */
     public function runInitialPull(): array
     {
+        $startedAt = hrtime(true);
         $this->mappingService->ensureProgramMappings();
         $this->mappingService->seedStandardSourceMappings();
 
@@ -644,6 +652,7 @@ class BridgefeederSyncService
             failedCount: $totalInvalid,
             payload: ['scope' => 'initial_pull', 'entities' => $processed],
             response: $summary,
+            executionTimeSeconds: (hrtime(true) - $startedAt) / 1_000_000_000,
         );
 
         return $summary;
@@ -664,6 +673,7 @@ class BridgefeederSyncService
      */
     public function recalculateAllData(): array
     {
+        $startedAt = hrtime(true);
         $total = 0;
         $valid = 0;
         $invalid = 0;
@@ -695,6 +705,7 @@ class BridgefeederSyncService
             translatedMessage: $invalid > 0
                 ? __('bridgefeeder.notifications.recalculated', $summary)
                 : null,
+            executionTimeSeconds: (hrtime(true) - $startedAt) / 1_000_000_000,
         );
 
         return $summary;
@@ -768,6 +779,7 @@ class BridgefeederSyncService
         array $payload,
         array $response,
         ?string $translatedMessage = null,
+        float $executionTimeSeconds = 0.0,
     ): void {
         $feederEntity = $this->mapToFeederEntityType($entity);
         $now = now();
@@ -803,6 +815,16 @@ class BridgefeederSyncService
             'translated_message' => $translatedMessage,
             'synced_at' => $now,
         ]);
+
+        AdminTransactionLog::record(
+            transactionType: 'BRIDGEFEEDER',
+            transactionCode: $action,
+            requestPayload: $payload,
+            responsePayload: $response,
+            isSuccess: $status === FeederLogStatus::Success,
+            executionTimeSeconds: $executionTimeSeconds,
+            executedAt: $now,
+        );
     }
 
     /**
