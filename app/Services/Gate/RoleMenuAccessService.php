@@ -3,6 +3,10 @@
 namespace App\Services\Gate;
 
 use App\Enums\UserRole;
+use App\Filament\Academic\Pages\AcademicAdvisoryPage;
+use App\Filament\Academic\Pages\BulkAttendanceBapPage;
+use App\Filament\Academic\Pages\ClassGridGradingPage;
+use App\Filament\Academic\Pages\ThesisSupervisionPage;
 use App\Models\Gate\Role;
 use App\Models\Gate\RoleMenuPermission;
 use App\Models\User;
@@ -167,7 +171,12 @@ class RoleMenuAccessService
                 continue;
             }
 
-            $isLecturerWorkspace = str_starts_with($pageClass, 'App\\Filament\\Academic\\Pages\\');
+            $isLecturerWorkspace = in_array($pageClass, [
+                AcademicAdvisoryPage::class,
+                BulkAttendanceBapPage::class,
+                ClassGridGradingPage::class,
+                ThesisSupervisionPage::class,
+            ], true);
 
             if ($panelId === 'lecturer' && ! $isLecturerWorkspace) {
                 continue;

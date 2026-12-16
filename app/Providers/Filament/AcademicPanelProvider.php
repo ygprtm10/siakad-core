@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Academic\Pages\UniversityProfilePage;
 use App\Filament\Actions\SwitchModuleAction;
 use App\Filament\Pages\Settings\ManageAcademicSettings;
 use App\Http\Middleware\AuthenticateToGate;
@@ -10,10 +11,12 @@ use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
+use Filament\Navigation\NavigationItem;
 use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\Support\Icons\Heroicon;
 use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
 use Illuminate\Contracts\View\View;
@@ -58,6 +61,14 @@ class AcademicPanelProvider extends PanelProvider
                 NavigationGroup::make(static fn (): string => __('academic.nav_groups.laporan')),
                 NavigationGroup::make(static fn (): string => __('academic.nav_groups.setting')),
                 NavigationGroup::make(static fn (): string => __('academic.nav_groups.monitoring')),
+            ])
+            ->navigationItems([
+                NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
+                    ->key('academic.data_pelengkap.perguruan_tinggi')
+                    ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))
+                    ->icon(Heroicon::OutlinedBuildingLibrary)
+                    ->sort(1)
+                    ->visible(static fn (): bool => UniversityProfilePage::canAccess()),
             ])
             ->discoverResources(in: app_path('Filament/Resources/Academic'), for: 'App\Filament\Resources\Academic')
             ->discoverResources(in: app_path('Filament/Academic/Resources'), for: 'App\Filament\Academic\Resources')

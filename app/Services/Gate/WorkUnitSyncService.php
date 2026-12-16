@@ -3,6 +3,7 @@
 namespace App\Services\Gate;
 
 use App\Enums\WorkUnitLevel;
+use App\Models\Academic\UniversityProfile;
 use App\Models\Reference\Faculty;
 use App\Models\Reference\RefWorkUnit;
 use App\Models\Reference\StudyProgram;
@@ -39,9 +40,9 @@ class WorkUnitSyncService
         self::$syncing = true;
 
         try {
-            [$rootCode, $rootName] = $this->resolveCampusIdentity();
+            [$rootCode, $rootName, $rootShortName, $rootNameEn] = $this->resolveCampusIdentity();
 
-            DB::transaction(function () use ($rootCode, $rootName): void {
+            DB::transaction(function () use ($rootCode, $rootName, $rootShortName, $rootNameEn): void {
                 $sortOrder = 1;
 
                 /** @var RefWorkUnit|null $rootUnit */
@@ -58,7 +59,8 @@ class WorkUnitSyncService
                 $rootUnit->fill([
                     'code' => $rootCode,
                     'name' => $rootName,
-                    'short_name' => $rootUnit->short_name ?: $rootCode,
+                    'short_name' => $rootShortName ?: ($rootUnit->short_name ?: $rootCode),
+                    'name_en' => $rootNameEn ?? $rootUnit->name_en,
                     'parent_code' => null,
                     'unit_level' => WorkUnitLevel::University->value,
                     'ref_faculty_id' => null,
@@ -222,23 +224,55 @@ class WorkUnitSyncService
     }
 
     /**
-     * Resolve institution code and name from CampusSettings with safe fallback.
+     * Resolve institution identity from CampusSettings (which stays synced with UniversityProfile)
+     * and enrich short_name / name_en from UniversityProfile when matching.
      *
-     * @return array{0: string, 1: string}
+     * @return array{0: string, 1: string, 2: ?string, 3: ?string}
      */
     private function resolveCampusIdentity(): array
     {
+        $code = '';
+        $name = '';
+
         try {
             $settings = app(CampusSettings::class);
             $code = trim((string) ($settings->institution_code ?? ''));
             $name = trim((string) ($settings->institution_name ?? ''));
-
-            return [
-                $code !== '' ? $code : '001001',
-                $name !== '' ? $name : 'SIAKAD Core University',
-            ];
         } catch (Throwable) {
-            return ['001001', 'SIAKAD Core University'];
+            // Fall back to UniversityProfile or safe defaults when Spatie settings are unavailable.
         }
+
+        $shortName = null;
+        $nameEn = null;
+
+        if (Schema::hasTable('university_profiles')) {
+            try {
+                $profile = UniversityProfile::query()->orderBy('id')->first();
+
+                if ($profile instanceof UniversityProfile) {
+                    if ($code === '' && filled($profile->unit_code)) {
+                        $code = trim((string) $profile->unit_code);
+                    }
+
+                    if ($name === '' && filled($profile->name)) {
+                        $name = trim((string) $profile->name);
+                    }
+
+                    if ($code === trim((string) $profile->unit_code)) {
+                        $shortName = filled($profile->short_name) ? trim((string) $profile->short_name) : null;
+                        $nameEn = filled($profile->name_en) ? trim((string) $profile->name_en) : null;
+                    }
+                }
+            } catch (Throwable) {
+                // Keep CampusSettings identity if university_profiles cannot be queried yet.
+            }
+        }
+
+        return [
+            $code !== '' ? $code : '001001',
+            $name !== '' ? $name : 'SIAKAD Core University',
+            $shortName,
+            $nameEn,
+        ];
     }
 }

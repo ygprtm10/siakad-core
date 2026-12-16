@@ -34,6 +34,7 @@ class DatabaseSeeder extends Seeder
             BridgefeederSeeder::class,
             AdminLogSeeder::class,
             SystemSettingSeeder::class,
+            UniversityProfileSeeder::class,
         ]);
 
         app(WorkUnitSyncService::class)->sync();
