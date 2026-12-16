@@ -89,9 +89,10 @@ class SpmbRegistrationReferenceTest extends TestCase
         $this->assertDatabaseHas('ref_admission_tracks', ['code' => '5', 'name' => 'Beasiswa KIP Kuliah']);
 
         $this->assertDatabaseHas('ref_learning_systems', ['code' => '1', 'name' => 'Reguler']);
-        $this->assertDatabaseHas('ref_learning_systems', ['code' => '2', 'name' => 'Kelas Karyawan']);
-        $this->assertDatabaseHas('ref_learning_systems', ['code' => '3', 'name' => 'Kelas Paralel']);
-        $this->assertDatabaseHas('ref_learning_systems', ['code' => '4', 'name' => 'RPL']);
+        $this->assertDatabaseHas('ref_learning_systems', ['code' => '2', 'name' => 'Pondok Pesantren']);
+        $this->assertDatabaseHas('ref_learning_systems', ['code' => '3', 'name' => 'Kelas Kerjasama']);
+        $this->assertDatabaseHas('ref_learning_systems', ['code' => '4', 'name' => 'Kelas Paralel']);
+        $this->assertDatabaseHas('ref_learning_systems', ['code' => '5', 'name' => 'RPL']);
 
         $this->assertDatabaseHas('ref_program_types', ['code' => 'IPA', 'name' => 'IPA', 'is_ipc' => false]);
         $this->assertDatabaseHas('ref_program_types', ['code' => 'IPC', 'name' => 'IPC', 'is_ipc' => true]);
@@ -207,22 +208,22 @@ class SpmbRegistrationReferenceTest extends TestCase
             ->assertOk()
             ->assertSee('Sistem Kuliah')
             ->assertSee('Nama Sistem Kuliah')
-            ->assertSee('Kelas Karyawan');
+            ->assertSee('Pondok Pesantren');
 
         $livewire = Livewire::test(ManageLearningSystemReferences::class)
             ->assertOk()
             ->callAction(CreateAction::class, data: [
-                'code' => '5',
+                'code' => '6',
                 'name' => 'Blended Learning',
                 'description' => 'Kombinasi kuliah daring dan tatap muka terjadwal',
             ])
             ->assertHasNoActionErrors();
 
-        $created = RefLearningSystem::query()->where('code', '5')->firstOrFail();
+        $created = RefLearningSystem::query()->where('code', '6')->firstOrFail();
         $this->assertSame('Blended Learning', $created->name);
 
         $livewire->callTableAction(EditAction::class, $created, data: [
-            'code' => '5',
+            'code' => '6',
             'name' => 'Hybrid Learning',
             'description' => 'Perkuliahan hybrid terintegrasi',
         ])->assertHasNoTableActionErrors();
@@ -284,7 +285,7 @@ class SpmbRegistrationReferenceTest extends TestCase
         $period = AcademicPeriod::query()->active()->firstOrFail();
         $waveThree = RefAdmissionWave::query()->where('code', '3')->firstOrFail();
         $tahfidzTrack = RefAdmissionTrack::query()->where('code', '3')->firstOrFail();
-        $parallelSystem = RefLearningSystem::query()->where('code', '3')->firstOrFail();
+        $parallelSystem = RefLearningSystem::query()->where('code', '4')->firstOrFail();
         $newStudentRegType = RegistrationType::query()->where('feeder_code', '1')->firstOrFail();
         $transferRegType = RegistrationType::query()->where('feeder_code', '2')->firstOrFail();
 
@@ -324,7 +325,7 @@ class SpmbRegistrationReferenceTest extends TestCase
         $this->assertNotNull($created->admission_wave_id);
 
         // Edit relational selects and verify auto-sync updates string columns cleanly.
-        $rplSystem = RefLearningSystem::query()->where('code', '4')->firstOrFail();
+        $rplSystem = RefLearningSystem::query()->where('code', '5')->firstOrFail();
         $kipTrack = RefAdmissionTrack::query()->where('code', '5')->firstOrFail();
 
         Livewire::test(EditRegistrationPeriod::class, ['record' => $created->getKey()])
@@ -467,7 +468,7 @@ class SpmbRegistrationReferenceTest extends TestCase
         $this->assertNotNull($scholarshipTrack->ref_registration_type_id);
         $this->assertSame(5, RefAdmissionWave::query()->count());
         $this->assertSame(5, RefAdmissionTrack::query()->count());
-        $this->assertSame(4, RefLearningSystem::query()->count());
+        $this->assertSame(5, RefLearningSystem::query()->count());
         $this->assertSame(4, RefProgramType::query()->count());
     }
 }

@@ -16,37 +16,37 @@ class RefLearningSystemPolicy
 
     public function viewAny(User $authUser): bool
     {
-        return $authUser->hasRole([UserRole::SuperAdmin->value, UserRole::AdmissionAdmin->value])
+        return $authUser->hasRole([UserRole::SuperAdmin->value, UserRole::AdmissionAdmin->value, UserRole::AcademicAdmin->value])
             || $authUser->can('ViewAny:RefLearningSystem');
     }
 
     public function view(User $authUser, RefLearningSystem $learningSystem): bool
     {
-        return $authUser->hasRole([UserRole::SuperAdmin->value, UserRole::AdmissionAdmin->value])
+        return $authUser->hasRole([UserRole::SuperAdmin->value, UserRole::AdmissionAdmin->value, UserRole::AcademicAdmin->value])
             || $authUser->can('View:RefLearningSystem');
     }
 
     public function create(User $authUser): bool
     {
-        return $authUser->hasRole([UserRole::SuperAdmin->value, UserRole::AdmissionAdmin->value])
+        return $authUser->hasRole([UserRole::SuperAdmin->value, UserRole::AdmissionAdmin->value, UserRole::AcademicAdmin->value])
             || $authUser->can('Create:RefLearningSystem');
     }
 
     public function update(User $authUser, RefLearningSystem $learningSystem): bool
     {
-        return $authUser->hasRole([UserRole::SuperAdmin->value, UserRole::AdmissionAdmin->value])
+        return $authUser->hasRole([UserRole::SuperAdmin->value, UserRole::AdmissionAdmin->value, UserRole::AcademicAdmin->value])
             || $authUser->can('Update:RefLearningSystem');
     }
 
     public function delete(User $authUser, RefLearningSystem $learningSystem): bool
     {
-        return $authUser->hasRole([UserRole::SuperAdmin->value, UserRole::AdmissionAdmin->value])
+        return $authUser->hasRole([UserRole::SuperAdmin->value, UserRole::AdmissionAdmin->value, UserRole::AcademicAdmin->value])
             || $authUser->can('Delete:RefLearningSystem');
     }
 
     public function deleteAny(User $authUser): bool
     {
-        return $authUser->hasRole([UserRole::SuperAdmin->value, UserRole::AdmissionAdmin->value])
+        return $authUser->hasRole([UserRole::SuperAdmin->value, UserRole::AdmissionAdmin->value, UserRole::AcademicAdmin->value])
             || $authUser->can('DeleteAny:RefLearningSystem');
     }
 }

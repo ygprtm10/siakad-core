@@ -21,6 +21,15 @@ class RefLearningSystem extends Model
     protected $table = 'ref_learning_systems';
 
     /**
+     * Default attribute values for learning systems.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'is_active' => true,
+    ];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
@@ -29,7 +38,20 @@ class RefLearningSystem extends Model
         'code',
         'name',
         'description',
+        'is_active',
     ];
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'is_active' => 'boolean',
+        ];
+    }
 
     /**
      * Configure activity logging options for learning system references.

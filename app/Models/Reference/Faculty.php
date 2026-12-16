@@ -4,6 +4,7 @@ namespace App\Models\Reference;
 
 use App\Services\Gate\WorkUnitSyncService;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
@@ -28,7 +29,20 @@ class Faculty extends Model
     protected $fillable = [
         'code',
         'name',
+        'name_en',
         'short_name',
+        'address',
+        'phone',
+        'established_period_id',
+        'establishment_permit_number',
+        'establishment_permit_date',
+        'dean_name',
+        'vice_dean_1_name',
+        'vice_dean_2_name',
+        'vice_dean_3_name',
+        'vice_dean_4_name',
+        'vision',
+        'mission',
         'is_active',
     ];
 
@@ -40,6 +54,7 @@ class Faculty extends Model
     protected function casts(): array
     {
         return [
+            'establishment_permit_date' => 'date',
             'is_active' => 'boolean',
         ];
     }
@@ -68,6 +83,30 @@ class Faculty extends Model
             ->logFillable()
             ->logOnlyDirty()
             ->dontLogEmptyChanges();
+    }
+
+    /**
+     * Get the academic period when this faculty was established.
+     *
+     * @return BelongsTo<AcademicPeriod, $this>
+     */
+    public function establishedPeriod(): BelongsTo
+    {
+        return $this->belongsTo(AcademicPeriod::class, 'established_period_id');
+    }
+
+    /**
+     * Get a formatted display label for the established academic period.
+     */
+    public function getEstablishedPeriodLabelAttribute(): ?string
+    {
+        $period = $this->establishedPeriod;
+
+        if (! $period instanceof AcademicPeriod) {
+            return null;
+        }
+
+        return sprintf('%s — %s', $period->code, $period->name);
     }
 
     /**

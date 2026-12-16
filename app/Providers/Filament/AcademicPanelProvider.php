@@ -3,6 +3,11 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Academic\Pages\UniversityProfilePage;
+use App\Filament\Academic\Resources\Faculties\FacultyResource;
+use App\Filament\Academic\Resources\LearningSystems\LearningSystemResource;
+use App\Filament\Academic\Resources\StudyConcentrations\StudyConcentrationResource;
+use App\Filament\Academic\Resources\StudyPrograms\StudyProgramResource;
+use App\Filament\Academic\Resources\UniversityEducationLevels\UniversityEducationLevelResource;
 use App\Filament\Actions\SwitchModuleAction;
 use App\Filament\Pages\Settings\ManageAcademicSettings;
 use App\Http\Middleware\AuthenticateToGate;
@@ -68,7 +73,12 @@ class AcademicPanelProvider extends PanelProvider
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))
                     ->icon(Heroicon::OutlinedBuildingLibrary)
                     ->sort(1)
-                    ->visible(static fn (): bool => UniversityProfilePage::canAccess()),
+                    ->visible(static fn (): bool => UniversityProfilePage::canAccess()
+                        || FacultyResource::canViewAny()
+                        || StudyProgramResource::canViewAny()
+                        || StudyConcentrationResource::canViewAny()
+                        || UniversityEducationLevelResource::canViewAny()
+                        || LearningSystemResource::canViewAny()),
             ])
             ->discoverResources(in: app_path('Filament/Resources/Academic'), for: 'App\Filament\Resources\Academic')
             ->discoverResources(in: app_path('Filament/Academic/Resources'), for: 'App\Filament\Academic\Resources')

@@ -104,6 +104,7 @@ class WorkUnitSyncService
                         'code' => $faculty->code,
                         'name' => $faculty->name,
                         'short_name' => $faculty->short_name ?: $faculty->code,
+                        'name_en' => $faculty->name_en,
                         'parent_code' => $rootCode,
                         'unit_level' => WorkUnitLevel::Faculty->value,
                         'ref_faculty_id' => $faculty->getKey(),
@@ -140,14 +141,17 @@ class WorkUnitSyncService
                             $programUnit = RefWorkUnit::query()->firstOrNew(['code' => $program->code]);
                         }
 
-                        $shortName = filled($program->degree_level)
-                            ? trim(sprintf('%s %s', $program->degree_level, $program->code))
-                            : $program->code;
+                        $shortName = filled($program->short_name)
+                            ? (string) $program->short_name
+                            : (filled($program->degree_level)
+                                ? trim(sprintf('%s %s', $program->degree_level, $program->code))
+                                : $program->code);
 
                         $programUnit->fill([
                             'code' => $program->code,
                             'name' => $program->name,
                             'short_name' => $shortName,
+                            'name_en' => $program->name_en,
                             'parent_code' => $faculty->code,
                             'unit_level' => WorkUnitLevel::StudyProgram->value,
                             'ref_faculty_id' => $faculty->getKey(),

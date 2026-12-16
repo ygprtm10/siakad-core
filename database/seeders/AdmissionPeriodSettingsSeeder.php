@@ -53,10 +53,10 @@ class AdmissionPeriodSettingsSeeder extends Seeder
         $periodReferenceMap = [
             'REGULAR_WAVE_1' => ['ref_wave' => '1', 'ref_track' => '1', 'ref_system' => '1', 'ref_reg_type' => '1'],
             'ACHIEVEMENT_RAPORT' => ['ref_wave' => '1', 'ref_track' => '2', 'ref_system' => '1', 'ref_reg_type' => '1'],
-            'REGULAR' => ['ref_wave' => '1', 'ref_track' => '1', 'ref_system' => '3', 'ref_reg_type' => '1'],
+            'REGULAR' => ['ref_wave' => '1', 'ref_track' => '1', 'ref_system' => '4', 'ref_reg_type' => '1'],
             'SCHOLARSHIP' => ['ref_wave' => '1', 'ref_track' => '2', 'ref_system' => '1', 'ref_reg_type' => '1'],
             'KIPK' => ['ref_wave' => 'KIP', 'ref_track' => '5', 'ref_system' => '1', 'ref_reg_type' => '1'],
-            'RPL_TRANSFER' => ['ref_wave' => 'RPL', 'ref_track' => '4', 'ref_system' => '4', 'ref_reg_type' => '11'],
+            'RPL_TRANSFER' => ['ref_wave' => 'RPL', 'ref_track' => '4', 'ref_system' => '5', 'ref_reg_type' => '11'],
             'POSTGRAD_REGULAR' => ['ref_wave' => '1', 'ref_track' => '4', 'ref_system' => '2', 'ref_reg_type' => '1'],
             'EARLY_BIRD_CLOSED' => ['ref_wave' => '2', 'ref_track' => '1', 'ref_system' => '1', 'ref_reg_type' => '1'],
         ];

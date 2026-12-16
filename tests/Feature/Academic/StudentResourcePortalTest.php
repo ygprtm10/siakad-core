@@ -212,7 +212,7 @@ class StudentResourcePortalTest extends TestCase
         Livewire::test(ListStudents::class)
             ->callTableBulkAction('bulk_update_selected_students', [$student1, $student2], [
                 'status_code' => StudentStatusCode::Leave->value,
-                'learning_system' => 'Kelas Karyawan',
+                'learning_system' => 'Kelas Paralel',
                 'curriculum_year' => '2025',
                 'class_group' => 'B-Malam',
                 'admission_wave_id' => $wave2->getKey(),
@@ -225,7 +225,7 @@ class StudentResourcePortalTest extends TestCase
         foreach ([$student1, $student2] as $updated) {
             $this->assertSame(StudentStatusCode::Leave, $updated->status_code);
             $this->assertSame(StudentStatus::Leave, $updated->status);
-            $this->assertSame('Kelas Karyawan', $updated->learning_system);
+            $this->assertSame('Kelas Paralel', $updated->learning_system);
             $this->assertSame('2025', $updated->curriculum_year);
             $this->assertSame('B-Malam', $updated->class_group);
             $this->assertSame($wave2->getKey(), (int) $updated->admission_wave_id);

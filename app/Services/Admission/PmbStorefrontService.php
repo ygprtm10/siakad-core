@@ -967,7 +967,7 @@ class PmbStorefrontService
             'stat_cards' => [
                 [
                     'label' => __('pmb.programs.detail.stat_degree_title'),
-                    'value' => $program->degree_title ?: $program->degree_level,
+                    'value' => $program->degree_short_title ?: ($program->degree_title ?: $program->degree_level),
                     'icon' => 'heroicon-o-academic-cap',
                 ],
                 [

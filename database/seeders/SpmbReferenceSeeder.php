@@ -107,7 +107,7 @@ class SpmbReferenceSeeder extends Seeder
     }
 
     /**
-     * Seed SPMB master learning systems (Sistem Kuliah).
+     * Seed master learning systems (Sistem Kuliah) shared by SIM Akademik and SPMB.
      */
     private function seedLearningSystems(): void
     {
@@ -119,16 +119,21 @@ class SpmbReferenceSeeder extends Seeder
             ],
             [
                 'code' => '2',
-                'name' => 'Kelas Karyawan',
-                'description' => 'Perkuliahan malam atau akhir pekan untuk pekerja',
+                'name' => 'Pondok Pesantren',
+                'description' => 'Perkuliahan terintegrasi program pendidikan pondok pesantren',
             ],
             [
                 'code' => '3',
+                'name' => 'Kelas Kerjasama',
+                'description' => 'Perkuliahan program kemitraan dengan instansi atau lembaga',
+            ],
+            [
+                'code' => '4',
                 'name' => 'Kelas Paralel',
                 'description' => 'Kelas paralel dengan jadwal perkuliahan fleksibel',
             ],
             [
-                'code' => '4',
+                'code' => '5',
                 'name' => 'RPL',
                 'description' => 'Rekognisi Pembelajaran Lampau & transfer kredit',
             ],
@@ -140,6 +145,7 @@ class SpmbReferenceSeeder extends Seeder
                 [
                     'name' => $system['name'],
                     'description' => $system['description'],
+                    'is_active' => true,
                 ],
             );
         }
