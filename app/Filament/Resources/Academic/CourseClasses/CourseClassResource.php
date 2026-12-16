@@ -115,9 +115,9 @@ class CourseClassResource extends Resource
             Section::make(__('academic.course_classes.sections.schedule'))
                 ->columns(4)
                 ->schema([
-                    Select::make('room_id')
-                        ->label(__('academic.rooms.label'))
-                        ->relationship('room', 'name')
+                    Select::make('ref_classroom_id')
+                        ->label(__('academic.higher_education.classrooms.label'))
+                        ->relationship('classroom', 'name')
                         ->searchable()
                         ->preload()
                         ->nullable(),
@@ -187,8 +187,8 @@ class CourseClassResource extends Resource
                 TextColumn::make('studyProgram.code')
                     ->label(__('academic.fields.study_program'))
                     ->sortable(),
-                TextColumn::make('room.code')
-                    ->label(__('academic.rooms.label'))
+                TextColumn::make('classroom.code')
+                    ->label(__('academic.higher_education.classrooms.label'))
                     ->placeholder('-'),
                 TextColumn::make('schedule_label')
                     ->label(__('academic.course_classes.sections.schedule')),

@@ -178,7 +178,7 @@ class AttendanceService
     public function getStudentPeriodAttendanceSummaries(Student $student, AcademicPeriod $period): Collection
     {
         $items = StudyPlanItem::query()
-            ->with(['course', 'courseClass.room', 'courseClass.lecturers'])
+            ->with(['course', 'courseClass.classroom', 'courseClass.lecturers'])
             ->whereHas('studyPlan', static fn ($query) => $query
                 ->where('student_id', $student->getKey())
                 ->where('academic_period_id', $period->getKey())

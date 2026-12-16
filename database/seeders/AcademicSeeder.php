@@ -13,7 +13,6 @@ use App\Models\Academic\CurriculumCourse;
 use App\Models\Academic\EvaluationQuestion;
 use App\Models\Academic\GradeScale;
 use App\Models\Academic\Lecturer;
-use App\Models\Academic\Room;
 use App\Models\Academic\Student;
 use App\Models\Academic\StudentSemesterStatus;
 use App\Models\Reference\AcademicPeriod;
@@ -23,7 +22,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
 /**
- * Idempotently seeds Stage 4 baseline academic master data: grade scales, credit rules, rooms,
+ * Idempotently seeds Stage 4 baseline academic master data: grade scales, credit rules,
  * static EDOM evaluation questions, sample lecturers, and sample courses with prerequisites.
  */
 class AcademicSeeder extends Seeder
@@ -35,7 +34,6 @@ class AcademicSeeder extends Seeder
     {
         $this->seedGradeScales();
         $this->seedCreditRules();
-        $this->seedRooms();
         $this->seedEvaluationQuestions();
         $this->seedLecturers();
         $this->seedCoursesAndCurriculums();
@@ -97,30 +95,6 @@ class AcademicSeeder extends Seeder
                 ],
                 [
                     'max_credits' => $rule['max_credits'],
-                    'is_active' => true,
-                ],
-            );
-        }
-    }
-
-    /**
-     * Seed sample campus classrooms and laboratories.
-     */
-    private function seedRooms(): void
-    {
-        $rooms = [
-            ['code' => 'R-101', 'name' => 'Lecture Room 101', 'building' => 'Building A', 'capacity' => 40],
-            ['code' => 'R-102', 'name' => 'Lecture Room 102', 'building' => 'Building A', 'capacity' => 40],
-            ['code' => 'LAB-01', 'name' => 'Computer Laboratory 01', 'building' => 'FTI Lab Building', 'capacity' => 30],
-        ];
-
-        foreach ($rooms as $room) {
-            Room::query()->updateOrCreate(
-                ['code' => $room['code']],
-                [
-                    'name' => $room['name'],
-                    'building' => $room['building'],
-                    'capacity' => $room['capacity'],
                     'is_active' => true,
                 ],
             );

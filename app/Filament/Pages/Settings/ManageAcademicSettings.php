@@ -25,11 +25,11 @@ class ManageAcademicSettings extends SettingsPage
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedAcademicCap;
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 1;
 
     public static function getNavigationGroup(): ?string
     {
-        return __('gate.navigation.settings');
+        return __('academic.nav_groups.setting');
     }
 
     public static function getNavigationLabel(): string

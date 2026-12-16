@@ -10,6 +10,8 @@ use App\Filament\Academic\Pages\AcademicAdvisoryPage;
 use App\Filament\Academic\Pages\BulkAttendanceBapPage;
 use App\Filament\Academic\Pages\ClassGridGradingPage;
 use App\Filament\Academic\Pages\ThesisSupervisionPage;
+use App\Filament\Academic\Resources\Classrooms\ClassroomResource;
+use App\Filament\Academic\Resources\Classrooms\Pages\ManageClassrooms;
 use App\Filament\Pages\Settings\ManageAcademicSettings;
 use App\Filament\Resources\Academic\CourseClasses\Pages\ListCourseClasses;
 use App\Filament\Resources\Academic\Courses\Pages\ListCourses;
@@ -17,7 +19,6 @@ use App\Filament\Resources\Academic\CreditRules\Pages\ListCreditRules;
 use App\Filament\Resources\Academic\EvaluationQuestions\Pages\ListEvaluationQuestions;
 use App\Filament\Resources\Academic\GradeScales\Pages\ListGradeScales;
 use App\Filament\Resources\Academic\Lecturers\Pages\ListLecturers;
-use App\Filament\Resources\Academic\Rooms\Pages\ListRooms;
 use App\Filament\Resources\Academic\StudentActivities\Pages\ListStudentActivities;
 use App\Filament\Resources\Academic\StudyPlans\Pages\ListStudyPlans;
 use App\Filament\Student\Pages\StudentCourseEvaluationPage;
@@ -32,12 +33,14 @@ use App\Models\Academic\Lecturer;
 use App\Models\Academic\Student;
 use App\Models\Gate\UserUnitScope;
 use App\Models\Reference\AcademicPeriod;
+use App\Models\Reference\RefClassroom;
 use App\Models\Reference\StudyProgram;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -133,7 +136,7 @@ class AcademicPanelsAndUnitScopeTest extends TestCase
 
         Livewire::test(ListCourses::class)->assertOk();
         Livewire::test(ListLecturers::class)->assertOk();
-        Livewire::test(ListRooms::class)->assertOk();
+        Livewire::test(ManageClassrooms::class)->assertOk();
         Livewire::test(ListGradeScales::class)->assertOk();
         Livewire::test(ListCreditRules::class)->assertOk();
         Livewire::test(ListCourseClasses::class)->assertOk();
@@ -178,6 +181,61 @@ class AcademicPanelsAndUnitScopeTest extends TestCase
         Livewire::test(StudentCourseEvaluationPage::class)->assertOk();
         Livewire::test(StudentGradeReportPage::class)->assertOk();
         Livewire::test(StudentTranscriptPage::class)->assertOk();
+    }
+
+    public function test_legacy_room_resource_and_table_are_removed_and_course_classes_reference_ref_classrooms(): void
+    {
+        app()->setLocale('id');
+
+        $this->assertFalse(Schema::hasTable('academic_rooms'));
+        $this->assertTrue(Schema::hasTable('ref_classrooms'));
+        $this->assertTrue(Schema::hasColumn('academic_course_classes', 'ref_classroom_id'));
+        $this->assertFalse(Schema::hasColumn('academic_course_classes', 'room_id'));
+
+        $superAdmin = User::query()->where('username', 'superadmin')->firstOrFail();
+        $this->actingAs($superAdmin);
+
+        $academicPanel = Filament::getPanel('academic');
+        Filament::setCurrentPanel($academicPanel);
+
+        $registeredResources = $academicPanel->getResources();
+        $this->assertContains(ClassroomResource::class, $registeredResources);
+        $this->assertNotContains('App\\Filament\\Resources\\Academic\\Rooms\\RoomResource', $registeredResources);
+
+        foreach ($registeredResources as $resourceClass) {
+            $this->assertNotSame('Master Referensi', $resourceClass::getNavigationGroup(), "Legacy group remained on {$resourceClass}");
+            $this->assertNotSame('Pengaturan Sistem', $resourceClass::getNavigationGroup(), "Legacy settings group remained on {$resourceClass}");
+        }
+
+        foreach ($academicPanel->getPages() as $pageClass) {
+            $this->assertNotSame('Master Referensi', $pageClass::getNavigationGroup(), "Legacy group remained on {$pageClass}");
+            $this->assertNotSame('Pengaturan Sistem', $pageClass::getNavigationGroup(), "Legacy settings group remained on {$pageClass}");
+        }
+
+        $this->get('/academic/academic/rooms')->assertNotFound();
+        $this->get('/academic/ms-ruang')->assertOk();
+
+        $program = StudyProgram::query()->withoutUnitScope()->where('code', 'IF')->firstOrFail();
+        $period = AcademicPeriod::query()->where('code', '20261')->firstOrFail();
+        $course = Course::query()->withoutUnitScope()->where('code', 'IF101')->firstOrFail();
+        $classroom = RefClassroom::query()->where('code', 'R101')->firstOrFail();
+
+        $courseClass = CourseClass::query()->withoutUnitScope()->create([
+            'academic_period_id' => $period->id,
+            'study_program_id' => $program->id,
+            'course_id' => $course->id,
+            'ref_classroom_id' => $classroom->id,
+            'name' => 'Z',
+            'capacity' => 35,
+            'day_of_week' => DayOfWeek::Wednesday,
+            'start_time' => '10:00:00',
+            'end_time' => '12:00:00',
+            'is_active' => true,
+        ]);
+
+        $this->assertTrue($courseClass->classroom()->is($classroom));
+        $this->assertSame('R101', $courseClass->fresh()->classroom?->code);
+        $this->assertTrue($classroom->courseClasses()->whereKey($courseClass->id)->exists());
     }
 
     public function test_no_blade_templates_contain_php_directive_blocks(): void

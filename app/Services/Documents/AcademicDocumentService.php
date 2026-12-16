@@ -96,7 +96,7 @@ class AcademicDocumentService
             'academicPeriod',
             'approver',
             'items.course',
-            'items.courseClass.room',
+            'items.courseClass.classroom',
             'items.courseClass.lecturers',
         ]);
 
@@ -117,7 +117,7 @@ class AcademicDocumentService
                 'class_name' => $item->courseClass?->name ?? '-',
                 'credits' => (int) $item->credits,
                 'schedule' => $item->courseClass?->schedule_label ?? '-',
-                'room' => $item->courseClass?->room?->code ?? '-',
+                'room' => $item->courseClass?->classroom?->code ?? '-',
                 'lecturers' => $lecturerNames,
             ];
         }
@@ -300,7 +300,7 @@ class AcademicDocumentService
                 'class_name' => $courseClass->name,
                 'credits' => (int) $item->credits,
                 'schedule' => $courseClass->schedule_label,
-                'room' => $courseClass->room?->code ?? '-',
+                'room' => $courseClass->classroom?->code ?? '-',
                 'attendance_ratio' => sprintf('%d / %d', (int) $summary['present_count'], (int) $summary['total_meetings']),
                 'attendance_percentage' => number_format((float) $summary['attendance_percentage'], 2).'%',
                 'eligibility_label' => $summary['is_exam_eligible']

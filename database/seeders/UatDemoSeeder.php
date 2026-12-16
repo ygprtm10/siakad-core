@@ -35,7 +35,6 @@ use App\Models\Academic\EvaluationResponse;
 use App\Models\Academic\FinalProject;
 use App\Models\Academic\FinalProjectLog;
 use App\Models\Academic\Lecturer;
-use App\Models\Academic\Room;
 use App\Models\Academic\Student;
 use App\Models\Academic\StudentSemesterStatus;
 use App\Models\Academic\StudentStudyStopRequest;
@@ -64,6 +63,7 @@ use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\RefAdmissionTrack;
 use App\Models\Reference\RefAdmissionWave;
 use App\Models\Reference\RefAlmamaterSize;
+use App\Models\Reference\RefClassroom;
 use App\Models\Reference\RefEducationLevel;
 use App\Models\Reference\RefIncomeBracket;
 use App\Models\Reference\RefInstitutionType;
@@ -830,10 +830,10 @@ class UatDemoSeeder extends Seeder
         array $lecturers,
     ): array {
         $curriculumIf = Curriculum::query()->withoutUnitScope()->where('code', 'CUR-IF-2026')->first();
-        $rooms = Room::query()->get()->keyBy('code');
-        $room101 = $rooms->get('R-101');
-        $room102 = $rooms->get('R-102');
-        $lab01 = $rooms->get('LAB-01');
+        $classrooms = RefClassroom::query()->get()->keyBy('code');
+        $room101 = $classrooms->get('R101') ?? $classrooms->first();
+        $room102 = $classrooms->get('R102') ?? $room101;
+        $lab01 = $classrooms->get('LAB-IF1') ?? $room101;
 
         // 48 Informatics courses distributed across 8 semesters totaling 147 SKS (>= 144 required for Judicium).
         $catalog = [
@@ -975,7 +975,7 @@ class UatDemoSeeder extends Seeder
                 day: $config['day'],
                 startTime: $config['start'],
                 endTime: $config['end'],
-                room: $config['room'],
+                classroom: $config['room'],
                 lecturer: $config['lecturer'],
             );
 
@@ -1030,7 +1030,7 @@ class UatDemoSeeder extends Seeder
                         day: DayOfWeek::Thursday,
                         startTime: '13:00:00',
                         endTime: '15:30:00',
-                        room: $room102,
+                        classroom: $room102,
                         lecturer: $lecturers['siti'],
                     );
                 }
@@ -1194,7 +1194,7 @@ class UatDemoSeeder extends Seeder
             day: DayOfWeek::Monday,
             startTime: '08:00:00',
             endTime: '10:30:00',
-            room: Room::query()->where('code', 'R-101')->first(),
+            classroom: RefClassroom::query()->where('code', 'R101')->first(),
             lecturer: $lecturers['budi'],
         );
         $priorClassIf102 = $this->upsertCourseClassWithLecturer(
@@ -1205,7 +1205,7 @@ class UatDemoSeeder extends Seeder
             day: DayOfWeek::Tuesday,
             startTime: '08:00:00',
             endTime: '10:30:00',
-            room: Room::query()->where('code', 'R-102')->first(),
+            classroom: RefClassroom::query()->where('code', 'R102')->first(),
             lecturer: $lecturers['siti'],
         );
 
@@ -1396,7 +1396,7 @@ class UatDemoSeeder extends Seeder
         }
 
         // Seed 8 semesters of approved, graded, locked StudyPlans totaling 147 SKS.
-        $room101 = Room::query()->where('code', 'R-101')->first();
+        $room101 = RefClassroom::query()->where('code', 'R101')->first();
         $scoreProfiles = [
             ['att' => 100, 'asg' => 90, 'mid' => 88, 'fin' => 92, 'num' => 91.20, 'letter' => 'A', 'point' => 4.00],
             ['att' => 95, 'asg' => 84, 'mid' => 82, 'fin' => 85, 'num' => 84.90, 'letter' => 'A-', 'point' => 3.75],
@@ -1445,7 +1445,7 @@ class UatDemoSeeder extends Seeder
                         day: $day,
                         startTime: '08:00:00',
                         endTime: '10:30:00',
-                        room: $room101,
+                        classroom: $room101,
                         lecturer: $assignedLecturer,
                     );
                 }
@@ -2097,7 +2097,7 @@ class UatDemoSeeder extends Seeder
         DayOfWeek $day,
         string $startTime,
         string $endTime,
-        ?Room $room,
+        ?RefClassroom $classroom,
         Lecturer $lecturer,
     ): CourseClass {
         /** @var CourseClass $courseClass */
@@ -2109,7 +2109,7 @@ class UatDemoSeeder extends Seeder
             ],
             [
                 'study_program_id' => $program->getKey(),
-                'room_id' => $room?->getKey(),
+                'ref_classroom_id' => $classroom?->getKey(),
                 'capacity' => 40,
                 'day_of_week' => $day,
                 'start_time' => $startTime,

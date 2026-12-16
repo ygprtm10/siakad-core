@@ -234,7 +234,7 @@ class BulkAttendanceBapPage extends Page
 
         $query = CourseClass::query()
             ->withoutUnitScope()
-            ->with(['academicPeriod', 'course', 'room'])
+            ->with(['academicPeriod', 'course', 'classroom'])
             ->where('is_active', true)
             ->orderByDesc('academic_period_id')
             ->orderBy('id');

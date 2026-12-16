@@ -39,11 +39,11 @@ class AcademicPeriodResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendarDays;
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 20;
 
     public static function getNavigationGroup(): ?string
     {
-        return __('gate.navigation.reference');
+        return __('academic.nav_groups.data_pelengkap');
     }
 
     public static function getNavigationLabel(): string

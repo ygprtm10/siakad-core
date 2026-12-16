@@ -82,7 +82,7 @@ class StudentScheduleAttendancePage extends Page implements HasTable
                 $student = $this->getCurrentStudent();
 
                 return StudyPlanItem::query()
-                    ->with(['studyPlan.academicPeriod', 'course', 'courseClass.room', 'courseClass.lecturers'])
+                    ->with(['studyPlan.academicPeriod', 'course', 'courseClass.classroom', 'courseClass.lecturers'])
                     ->whereHas('studyPlan', static fn (Builder $query) => $query
                         ->where('student_id', $student?->getKey() ?? 0)
                         ->where('status', StudyPlanStatus::Approved->value))
@@ -101,8 +101,8 @@ class StudentScheduleAttendancePage extends Page implements HasTable
                     ->badge(),
                 TextColumn::make('courseClass.schedule_label')
                     ->label(__('academic.course_classes.sections.schedule')),
-                TextColumn::make('courseClass.room.code')
-                    ->label(__('academic.rooms.label'))
+                TextColumn::make('courseClass.classroom.code')
+                    ->label(__('academic.higher_education.classrooms.label'))
                     ->placeholder('-'),
                 TextColumn::make('attendance_ratio')
                     ->label(__('academic.attendance.fields.present_count'))

@@ -168,7 +168,7 @@ class StudentStudyPlanPage extends Page
         }
 
         return StudyPlan::query()
-            ->with(['items.course', 'items.courseClass.room', 'items.courseClass.lecturers'])
+            ->with(['items.course', 'items.courseClass.classroom', 'items.courseClass.lecturers'])
             ->where('student_id', $student->getKey())
             ->where('academic_period_id', $period->getKey())
             ->first();
@@ -259,7 +259,7 @@ class StudentStudyPlanPage extends Page
                 'class_name' => $item->courseClass?->name ?? '-',
                 'credits' => (int) $item->credits,
                 'schedule' => $item->courseClass?->schedule_label ?? '-',
-                'room' => $item->courseClass?->room?->code ?? '-',
+                'room' => $item->courseClass?->classroom?->code ?? '-',
                 'lecturer' => $item->courseClass?->lecturers?->first()?->display_name ?? '-',
             ])
             ->values()
@@ -291,7 +291,7 @@ class StudentStudyPlanPage extends Page
 
         return CourseClass::query()
             ->withoutUnitScope()
-            ->with(['course', 'room', 'lecturers'])
+            ->with(['course', 'classroom', 'lecturers'])
             ->where('academic_period_id', $period->getKey())
             ->where('study_program_id', $student->study_program_id)
             ->where('is_active', true)
@@ -309,7 +309,7 @@ class StudentStudyPlanPage extends Page
                     'class_name' => $class->name,
                     'credits' => (int) ($class->course?->total_credits ?? 0),
                     'schedule' => $class->schedule_label,
-                    'room' => $class->room?->code ?? '-',
+                    'room' => $class->classroom?->code ?? '-',
                     'lecturer' => $class->lecturers->first()?->display_name ?? '-',
                     'seats_label' => sprintf('%d / %d', $availableSeats, (int) $class->capacity),
                     'is_selected' => $isSelected,

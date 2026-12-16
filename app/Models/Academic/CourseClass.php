@@ -5,6 +5,7 @@ namespace App\Models\Academic;
 use App\Enums\DayOfWeek;
 use App\Models\Concerns\HasUnitScope;
 use App\Models\Reference\AcademicPeriod;
+use App\Models\Reference\RefClassroom;
 use App\Models\Reference\StudyProgram;
 use App\Settings\AcademicSettings;
 use Illuminate\Database\Eloquent\Model;
@@ -36,7 +37,7 @@ class CourseClass extends Model
         'academic_period_id',
         'study_program_id',
         'course_id',
-        'room_id',
+        'ref_classroom_id',
         'name',
         'capacity',
         'day_of_week',
@@ -141,13 +142,13 @@ class CourseClass extends Model
     }
 
     /**
-     * Get the assigned classroom.
+     * Get the assigned canonical classroom (ref_classrooms).
      *
-     * @return BelongsTo<Room, $this>
+     * @return BelongsTo<RefClassroom, $this>
      */
-    public function room(): BelongsTo
+    public function classroom(): BelongsTo
     {
-        return $this->belongsTo(Room::class, 'room_id');
+        return $this->belongsTo(RefClassroom::class, 'ref_classroom_id');
     }
 
     /**

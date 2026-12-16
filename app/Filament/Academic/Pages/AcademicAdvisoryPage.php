@@ -238,7 +238,7 @@ class AcademicAdvisoryPage extends Page
             return null;
         }
 
-        $plan->loadMissing(['student.studyProgram', 'academicPeriod', 'items.course', 'items.courseClass.room']);
+        $plan->loadMissing(['student.studyProgram', 'academicPeriod', 'items.course', 'items.courseClass.classroom']);
 
         return [
             'id' => $plan->getKey(),
@@ -257,7 +257,7 @@ class AcademicAdvisoryPage extends Page
                 'class_name' => $item->courseClass?->name ?? '-',
                 'credits' => (int) $item->credits,
                 'schedule' => $item->courseClass?->schedule_label ?? '-',
-                'room' => $item->courseClass?->room?->code ?? '-',
+                'room' => $item->courseClass?->classroom?->code ?? '-',
             ])->values()->all(),
         ];
     }

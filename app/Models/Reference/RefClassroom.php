@@ -2,8 +2,10 @@
 
 namespace App\Models\Reference;
 
+use App\Models\Academic\CourseClass;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -76,5 +78,15 @@ class RefClassroom extends Model
     public function workUnit(): BelongsTo
     {
         return $this->belongsTo(RefWorkUnit::class, 'ref_work_unit_id');
+    }
+
+    /**
+     * Get course classes scheduled in this classroom.
+     *
+     * @return HasMany<CourseClass, $this>
+     */
+    public function courseClasses(): HasMany
+    {
+        return $this->hasMany(CourseClass::class, 'ref_classroom_id')->withoutUnitScope();
     }
 }
