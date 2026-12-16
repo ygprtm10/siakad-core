@@ -5,11 +5,18 @@ namespace Database\Seeders;
 use App\Enums\SemesterType;
 use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\Faculty;
+use App\Models\Reference\RefAcademicActivity;
+use App\Models\Reference\RefClassroom;
+use App\Models\Reference\RefExternalUniversity;
+use App\Models\Reference\RefInstitution;
+use App\Models\Reference\RefInstitutionContact;
 use App\Models\Reference\RefStudyConcentration;
 use App\Models\Reference\RefUniversityEducationLevel;
+use App\Models\Reference\RefWorkUnit;
 use App\Models\Reference\RegistrationType;
 use App\Models\Reference\Religion;
 use App\Models\Reference\StudyProgram;
+use App\Services\Gate\WorkUnitSyncService;
 use Illuminate\Database\Seeder;
 
 /**
@@ -28,6 +35,10 @@ class ReferenceSeeder extends Seeder
         $this->seedUniversityEducationLevels();
         $this->seedFacultiesAndStudyPrograms();
         $this->seedStudyConcentrations();
+        $this->seedClassrooms();
+        $this->seedAcademicActivities();
+        $this->seedExternalUniversities();
+        $this->seedInstitutionsAndContacts();
     }
 
     /**
@@ -608,6 +619,245 @@ class ReferenceSeeder extends Seeder
                     'is_active' => true,
                 ],
             );
+        }
+    }
+
+    /**
+     * Seed sample campus classrooms (Ruang Kuliah / ms-ruang) linked to work units idempotently.
+     */
+    private function seedClassrooms(): void
+    {
+        app(WorkUnitSyncService::class)->sync();
+
+        $units = RefWorkUnit::query()->get()->keyBy('code');
+        $rootUnitId = RefWorkUnit::query()->orderBy('sort_order')->value('id');
+
+        $classrooms = [
+            [
+                'code' => 'R101',
+                'name' => 'Ruang Kuliah 101',
+                'unit_code' => 'FTI',
+                'location' => 'Gedung B Lantai 1',
+                'capacity' => 40,
+                'is_active' => true,
+            ],
+            [
+                'code' => 'R102',
+                'name' => 'Ruang Kuliah 102',
+                'unit_code' => 'FEB',
+                'location' => 'Gedung C Lantai 1',
+                'capacity' => 45,
+                'is_active' => true,
+            ],
+            [
+                'code' => 'LAB-IF1',
+                'name' => 'Laboratorium Komputer Informatika 1',
+                'unit_code' => 'IF',
+                'location' => 'Gedung B Lantai 3',
+                'capacity' => 35,
+                'is_active' => true,
+            ],
+            [
+                'code' => 'AUD-01',
+                'name' => 'Auditorium Utama',
+                'unit_code' => null,
+                'location' => 'Gedung Rektorat Lantai 2',
+                'capacity' => 250,
+                'is_active' => true,
+            ],
+        ];
+
+        foreach ($classrooms as $classroom) {
+            $workUnitId = $classroom['unit_code'] !== null
+                ? ($units->get($classroom['unit_code'])?->getKey() ?? $rootUnitId)
+                : $rootUnitId;
+
+            RefClassroom::query()->updateOrCreate(
+                ['code' => $classroom['code']],
+                [
+                    'ref_work_unit_id' => $workUnitId,
+                    'name' => $classroom['name'],
+                    'location' => $classroom['location'],
+                    'capacity' => $classroom['capacity'],
+                    'is_active' => $classroom['is_active'],
+                ],
+            );
+        }
+    }
+
+    /**
+     * Seed default SEVIMA academic activities (Kegiatan Akademik / ms-kegiatan) idempotently.
+     */
+    private function seedAcademicActivities(): void
+    {
+        $activities = [
+            ['code' => '01', 'name' => 'KKN', 'background_color' => '#FF0080'],
+            ['code' => '02', 'name' => 'PKL', 'background_color' => '#ACA253'],
+            ['code' => '03', 'name' => 'Workshop', 'background_color' => null],
+            ['code' => '14', 'name' => 'Perkuliahan', 'background_color' => '#FF8000'],
+            ['code' => '16', 'name' => 'Yudisium', 'background_color' => '#AA00AA'],
+            ['code' => '17', 'name' => 'Wisuda', 'background_color' => '#8080FF'],
+            ['code' => '18', 'name' => 'Libur Akademik', 'background_color' => '#800000'],
+        ];
+
+        foreach ($activities as $activity) {
+            RefAcademicActivity::query()->updateOrCreate(
+                ['code' => $activity['code']],
+                [
+                    'name' => $activity['name'],
+                    'background_color' => $activity['background_color'],
+                    'is_active' => true,
+                ],
+            );
+        }
+    }
+
+    /**
+     * Seed sample external universities (Universitas Luar / ms-universitas) idempotently.
+     */
+    private function seedExternalUniversities(): void
+    {
+        $universities = [
+            [
+                'code' => '001001',
+                'name' => 'Universitas Gadjah Mada',
+                'address' => 'Bulaksumur, Caturtunggal, Depok, Sleman, DI Yogyakarta 55281',
+                'phone' => '(0274) 588688',
+            ],
+            [
+                'code' => '001002',
+                'name' => 'Universitas Indonesia',
+                'address' => 'Kampus Baru UI Depok, Jawa Barat 16424',
+                'phone' => '(021) 7867222',
+            ],
+            [
+                'code' => '001003',
+                'name' => 'Institut Pertanian Bogor',
+                'address' => 'Jl. Raya Dramaga, Kampus IPB Dramaga, Bogor, Jawa Barat 16680',
+                'phone' => '(0251) 8622642',
+            ],
+            [
+                'code' => '001004',
+                'name' => 'Institut Teknologi Bandung',
+                'address' => 'Jl. Ganesa No. 10, Coblong, Bandung, Jawa Barat 40132',
+                'phone' => '(022) 2500935',
+            ],
+            [
+                'code' => '001005',
+                'name' => 'Universitas Airlangga',
+                'address' => 'Jl. Airlangga No. 4-6, Gubeng, Surabaya, Jawa Timur 60286',
+                'phone' => '(031) 5914042',
+            ],
+        ];
+
+        foreach ($universities as $university) {
+            RefExternalUniversity::query()->updateOrCreate(
+                ['code' => $university['code']],
+                [
+                    'name' => $university['name'],
+                    'address' => $university['address'],
+                    'phone' => $university['phone'],
+                    'is_active' => true,
+                ],
+            );
+        }
+    }
+
+    /**
+     * Seed sample partner institutions (Instansi / ms-perusahaan) and shared supervisors/contact persons
+     * (Pembimbing & Contact Person / list-cp) idempotently.
+     */
+    private function seedInstitutionsAndContacts(): void
+    {
+        $islamId = Religion::query()->where('feeder_code', '1')->value('id');
+        $christianId = Religion::query()->where('feeder_code', '2')->value('id');
+
+        $institutions = [
+            [
+                'name' => 'PT. Sevima',
+                'phone' => '(031) 8722719',
+                'address' => 'Jl. Medokan Asri Tengah Blok Q No. 16, Rungkut, Surabaya, Jawa Timur',
+                'contacts' => [
+                    [
+                        'employee_name' => 'Bagus Prasetyo',
+                        'front_title' => 'Ir.',
+                        'back_title' => 'M.Kom.',
+                        'gender' => 'L',
+                        'ref_religion_id' => $islamId,
+                        'phone' => '081234567801',
+                        'alt_phone' => '(031) 8722719',
+                        'email' => 'bagus.prasetyo@sevima.test',
+                        'address' => 'Surabaya, Jawa Timur',
+                    ],
+                ],
+            ],
+            [
+                'name' => 'PT Sentra Vidya Utama',
+                'phone' => '(031) 8722720',
+                'address' => 'Jl. Medokan Asri Tengah No. 16, Medokan Ayu, Surabaya, Jawa Timur',
+                'contacts' => [
+                    [
+                        'employee_name' => 'Nadia Rahmawati',
+                        'front_title' => null,
+                        'back_title' => 'S.Kom., M.T.',
+                        'gender' => 'P',
+                        'ref_religion_id' => $islamId,
+                        'phone' => '081234567802',
+                        'alt_phone' => null,
+                        'email' => 'nadia.rahmawati@sevima.test',
+                        'address' => 'Sidoarjo, Jawa Timur',
+                    ],
+                ],
+            ],
+            [
+                'name' => 'PT Telkom Indonesia (Persero) Tbk',
+                'phone' => '(022) 4521404',
+                'address' => 'Jl. Japati No. 1, Sadang Serang, Coblong, Bandung, Jawa Barat',
+                'contacts' => [
+                    [
+                        'employee_name' => 'Daniel Simanjuntak',
+                        'front_title' => 'Dr.',
+                        'back_title' => 'S.T., M.B.A.',
+                        'gender' => 'L',
+                        'ref_religion_id' => $christianId,
+                        'phone' => '081234567803',
+                        'alt_phone' => '(022) 4521405',
+                        'email' => 'daniel.simanjuntak@telkom.test',
+                        'address' => 'Bandung, Jawa Barat',
+                    ],
+                ],
+            ],
+        ];
+
+        foreach ($institutions as $institutionData) {
+            $institution = RefInstitution::query()->updateOrCreate(
+                ['name' => $institutionData['name']],
+                [
+                    'phone' => $institutionData['phone'],
+                    'address' => $institutionData['address'],
+                    'is_active' => true,
+                ],
+            );
+
+            foreach ($institutionData['contacts'] as $contactData) {
+                RefInstitutionContact::query()->updateOrCreate(
+                    [
+                        'ref_institution_id' => $institution->getKey(),
+                        'employee_name' => $contactData['employee_name'],
+                    ],
+                    [
+                        'front_title' => $contactData['front_title'],
+                        'back_title' => $contactData['back_title'],
+                        'gender' => $contactData['gender'],
+                        'ref_religion_id' => $contactData['ref_religion_id'],
+                        'phone' => $contactData['phone'],
+                        'alt_phone' => $contactData['alt_phone'],
+                        'email' => $contactData['email'],
+                        'address' => $contactData['address'],
+                        'is_supervisor' => true,
+                    ],
+                );
+            }
         }
     }
 

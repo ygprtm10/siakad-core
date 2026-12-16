@@ -3,7 +3,12 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Academic\Pages\UniversityProfilePage;
+use App\Filament\Academic\Resources\AcademicActivities\AcademicActivityResource;
+use App\Filament\Academic\Resources\Classrooms\ClassroomResource;
+use App\Filament\Academic\Resources\ExternalUniversities\ExternalUniversityResource;
 use App\Filament\Academic\Resources\Faculties\FacultyResource;
+use App\Filament\Academic\Resources\InstitutionContacts\InstitutionContactResource;
+use App\Filament\Academic\Resources\Institutions\InstitutionResource;
 use App\Filament\Academic\Resources\LearningSystems\LearningSystemResource;
 use App\Filament\Academic\Resources\StudyConcentrations\StudyConcentrationResource;
 use App\Filament\Academic\Resources\StudyPrograms\StudyProgramResource;
@@ -78,7 +83,12 @@ class AcademicPanelProvider extends PanelProvider
                         || StudyProgramResource::canViewAny()
                         || StudyConcentrationResource::canViewAny()
                         || UniversityEducationLevelResource::canViewAny()
-                        || LearningSystemResource::canViewAny()),
+                        || LearningSystemResource::canViewAny()
+                        || ClassroomResource::canViewAny()
+                        || AcademicActivityResource::canViewAny()
+                        || ExternalUniversityResource::canViewAny()
+                        || InstitutionResource::canViewAny()
+                        || InstitutionContactResource::canViewAny()),
             ])
             ->discoverResources(in: app_path('Filament/Resources/Academic'), for: 'App\Filament\Resources\Academic')
             ->discoverResources(in: app_path('Filament/Academic/Resources'), for: 'App\Filament\Academic\Resources')
