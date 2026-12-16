@@ -20,6 +20,7 @@ use App\Enums\SelectionPassingStatus;
 use App\Enums\SelectionRequirementInputType;
 use App\Enums\SemesterType;
 use App\Enums\StudentStatus;
+use App\Enums\StudentStatusCode;
 use App\Enums\StudyPlanStatus;
 use App\Enums\UserRole;
 use App\Models\Academic\Attendance;
@@ -36,6 +37,8 @@ use App\Models\Academic\FinalProjectLog;
 use App\Models\Academic\Lecturer;
 use App\Models\Academic\Room;
 use App\Models\Academic\Student;
+use App\Models\Academic\StudentSemesterStatus;
+use App\Models\Academic\StudentStudyStopRequest;
 use App\Models\Academic\StudyPlan;
 use App\Models\Academic\StudyPlanItem;
 use App\Models\Admission\AdmissionApplicantRequirement;
@@ -81,6 +84,7 @@ use App\Models\Reference\Religion;
 use App\Models\Reference\StudyProgram;
 use App\Models\User;
 use App\Services\Academic\GradeCalculationService;
+use App\Services\Academic\StudentSemesterRecalculationService;
 use App\Services\Gate\UnitScopeService;
 use App\Services\Gate\WorkUnitSyncService;
 use App\Settings\CampusSettings;
@@ -1526,6 +1530,159 @@ class UatDemoSeeder extends Seeder
                 'verified_at' => now()->subDays(9),
             ],
         );
+
+        // Seed idempotent per-semester status snapshots and sample study stop requests for demo students.
+        $this->seedStudentSemesterStatusesAndStopRequests(
+            unpaidStudent: $unpaidStudent,
+            paidStudent: $paidStudent,
+            kipkStudent: $kipkStudent,
+            finalStudent: $finalStudent,
+            periods: $periods,
+            activePeriod: $activePeriod,
+            lecturers: $lecturers,
+            semesterCoursePlan: $coursesAndClasses['semester_course_plan'],
+        );
+    }
+
+    /**
+     * Idempotently populate initial StudentSemesterStatus rows and sample StudentStudyStopRequest rows.
+     *
+     * @param  array<string, AcademicPeriod>  $periods
+     * @param  array{budi: Lecturer, siti: Lecturer}  $lecturers
+     * @param  array<string, list<string>>  $semesterCoursePlan
+     */
+    private function seedStudentSemesterStatusesAndStopRequests(
+        Student $unpaidStudent,
+        Student $paidStudent,
+        Student $kipkStudent,
+        Student $finalStudent,
+        array $periods,
+        AcademicPeriod $activePeriod,
+        array $lecturers,
+        array $semesterCoursePlan,
+    ): void {
+        $recalculationService = app(StudentSemesterRecalculationService::class);
+
+        // 1. Andi Pratama (2026IF0001): 20261, Smt 1, Aktif, 20 SKS + pending Cuti request
+        StudentSemesterStatus::query()->updateOrCreate(
+            [
+                'student_id' => $unpaidStudent->getKey(),
+                'ref_academic_period_id' => $activePeriod->getKey(),
+            ],
+            [
+                'semester_number' => 1,
+                'status_code' => StudentStatusCode::Active->value,
+                'academic_advisor_id' => $lecturers['budi']->user_id,
+                'semester_credits' => 20,
+                'ips' => 0.00,
+                'attempted_credits' => 20,
+                'total_credits' => 20,
+                'passed_credits' => 0,
+                'total_ipk' => 0.00,
+                'passed_ipk' => 0.00,
+                'sk_number' => 'SK-AKTIF/20261/0001',
+                'sk_date' => '2026-09-01',
+                'notes' => $lecturers['budi']->display_name,
+            ],
+        );
+        $recalculationService->recalculateForStudent($unpaidStudent);
+
+        StudentStudyStopRequest::query()->updateOrCreate(
+            [
+                'student_id' => $unpaidStudent->getKey(),
+                'ref_academic_period_id' => $activePeriod->getKey(),
+                'request_type' => 'Cuti',
+                'requested_at' => '2026-09-10',
+            ],
+            [
+                'is_advisor_approved' => true,
+                'is_dean_approved' => false,
+                'reason' => 'Pengajuan cuti sementara karena kendala keluarga.',
+            ],
+        );
+
+        // 2. Citra Lestari (2025IF0002): 20252 (Smt 1) & 20261 (Smt 2) recalculated from KRS grades + approved Cuti history
+        foreach (['20252' => 1, '20261' => 2] as $periodCode => $smtNumber) {
+            if (! isset($periods[$periodCode])) {
+                continue;
+            }
+
+            StudentSemesterStatus::query()->updateOrCreate(
+                [
+                    'student_id' => $paidStudent->getKey(),
+                    'ref_academic_period_id' => $periods[$periodCode]->getKey(),
+                ],
+                [
+                    'semester_number' => $smtNumber,
+                    'status_code' => StudentStatusCode::Active->value,
+                    'academic_advisor_id' => $lecturers['budi']->user_id,
+                    'notes' => $lecturers['budi']->display_name,
+                ],
+            );
+        }
+        $recalculationService->recalculateForStudent($paidStudent);
+
+        StudentStudyStopRequest::query()->updateOrCreate(
+            [
+                'student_id' => $paidStudent->getKey(),
+                'ref_academic_period_id' => $activePeriod->getKey(),
+                'request_type' => 'Cuti',
+                'requested_at' => '2026-08-15',
+            ],
+            [
+                'is_advisor_approved' => true,
+                'is_dean_approved' => true,
+                'reason' => 'Riwayat pengajuan cuti akademik yang telah disetujui.',
+            ],
+        );
+
+        // 3. Dewi Anggraini (2026IF0003): 20261, Smt 1, Aktif, 20 SKS
+        StudentSemesterStatus::query()->updateOrCreate(
+            [
+                'student_id' => $kipkStudent->getKey(),
+                'ref_academic_period_id' => $activePeriod->getKey(),
+            ],
+            [
+                'semester_number' => 1,
+                'status_code' => StudentStatusCode::Active->value,
+                'academic_advisor_id' => $lecturers['siti']->user_id,
+                'semester_credits' => 20,
+                'ips' => 0.00,
+                'attempted_credits' => 20,
+                'total_credits' => 20,
+                'passed_credits' => 0,
+                'total_ipk' => 0.00,
+                'passed_ipk' => 0.00,
+                'notes' => $lecturers['siti']->display_name,
+            ],
+        );
+        $recalculationService->recalculateForStudent($kipkStudent);
+
+        // 4. Raka Wijaya (2022IF0004): 8 chronological semesters recalculated from 147 SKS graded KRS records
+        $semesterIndex = 1;
+        foreach (array_keys($semesterCoursePlan) as $rawPeriodCode) {
+            $periodCode = (string) $rawPeriodCode;
+
+            if (! isset($periods[$periodCode])) {
+                continue;
+            }
+
+            StudentSemesterStatus::query()->updateOrCreate(
+                [
+                    'student_id' => $finalStudent->getKey(),
+                    'ref_academic_period_id' => $periods[$periodCode]->getKey(),
+                ],
+                [
+                    'semester_number' => $semesterIndex,
+                    'status_code' => StudentStatusCode::Active->value,
+                    'academic_advisor_id' => $lecturers['budi']->user_id,
+                    'notes' => $lecturers['budi']->display_name,
+                ],
+            );
+
+            $semesterIndex++;
+        }
+        $recalculationService->recalculateForStudent($finalStudent);
     }
 
     /**

@@ -8,6 +8,7 @@ use App\Enums\StudentStatusCode;
 use App\Filament\Academic\Resources\StudentResource\Pages\CreateStudent;
 use App\Filament\Academic\Resources\StudentResource\Pages\EditStudent;
 use App\Filament\Academic\Resources\StudentResource\Pages\ListStudents;
+use App\Filament\Academic\Resources\StudentResource\Pages\ManageStudentSemesters;
 use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudent;
 use App\Models\Academic\Curriculum;
 use App\Models\Academic\Lecturer;
@@ -43,6 +44,8 @@ use Filament\Infolists\Components\IconEntry;
 use Filament\Infolists\Components\ImageEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
+use Filament\Pages\Enums\SubNavigationPosition;
+use Filament\Resources\Pages\Page;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
@@ -72,6 +75,8 @@ class StudentResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
 
     protected static ?int $navigationSort = 1;
+
+    protected static ?SubNavigationPosition $subNavigationPosition = SubNavigationPosition::Start;
 
     public static function getNavigationGroup(): ?string
     {
@@ -127,6 +132,7 @@ class StudentResource extends Resource
             'schoolProvince',
             'schoolRegency',
             'school',
+            'semesterStatuses.academicPeriod',
         ]);
     }
 
@@ -367,6 +373,25 @@ class StudentResource extends Resource
             ]);
     }
 
+    /**
+     * Render two-level SEVIMA left vertical sub-navigation on student detail pages (Biodata & Status Semester).
+     *
+     * @return array<int, \Filament\Navigation\NavigationItem>
+     */
+    public static function getRecordSubNavigation(Page $page): array
+    {
+        $items = $page->generateNavigationItems([
+            ViewStudent::class,
+            ManageStudentSemesters::class,
+        ]);
+
+        if ($page instanceof EditStudent && isset($items[0])) {
+            $items[0]->isActiveWhen(static fn (): bool => true);
+        }
+
+        return $items;
+    }
+
     public static function getPages(): array
     {
         return [
@@ -374,6 +399,7 @@ class StudentResource extends Resource
             'create' => CreateStudent::route('/create'),
             'view' => ViewStudent::route('/{record}'),
             'edit' => EditStudent::route('/{record}/edit'),
+            'semesters' => ManageStudentSemesters::route('/{record}/semesters'),
         ];
     }
 
@@ -426,10 +452,11 @@ class StudentResource extends Resource
                             FileUpload::make('photo_path')
                                 ->label(__('academic.students.fields.change_photo'))
                                 ->helperText(__('academic.students.fields.photo_helper'))
-                                ->image()
-                                ->imageEditor()
                                 ->disk('public')
                                 ->directory('students/photos')
+                                ->visibility('public')
+                                ->image()
+                                ->imageEditor()
                                 ->maxSize(1024),
                             Grid::make(3)
                                 ->schema([
@@ -466,6 +493,20 @@ class StudentResource extends Resource
                                     ->all())
                                 ->searchable()
                                 ->nullable(),
+                            Grid::make(2)
+                                ->visible(static fn (?Student $record): bool => $record !== null)
+                                ->schema([
+                                    TextEntry::make('passed_credits_ipk_summary')
+                                        ->label(__('academic.students.fields.passed_credits_ipk'))
+                                        ->state(static fn (?Student $record): string => $record !== null ? self::formatPassedCreditsIpk($record) : '0 / 0.00')
+                                        ->badge()
+                                        ->color('success'),
+                                    TextEntry::make('total_credits_ipk_summary')
+                                        ->label(__('academic.students.fields.total_credits_ipk'))
+                                        ->state(static fn (?Student $record): string => $record !== null ? self::formatTotalCreditsIpk($record) : '0 / 0.00')
+                                        ->badge()
+                                        ->color('info'),
+                                ]),
                         ])->columnSpan(1),
 
                         // Middle column: NIM, Name, Program, Concentration, Entry Period, Curriculum, Learning System, Class Group, Reg Type
@@ -963,9 +1004,9 @@ class StudentResource extends Resource
     }
 
     /**
-     * Build the top 3-column summary header card for ViewStudent infolist.
+     * Build the top 3-column summary header card shared by ViewStudent and ManageStudentSemesters.
      */
-    private static function buildHeaderInfolistSection(): Section
+    public static function buildHeaderInfolistSection(): Section
     {
         return Section::make(__('academic.students.summary_section'))
             ->columnSpanFull()
@@ -977,9 +1018,10 @@ class StudentResource extends Resource
                             ImageEntry::make('photo_path')
                                 ->label(__('academic.students.fields.photo'))
                                 ->disk('public')
+                                ->visibility('public')
                                 ->circular()
                                 ->imageSize(128)
-                                ->placeholder('-'),
+                                ->defaultImageUrl(static fn (): string => self::defaultAvatarDataUri()),
                             Grid::make(3)
                                 ->schema([
                                     TextEntry::make('current_semester')
@@ -999,6 +1041,19 @@ class StudentResource extends Resource
                             TextEntry::make('advisorLecturer.display_name')
                                 ->label(__('academic.students.fields.advisor_lecturer'))
                                 ->placeholder('-'),
+                            Grid::make(2)
+                                ->schema([
+                                    TextEntry::make('passed_credits_ipk_summary')
+                                        ->label(__('academic.students.fields.passed_credits_ipk'))
+                                        ->state(static fn (Student $record): string => self::formatPassedCreditsIpk($record))
+                                        ->badge()
+                                        ->color('success'),
+                                    TextEntry::make('total_credits_ipk_summary')
+                                        ->label(__('academic.students.fields.total_credits_ipk'))
+                                        ->state(static fn (Student $record): string => self::formatTotalCreditsIpk($record))
+                                        ->badge()
+                                        ->color('info'),
+                                ]),
                         ])->columnSpan(1),
 
                         // Middle column
@@ -1364,6 +1419,48 @@ class StudentResource extends Resource
                             ]),
                     ]),
             ]);
+    }
+
+    /**
+     * Generate a clean offline-safe SVG default avatar data URI when a student has no uploaded photo.
+     */
+    public static function defaultAvatarDataUri(): string
+    {
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">'
+            .'<rect width="128" height="128" rx="64" fill="#e2e8f0"/>'
+            .'<circle cx="64" cy="48" r="22" fill="#94a3b8"/>'
+            .'<path d="M24 114c4-22 20-34 40-34s36 12 40 34" fill="#94a3b8"/>'
+            .'</svg>';
+
+        return 'data:image/svg+xml;base64,'.base64_encode($svg);
+    }
+
+    /**
+     * Format the latest semester's Passed SKS / Passed IPK summary for the student header.
+     */
+    private static function formatPassedCreditsIpk(Student $student): string
+    {
+        $latest = $student->resolveLatestSemesterStatus();
+
+        if ($latest !== null) {
+            return sprintf('%d / %s', (int) $latest->passed_credits, number_format((float) $latest->passed_ipk, 2));
+        }
+
+        return sprintf('%d / %s', (int) ($student->total_credits ?? 0), number_format((float) ($student->gpa ?? 0), 2));
+    }
+
+    /**
+     * Format the latest semester's Total SKS / Total IPK summary for the student header.
+     */
+    private static function formatTotalCreditsIpk(Student $student): string
+    {
+        $latest = $student->resolveLatestSemesterStatus();
+
+        if ($latest !== null) {
+            return sprintf('%d / %s', (int) $latest->total_credits, number_format((float) $latest->total_ipk, 2));
+        }
+
+        return sprintf('%d / %s', (int) ($student->total_credits ?? 0), number_format((float) ($student->gpa ?? 0), 2));
     }
 
     /**

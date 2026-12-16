@@ -332,8 +332,10 @@ class StudentResourcePortalTest extends TestCase
         $response = $this->actingAs($superAdmin)->get('/academic/students/'.$student->getKey());
         $response->assertOk();
 
-        // Confirm left-side SEVIMA student sub-navigation items are intentionally omitted.
-        $response->assertDontSee('Status Semester');
+        // Confirm left sub-navigation renders Biodata and Status Semester while future SEVIMA tabs remain omitted.
+        $response->assertSee('Biodata');
+        $response->assertSee('Status Semester');
+        $response->assertDontSee('Data per Semester Mahasiswa');
         $response->assertDontSee('Kemajuan Belajar');
 
         Livewire::test(ViewStudent::class, ['record' => $student->getRouteKey()])

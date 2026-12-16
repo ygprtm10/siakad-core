@@ -850,6 +850,69 @@ class Student extends Model
     }
 
     /**
+     * Get all per-semester status records for this student.
+     *
+     * @return HasMany<StudentSemesterStatus, $this>
+     */
+    public function semesterStatuses(): HasMany
+    {
+        return $this->hasMany(StudentSemesterStatus::class, 'student_id');
+    }
+
+    /**
+     * Get the latest per-semester status record by semester number and ID.
+     *
+     * @return HasOne<StudentSemesterStatus, $this>
+     */
+    public function latestSemesterStatus(): HasOne
+    {
+        return $this->hasOne(StudentSemesterStatus::class, 'student_id')
+            ->ofMany(['semester_number' => 'max', 'id' => 'max']);
+    }
+
+    /**
+     * Get all study stop / leave / withdrawal requests submitted by this student.
+     *
+     * @return HasMany<StudentStudyStopRequest, $this>
+     */
+    public function studyStopRequests(): HasMany
+    {
+        return $this->hasMany(StudentStudyStopRequest::class, 'student_id')
+            ->orderByDesc('requested_at')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * Resolve the student's latest semester status record ordered chronologically by academic period code.
+     */
+    public function resolveLatestSemesterStatus(): ?StudentSemesterStatus
+    {
+        if ($this->relationLoaded('semesterStatuses')) {
+            /** @var StudentSemesterStatus|null $latest */
+            $latest = $this->semesterStatuses
+                ->sortBy([
+                    static fn (StudentSemesterStatus $row): string => (string) ($row->academicPeriod?->code ?? ''),
+                    static fn (StudentSemesterStatus $row): int => (int) $row->semester_number,
+                    static fn (StudentSemesterStatus $row): int => (int) $row->getKey(),
+                ])
+                ->last();
+
+            return $latest;
+        }
+
+        /** @var StudentSemesterStatus|null $latest */
+        $latest = $this->semesterStatuses()
+            ->leftJoin('ref_academic_periods', 'ref_academic_periods.id', '=', 'student_semester_statuses.ref_academic_period_id')
+            ->select('student_semester_statuses.*')
+            ->orderByDesc('ref_academic_periods.code')
+            ->orderByDesc('student_semester_statuses.semester_number')
+            ->orderByDesc('student_semester_statuses.id')
+            ->first();
+
+        return $latest;
+    }
+
+    /**
      * Resolve the student's 4-digit cohort entry year from cohort_year or entry academic period.
      */
     public function getCohortYear(): int

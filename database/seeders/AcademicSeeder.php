@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\CourseType;
+use App\Enums\StudentStatusCode;
 use App\Enums\UserRole;
 use App\Models\Academic\Course;
 use App\Models\Academic\CoursePrerequisite;
@@ -13,6 +14,9 @@ use App\Models\Academic\EvaluationQuestion;
 use App\Models\Academic\GradeScale;
 use App\Models\Academic\Lecturer;
 use App\Models\Academic\Room;
+use App\Models\Academic\Student;
+use App\Models\Academic\StudentSemesterStatus;
+use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\StudyProgram;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -35,6 +39,7 @@ class AcademicSeeder extends Seeder
         $this->seedEvaluationQuestions();
         $this->seedLecturers();
         $this->seedCoursesAndCurriculums();
+        $this->seedInitialStudentSemesterStatuses();
     }
 
     /**
@@ -327,6 +332,50 @@ class AcademicSeeder extends Seeder
                 ],
                 [
                     'min_grade_point' => 2.00,
+                ],
+            );
+        }
+    }
+
+    /**
+     * Ensure any existing students have an initial StudentSemesterStatus row for their active/entry period.
+     */
+    private function seedInitialStudentSemesterStatuses(): void
+    {
+        $activePeriod = AcademicPeriod::query()->where('code', '20261')->first()
+            ?? AcademicPeriod::query()->active()->first();
+
+        if ($activePeriod === null) {
+            return;
+        }
+
+        $students = Student::query()
+            ->withoutUnitScope()
+            ->with('advisorLecturer')
+            ->get();
+
+        foreach ($students as $student) {
+            $periodId = $student->entry_period_id ?: $activePeriod->getKey();
+
+            StudentSemesterStatus::query()->firstOrCreate(
+                [
+                    'student_id' => $student->getKey(),
+                    'ref_academic_period_id' => $periodId,
+                ],
+                [
+                    'semester_number' => max(1, (int) ($student->current_semester ?: 1)),
+                    'status_code' => $student->status_code instanceof StudentStatusCode
+                        ? $student->status_code->value
+                        : (string) ($student->status_code ?: StudentStatusCode::Active->value),
+                    'academic_advisor_id' => $student->advisorLecturer?->user_id,
+                    'semester_credits' => max(20, (int) ($student->total_credits ?: 20)),
+                    'ips' => (float) ($student->gpa ?: 0.00),
+                    'attempted_credits' => max(20, (int) ($student->total_credits ?: 20)),
+                    'total_credits' => max(20, (int) ($student->total_credits ?: 20)),
+                    'passed_credits' => (int) ($student->total_credits ?: 0),
+                    'total_ipk' => (float) ($student->gpa ?: 0.00),
+                    'passed_ipk' => (float) ($student->gpa ?: 0.00),
+                    'notes' => $student->advisorLecturer?->display_name,
                 ],
             );
         }

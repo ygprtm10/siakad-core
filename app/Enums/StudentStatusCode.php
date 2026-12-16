@@ -105,4 +105,29 @@ enum StudentStatusCode: string implements HasColor, HasLabel
     {
         return array_map(static fn (self $case): string => $case->value, self::cases());
     }
+
+    /**
+     * Return the 6 SEVIMA selectable per-semester status options (excluding exit/graduation statuses).
+     *
+     * @return array<string, string>
+     */
+    public static function semesterStatusOptions(): array
+    {
+        $cases = [
+            self::Active,
+            self::Leave,
+            self::Inactive,
+            self::KampusMerdeka,
+            self::AwaitingCompetencyExam,
+            self::DoubleDegree,
+        ];
+
+        $options = [];
+
+        foreach ($cases as $case) {
+            $options[$case->value] = $case->getLabel();
+        }
+
+        return $options;
+    }
 }

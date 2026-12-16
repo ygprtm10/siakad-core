@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Academic\ActiveStudentCertificateController;
 use App\Http\Controllers\Academic\StudentReportController;
 use App\Http\Controllers\AcademicDocumentPdfController;
 use App\Http\Controllers\Admin\AdminImpersonationController;
@@ -104,6 +105,9 @@ Route::middleware(['auth'])->get('/admin/reports/login-logs/export', [LoginLogRe
 
 Route::middleware(['auth'])->get('/academic/reports/students/{reportType}', [StudentReportController::class, 'show'])
     ->name('academic.reports.students');
+
+Route::middleware(['auth'])->get('/academic/students/{student}/semesters/{semester}/active-certificate', [ActiveStudentCertificateController::class, 'show'])
+    ->name('academic.students.semesters.active-certificate');
 
 Route::middleware(['auth'])->prefix('documents')->name('documents.')->group(function (): void {
     Route::get('/study-plan/{studyPlan}/pdf', [AcademicDocumentPdfController::class, 'studyPlan'])

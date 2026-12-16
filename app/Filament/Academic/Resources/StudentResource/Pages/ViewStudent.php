@@ -4,6 +4,7 @@ namespace App\Filament\Academic\Resources\StudentResource\Pages;
 
 use App\Filament\Academic\Resources\StudentResource;
 use App\Models\Academic\Student;
+use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -13,11 +14,19 @@ use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
 
 /**
- * Student profile detail page with 3-column summary header, photo quick-change action, and 5 biodata tabs.
+ * Student Biodata detail page with 3-column summary header, photo quick-change action,
+ * 5 horizontal biodata tabs, and left vertical record sub-navigation.
  */
 class ViewStudent extends ViewRecord
 {
     protected static string $resource = StudentResource::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedIdentification;
+
+    public static function getNavigationLabel(): string
+    {
+        return __('academic.students.sub_navigation.biodata');
+    }
 
     public function getTitle(): string
     {
@@ -40,10 +49,11 @@ class ViewStudent extends ViewRecord
                     FileUpload::make('photo_path')
                         ->label(__('academic.students.fields.photo'))
                         ->helperText(__('academic.students.fields.photo_helper'))
-                        ->image()
-                        ->imageEditor()
                         ->disk('public')
                         ->directory('students/photos')
+                        ->visibility('public')
+                        ->image()
+                        ->imageEditor()
                         ->maxSize(1024)
                         ->required(),
                 ])
@@ -51,6 +61,7 @@ class ViewStudent extends ViewRecord
                     /** @var Student $record */
                     $record = $this->getRecord();
                     $record->update(['photo_path' => $data['photo_path'] ?? null]);
+                    $record->refresh();
 
                     Notification::make()
                         ->success()
