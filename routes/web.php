@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Academic\StudentReportController;
 use App\Http\Controllers\AcademicDocumentPdfController;
 use App\Http\Controllers\Admin\AdminImpersonationController;
 use App\Http\Controllers\Admin\LoginLogReportController;
@@ -100,6 +101,9 @@ Route::middleware(['auth'])->get('/admin/reports/login-logs/output', [LoginLogRe
 
 Route::middleware(['auth'])->get('/admin/reports/login-logs/export', [LoginLogReportController::class, 'export'])
     ->name('admin.reports.login-logs.export');
+
+Route::middleware(['auth'])->get('/academic/reports/students/{reportType}', [StudentReportController::class, 'show'])
+    ->name('academic.reports.students');
 
 Route::middleware(['auth'])->prefix('documents')->name('documents.')->group(function (): void {
     Route::get('/study-plan/{studyPlan}/pdf', [AcademicDocumentPdfController::class, 'studyPlan'])

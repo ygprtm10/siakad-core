@@ -9,6 +9,7 @@ use App\Services\Gate\AdminImpersonationService;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Navigation\NavigationGroup;
 use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
@@ -47,6 +48,16 @@ class AcademicPanelProvider extends PanelProvider
             )
             ->userMenuItems([
                 SwitchModuleAction::make(),
+            ])
+            ->navigationGroups([
+                NavigationGroup::make(static fn (): string => __('academic.nav_groups.portal')),
+                NavigationGroup::make(static fn (): string => __('academic.nav_groups.perkuliahan')),
+                NavigationGroup::make(static fn (): string => __('academic.nav_groups.kemahasiswaan')),
+                NavigationGroup::make(static fn (): string => __('academic.nav_groups.kampus_berdampak')),
+                NavigationGroup::make(static fn (): string => __('academic.nav_groups.data_pelengkap')),
+                NavigationGroup::make(static fn (): string => __('academic.nav_groups.laporan')),
+                NavigationGroup::make(static fn (): string => __('academic.nav_groups.setting')),
+                NavigationGroup::make(static fn (): string => __('academic.nav_groups.monitoring')),
             ])
             ->discoverResources(in: app_path('Filament/Resources/Academic'), for: 'App\Filament\Resources\Academic')
             ->discoverResources(in: app_path('Filament/Academic/Resources'), for: 'App\Filament\Academic\Resources')

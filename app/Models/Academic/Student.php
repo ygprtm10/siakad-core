@@ -2,13 +2,20 @@
 
 namespace App\Models\Academic;
 
-use App\Enums\Gender;
+use App\Casts\GenderCast;
 use App\Enums\StudentStatus;
+use App\Enums\StudentStatusCode;
+use App\Models\Admission\AdmissionTrack;
+use App\Models\Admission\AdmissionWave;
 use App\Models\Admission\Applicant;
 use App\Models\Concerns\HasUnitScope;
 use App\Models\Finance\Invoice;
 use App\Models\Finance\StudentScholarship;
 use App\Models\Reference\AcademicPeriod;
+use App\Models\Reference\RefAlmamaterSize;
+use App\Models\Reference\RefIncomeBracket;
+use App\Models\Reference\RefOccupation;
+use App\Models\Reference\RefSchool;
 use App\Models\Reference\Region;
 use App\Models\Reference\RegistrationType;
 use App\Models\Reference\Religion;
@@ -22,7 +29,7 @@ use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
 /**
- * Academic student master record with full Neo Feeder PDDikti biodata compatibility.
+ * Academic student master record with full SEVIMA 5-tab biodata and Neo Feeder PDDikti compatibility.
  */
 class Student extends Model
 {
@@ -35,6 +42,25 @@ class Student extends Model
     protected $table = 'academic_students';
 
     /**
+     * Default attribute values aligned with SEVIMA student master defaults.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'status' => 'active',
+        'status_code' => 'A',
+        'is_biodata_valid' => false,
+        'current_semester' => 1,
+        'total_credits' => 0,
+        'gpa' => 0.00,
+        'citizenship' => 'Indonesia',
+        'domicile_same_as_ktp' => true,
+        'father_can_login' => false,
+        'mother_can_login' => false,
+        'guardian_can_login' => false,
+    ];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
@@ -42,20 +68,66 @@ class Student extends Model
     protected $fillable = [
         'user_id',
         'study_program_id',
+        'ref_study_program_id',
         'curriculum_id',
         'entry_period_id',
         'advisor_lecturer_id',
         'nim',
         'full_name',
+        'photo_path',
+        'concentration',
+        'entry_period_code',
+        'cohort_year',
+        'curriculum_year',
+        'learning_system',
+        'class_group',
+        'registration_type_id',
+        'ref_registration_type_id',
+        'admission_track_id',
+        'admission_wave_id',
+        'entry_date',
+        'reregistration_date',
+        'special_needs',
+        'status',
+        'status_code',
+        'is_biodata_valid',
+        'campus_name',
+        'current_semester',
+        'total_credits',
+        'gpa',
         'national_id_number',
         'national_student_id',
         'gender',
         'birth_place',
         'birth_date',
         'religion_id',
-        'mother_name',
+        'ref_religion_id',
+        'ethnicity',
+        'weight_kg',
+        'height_cm',
+        'blood_type',
+        'transportation',
         'phone',
+        'mobile_phone',
+        'phone_ownership',
         'email',
+        'campus_email',
+        'personal_email',
+        'citizenship',
+        'nik',
+        'passport_number',
+        'family_card_number',
+        'npwp',
+        'kps_number',
+        'marital_status',
+        'ref_almamater_size_id',
+        'birth_certificate_path',
+        'ref_occupation_id',
+        'employer_name',
+        'ref_income_bracket_id',
+        'bank_account_number',
+        'bank_account_name',
+        'bank_name',
         'province_region_id',
         'regency_region_id',
         'district_region_id',
@@ -65,9 +137,72 @@ class Student extends Model
         'rw',
         'street_address',
         'postal_code',
-        'registration_type_id',
+        'ktp_address',
+        'ktp_rt',
+        'ktp_rw',
+        'ktp_hamlet',
+        'ktp_village',
+        'ktp_province_id',
+        'ktp_regency_id',
+        'ktp_district_id',
+        'ktp_postal_code',
+        'domicile_same_as_ktp',
+        'domicile_address',
+        'domicile_rt',
+        'domicile_rw',
+        'domicile_hamlet',
+        'domicile_village',
+        'domicile_province_id',
+        'domicile_regency_id',
+        'domicile_district_id',
+        'domicile_postal_code',
+        'residence_status',
+        'father_name',
+        'father_nik',
+        'father_birth_date',
+        'father_life_status',
+        'father_kinship_status',
+        'father_education_level',
+        'father_ref_occupation_id',
+        'father_ref_income_bracket_id',
+        'father_address',
+        'father_phone',
+        'father_email',
+        'father_can_login',
+        'mother_name',
+        'mother_nik',
+        'mother_birth_date',
+        'mother_life_status',
+        'mother_kinship_status',
+        'mother_education_level',
+        'mother_ref_occupation_id',
+        'mother_ref_income_bracket_id',
+        'mother_address',
+        'mother_phone',
+        'mother_email',
+        'mother_can_login',
+        'guardian_name',
+        'guardian_nik',
+        'guardian_birth_date',
+        'guardian_life_status',
+        'guardian_kinship_status',
+        'guardian_education_level',
+        'guardian_occupation_id',
+        'guardian_income_bracket_id',
+        'guardian_address',
+        'guardian_phone',
+        'guardian_email',
+        'guardian_can_login',
+        'origin_education_level',
+        'school_province_id',
+        'school_regency_id',
+        'ref_school_id',
+        'school_address',
+        'school_phone',
+        'diploma_number',
+        'nisn',
+        'diploma_file_path',
         'feeder_financing_code',
-        'status',
         'feeder_id',
         'feeder_registration_id',
         'feeder_synced_at',
@@ -81,11 +216,195 @@ class Student extends Model
     protected function casts(): array
     {
         return [
-            'gender' => Gender::class,
+            'gender' => GenderCast::class,
             'birth_date' => 'date',
+            'entry_date' => 'date',
+            'reregistration_date' => 'date',
+            'father_birth_date' => 'date',
+            'mother_birth_date' => 'date',
+            'guardian_birth_date' => 'date',
             'status' => StudentStatus::class,
+            'status_code' => StudentStatusCode::class,
+            'cohort_year' => 'integer',
+            'current_semester' => 'integer',
+            'total_credits' => 'integer',
+            'gpa' => 'decimal:2',
+            'weight_kg' => 'decimal:2',
+            'height_cm' => 'decimal:2',
+            'is_biodata_valid' => 'boolean',
+            'domicile_same_as_ktp' => 'boolean',
+            'father_can_login' => 'boolean',
+            'mother_can_login' => 'boolean',
+            'guardian_can_login' => 'boolean',
             'feeder_synced_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Keep SEVIMA-enriched columns and legacy Neo Feeder columns synchronized automatically on save.
+     */
+    protected static function booted(): void
+    {
+        static::saving(static function (self $student): void {
+            // Study program bidirectional sync
+            if ($student->isDirty('ref_study_program_id') && $student->ref_study_program_id !== null) {
+                $student->study_program_id = $student->ref_study_program_id;
+            } elseif ($student->study_program_id !== null) {
+                $student->ref_study_program_id = $student->study_program_id;
+            } elseif ($student->ref_study_program_id !== null) {
+                $student->study_program_id = $student->ref_study_program_id;
+            }
+
+            // Registration type bidirectional sync
+            if ($student->isDirty('ref_registration_type_id') && $student->ref_registration_type_id !== null) {
+                $student->registration_type_id = $student->ref_registration_type_id;
+            } elseif ($student->isDirty('registration_type_id') && $student->registration_type_id !== null) {
+                $student->ref_registration_type_id = $student->registration_type_id;
+            } elseif ($student->ref_registration_type_id === null && $student->registration_type_id !== null) {
+                $student->ref_registration_type_id = $student->registration_type_id;
+            } elseif ($student->registration_type_id === null && $student->ref_registration_type_id !== null) {
+                $student->registration_type_id = $student->ref_registration_type_id;
+            }
+
+            // Religion bidirectional sync
+            if ($student->isDirty('ref_religion_id') && $student->ref_religion_id !== null) {
+                $student->religion_id = $student->ref_religion_id;
+            } elseif ($student->isDirty('religion_id') && $student->religion_id !== null) {
+                $student->ref_religion_id = $student->religion_id;
+            } elseif ($student->ref_religion_id === null && $student->religion_id !== null) {
+                $student->ref_religion_id = $student->religion_id;
+            } elseif ($student->religion_id === null && $student->ref_religion_id !== null) {
+                $student->religion_id = $student->ref_religion_id;
+            }
+
+            // National ID (NIK) & NISN bidirectional sync
+            if ($student->isDirty('nik') && filled($student->nik)) {
+                $student->national_id_number = substr((string) $student->nik, 0, 16);
+            } elseif ($student->isDirty('national_id_number') && filled($student->national_id_number)) {
+                $student->nik = (string) $student->national_id_number;
+            } elseif (blank($student->nik) && filled($student->national_id_number)) {
+                $student->nik = (string) $student->national_id_number;
+            }
+
+            if ($student->isDirty('nisn') && filled($student->nisn)) {
+                $student->national_student_id = substr((string) $student->nisn, 0, 20);
+            } elseif ($student->isDirty('national_student_id') && filled($student->national_student_id)) {
+                $student->nisn = (string) $student->national_student_id;
+            } elseif (blank($student->nisn) && filled($student->national_student_id)) {
+                $student->nisn = (string) $student->national_student_id;
+            }
+
+            // Email sync
+            if (blank($student->email)) {
+                $student->email = $student->campus_email ?: $student->personal_email;
+            } elseif (blank($student->campus_email) && blank($student->personal_email)) {
+                $student->campus_email = $student->email;
+            }
+
+            // KTP & legacy address columns bidirectional sync
+            self::syncAttributePair($student, 'ktp_address', 'street_address');
+            self::syncAttributePair($student, 'ktp_rt', 'rt');
+            self::syncAttributePair($student, 'ktp_rw', 'rw');
+            self::syncAttributePair($student, 'ktp_village', 'village');
+            self::syncAttributePair($student, 'ktp_postal_code', 'postal_code');
+            self::syncAttributePair($student, 'ktp_province_id', 'province_region_id');
+            self::syncAttributePair($student, 'ktp_regency_id', 'regency_region_id');
+            self::syncAttributePair($student, 'ktp_district_id', 'district_region_id');
+
+            // Mirror KTP to Domicile when domicile_same_as_ktp is checked
+            if ($student->domicile_same_as_ktp) {
+                $student->domicile_address = $student->ktp_address;
+                $student->domicile_rt = $student->ktp_rt;
+                $student->domicile_rw = $student->ktp_rw;
+                $student->domicile_hamlet = $student->ktp_hamlet;
+                $student->domicile_village = $student->ktp_village;
+                $student->domicile_province_id = $student->ktp_province_id;
+                $student->domicile_regency_id = $student->ktp_regency_id;
+                $student->domicile_district_id = $student->ktp_district_id;
+                $student->domicile_postal_code = $student->ktp_postal_code;
+            }
+
+            // Status <-> Status Code sync
+            $statusCodeEnum = $student->status_code instanceof StudentStatusCode
+                ? $student->status_code
+                : (is_string($student->status_code) ? StudentStatusCode::tryFrom($student->status_code) : null);
+
+            $legacyStatusEnum = $student->status instanceof StudentStatus
+                ? $student->status
+                : (is_string($student->status) ? StudentStatus::tryFrom($student->status) : null);
+
+            if ($student->isDirty('status_code') && $statusCodeEnum !== null) {
+                $student->status = $statusCodeEnum->toLegacyStudentStatus();
+            } elseif ($student->isDirty('status') && $legacyStatusEnum !== null) {
+                $student->status_code = StudentStatusCode::fromLegacyStudentStatus($legacyStatusEnum);
+            } elseif ($statusCodeEnum === null && $legacyStatusEnum !== null) {
+                $student->status_code = StudentStatusCode::fromLegacyStudentStatus($legacyStatusEnum);
+            } elseif ($statusCodeEnum !== null && $legacyStatusEnum === null) {
+                $student->status = $statusCodeEnum->toLegacyStudentStatus();
+            }
+
+            // Entry period code / entry_period_id / cohort_year sync
+            if ($student->entry_period_id === null && filled($student->entry_period_code)) {
+                $period = AcademicPeriod::query()->where('code', (string) $student->entry_period_code)->first()
+                    ?? AcademicPeriod::query()->active()->first()
+                    ?? AcademicPeriod::query()->latest('code')->first();
+
+                if ($period !== null) {
+                    $student->entry_period_id = $period->getKey();
+                }
+            }
+
+            if ($student->entry_period_id !== null && (blank($student->entry_period_code) || $student->isDirty('entry_period_id'))) {
+                $period = AcademicPeriod::query()->find($student->entry_period_id);
+
+                if ($period !== null) {
+                    $student->entry_period_code = $period->code;
+                }
+            }
+
+            if ($student->cohort_year === null && filled($student->entry_period_code) && preg_match('/^(\d{4})/', (string) $student->entry_period_code, $matches) === 1) {
+                $student->cohort_year = (int) $matches[1];
+            }
+
+            // Curriculum fallback & curriculum_year derivation
+            if ($student->curriculum_id === null && $student->study_program_id !== null) {
+                $curriculum = Curriculum::query()
+                    ->withoutUnitScope()
+                    ->where('study_program_id', $student->study_program_id)
+                    ->orderByDesc('is_active')
+                    ->orderByDesc('id')
+                    ->first()
+                    ?? Curriculum::query()->withoutUnitScope()->orderByDesc('id')->first();
+
+                if ($curriculum !== null) {
+                    $student->curriculum_id = $curriculum->getKey();
+                }
+            }
+
+            if (blank($student->curriculum_year) && $student->curriculum_id !== null) {
+                $curriculum = Curriculum::query()->withoutUnitScope()->find($student->curriculum_id);
+
+                if ($curriculum !== null && preg_match('/(20\d{2}|19\d{2})/', (string) ($curriculum->code.' '.$curriculum->name), $matches) === 1) {
+                    $student->curriculum_year = $matches[1];
+                }
+            }
+        });
+    }
+
+    /**
+     * Synchronize a SEVIMA attribute with its legacy Neo Feeder counterpart.
+     */
+    private static function syncAttributePair(self $student, string $primary, string $legacy): void
+    {
+        if ($student->isDirty($primary) && $student->getAttribute($primary) !== null) {
+            $student->setAttribute($legacy, $student->getAttribute($primary));
+        } elseif ($student->isDirty($legacy) && $student->getAttribute($legacy) !== null) {
+            $student->setAttribute($primary, $student->getAttribute($legacy));
+        } elseif ($student->getAttribute($primary) === null && $student->getAttribute($legacy) !== null) {
+            $student->setAttribute($primary, $student->getAttribute($legacy));
+        } elseif ($student->getAttribute($legacy) === null && $student->getAttribute($primary) !== null) {
+            $student->setAttribute($legacy, $student->getAttribute($primary));
+        }
     }
 
     /**
@@ -118,6 +437,16 @@ class Student extends Model
     public function studyProgram(): BelongsTo
     {
         return $this->belongsTo(StudyProgram::class, 'study_program_id')->withoutUnitScope();
+    }
+
+    /**
+     * Alias relationship via ref_study_program_id.
+     *
+     * @return BelongsTo<StudyProgram, $this>
+     */
+    public function refStudyProgram(): BelongsTo
+    {
+        return $this->belongsTo(StudyProgram::class, 'ref_study_program_id')->withoutUnitScope();
     }
 
     /**
@@ -161,6 +490,16 @@ class Student extends Model
     }
 
     /**
+     * Alias relationship via ref_religion_id.
+     *
+     * @return BelongsTo<Religion, $this>
+     */
+    public function refReligion(): BelongsTo
+    {
+        return $this->belongsTo(Religion::class, 'ref_religion_id');
+    }
+
+    /**
      * Get the student's Neo Feeder registration type reference.
      *
      * @return BelongsTo<RegistrationType, $this>
@@ -171,7 +510,67 @@ class Student extends Model
     }
 
     /**
-     * Get the province region.
+     * Alias relationship via ref_registration_type_id.
+     *
+     * @return BelongsTo<RegistrationType, $this>
+     */
+    public function refRegistrationType(): BelongsTo
+    {
+        return $this->belongsTo(RegistrationType::class, 'ref_registration_type_id');
+    }
+
+    /**
+     * Get the admission track associated with this student.
+     *
+     * @return BelongsTo<AdmissionTrack, $this>
+     */
+    public function admissionTrack(): BelongsTo
+    {
+        return $this->belongsTo(AdmissionTrack::class, 'admission_track_id');
+    }
+
+    /**
+     * Get the admission wave associated with this student.
+     *
+     * @return BelongsTo<AdmissionWave, $this>
+     */
+    public function admissionWave(): BelongsTo
+    {
+        return $this->belongsTo(AdmissionWave::class, 'admission_wave_id');
+    }
+
+    /**
+     * Get the almamater jacket size reference.
+     *
+     * @return BelongsTo<RefAlmamaterSize, $this>
+     */
+    public function almamaterSize(): BelongsTo
+    {
+        return $this->belongsTo(RefAlmamaterSize::class, 'ref_almamater_size_id');
+    }
+
+    /**
+     * Get the student's occupation reference.
+     *
+     * @return BelongsTo<RefOccupation, $this>
+     */
+    public function occupation(): BelongsTo
+    {
+        return $this->belongsTo(RefOccupation::class, 'ref_occupation_id');
+    }
+
+    /**
+     * Get the student's income bracket reference.
+     *
+     * @return BelongsTo<RefIncomeBracket, $this>
+     */
+    public function incomeBracket(): BelongsTo
+    {
+        return $this->belongsTo(RefIncomeBracket::class, 'ref_income_bracket_id');
+    }
+
+    /**
+     * Get the province region (legacy).
      *
      * @return BelongsTo<Region, $this>
      */
@@ -181,7 +580,7 @@ class Student extends Model
     }
 
     /**
-     * Get the regency/city region.
+     * Get the regency/city region (legacy).
      *
      * @return BelongsTo<Region, $this>
      */
@@ -191,13 +590,163 @@ class Student extends Model
     }
 
     /**
-     * Get the district region.
+     * Get the district region (legacy).
      *
      * @return BelongsTo<Region, $this>
      */
     public function districtRegion(): BelongsTo
     {
         return $this->belongsTo(Region::class, 'district_region_id');
+    }
+
+    /**
+     * Get the KTP province region.
+     *
+     * @return BelongsTo<Region, $this>
+     */
+    public function ktpProvince(): BelongsTo
+    {
+        return $this->belongsTo(Region::class, 'ktp_province_id');
+    }
+
+    /**
+     * Get the KTP regency/city region.
+     *
+     * @return BelongsTo<Region, $this>
+     */
+    public function ktpRegency(): BelongsTo
+    {
+        return $this->belongsTo(Region::class, 'ktp_regency_id');
+    }
+
+    /**
+     * Get the KTP district region.
+     *
+     * @return BelongsTo<Region, $this>
+     */
+    public function ktpDistrict(): BelongsTo
+    {
+        return $this->belongsTo(Region::class, 'ktp_district_id');
+    }
+
+    /**
+     * Get the domicile province region.
+     *
+     * @return BelongsTo<Region, $this>
+     */
+    public function domicileProvince(): BelongsTo
+    {
+        return $this->belongsTo(Region::class, 'domicile_province_id');
+    }
+
+    /**
+     * Get the domicile regency/city region.
+     *
+     * @return BelongsTo<Region, $this>
+     */
+    public function domicileRegency(): BelongsTo
+    {
+        return $this->belongsTo(Region::class, 'domicile_regency_id');
+    }
+
+    /**
+     * Get the domicile district region.
+     *
+     * @return BelongsTo<Region, $this>
+     */
+    public function domicileDistrict(): BelongsTo
+    {
+        return $this->belongsTo(Region::class, 'domicile_district_id');
+    }
+
+    /**
+     * Get father's occupation reference.
+     *
+     * @return BelongsTo<RefOccupation, $this>
+     */
+    public function fatherOccupation(): BelongsTo
+    {
+        return $this->belongsTo(RefOccupation::class, 'father_ref_occupation_id');
+    }
+
+    /**
+     * Get father's income bracket reference.
+     *
+     * @return BelongsTo<RefIncomeBracket, $this>
+     */
+    public function fatherIncomeBracket(): BelongsTo
+    {
+        return $this->belongsTo(RefIncomeBracket::class, 'father_ref_income_bracket_id');
+    }
+
+    /**
+     * Get mother's occupation reference.
+     *
+     * @return BelongsTo<RefOccupation, $this>
+     */
+    public function motherOccupation(): BelongsTo
+    {
+        return $this->belongsTo(RefOccupation::class, 'mother_ref_occupation_id');
+    }
+
+    /**
+     * Get mother's income bracket reference.
+     *
+     * @return BelongsTo<RefIncomeBracket, $this>
+     */
+    public function motherIncomeBracket(): BelongsTo
+    {
+        return $this->belongsTo(RefIncomeBracket::class, 'mother_ref_income_bracket_id');
+    }
+
+    /**
+     * Get guardian's occupation reference.
+     *
+     * @return BelongsTo<RefOccupation, $this>
+     */
+    public function guardianOccupation(): BelongsTo
+    {
+        return $this->belongsTo(RefOccupation::class, 'guardian_occupation_id');
+    }
+
+    /**
+     * Get guardian's income bracket reference.
+     *
+     * @return BelongsTo<RefIncomeBracket, $this>
+     */
+    public function guardianIncomeBracket(): BelongsTo
+    {
+        return $this->belongsTo(RefIncomeBracket::class, 'guardian_income_bracket_id');
+    }
+
+    /**
+     * Get origin school province region.
+     *
+     * @return BelongsTo<Region, $this>
+     */
+    public function schoolProvince(): BelongsTo
+    {
+        return $this->belongsTo(Region::class, 'school_province_id');
+    }
+
+    /**
+     * Get origin school regency/city region.
+     *
+     * @return BelongsTo<Region, $this>
+     */
+    public function schoolRegency(): BelongsTo
+    {
+        return $this->belongsTo(Region::class, 'school_regency_id');
+    }
+
+    /**
+     * Get the origin school master record.
+     *
+     * @return BelongsTo<RefSchool, $this>
+     */
+    public function school(): BelongsTo
+    {
+        return $this->belongsTo(RefSchool::class, 'ref_school_id');
     }
 
     /**
@@ -301,10 +850,18 @@ class Student extends Model
     }
 
     /**
-     * Resolve the student's 4-digit cohort entry year from their entry academic period.
+     * Resolve the student's 4-digit cohort entry year from cohort_year or entry academic period.
      */
     public function getCohortYear(): int
     {
+        if ($this->cohort_year !== null) {
+            return (int) $this->cohort_year;
+        }
+
+        if (filled($this->entry_period_code) && preg_match('/^(\d{4})/', (string) $this->entry_period_code, $matches) === 1) {
+            return (int) $matches[1];
+        }
+
         $this->loadMissing('entryPeriod');
 
         if ($this->entryPeriod !== null) {

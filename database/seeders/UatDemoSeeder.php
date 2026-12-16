@@ -60,9 +60,12 @@ use App\Models\Finance\StudentScholarship;
 use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\RefAdmissionTrack;
 use App\Models\Reference\RefAdmissionWave;
+use App\Models\Reference\RefAlmamaterSize;
 use App\Models\Reference\RefEducationLevel;
+use App\Models\Reference\RefIncomeBracket;
 use App\Models\Reference\RefInstitutionType;
 use App\Models\Reference\RefLearningSystem;
+use App\Models\Reference\RefOccupation;
 use App\Models\Reference\RefProgramType;
 use App\Models\Reference\RefQuestionnaireQuestion;
 use App\Models\Reference\RefRequirementType;
@@ -1767,25 +1770,93 @@ class UatDemoSeeder extends Seeder
         array $regionSet,
         string $financingCode,
     ): Student {
+        $regularTrack = AdmissionTrack::query()->where('code', 'REGULAR')->first();
+        $wave = AdmissionWave::query()->where('code', 'WAVE-2026-1')->first();
+        $almamaterSize = RefAlmamaterSize::query()->where('code', 'L')->first();
+        $studentOccupation = RefOccupation::query()->where('code', '6')->first();
+        $fatherOccupation = RefOccupation::query()->where('code', '15')->first();
+        $motherOccupation = RefOccupation::query()->where('code', '2')->first();
+        $guardianOccupation = RefOccupation::query()->where('code', '7')->first();
+        $studentIncome = RefIncomeBracket::query()->where('code', '6')->first();
+        $parentIncome = RefIncomeBracket::query()->where('code', '3')->first();
+        $originSchool = RefSchool::query()->where('npsn', '20100216')->first() ?? RefSchool::query()->first();
+
+        $cohortYear = preg_match('/^(\d{4})/', (string) $entryPeriod->code, $matches) === 1
+            ? (int) $matches[1]
+            : 2026;
+
+        $isSenior = $cohortYear <= 2022;
+        $isMid = $cohortYear === 2025;
+        $currentSemester = $isSenior ? 8 : ($isMid ? 3 : 1);
+        $totalCredits = $isSenior ? 147 : ($isMid ? 42 : 18);
+        $gpa = $isSenior ? 3.82 : ($isMid ? 3.65 : 3.40);
+
+        $schoolProvince = $originSchool !== null && filled($originSchool->province_id)
+            ? Region::query()->where('feeder_region_id', $originSchool->province_id)->first()
+            : null;
+        $schoolRegency = $originSchool !== null && filled($originSchool->regency_id)
+            ? Region::query()->where('feeder_region_id', $originSchool->regency_id)->first()
+            : null;
+
         /** @var Student $student */
         $student = Student::query()->withoutUnitScope()->updateOrCreate(
             ['nim' => $nim],
             [
                 'user_id' => $user->getKey(),
                 'study_program_id' => $program->getKey(),
+                'ref_study_program_id' => $program->getKey(),
                 'curriculum_id' => $curriculum->getKey(),
                 'entry_period_id' => $entryPeriod->getKey(),
+                'entry_period_code' => $entryPeriod->code,
+                'cohort_year' => $cohortYear,
+                'curriculum_year' => '2026',
+                'concentration' => 'Rekayasa Perangkat Lunak',
+                'learning_system' => 'Reguler',
+                'class_group' => 'A',
                 'advisor_lecturer_id' => $advisor->getKey(),
                 'full_name' => $fullName,
+                'admission_track_id' => $regularTrack?->getKey(),
+                'admission_wave_id' => $wave?->getKey(),
+                'entry_date' => sprintf('%d-09-01', $cohortYear),
+                'reregistration_date' => sprintf('%d-08-18', $cohortYear),
+                'special_needs' => 'Tidak Ada',
+                'status' => StudentStatus::Active,
+                'status_code' => 'A',
+                'is_biodata_valid' => true,
+                'campus_name' => 'Kampus Utama',
+                'current_semester' => $currentSemester,
+                'total_credits' => $totalCredits,
+                'gpa' => $gpa,
                 'national_id_number' => $nik,
+                'nik' => $nik,
                 'national_student_id' => $nisn,
+                'nisn' => $nisn,
                 'gender' => $gender,
                 'birth_place' => $birthPlace,
                 'birth_date' => $birthDate,
                 'religion_id' => $religion?->getKey(),
-                'mother_name' => $motherName,
+                'ref_religion_id' => $religion?->getKey(),
+                'ethnicity' => 'Indonesia',
+                'weight_kg' => $gender === Gender::Male ? 64.50 : 52.00,
+                'height_cm' => $gender === Gender::Male ? 171.00 : 160.50,
+                'blood_type' => 'O',
+                'transportation' => 'Sepeda Motor',
                 'phone' => $phone,
+                'mobile_phone' => $phone,
+                'phone_ownership' => 'Milik Sendiri',
                 'email' => $user->email,
+                'campus_email' => $user->email,
+                'personal_email' => str_replace('@siakad.test', '@gmail.com', $user->email),
+                'citizenship' => 'Indonesia',
+                'family_card_number' => substr($nik, 0, 12).'9901',
+                'marital_status' => 'Belum Menikah',
+                'ref_almamater_size_id' => $almamaterSize?->getKey(),
+                'ref_occupation_id' => $studentOccupation?->getKey(),
+                'employer_name' => null,
+                'ref_income_bracket_id' => $studentIncome?->getKey(),
+                'bank_account_number' => '1400'.substr(preg_replace('/\D/', '', $nim) ?: '20260001', 0, 10),
+                'bank_account_name' => $fullName,
+                'bank_name' => 'Bank Mandiri',
                 'province_region_id' => $regionSet['province_id'],
                 'regency_region_id' => $regionSet['regency_id'],
                 'district_region_id' => $regionSet['district_id'],
@@ -1795,9 +1866,63 @@ class UatDemoSeeder extends Seeder
                 'rw' => '002',
                 'street_address' => 'Jl. Pendidikan Tinggi No. 10',
                 'postal_code' => '10110',
+                'ktp_address' => 'Jl. Pendidikan Tinggi No. 10',
+                'ktp_rt' => '001',
+                'ktp_rw' => '002',
+                'ktp_hamlet' => 'Dusun Krajan',
+                'ktp_village' => 'Kelurahan Kampus',
+                'ktp_province_id' => $regionSet['province_id'],
+                'ktp_regency_id' => $regionSet['regency_id'],
+                'ktp_district_id' => $regionSet['district_id'],
+                'ktp_postal_code' => '10110',
+                'domicile_same_as_ktp' => true,
+                'residence_status' => 'Bersama Orang Tua',
+                'father_name' => 'Hendra '.$fullName,
+                'father_nik' => substr($nik, 0, 12).'0011',
+                'father_birth_date' => '1976-04-12',
+                'father_life_status' => 'Hidup',
+                'father_kinship_status' => 'Kandung',
+                'father_education_level' => 'S1',
+                'father_ref_occupation_id' => $fatherOccupation?->getKey(),
+                'father_ref_income_bracket_id' => $parentIncome?->getKey(),
+                'father_address' => 'Jl. Pendidikan Tinggi No. 10',
+                'father_phone' => '081200090001',
+                'father_email' => 'ayah.'.strtolower($nim).'@example.test',
+                'father_can_login' => false,
+                'mother_name' => $motherName,
+                'mother_nik' => substr($nik, 0, 12).'0012',
+                'mother_birth_date' => '1979-08-24',
+                'mother_life_status' => 'Hidup',
+                'mother_kinship_status' => 'Kandung',
+                'mother_education_level' => 'SMA',
+                'mother_ref_occupation_id' => $motherOccupation?->getKey(),
+                'mother_ref_income_bracket_id' => $studentIncome?->getKey(),
+                'mother_address' => 'Jl. Pendidikan Tinggi No. 10',
+                'mother_phone' => '081200090002',
+                'mother_email' => 'ibu.'.strtolower($nim).'@example.test',
+                'mother_can_login' => false,
+                'guardian_name' => 'Slamet Riyadi',
+                'guardian_nik' => substr($nik, 0, 12).'0013',
+                'guardian_birth_date' => '1972-02-10',
+                'guardian_life_status' => 'Hidup',
+                'guardian_kinship_status' => 'Kandung',
+                'guardian_education_level' => 'S1',
+                'guardian_occupation_id' => $guardianOccupation?->getKey(),
+                'guardian_income_bracket_id' => $parentIncome?->getKey(),
+                'guardian_address' => 'Jl. Pendidikan Tinggi No. 12',
+                'guardian_phone' => '081200090003',
+                'guardian_email' => 'wali.'.strtolower($nim).'@example.test',
+                'guardian_can_login' => false,
+                'origin_education_level' => 'SMA',
+                'school_province_id' => $schoolProvince?->getKey() ?? $regionSet['province_id'],
+                'school_regency_id' => $schoolRegency?->getKey() ?? $regionSet['regency_id'],
+                'ref_school_id' => $originSchool?->getKey(),
+                'school_address' => $originSchool?->address ?? 'Jl. Budi Utomo No. 7, Jakarta Pusat',
+                'school_phone' => $originSchool?->phone ?? '(021) 3865001',
+                'diploma_number' => 'DN-Ma/13/'.substr($nisn, -6),
                 'registration_type_id' => $registrationType?->getKey(),
+                'ref_registration_type_id' => $registrationType?->getKey(),
                 'feeder_financing_code' => $financingCode,
-                'status' => StudentStatus::Active,
             ],
         );
 

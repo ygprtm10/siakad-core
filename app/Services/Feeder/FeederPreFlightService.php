@@ -15,7 +15,7 @@ use App\Filament\Resources\Academic\Curriculums\CurriculumResource;
 use App\Filament\Resources\Academic\Graduations\GraduationResource;
 use App\Filament\Resources\Academic\Lecturers\LecturerResource;
 use App\Filament\Resources\Academic\StudentActivities\StudentActivityResource;
-use App\Filament\Resources\Academic\Students\StudentResource;
+use App\Filament\Academic\Resources\StudentResource;
 use App\Filament\Resources\Academic\StudyPlans\StudyPlanResource;
 use App\Models\Academic\ClassLecturer;
 use App\Models\Academic\Course;
