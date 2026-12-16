@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Actions\SwitchModuleAction;
 use App\Filament\BridgeFeeder\Pages\BridgefeederDashboardPage;
 use App\Filament\BridgeFeeder\Pages\FeederDataPage;
 use App\Filament\BridgeFeeder\Pages\Reporting\ActivityExaminerReportingPage;
@@ -67,10 +68,9 @@ class BridgeFeederPanelProvider extends PanelProvider
                     'leaveUrl' => route('admin.impersonation.leave'),
                 ]),
             )
-            ->renderHook(
-                PanelsRenderHook::USER_MENU_BEFORE,
-                static fn (): View => view('filament.components.switch-module-action'),
-            )
+            ->userMenuItems([
+                SwitchModuleAction::make(),
+            ])
             ->navigationGroups([
                 NavigationGroup::make(static fn (): string => __('bridgefeeder.navigation.groups.reporting')),
                 NavigationGroup::make(static fn (): string => __('bridgefeeder.navigation.groups.feeder_data')),

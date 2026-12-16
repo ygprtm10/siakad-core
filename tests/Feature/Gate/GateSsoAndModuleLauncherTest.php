@@ -11,6 +11,8 @@ use App\Models\Reference\StudyProgram;
 use App\Models\User;
 use App\Services\Gate\ModuleLauncherService;
 use Database\Seeders\RoleAndPermissionSeeder;
+use DOMDocument;
+use DOMXPath;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -20,7 +22,7 @@ use Tests\TestCase;
 
 /**
  * Feature tests for Stage 7A native Filament Gate SSO Login, centralized redirects,
- * role- and scope-filtered Module Launcher, topbar Switch Module action, and logout flow.
+ * role- and scope-filtered Module Launcher, Switch Module action, and logout flow.
  */
 class GateSsoAndModuleLauncherTest extends TestCase
 {
@@ -203,6 +205,8 @@ class GateSsoAndModuleLauncherTest extends TestCase
 
         $response = $this->actingAs($superAdmin)->get('/gate');
         $response->assertOk();
+        $response->assertDontSee(__('gate.launcher.switch_module'));
+        $this->assertArrayNotHasKey('switchModule', Filament::getUserMenuItems());
         $response->assertSee(url('/admin'));
         $response->assertSee(url('/academic'));
         $response->assertSee(url('/finance'));
@@ -255,32 +259,61 @@ class GateSsoAndModuleLauncherTest extends TestCase
     }
 
     /**
-     * @return array<string, array{0: string, 1: string}>
+     * @return iterable<string, array{string, string, string}>
      */
-    public static function switchModulePanelProvider(): array
+    public static function switchModulePanelProvider(): iterable
     {
-        return [
-            'admin' => ['/admin', UserRole::SuperAdmin->value],
-            'academic' => ['/academic', UserRole::Lecturer->value],
-            'finance' => ['/finance', UserRole::FinanceAdmin->value],
-            'spmb' => ['/spmb', UserRole::AdmissionAdmin->value],
-            'bridgefeeder' => ['/bridgefeeder', UserRole::AcademicAdmin->value],
-            'student' => ['/student', UserRole::Student->value],
+        $roles = [
+            'admin' => UserRole::SuperAdmin,
+            'academic' => UserRole::Lecturer,
+            'finance' => UserRole::FinanceAdmin,
+            'spmb' => UserRole::AdmissionAdmin,
+            'bridgefeeder' => UserRole::AcademicAdmin,
         ];
+
+        foreach ($roles as $panel => $role) {
+            foreach (['id', 'en'] as $locale) {
+                yield "{$panel}-{$locale}" => ["/{$panel}", $role->value, $locale];
+            }
+        }
     }
 
     #[DataProvider('switchModulePanelProvider')]
-    public function test_switch_module_topbar_action_links_to_gate_across_all_module_panels(
+    public function test_switch_module_links_to_gate_above_logout_in_the_user_menu(
         string $panelPath,
         string $role,
+        string $locale,
     ): void {
-        $user = User::factory()->create(['locale' => 'en', 'is_active' => true]);
+        $user = User::factory()->create(['locale' => $locale, 'is_active' => true]);
         $user->assignRole($role);
 
-        $response = $this->actingAs($user)->get($panelPath);
-        $response->assertOk();
-        $response->assertSee(url('/gate'));
-        $response->assertSee(__('gate.launcher.switch_module', [], 'en'));
+        $response = $this->actingAs($user)->get($panelPath)->assertOk();
+        $document = new DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new DOMXPath($document);
+
+        $gateUrl = url('/gate');
+        $logoutUrl = url("{$panelPath}/logout");
+        $menu = "//*[contains(@class, 'fi-user-menu')]//*[contains(@class, 'fi-dropdown-panel')]";
+        $link = "a[@href='{$gateUrl}']";
+        $this->assertCount(1, $xpath->query("//{$link}"));
+        $this->assertSame(
+            __('gate.launcher.switch_module', [], $locale),
+            $xpath->evaluate("normalize-space({$menu}//{$link})"),
+        );
+        $this->assertCount(1, $xpath->query("{$menu}//form[@action='{$logoutUrl}'][preceding::{$link}]"));
+        $this->assertSame('heroicon-o-squares-2x2', Filament::getUserMenuItems()['switchModule']->getIcon());
+    }
+
+    public function test_student_keeps_the_topbar_link_to_gate(): void
+    {
+        $student = User::factory()->create(['locale' => 'en', 'is_active' => true]);
+        $student->assignRole(UserRole::Student->value);
+
+        $this->actingAs($student)->get('/student')
+            ->assertOk()
+            ->assertSee(url('/gate'))
+            ->assertSee(__('gate.launcher.switch_module', [], 'en'));
     }
 
     /**

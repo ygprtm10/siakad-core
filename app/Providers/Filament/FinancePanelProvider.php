@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Actions\SwitchModuleAction;
 use App\Http\Middleware\AuthenticateToGate;
 use App\Services\Gate\AdminImpersonationService;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -42,10 +43,9 @@ class FinancePanelProvider extends PanelProvider
                     'leaveUrl' => route('admin.impersonation.leave'),
                 ]),
             )
-            ->renderHook(
-                PanelsRenderHook::USER_MENU_BEFORE,
-                static fn (): View => view('filament.components.switch-module-action'),
-            )
+            ->userMenuItems([
+                SwitchModuleAction::make(),
+            ])
             ->discoverResources(in: app_path('Filament/Resources/Finance'), for: 'App\Filament\Resources\Finance')
             ->discoverPages(in: app_path('Filament/Finance/Pages'), for: 'App\Filament\Finance\Pages')
             ->pages([

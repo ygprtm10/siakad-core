@@ -26,7 +26,7 @@
 
 ### 1.3 Multi-Panel Filament 5 Architecture & Routing
 
-All 8 Filament panels are registered in `bootstrap/providers.php`. Internal panels enforce centralized SSO via `AuthenticateToGate` (`/login` and `/*/login` redirect to `/gate/login`) and render a topbar **Switch Module** link back to `/gate`.
+All 8 Filament panels are registered in `bootstrap/providers.php`. Internal panels enforce centralized SSO via `AuthenticateToGate` (`/login` and `/*/login` redirect to `/gate/login`). Admin, Academic, Finance, SPMB, and BridgeFeeder display **Switch Module** above logout in the user menu. Student keeps its topbar link to `/gate`. The Gate launcher omits the switcher.
 
 | Panel ID | Path | Auth & Layout | Roles / Audience | Registered Scope | Status |
 | :--- | :--- | :--- | :--- | :--- | :---: |

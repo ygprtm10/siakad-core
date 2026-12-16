@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Actions\SwitchModuleAction;
 use App\Filament\Admin\Pages\AdminDashboard;
 use App\Filament\Admin\Pages\AdminLoginAsPage;
 use App\Filament\Admin\Pages\LoginLogReportPage;
@@ -60,10 +61,9 @@ class AdminPanelProvider extends PanelProvider
                     'leaveUrl' => route('admin.impersonation.leave'),
                 ]),
             )
-            ->renderHook(
-                PanelsRenderHook::USER_MENU_BEFORE,
-                static fn (): View => view('filament.components.switch-module-action'),
-            )
+            ->userMenuItems([
+                SwitchModuleAction::make(),
+            ])
             ->navigationGroups([
                 NavigationGroup::make(static fn (): string => __('gate.admin_nav.groups.users')),
                 NavigationGroup::make(static fn (): string => __('gate.admin_nav.groups.logs')),

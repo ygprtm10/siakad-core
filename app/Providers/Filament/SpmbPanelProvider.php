@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Actions\SwitchModuleAction;
 use App\Filament\Spmb\Pages\LoginAsPage;
 use App\Filament\Spmb\Pages\OneDayServicePage;
 use App\Filament\Spmb\Pages\SpmbDashboard;
@@ -51,10 +52,9 @@ class SpmbPanelProvider extends PanelProvider
                     'leaveUrl' => route('admin.impersonation.leave'),
                 ]),
             )
-            ->renderHook(
-                PanelsRenderHook::USER_MENU_BEFORE,
-                static fn (): View => view('filament.components.switch-module-action'),
-            )
+            ->userMenuItems([
+                SwitchModuleAction::make(),
+            ])
             ->navigationGroups([
                 NavigationGroup::make(static fn (): string => __('spmb.navigation.groups.settings')),
                 NavigationGroup::make(static fn (): string => __('spmb.navigation.groups.selection')),
