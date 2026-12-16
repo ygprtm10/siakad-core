@@ -6,7 +6,11 @@ use App\Enums\SemesterType;
 use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\Faculty;
 use App\Models\Reference\RefAcademicActivity;
+use App\Models\Reference\RefAcademicCalendar;
+use App\Models\Reference\RefBuilding;
+use App\Models\Reference\RefCampusLocation;
 use App\Models\Reference\RefClassroom;
+use App\Models\Reference\RefDepartment;
 use App\Models\Reference\RefExternalUniversity;
 use App\Models\Reference\RefInstitution;
 use App\Models\Reference\RefInstitutionContact;
@@ -37,6 +41,10 @@ class ReferenceSeeder extends Seeder
         $this->seedStudyConcentrations();
         $this->seedClassrooms();
         $this->seedAcademicActivities();
+        $this->seedAcademicCalendars();
+        SpmbEducationReferenceSeeder::seedSevimaEducationLevels();
+        $this->seedDepartments();
+        $this->seedCampusLocationsAndBuildings();
         $this->seedExternalUniversities();
         $this->seedInstitutionsAndContacts();
     }
@@ -706,6 +714,248 @@ class ReferenceSeeder extends Seeder
                 [
                     'name' => $activity['name'],
                     'background_color' => $activity['background_color'],
+                    'is_active' => true,
+                ],
+            );
+        }
+    }
+
+    /**
+     * Seed sample academic calendar entries (Kalender Akademik / ms-kalender) idempotently.
+     */
+    private function seedAcademicCalendars(): void
+    {
+        $periods = AcademicPeriod::query()->whereIn('code', ['20261', '20252'])->get()->keyBy('code');
+        $activities = RefAcademicActivity::query()->whereIn('code', ['01', '14', '16', '17', '18'])->get()->keyBy('code');
+
+        $entries = [
+            [
+                'period_code' => '20261',
+                'activity_code' => '14',
+                'start_date' => '2026-09-07',
+                'end_date' => '2026-12-18',
+                'notes' => 'Perkuliahan efektif Semester Ganjil 2026/2027 (16 pertemuan).',
+                'is_active' => true,
+            ],
+            [
+                'period_code' => '20261',
+                'activity_code' => '18',
+                'start_date' => '2026-12-21',
+                'end_date' => '2027-01-03',
+                'notes' => 'Libur akhir tahun dan persiapan Ujian Akhir Semester.',
+                'is_active' => true,
+            ],
+            [
+                'period_code' => '20261',
+                'activity_code' => '16',
+                'start_date' => '2027-01-25',
+                'end_date' => '2027-01-29',
+                'notes' => 'Yudisium kelulusan Semester Ganjil 2026/2027.',
+                'is_active' => true,
+            ],
+            [
+                'period_code' => '20252',
+                'activity_code' => '01',
+                'start_date' => '2026-07-06',
+                'end_date' => '2026-08-14',
+                'notes' => 'Kuliah Kerja Nyata (KKN) Tematik Semester Genap 2025/2026.',
+                'is_active' => true,
+            ],
+            [
+                'period_code' => '20252',
+                'activity_code' => '17',
+                'start_date' => '2026-08-29',
+                'end_date' => '2026-08-30',
+                'notes' => 'Wisuda Sarjana dan Pascasarjana periode Genap 2025/2026.',
+                'is_active' => true,
+            ],
+        ];
+
+        foreach ($entries as $entry) {
+            $period = $periods->get($entry['period_code']);
+            $activity = $activities->get($entry['activity_code']);
+
+            if (! $period instanceof AcademicPeriod || ! $activity instanceof RefAcademicActivity) {
+                continue;
+            }
+
+            $existing = RefAcademicCalendar::query()
+                ->where('ref_academic_period_id', $period->getKey())
+                ->where('ref_academic_activity_id', $activity->getKey())
+                ->whereDate('start_date', $entry['start_date'])
+                ->first();
+
+            $attributes = [
+                'ref_academic_period_id' => $period->getKey(),
+                'ref_academic_activity_id' => $activity->getKey(),
+                'start_date' => $entry['start_date'],
+                'end_date' => $entry['end_date'],
+                'notes' => $entry['notes'],
+                'is_active' => $entry['is_active'],
+            ];
+
+            if ($existing instanceof RefAcademicCalendar) {
+                $existing->fill($attributes);
+                $existing->save();
+            } else {
+                RefAcademicCalendar::query()->create($attributes);
+            }
+        }
+    }
+
+    /**
+     * Seed sample faculty departments (Jurusan / list-jurusan) idempotently.
+     */
+    private function seedDepartments(): void
+    {
+        $faculties = Faculty::query()->whereIn('code', ['FTI', 'FEB'])->get()->keyBy('code');
+        $periodId = AcademicPeriod::query()->where('code', '20251')->value('id');
+
+        $departments = [
+            [
+                'faculty_code' => 'FTI',
+                'code' => 'JUR-TI',
+                'name' => 'Jurusan Teknologi Informasi',
+                'name_en' => 'Department of Information Technology',
+                'short_name' => 'JTI',
+                'address' => 'Gedung B Lantai 2, Kampus Utama',
+                'phone' => '(021) 555-0141',
+                'establishment_permit_number' => 'SK/FTI/2018/010',
+                'establishment_permit_date' => '2018-07-01',
+                'head_of_department_name' => 'Dr. Andi Wijaya, M.Kom.',
+                'secretary_of_department_name' => 'Rina Kusuma, M.T.',
+            ],
+            [
+                'faculty_code' => 'FEB',
+                'code' => 'JUR-MB',
+                'name' => 'Jurusan Manajemen dan Bisnis',
+                'name_en' => 'Department of Management and Business',
+                'short_name' => 'JMB',
+                'address' => 'Gedung C Lantai 2, Kampus Timur',
+                'phone' => '(021) 555-0151',
+                'establishment_permit_number' => 'SK/FEB/2018/012',
+                'establishment_permit_date' => '2018-07-15',
+                'head_of_department_name' => 'Dr. Siti Rahmawati, M.M.',
+                'secretary_of_department_name' => 'Budi Santoso, S.E., M.B.A.',
+            ],
+        ];
+
+        foreach ($departments as $department) {
+            $faculty = $faculties->get($department['faculty_code']);
+
+            if (! $faculty instanceof Faculty) {
+                continue;
+            }
+
+            RefDepartment::query()->updateOrCreate(
+                ['code' => $department['code']],
+                [
+                    'ref_faculty_id' => $faculty->getKey(),
+                    'name' => $department['name'],
+                    'name_en' => $department['name_en'],
+                    'short_name' => $department['short_name'],
+                    'address' => $department['address'],
+                    'phone' => $department['phone'],
+                    'established_period_id' => $periodId,
+                    'establishment_permit_number' => $department['establishment_permit_number'],
+                    'establishment_permit_date' => $department['establishment_permit_date'],
+                    'head_of_department_name' => $department['head_of_department_name'],
+                    'secretary_of_department_name' => $department['secretary_of_department_name'],
+                    'is_active' => true,
+                ],
+            );
+        }
+    }
+
+    /**
+     * Seed default campus locations (Lokasi Kampus / ms-kampus) and campus buildings
+     * (Gedung Kampus / list-gedung) idempotently.
+     */
+    private function seedCampusLocationsAndBuildings(): void
+    {
+        $locations = [
+            [
+                'code' => 'KMP-01',
+                'name' => 'Kampus Utama',
+                'address' => 'Jl. Pendidikan Tinggi No. 1, Kawasan Pusat Akademik',
+                'phone' => '(021) 555-0100',
+            ],
+            [
+                'code' => 'KMP-02',
+                'name' => 'Kampus Timur',
+                'address' => 'Jl. Sains dan Inovasi No. 88, Kawasan Kampus Timur',
+                'phone' => '(021) 555-0200',
+            ],
+        ];
+
+        $seededLocations = [];
+
+        foreach ($locations as $location) {
+            $seededLocations[$location['code']] = RefCampusLocation::query()->updateOrCreate(
+                ['code' => $location['code']],
+                [
+                    'name' => $location['name'],
+                    'address' => $location['address'],
+                    'phone' => $location['phone'],
+                    'is_active' => true,
+                ],
+            );
+        }
+
+        $buildings = [
+            [
+                'location_code' => 'KMP-01',
+                'code' => 'GD-A',
+                'name' => 'Gedung Rektorat dan Administrasi',
+                'address' => 'Blok A, Jl. Pendidikan Tinggi No. 1',
+                'phone' => '(021) 555-0101',
+                'floors_count' => 4,
+                'rooms_count' => 24,
+                'latitude' => '-7.257472',
+                'longitude' => '112.752088',
+            ],
+            [
+                'location_code' => 'KMP-01',
+                'code' => 'GD-B',
+                'name' => 'Gedung Fakultas Teknologi Informasi',
+                'address' => 'Blok B, Jl. Pendidikan Tinggi No. 1',
+                'phone' => '(021) 555-0102',
+                'floors_count' => 5,
+                'rooms_count' => 32,
+                'latitude' => '-7.257810',
+                'longitude' => '112.752450',
+            ],
+            [
+                'location_code' => 'KMP-02',
+                'code' => 'GD-C',
+                'name' => 'Gedung Fakultas Ekonomi dan Bisnis',
+                'address' => 'Blok C, Jl. Sains dan Inovasi No. 88',
+                'phone' => '(021) 555-0201',
+                'floors_count' => 3,
+                'rooms_count' => 18,
+                'latitude' => '-7.260120',
+                'longitude' => '112.758900',
+            ],
+        ];
+
+        foreach ($buildings as $building) {
+            $location = $seededLocations[$building['location_code']] ?? null;
+
+            if (! $location instanceof RefCampusLocation) {
+                continue;
+            }
+
+            RefBuilding::query()->updateOrCreate(
+                ['code' => $building['code']],
+                [
+                    'ref_campus_location_id' => $location->getKey(),
+                    'name' => $building['name'],
+                    'address' => $building['address'],
+                    'phone' => $building['phone'],
+                    'floors_count' => $building['floors_count'],
+                    'rooms_count' => $building['rooms_count'],
+                    'latitude' => $building['latitude'],
+                    'longitude' => $building['longitude'],
                     'is_active' => true,
                 ],
             );

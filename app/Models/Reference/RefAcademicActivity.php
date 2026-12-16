@@ -3,6 +3,7 @@
 namespace App\Models\Reference;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -61,5 +62,15 @@ class RefAcademicActivity extends Model
             ->logFillable()
             ->logOnlyDirty()
             ->dontLogEmptyChanges();
+    }
+
+    /**
+     * Get the academic calendar entries associated with this activity.
+     *
+     * @return HasMany<RefAcademicCalendar, $this>
+     */
+    public function academicCalendars(): HasMany
+    {
+        return $this->hasMany(RefAcademicCalendar::class, 'ref_academic_activity_id');
     }
 }

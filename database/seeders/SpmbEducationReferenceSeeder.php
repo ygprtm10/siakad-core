@@ -26,7 +26,7 @@ class SpmbEducationReferenceSeeder extends Seeder
             $this->call(RegionSeeder::class);
         }
 
-        $levels = $this->seedEducationLevels();
+        $levels = self::seedSevimaEducationLevels();
         $this->seedInstitutionTypes($levels);
         $this->seedSchools();
         $universities = $this->seedUniversities();
@@ -34,35 +34,166 @@ class SpmbEducationReferenceSeeder extends Seeder
     }
 
     /**
-     * Seed Neo Feeder-compatible education levels (Jenjang Pendidikan).
+     * Seed SEVIMA's 15 canonical education levels (Tingkat Pendidikan / Jenjang Pendidikan)
+     * idempotently across both SPMB and SIM Akademik.
      *
      * @return array<string, RefEducationLevel>
      */
-    private function seedEducationLevels(): array
+    public static function seedSevimaEducationLevels(): array
     {
         $definitions = [
-            ['code' => 'SD', 'name' => 'Sekolah Dasar', 'sort_order' => 1],
-            ['code' => 'SMP', 'name' => 'SMP Sederajat', 'sort_order' => 2],
-            ['code' => 'SMA', 'name' => 'SMA/SMK Sederajat', 'sort_order' => 3],
-            ['code' => 'D3', 'name' => 'Diploma 3', 'sort_order' => 4],
-            ['code' => 'D4', 'name' => 'Diploma 4 / Sarjana Terapan', 'sort_order' => 5],
-            ['code' => 'S1', 'name' => 'Strata 1', 'sort_order' => 6],
-            ['code' => 'PROF', 'name' => 'Profesi', 'sort_order' => 7],
-            ['code' => 'S2', 'name' => 'Strata 2', 'sort_order' => 8],
-            ['code' => 'S3', 'name' => 'Strata 3', 'sort_order' => 9],
+            [
+                'code' => 'SD',
+                'name' => 'Sekolah Dasar',
+                'name_en' => 'Elementary School',
+                'sort_order' => 1,
+                'is_higher_education' => false,
+                'is_postgraduate' => false,
+                'is_rpl_eligible' => false,
+            ],
+            [
+                'code' => 'SMP',
+                'name' => 'SMP Sederajat',
+                'name_en' => 'Junior High School',
+                'sort_order' => 2,
+                'is_higher_education' => false,
+                'is_postgraduate' => false,
+                'is_rpl_eligible' => false,
+            ],
+            [
+                'code' => 'SMA',
+                'name' => 'SMA/SMK Sederajat',
+                'name_en' => 'Senior High School',
+                'sort_order' => 3,
+                'is_higher_education' => false,
+                'is_postgraduate' => false,
+                'is_rpl_eligible' => false,
+            ],
+            [
+                'code' => 'D1',
+                'name' => 'Diploma 1',
+                'name_en' => 'Diploma 1',
+                'sort_order' => 4,
+                'is_higher_education' => true,
+                'is_postgraduate' => false,
+                'is_rpl_eligible' => true,
+            ],
+            [
+                'code' => 'D2',
+                'name' => 'Diploma 2',
+                'name_en' => 'Diploma 2',
+                'sort_order' => 5,
+                'is_higher_education' => true,
+                'is_postgraduate' => false,
+                'is_rpl_eligible' => true,
+            ],
+            [
+                'code' => 'D3',
+                'name' => 'Diploma 3',
+                'name_en' => 'Diploma 3',
+                'sort_order' => 6,
+                'is_higher_education' => true,
+                'is_postgraduate' => false,
+                'is_rpl_eligible' => true,
+            ],
+            [
+                'code' => 'D4',
+                'name' => 'Diploma 4 / Sarjana Terapan',
+                'name_en' => 'Applied Bachelor (D4)',
+                'sort_order' => 7,
+                'is_higher_education' => true,
+                'is_postgraduate' => false,
+                'is_rpl_eligible' => true,
+            ],
+            [
+                'code' => 'S1',
+                'name' => 'Strata 1',
+                'name_en' => 'Bachelor Degree (S1)',
+                'sort_order' => 8,
+                'is_higher_education' => true,
+                'is_postgraduate' => false,
+                'is_rpl_eligible' => true,
+            ],
+            [
+                'code' => 'Prof',
+                'name' => 'Profesi',
+                'name_en' => 'Professional Degree',
+                'sort_order' => 9,
+                'is_higher_education' => true,
+                'is_postgraduate' => false,
+                'is_rpl_eligible' => false,
+            ],
+            [
+                'code' => 'S2',
+                'name' => 'Strata 2',
+                'name_en' => 'Master Degree (S2)',
+                'sort_order' => 10,
+                'is_higher_education' => true,
+                'is_postgraduate' => true,
+                'is_rpl_eligible' => true,
+            ],
+            [
+                'code' => 'MTr',
+                'name' => 'Magister Terapan',
+                'name_en' => 'Applied Master Degree',
+                'sort_order' => 11,
+                'is_higher_education' => true,
+                'is_postgraduate' => true,
+                'is_rpl_eligible' => true,
+            ],
+            [
+                'code' => 'Sp-1',
+                'name' => 'Spesialis 1',
+                'name_en' => 'Specialist 1',
+                'sort_order' => 12,
+                'is_higher_education' => true,
+                'is_postgraduate' => true,
+                'is_rpl_eligible' => false,
+            ],
+            [
+                'code' => 'S3',
+                'name' => 'Strata 3',
+                'name_en' => 'Doctoral Degree (S3)',
+                'sort_order' => 13,
+                'is_higher_education' => true,
+                'is_postgraduate' => true,
+                'is_rpl_eligible' => false,
+            ],
+            [
+                'code' => 'DTr',
+                'name' => 'Doktor Terapan',
+                'name_en' => 'Applied Doctoral Degree',
+                'sort_order' => 14,
+                'is_higher_education' => true,
+                'is_postgraduate' => true,
+                'is_rpl_eligible' => false,
+            ],
+            [
+                'code' => 'Sp-2',
+                'name' => 'Spesialis 2',
+                'name_en' => 'Specialist 2',
+                'sort_order' => 15,
+                'is_higher_education' => true,
+                'is_postgraduate' => true,
+                'is_rpl_eligible' => false,
+            ],
         ];
 
         $seeded = [];
 
         foreach ($definitions as $item) {
-            /** @var RefEducationLevel $record */
-            $record = RefEducationLevel::query()->updateOrCreate(
-                ['code' => $item['code']],
-                [
-                    'name' => $item['name'],
-                    'sort_order' => $item['sort_order'],
-                ],
-            );
+            $existing = RefEducationLevel::query()
+                ->whereRaw('LOWER(code) = ?', [strtolower($item['code'])])
+                ->first();
+
+            if ($existing instanceof RefEducationLevel) {
+                $existing->fill($item);
+                $existing->save();
+                $record = $existing;
+            } else {
+                /** @var RefEducationLevel $record */
+                $record = RefEducationLevel::query()->create($item);
+            }
 
             $seeded[$item['code']] = $record;
         }

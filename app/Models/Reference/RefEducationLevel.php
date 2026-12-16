@@ -20,6 +20,18 @@ class RefEducationLevel extends Model
     protected $table = 'ref_education_levels';
 
     /**
+     * Default attribute values.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'sort_order' => 1,
+        'is_higher_education' => false,
+        'is_postgraduate' => false,
+        'is_rpl_eligible' => false,
+    ];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
@@ -27,7 +39,11 @@ class RefEducationLevel extends Model
     protected $fillable = [
         'code',
         'name',
+        'name_en',
         'sort_order',
+        'is_higher_education',
+        'is_postgraduate',
+        'is_rpl_eligible',
     ];
 
     /**
@@ -39,6 +55,9 @@ class RefEducationLevel extends Model
     {
         return [
             'sort_order' => 'integer',
+            'is_higher_education' => 'boolean',
+            'is_postgraduate' => 'boolean',
+            'is_rpl_eligible' => 'boolean',
         ];
     }
 

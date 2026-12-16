@@ -92,8 +92,8 @@ class SpmbEducationReferenceTest extends TestCase
         $this->get(EducationReferenceCluster::getUrl())
             ->assertRedirect(InstitutionTypeResource::getUrl('index'));
 
-        // Verify seeded RefEducationLevel rows.
-        foreach (['SD', 'SMP', 'SMA', 'D3', 'D4', 'S1', 'PROF', 'S2', 'S3'] as $code) {
+        // Verify seeded SEVIMA RefEducationLevel rows.
+        foreach (['SD', 'SMP', 'SMA', 'D1', 'D2', 'D3', 'D4', 'S1', 'Prof', 'S2', 'MTr', 'Sp-1', 'S3', 'DTr', 'Sp-2'] as $code) {
             $this->assertDatabaseHas('ref_education_levels', ['code' => $code]);
         }
 
@@ -421,7 +421,7 @@ class SpmbEducationReferenceTest extends TestCase
         $this->seed(UatDemoSeeder::class);
         $this->seed(UatDemoSeeder::class);
 
-        $this->assertSame(9, RefEducationLevel::query()->count());
+        $this->assertSame(15, RefEducationLevel::query()->count());
         $this->assertSame(7, RefInstitutionType::query()->count());
         $this->assertSame(7, RefSchool::query()->count());
         $this->assertSame(4, RefUniversity::query()->count());

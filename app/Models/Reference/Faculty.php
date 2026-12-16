@@ -118,4 +118,14 @@ class Faculty extends Model
     {
         return $this->hasMany(StudyProgram::class, 'faculty_id');
     }
+
+    /**
+     * Get the departments belonging to this faculty.
+     *
+     * @return HasMany<RefDepartment, $this>
+     */
+    public function departments(): HasMany
+    {
+        return $this->hasMany(RefDepartment::class, 'ref_faculty_id');
+    }
 }
