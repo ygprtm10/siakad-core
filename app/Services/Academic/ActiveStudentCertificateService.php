@@ -7,6 +7,7 @@ use App\Models\Academic\Student;
 use App\Models\Academic\StudentSemesterStatus;
 use App\Services\Gate\SystemSettingService;
 use App\Settings\CampusSettings;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -18,6 +19,7 @@ class ActiveStudentCertificateService
     public function __construct(
         private readonly SystemSettingService $systemSettingService,
         private readonly StudentReportService $studentReportService,
+        private readonly ReportTemplateService $reportTemplateService,
     ) {}
 
     /**
@@ -28,11 +30,14 @@ class ActiveStudentCertificateService
      *     toolbar_title: string,
      *     print_button_label: string,
      *     report_header_html: string,
+     *     custom_header_html: ?string,
      *     certificate_heading: string,
      *     certificate_number_label: string,
      *     certificate_number: string,
      *     intro_text: string,
+     *     opening_html: ?string,
      *     closing_text: string,
+     *     closing_html: ?string,
      *     student_rows: list<array{number: string, label: string, value: string}>,
      *     parent_section_note: string,
      *     parent_rows: list<array{number: string, label: string, value: string}>,
@@ -70,9 +75,26 @@ class ActiveStudentCertificateService
             : sprintf('SK-AKTIF/%s/%s', $semester->academicPeriod?->code ?? now()->format('Y'), $student->nim);
 
         $city = $this->resolveCity();
-        $issueDate = $semester->sk_date !== null
-            ? $semester->sk_date->translatedFormat('d F Y')
-            : now()->translatedFormat('d F Y');
+        $issueDateCarbon = $semester->sk_date ?? now();
+        $issueDate = $issueDateCarbon->translatedFormat('d F Y');
+
+        $template = $this->reportTemplateService->getActiveStudentLetterTemplate();
+        $placeholderContext = [
+            'no_surat' => $certificateNumber,
+            'date' => $issueDateCarbon,
+        ];
+
+        $customHeaderHtml = ($template->is_active && $this->reportTemplateService->hasMeaningfulHtml($template->header_content))
+            ? Str::sanitizeHtml($this->reportTemplateService->renderPlaceholders($template->header_content, $placeholderContext))
+            : null;
+
+        $openingHtml = ($template->is_active && $this->reportTemplateService->hasMeaningfulHtml($template->opening_sentence))
+            ? Str::sanitizeHtml($this->reportTemplateService->renderPlaceholders($template->opening_sentence, $placeholderContext))
+            : null;
+
+        $closingHtml = ($template->is_active && $this->reportTemplateService->hasMeaningfulHtml($template->closing_sentence))
+            ? Str::sanitizeHtml($this->reportTemplateService->renderPlaceholders($template->closing_sentence, $placeholderContext))
+            : null;
 
         return [
             'document_title' => sprintf(
@@ -84,13 +106,16 @@ class ActiveStudentCertificateService
             'toolbar_title' => __('academic.semester_statuses.certificate.toolbar_title'),
             'print_button_label' => __('academic.students.actions.print_now'),
             'report_header_html' => $this->studentReportService->resolveReportHeaderHtml(),
+            'custom_header_html' => $customHeaderHtml,
             'certificate_heading' => __('academic.semester_statuses.certificate.heading'),
             'certificate_number_label' => __('academic.semester_statuses.certificate.number_label'),
             'certificate_number' => $certificateNumber,
             'intro_text' => __('academic.semester_statuses.certificate.intro_text', [
                 'institution' => $institutionName,
             ]),
+            'opening_html' => $openingHtml,
             'closing_text' => __('academic.semester_statuses.certificate.closing_text'),
+            'closing_html' => $closingHtml,
             'student_rows' => [
                 [
                     'number' => '1.',

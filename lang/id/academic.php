@@ -76,6 +76,67 @@ return [
         ],
     ],
 
+    'report_templates' => [
+        'cluster_label' => 'Template Laporan',
+        'actions' => [
+            'save' => 'Simpan',
+            'cancel' => 'Batal',
+        ],
+        'notifications' => [
+            'saved' => 'Template Surat Keterangan Aktif berhasil disimpan.',
+            'cancelled' => 'Perubahan yang belum disimpan dibatalkan.',
+        ],
+        'active_student_letter' => [
+            'navigation_label' => 'Surat Keterangan Aktif',
+            'title' => 'Template Surat Keterangan Aktif',
+            'callout_title' => 'Format No. Surat :',
+            'callout_heading' => 'Isikan pada inputan Isi Template dengan inputan :',
+            'placeholders' => [
+                'no_surat' => 'Tempat Kosong Untuk No. Surat',
+                'bulan_romawi' => 'Bulan No. Surat Format Romawi',
+                'bulan_biasa' => 'Bulan No. Surat Format Biasa',
+                'tahun_surat' => 'Tahun No. Surat',
+            ],
+            'sections' => [
+                'header' => 'Header',
+                'opening_sentence' => 'Kalimat Pembuka',
+                'body' => 'ISI',
+                'closing_sentence' => 'Kalimat Penutup',
+            ],
+            'body_preview' => [
+                'helper' => 'Pratinjau isi otomatis data mahasiswa dan orang tua pada surat keterangan aktif (hanya baca).',
+                'labels' => [
+                    'name' => 'Nama',
+                    'nim' => 'NIM',
+                    'university' => 'Perguruan Tinggi',
+                    'study_program' => 'Program Studi',
+                    'level_semester' => 'Tingkat / Semester',
+                    'academic_period' => 'Pada Semester / Tahun',
+                    'father_name' => 'Nama Ayah',
+                    'father_occupation' => 'Pekerjaan Ayah',
+                    'father_address' => 'Alamat Ayah',
+                    'mother_name' => 'Nama Ibu',
+                    'mother_occupation' => 'Pekerjaan Ibu',
+                    'mother_address' => 'Alamat Ibu',
+                ],
+                'samples' => [
+                    'name' => 'Nama Mahasiswa',
+                    'nim' => 'NIM Mahasiswa',
+                    'university' => 'Nama Perguruan Tinggi',
+                    'study_program' => 'Nama Prodi',
+                    'level_semester' => 'I (Satu)',
+                    'academic_period' => 'Ganjil 2025/2026',
+                    'father_name' => 'Nama Orang Tua Ayah',
+                    'father_occupation' => 'Pekerjaan Orang Tua Ayah',
+                    'father_address' => 'Alamat Orang Tua Ayah',
+                    'mother_name' => 'Nama Orang Tua Ibu',
+                    'mother_occupation' => 'Pekerjaan Orang Tua Ibu',
+                    'mother_address' => 'Alamat Orang Tua Ibu',
+                ],
+            ],
+        ],
+    ],
+
     'university_profile' => [
         'nav_parent' => 'Perguruan Tinggi',
         'navigation_label' => 'Data Perguruan Tinggi',
