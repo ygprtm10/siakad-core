@@ -16,6 +16,66 @@ return [
         'monitoring' => 'Monitoring',
     ],
 
+    'region_references' => [
+        'cluster_label' => 'Regions',
+        'actions' => [
+            'create' => 'Add',
+            'edit' => 'Edit',
+            'delete' => 'Delete',
+        ],
+        'filters' => [
+            'all_provinces' => 'All Provinces',
+            'all_cities' => 'All Cities',
+        ],
+        'countries' => [
+            'navigation_label' => 'Countries',
+            'label' => 'Country',
+            'plural_label' => 'Country List',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Name',
+                'emis_code' => 'EMIS Code',
+            ],
+        ],
+        'provinces' => [
+            'navigation_label' => 'Provinces',
+            'label' => 'Province',
+            'plural_label' => 'Province List',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Name',
+            ],
+        ],
+        'cities' => [
+            'navigation_label' => 'Cities',
+            'label' => 'City',
+            'plural_label' => 'City List',
+            'fields' => [
+                'province' => 'Province',
+                'code' => 'Code',
+                'name' => 'Name',
+            ],
+            'filters' => [
+                'province' => 'Province',
+            ],
+        ],
+        'districts' => [
+            'navigation_label' => 'Districts',
+            'label' => 'District',
+            'plural_label' => 'District List',
+            'fields' => [
+                'province' => 'Province',
+                'city' => 'City',
+                'code' => 'Code',
+                'name' => 'Name',
+            ],
+            'filters' => [
+                'province' => 'Province',
+                'city' => 'City',
+            ],
+        ],
+    ],
+
     'university_profile' => [
         'nav_parent' => 'Higher Education',
         'navigation_label' => 'University Profile',

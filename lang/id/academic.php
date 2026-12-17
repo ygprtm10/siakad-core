@@ -16,6 +16,66 @@ return [
         'monitoring' => 'Monitoring',
     ],
 
+    'region_references' => [
+        'cluster_label' => 'Wilayah',
+        'actions' => [
+            'create' => 'Tambah',
+            'edit' => 'Edit',
+            'delete' => 'Hapus',
+        ],
+        'filters' => [
+            'all_provinces' => 'Semua Provinsi',
+            'all_cities' => 'Semua Kota',
+        ],
+        'countries' => [
+            'navigation_label' => 'Negara',
+            'label' => 'Negara',
+            'plural_label' => 'Daftar Negara',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama',
+                'emis_code' => 'Kode Emis',
+            ],
+        ],
+        'provinces' => [
+            'navigation_label' => 'Provinsi',
+            'label' => 'Provinsi',
+            'plural_label' => 'Daftar Propinsi',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama',
+            ],
+        ],
+        'cities' => [
+            'navigation_label' => 'Kota',
+            'label' => 'Kota',
+            'plural_label' => 'Daftar Kota',
+            'fields' => [
+                'province' => 'Provinsi',
+                'code' => 'Kode',
+                'name' => 'Nama',
+            ],
+            'filters' => [
+                'province' => 'Provinsi',
+            ],
+        ],
+        'districts' => [
+            'navigation_label' => 'Kecamatan',
+            'label' => 'Kecamatan',
+            'plural_label' => 'Daftar Kecamatan',
+            'fields' => [
+                'province' => 'Provinsi',
+                'city' => 'Kota',
+                'code' => 'Kode',
+                'name' => 'Nama',
+            ],
+            'filters' => [
+                'province' => 'Provinsi',
+                'city' => 'Kota',
+            ],
+        ],
+    ],
+
     'university_profile' => [
         'nav_parent' => 'Perguruan Tinggi',
         'navigation_label' => 'Data Perguruan Tinggi',
