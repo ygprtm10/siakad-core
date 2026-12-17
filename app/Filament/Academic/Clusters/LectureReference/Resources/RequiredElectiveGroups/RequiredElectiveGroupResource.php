@@ -1,0 +1,93 @@
+<?php
+
+namespace App\Filament\Academic\Clusters\LectureReference\Resources\RequiredElectiveGroups;
+
+use App\Filament\Academic\Clusters\LectureReference\Resources\RequiredElectiveGroups\Pages\ManageRequiredElectiveGroups;
+use App\Filament\Academic\Clusters\LectureReferenceCluster;
+use App\Models\Reference\RefRequiredElectiveGroup;
+use BackedEnum;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\TextInput;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+
+/**
+ * Modal-driven Filament resource in SIM Akademik (/academic) under Data Pelengkap > Perkuliahan
+ * for managing required elective course groups (Grup MK Wajib Pilihan / ms-grupmk).
+ */
+class RequiredElectiveGroupResource extends Resource
+{
+    protected static ?string $cluster = LectureReferenceCluster::class;
+
+    protected static ?string $model = RefRequiredElectiveGroup::class;
+
+    protected static ?string $slug = 'ms-grupmk';
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleGroup;
+
+    protected static ?int $navigationSort = 10;
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    public static function getNavigationLabel(): string
+    {
+        return __('academic.lecture_references.required_elective_groups.navigation_label');
+    }
+
+    public static function getModelLabel(): string
+    {
+        return __('academic.lecture_references.required_elective_groups.label');
+    }
+
+    public static function getPluralModelLabel(): string
+    {
+        return __('academic.lecture_references.required_elective_groups.plural_label');
+    }
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            TextInput::make('name')
+                ->label(__('academic.lecture_references.required_elective_groups.fields.name'))
+                ->required()
+                ->maxLength(150)
+                ->unique(table: RefRequiredElectiveGroup::class, column: 'name', ignoreRecord: true)
+                ->columnSpanFull(),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->defaultSort('name', 'asc')
+            ->columns([
+                TextColumn::make('name')
+                    ->label(__('academic.lecture_references.required_elective_groups.fields.name'))
+                    ->searchable()
+                    ->sortable(),
+            ])
+            ->recordActions([
+                EditAction::make(),
+                DeleteAction::make(),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make()
+                        ->label(__('academic.lecture_references.actions.delete')),
+                ]),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ManageRequiredElectiveGroups::route('/'),
+        ];
+    }
+}
