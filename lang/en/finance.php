@@ -208,6 +208,19 @@ return [
         ],
     ],
 
+    'tariff_references' => [
+        'cluster_label' => 'Tariffs',
+        'ukt_groups' => [
+            'label' => 'UKT Group',
+            'plural_label' => 'UKT Groups',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Name',
+                'is_kip_kuliah' => 'KIP Kuliah?',
+            ],
+        ],
+    ],
+
     'financing_codes' => [
         '1' => '1 — Self-Funded (Mandiri)',
         '2' => '2 — Partial Scholarship',

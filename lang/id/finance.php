@@ -208,6 +208,19 @@ return [
         ],
     ],
 
+    'tariff_references' => [
+        'cluster_label' => 'Tarif',
+        'ukt_groups' => [
+            'label' => 'Kelompok UKT',
+            'plural_label' => 'Kelompok UKT',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama',
+                'is_kip_kuliah' => 'KIP Kuliah?',
+            ],
+        ],
+    ],
+
     'financing_codes' => [
         '1' => '1 — Mandiri',
         '2' => '2 — Beasiswa Tidak Penuh',

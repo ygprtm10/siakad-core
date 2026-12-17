@@ -32,6 +32,7 @@ class DatabaseSeeder extends Seeder
             FinanceSeeder::class,
             FinanceReferenceSeeder::class,
             PaymentReferenceSeeder::class,
+            UktGroupSeeder::class,
             AcademicSeeder::class,
             BridgefeederSeeder::class,
             AdminLogSeeder::class,
