@@ -221,6 +221,31 @@ return [
         ],
     ],
 
+    'complementary_references' => [
+        'cluster_label' => 'Complementary',
+        'academic_rules' => [
+            'label' => 'Academic Rule',
+            'plural_label' => 'Academic Rules',
+            'title' => 'Academic Activities',
+        ],
+        'partners' => [
+            'label' => 'Partner',
+            'plural_label' => 'Partners',
+            'table_heading' => 'Partner List',
+            'create' => 'Add',
+            'delete_confirmation' => 'Delete this partner? Linked discounts will be kept with the partner field cleared.',
+        ],
+        'fields' => [
+            'row_index' => 'No.',
+            'code' => 'Code',
+            'name' => 'Name',
+            'is_event' => 'Event',
+            'city' => 'City',
+            'phone' => 'Phone',
+            'email' => 'Email',
+        ],
+    ],
+
     'financing_codes' => [
         '1' => '1 — Self-Funded (Mandiri)',
         '2' => '2 — Partial Scholarship',

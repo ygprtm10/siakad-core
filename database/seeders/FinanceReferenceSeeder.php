@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Finance\FinAcademicRule;
 use App\Models\Finance\FinFrequency;
 use App\Models\Finance\FinPartner;
 use App\Models\Finance\FinTransactionAccount;
@@ -10,8 +11,7 @@ use App\Models\Finance\FinTransactionType;
 use Illuminate\Database\Seeder;
 
 /**
- * Idempotently seeds SIM Keuangan transaction reference data:
- * transaction types, transaction groups, billing frequencies, and transaction accounts.
+ * Seeds finance transaction references, academic rules, and partners.
  */
 class FinanceReferenceSeeder extends Seeder
 {
@@ -24,7 +24,44 @@ class FinanceReferenceSeeder extends Seeder
         $groups = $this->seedTransactionGroups($types);
         $frequencies = $this->seedFrequencies();
         $this->seedTransactionAccounts($groups, $frequencies);
-        FinPartner::query()->updateOrCreate(['name' => 'BAZNAS'], ['is_active' => true]);
+        $this->seedAcademicRules();
+
+        FinPartner::query()->updateOrCreate(['name' => 'BAZNAS'], [
+            'city' => 'Pusat',
+            'phone' => null,
+            'email' => null,
+            'is_active' => true,
+        ]);
+    }
+
+    private function seedAcademicRules(): void
+    {
+        $rules = [
+            'CUTI' => ['Mengambil Cuti', true, true],
+            'DAU' => ['Daftar Ulang', false, true],
+            'FNL' => ['Finalisasi Pendaftar', true, false],
+            'KHS' => ['Melihat KHS', false, true],
+            'KKN' => ['Kegiatan Pendukung', false, true],
+            'KRS' => ['Pengambilan KRS reguler (Gasal/Genap)', true, true],
+            'KRSSP' => ['Pengambilan KRS Semester Pendek', true, true],
+            'MHS' => ['Generate Mahasiswa', false, true],
+            'PRESENSI' => ['Presensi mahasiswa', false, true],
+            'PROPOSAL' => ['Mengambil Proposal', true, true],
+            'SELEKSI' => ['Seleksi Pendaftaran', true, false],
+            'SKRIPSI' => ['Mengambil Skripsi', true, true],
+            'UAS' => ['Mengikuti UAS', false, true],
+            'UTS' => ['Mengikuti UTS', false, true],
+            'WSD' => ['Mengikuti Wisuda', true, false],
+            'YUD' => ['Mengikuti Yudisium', false, true],
+        ];
+
+        foreach ($rules as $code => [$name, $isEvent, $isAcademicRule]) {
+            FinAcademicRule::query()->updateOrCreate(['code' => $code], [
+                'name' => $name,
+                'is_event' => $isEvent,
+                'is_academic_rule' => $isAcademicRule,
+            ]);
+        }
     }
 
     /**
@@ -161,7 +198,6 @@ class FinanceReferenceSeeder extends Seeder
                     'fin_transaction_group_id' => $groups[$row['group']]->getKey(),
                     'neofeeder_fee_type' => null,
                     'fin_frequency_id' => $frequencies[$row['frequency']]->getKey(),
-                    'auto_event' => null,
                     'applies_to_student' => $row['student'],
                     'applies_to_applicant' => $row['applicant'],
                     'generate_lecture' => true,

@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class FinPartner extends Model
 {
-    protected $fillable = ['name', 'is_active'];
+    protected $fillable = ['name', 'city', 'phone', 'email', 'is_active'];
 
     protected function casts(): array
     {

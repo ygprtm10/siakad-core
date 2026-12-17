@@ -27,7 +27,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
- * Modal-driven CRUD resource for finance transaction accounts (Akun Transaksi)
+ * Modal-driven CRUD resource for finance transaction accounts
  * with bulk Neo Feeder fee type assignment.
  */
 class TransactionAccountResource extends Resource
@@ -153,7 +153,7 @@ class TransactionAccountResource extends Resource
                 TextColumn::make('auto_event')
                     ->label(__('finance.transaction_references.transaction_accounts.fields.auto_event'))
                     ->formatStateUsing(static fn (?string $state): ?string => filled($state)
-                        ? (FinTransactionAccount::autoEventOptions()[$state] ?? $state)
+                        ? (FinTransactionAccount::legacyEventLabels()[$state] ?? $state)
                         : null)
                     ->searchable()
                     ->sortable(),
