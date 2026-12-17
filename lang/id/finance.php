@@ -2,7 +2,104 @@
 
 return [
     'navigation' => [
+        'reference' => 'Referensi',
         'settings' => 'Pengaturan',
+    ],
+
+    'transaction_references' => [
+        'cluster_label' => 'Transaksi',
+        'actions' => [
+            'create' => 'Tambah',
+            'delete' => 'Hapus',
+        ],
+        'user_types' => [
+            'student' => 'Mahasiswa',
+            'applicant' => 'Pendaftar',
+        ],
+        'neofeeder_fee_types' => [
+            'entry_fee' => 'Biaya Masuk',
+            'semester_fee' => 'Biaya Semester',
+            'not_reported' => 'Tidak Dilaporkan',
+        ],
+        'auto_events' => [
+            'registration' => 'Pendaftaran',
+            'selection' => 'Seleksi Pendaftaran',
+            'reregistration' => 'Daftar Ulang',
+            'leave_request' => 'Pengajuan Cuti',
+            'graduation' => 'Mengikuti Wisuda',
+        ],
+        'transaction_types' => [
+            'label' => 'Jenis Transaksi',
+            'plural_label' => 'Jenis Transaksi',
+            'navigation_label' => 'Jenis Transaksi',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama',
+                'number_format' => 'Format Kode Transaksi',
+            ],
+            'callout_heading' => 'Format Pengkodean Transaksi',
+            'callout_sequence_label' => 'Urutan : {{urutan}}',
+            'callout_period_label' => 'Periode : {{periode}}',
+        ],
+        'transaction_groups' => [
+            'label' => 'Kelompok',
+            'plural_label' => 'Kelompok',
+            'navigation_label' => 'Kelompok',
+            'filters' => [
+                'transaction_type' => 'Jenis Transaksi',
+                'all_types' => 'Semua Jenis Transaksi',
+            ],
+            'fields' => [
+                'transaction_type' => 'Jenis Transaksi',
+                'code' => 'Kode',
+                'name' => 'Nama',
+                'user_type' => 'Jenis User',
+            ],
+        ],
+        'frequencies' => [
+            'label' => 'Frekuensi',
+            'plural_label' => 'Frekuensi',
+            'navigation_label' => 'Frekuensi',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama',
+                'days_count' => 'Jumlah Hari',
+            ],
+        ],
+        'transaction_accounts' => [
+            'label' => 'Akun Transaksi',
+            'plural_label' => 'Akun Transaksi',
+            'navigation_label' => 'Akun Transaksi',
+            'filters' => [
+                'group' => 'Kelompok',
+                'all_groups' => 'Semua Kelompok',
+                'frequency' => 'Frekuensi',
+                'all_frequencies' => 'Semua Frekuensi',
+            ],
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama Jenis Tagihan',
+                'group' => 'Kelompok',
+                'neofeeder_fee_type' => 'Jenis Biaya Neofeeder',
+                'frequency' => 'Frekuensi',
+                'auto_event' => 'Event',
+                'applies_to_student' => 'Mahasiswa',
+                'applies_to_applicant' => 'Pendaftar',
+                'generate_lecture' => 'Generate Kuliah?',
+                'use_edufin' => 'EduFin?',
+            ],
+            'actions' => [
+                'assign_neofeeder_fee_type' => 'Pilih Jenis Biaya',
+                'assign_neofeeder_fee_type_modal_heading' => 'Pilih Jenis Biaya Neofeeder',
+                'assign_neofeeder_fee_type_submit' => 'Simpan',
+            ],
+            'notifications' => [
+                'select_records_first' => 'Silakan centang terlebih dahulu data yang ingin diubah',
+                'neofeeder_fee_type_updated' => 'Jenis biaya Neofeeder berhasil diperbarui untuk :count akun transaksi.',
+            ],
+            'callout_heading' => 'Informasi Penting !',
+            'callout_description' => 'Pemetaan Jenis Biaya Neofeeder digunakan untuk pelaporan PDDikti Neo Feeder: Biaya Masuk dilaporkan pada Histori Pendidikan / Riwayat Pendidikan mahasiswa, sedangkan Biaya Semester dilaporkan pada Aktivitas Kuliah Mahasiswa (AKM). Pilih Tidak Dilaporkan jika jenis tagihan tidak termasuk komponen pelaporan Neo Feeder.',
+        ],
     ],
 
     'financing_codes' => [

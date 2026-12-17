@@ -448,6 +448,26 @@ class RoleAndPermissionSeeder extends Seeder
             'Update:Payment',
             'Delete:Payment',
             'DeleteAny:Payment',
+
+            'ViewAny:FinTransactionType',
+            'View:FinTransactionType',
+
+            'ViewAny:FinTransactionGroup',
+            'View:FinTransactionGroup',
+            'Create:FinTransactionGroup',
+            'Update:FinTransactionGroup',
+            'Delete:FinTransactionGroup',
+            'DeleteAny:FinTransactionGroup',
+
+            'ViewAny:FinFrequency',
+            'View:FinFrequency',
+
+            'ViewAny:FinTransactionAccount',
+            'View:FinTransactionAccount',
+            'Create:FinTransactionAccount',
+            'Update:FinTransactionAccount',
+            'Delete:FinTransactionAccount',
+            'DeleteAny:FinTransactionAccount',
         ];
 
         foreach ($permissions as $permissionName) {
@@ -941,6 +961,22 @@ class RoleAndPermissionSeeder extends Seeder
             'ViewAny:Payment',
             'View:Payment',
             'Update:Payment',
+            'ViewAny:FinTransactionType',
+            'View:FinTransactionType',
+            'ViewAny:FinTransactionGroup',
+            'View:FinTransactionGroup',
+            'Create:FinTransactionGroup',
+            'Update:FinTransactionGroup',
+            'Delete:FinTransactionGroup',
+            'DeleteAny:FinTransactionGroup',
+            'ViewAny:FinFrequency',
+            'View:FinFrequency',
+            'ViewAny:FinTransactionAccount',
+            'View:FinTransactionAccount',
+            'Create:FinTransactionAccount',
+            'Update:FinTransactionAccount',
+            'Delete:FinTransactionAccount',
+            'DeleteAny:FinTransactionAccount',
         ]);
 
         $superAdmin = User::query()->firstOrCreate(

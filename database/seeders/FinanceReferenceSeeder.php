@@ -1,0 +1,171 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Finance\FinFrequency;
+use App\Models\Finance\FinTransactionAccount;
+use App\Models\Finance\FinTransactionGroup;
+use App\Models\Finance\FinTransactionType;
+use Illuminate\Database\Seeder;
+
+/**
+ * Idempotently seeds SIM Keuangan transaction reference data:
+ * transaction types, transaction groups, billing frequencies, and transaction accounts.
+ */
+class FinanceReferenceSeeder extends Seeder
+{
+    /**
+     * Run the database seeds.
+     */
+    public function run(): void
+    {
+        $types = $this->seedTransactionTypes();
+        $groups = $this->seedTransactionGroups($types);
+        $frequencies = $this->seedFrequencies();
+        $this->seedTransactionAccounts($groups, $frequencies);
+    }
+
+    /**
+     * Seed read-only finance transaction types (DEP, PAY, INV).
+     *
+     * @return array<string, FinTransactionType>
+     */
+    private function seedTransactionTypes(): array
+    {
+        $rows = [
+            ['code' => 'DEP', 'name' => 'Deposit', 'number_format' => 'DEP/{{periode}}/{{urutan}}'],
+            ['code' => 'PAY', 'name' => 'Pembayaran', 'number_format' => 'PAY/{{periode}}/{{urutan}}'],
+            ['code' => 'INV', 'name' => 'Tagihan', 'number_format' => 'INV/{{periode}}/{{urutan}}'],
+        ];
+
+        $seeded = [];
+
+        foreach ($rows as $row) {
+            $seeded[$row['code']] = FinTransactionType::query()->updateOrCreate(
+                ['code' => $row['code']],
+                [
+                    'name' => $row['name'],
+                    'number_format' => $row['number_format'],
+                ],
+            );
+        }
+
+        return $seeded;
+    }
+
+    /**
+     * Seed baseline finance transaction groups under INV (DEP intentionally left empty by default).
+     *
+     * @param  array<string, FinTransactionType>  $types
+     * @return array<string, FinTransactionGroup>
+     */
+    private function seedTransactionGroups(array $types): array
+    {
+        $invoiceType = $types['INV'];
+
+        $rows = [
+            [
+                'code' => 'KUL',
+                'name' => 'Kuliah',
+                'user_type' => FinTransactionGroup::USER_TYPE_STUDENT,
+            ],
+            [
+                'code' => 'FRM',
+                'name' => 'Formulir',
+                'user_type' => FinTransactionGroup::USER_TYPE_APPLICANT,
+            ],
+        ];
+
+        $seeded = [];
+
+        foreach ($rows as $row) {
+            $seeded[$row['code']] = FinTransactionGroup::query()->updateOrCreate(
+                [
+                    'fin_transaction_type_id' => $invoiceType->getKey(),
+                    'code' => $row['code'],
+                ],
+                [
+                    'name' => $row['name'],
+                    'user_type' => $row['user_type'],
+                ],
+            );
+        }
+
+        return $seeded;
+    }
+
+    /**
+     * Seed all 11 SEVIMA-standard billing frequencies.
+     *
+     * @return array<string, FinFrequency>
+     */
+    private function seedFrequencies(): array
+    {
+        $rows = [
+            ['code' => 'KK', 'name' => 'Tiap Transaksi', 'days_count' => null],
+            ['code' => 'KL', 'name' => 'Kelulusan', 'days_count' => null],
+            ['code' => 'KS', 'name' => 'Kuliah SKS', 'days_count' => null],
+            ['code' => 'MC', 'name' => 'Mahasiswa Cuti', 'days_count' => null],
+            ['code' => 'PM', 'name' => 'Pendaftaran', 'days_count' => null],
+            ['code' => 'SL', 'name' => 'Seleksi Pendaftaran', 'days_count' => null],
+            ['code' => 'WB', 'name' => 'Bulanan', 'days_count' => 30],
+            ['code' => 'WH', 'name' => 'Harian', 'days_count' => 1],
+            ['code' => 'WM', 'name' => 'Mingguan', 'days_count' => 7],
+            ['code' => 'WS', 'name' => 'Semester', 'days_count' => 180],
+            ['code' => 'WT', 'name' => 'Tahunan', 'days_count' => 365],
+        ];
+
+        $seeded = [];
+
+        foreach ($rows as $row) {
+            $seeded[$row['code']] = FinFrequency::query()->updateOrCreate(
+                ['code' => $row['code']],
+                [
+                    'name' => $row['name'],
+                    'days_count' => $row['days_count'],
+                ],
+            );
+        }
+
+        return $seeded;
+    }
+
+    /**
+     * Seed the 10 standard finance transaction accounts.
+     *
+     * @param  array<string, FinTransactionGroup>  $groups
+     * @param  array<string, FinFrequency>  $frequencies
+     */
+    private function seedTransactionAccounts(array $groups, array $frequencies): void
+    {
+        $rows = [
+            ['code' => 'AM', 'name' => 'Almamater', 'group' => 'KUL', 'frequency' => 'SL', 'student' => true, 'applicant' => true],
+            ['code' => 'Cuti', 'name' => 'Biaya Cuti', 'group' => 'KUL', 'frequency' => 'KK', 'student' => true, 'applicant' => false],
+            ['code' => 'FRM', 'name' => 'Formulir', 'group' => 'FRM', 'frequency' => 'PM', 'student' => false, 'applicant' => true],
+            ['code' => 'PA', 'name' => 'Pengembangan Akademik', 'group' => 'KUL', 'frequency' => 'SL', 'student' => true, 'applicant' => true],
+            ['code' => 'PBM', 'name' => 'PKKMB', 'group' => 'KUL', 'frequency' => 'SL', 'student' => true, 'applicant' => true],
+            ['code' => 'PG', 'name' => 'Pengembangan Gedung', 'group' => 'KUL', 'frequency' => 'SL', 'student' => true, 'applicant' => true],
+            ['code' => 'PI', 'name' => 'Pengembangan Institusi', 'group' => 'KUL', 'frequency' => 'SL', 'student' => true, 'applicant' => true],
+            ['code' => 'SP', 'name' => 'Surat penangguhan', 'group' => 'KUL', 'frequency' => 'SL', 'student' => true, 'applicant' => false],
+            ['code' => 'UK', 'name' => 'UANG KULIAH SEMESTER', 'group' => 'KUL', 'frequency' => 'WS', 'student' => true, 'applicant' => true],
+            ['code' => 'UPA', 'name' => 'UANG PENGEMBANGAN AKADEMIK', 'group' => 'KUL', 'frequency' => 'WS', 'student' => true, 'applicant' => true],
+        ];
+
+        foreach ($rows as $row) {
+            FinTransactionAccount::query()->updateOrCreate(
+                ['code' => $row['code']],
+                [
+                    'name' => $row['name'],
+                    'fin_transaction_group_id' => $groups[$row['group']]->getKey(),
+                    'neofeeder_fee_type' => null,
+                    'fin_frequency_id' => $frequencies[$row['frequency']]->getKey(),
+                    'auto_event' => null,
+                    'applies_to_student' => $row['student'],
+                    'applies_to_applicant' => $row['applicant'],
+                    'generate_lecture' => true,
+                    'use_edufin' => true,
+                ],
+            );
+        }
+    }
+}

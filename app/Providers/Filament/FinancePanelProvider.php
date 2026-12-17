@@ -8,6 +8,7 @@ use App\Services\Gate\AdminImpersonationService;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Navigation\NavigationGroup;
 use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
@@ -32,6 +33,7 @@ class FinancePanelProvider extends PanelProvider
         return $panel
             ->id('finance')
             ->path('finance')
+            ->topNavigation()
             ->brandName(fn (): string => __('gate.panels.finance'))
             ->colors([
                 'primary' => Color::Emerald,
@@ -46,6 +48,12 @@ class FinancePanelProvider extends PanelProvider
             ->userMenuItems([
                 SwitchModuleAction::make(),
             ])
+            ->navigationGroups([
+                NavigationGroup::make(static fn (): string => __('gate.navigation.finance')),
+                NavigationGroup::make(static fn (): string => __('finance.navigation.reference')),
+                NavigationGroup::make(static fn (): string => __('finance.navigation.settings')),
+            ])
+            ->discoverClusters(in: app_path('Filament/Finance/Clusters'), for: 'App\Filament\Finance\Clusters')
             ->discoverResources(in: app_path('Filament/Resources/Finance'), for: 'App\Filament\Resources\Finance')
             ->discoverPages(in: app_path('Filament/Finance/Pages'), for: 'App\Filament\Finance\Pages')
             ->pages([

@@ -2,7 +2,104 @@
 
 return [
     'navigation' => [
+        'reference' => 'Reference',
         'settings' => 'Settings',
+    ],
+
+    'transaction_references' => [
+        'cluster_label' => 'Transactions',
+        'actions' => [
+            'create' => 'Add',
+            'delete' => 'Delete',
+        ],
+        'user_types' => [
+            'student' => 'Student',
+            'applicant' => 'Applicant',
+        ],
+        'neofeeder_fee_types' => [
+            'entry_fee' => 'Entry Fee',
+            'semester_fee' => 'Semester Fee',
+            'not_reported' => 'Not Reported',
+        ],
+        'auto_events' => [
+            'registration' => 'Registration',
+            'selection' => 'Selection',
+            'reregistration' => 'Re-registration',
+            'leave_request' => 'Leave Request',
+            'graduation' => 'Graduation',
+        ],
+        'transaction_types' => [
+            'label' => 'Transaction Type',
+            'plural_label' => 'Transaction Types',
+            'navigation_label' => 'Transaction Types',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Name',
+                'number_format' => 'Transaction Code Format',
+            ],
+            'callout_heading' => 'Transaction Numbering Format',
+            'callout_sequence_label' => 'Sequence : {{urutan}}',
+            'callout_period_label' => 'Period : {{periode}}',
+        ],
+        'transaction_groups' => [
+            'label' => 'Transaction Group',
+            'plural_label' => 'Transaction Groups',
+            'navigation_label' => 'Groups',
+            'filters' => [
+                'transaction_type' => 'Transaction Type',
+                'all_types' => 'All Transaction Types',
+            ],
+            'fields' => [
+                'transaction_type' => 'Transaction Type',
+                'code' => 'Code',
+                'name' => 'Name',
+                'user_type' => 'User Type',
+            ],
+        ],
+        'frequencies' => [
+            'label' => 'Frequency',
+            'plural_label' => 'Frequencies',
+            'navigation_label' => 'Frequencies',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Name',
+                'days_count' => 'Days Count',
+            ],
+        ],
+        'transaction_accounts' => [
+            'label' => 'Transaction Account',
+            'plural_label' => 'Transaction Accounts',
+            'navigation_label' => 'Transaction Accounts',
+            'filters' => [
+                'group' => 'Group',
+                'all_groups' => 'All Groups',
+                'frequency' => 'Frequency',
+                'all_frequencies' => 'All Frequencies',
+            ],
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Fee Item Name',
+                'group' => 'Group',
+                'neofeeder_fee_type' => 'Neo Feeder Fee Type',
+                'frequency' => 'Frequency',
+                'auto_event' => 'Event',
+                'applies_to_student' => 'Student',
+                'applies_to_applicant' => 'Applicant',
+                'generate_lecture' => 'Generate Lecture?',
+                'use_edufin' => 'EduFin?',
+            ],
+            'actions' => [
+                'assign_neofeeder_fee_type' => 'Select Fee Type',
+                'assign_neofeeder_fee_type_modal_heading' => 'Assign Neo Feeder Fee Type',
+                'assign_neofeeder_fee_type_submit' => 'Save',
+            ],
+            'notifications' => [
+                'select_records_first' => 'Please select the records you want to update first.',
+                'neofeeder_fee_type_updated' => 'Neo Feeder fee type updated for :count transaction account(s).',
+            ],
+            'callout_heading' => 'Important Information!',
+            'callout_description' => 'Neo Feeder Fee Type mapping is used for PDDikti Neo Feeder reporting: Entry Fee is reported under Student Education History (Histori Pendidikan / Riwayat Pendidikan), while Semester Fee is reported under Student Semester Activity (Aktivitas Kuliah Mahasiswa). Choose Not Reported if the billing item is excluded from Neo Feeder reporting.',
+        ],
     ],
 
     'financing_codes' => [
