@@ -76,6 +76,67 @@ return [
         ],
     ],
 
+    'report_templates' => [
+        'cluster_label' => 'Report Templates',
+        'actions' => [
+            'save' => 'Save',
+            'cancel' => 'Cancel',
+        ],
+        'notifications' => [
+            'saved' => 'Active Student Letter template saved successfully.',
+            'cancelled' => 'Unsaved changes were discarded.',
+        ],
+        'active_student_letter' => [
+            'navigation_label' => 'Active Student Letter',
+            'title' => 'Active Student Letter Template',
+            'callout_title' => 'Letter Number Format :',
+            'callout_heading' => 'Insert the following placeholders into the template editor :',
+            'placeholders' => [
+                'no_surat' => 'Placeholder for Letter Number',
+                'bulan_romawi' => 'Letter Month in Roman Numeral Format',
+                'bulan_biasa' => 'Letter Month in Numeric Format',
+                'tahun_surat' => 'Letter Year',
+            ],
+            'sections' => [
+                'header' => 'Header',
+                'opening_sentence' => 'Opening Sentence',
+                'body' => 'BODY',
+                'closing_sentence' => 'Closing Sentence',
+            ],
+            'body_preview' => [
+                'helper' => 'Read-only preview of the automatically populated student and parent details in the active student letter.',
+                'labels' => [
+                    'name' => 'Name',
+                    'nim' => 'NIM',
+                    'university' => 'University',
+                    'study_program' => 'Study Program',
+                    'level_semester' => 'Level / Semester',
+                    'academic_period' => 'In Semester / Year',
+                    'father_name' => 'Father Name',
+                    'father_occupation' => 'Father Occupation',
+                    'father_address' => 'Father Address',
+                    'mother_name' => 'Mother Name',
+                    'mother_occupation' => 'Mother Occupation',
+                    'mother_address' => 'Mother Address',
+                ],
+                'samples' => [
+                    'name' => 'Student Name',
+                    'nim' => 'Student NIM',
+                    'university' => 'University Name',
+                    'study_program' => 'Study Program Name',
+                    'level_semester' => 'I (One)',
+                    'academic_period' => 'Odd 2025/2026',
+                    'father_name' => 'Father Full Name',
+                    'father_occupation' => 'Father Occupation',
+                    'father_address' => 'Father Address',
+                    'mother_name' => 'Mother Full Name',
+                    'mother_occupation' => 'Mother Occupation',
+                    'mother_address' => 'Mother Address',
+                ],
+            ],
+        ],
+    ],
+
     'university_profile' => [
         'nav_parent' => 'Higher Education',
         'navigation_label' => 'University Profile',

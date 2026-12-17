@@ -73,6 +73,12 @@
             margin: 4px 0 0 0;
             font-size: 11pt;
         }
+        .cert-header-custom {
+            margin-bottom: 18px;
+        }
+        .rich-content p {
+            margin: 6px 0;
+        }
         .paragraph {
             margin: 12px 0;
             text-align: justify;
@@ -145,12 +151,24 @@
             {!! $certificate['report_header_html'] !!}
         </div>
 
-        <div class="cert-title">
-            <h1>{{ $certificate['certificate_heading'] }}</h1>
-            <p>{{ $certificate['certificate_number_label'] }}: {{ $certificate['certificate_number'] }}</p>
-        </div>
+        @if (! empty($certificate['custom_header_html']))
+            <div class="cert-header-custom rich-content">
+                {!! $certificate['custom_header_html'] !!}
+            </div>
+        @else
+            <div class="cert-title">
+                <h1>{{ $certificate['certificate_heading'] }}</h1>
+                <p>{{ $certificate['certificate_number_label'] }}: {{ $certificate['certificate_number'] }}</p>
+            </div>
+        @endif
 
-        <p class="paragraph">{{ $certificate['intro_text'] }}</p>
+        @if (! empty($certificate['opening_html']))
+            <div class="paragraph rich-content">
+                {!! $certificate['opening_html'] !!}
+            </div>
+        @else
+            <p class="paragraph">{{ $certificate['intro_text'] }}</p>
+        @endif
 
         <table class="biodata-table">
             <tbody>
@@ -180,7 +198,13 @@
             </tbody>
         </table>
 
-        <p class="paragraph">{{ $certificate['closing_text'] }}</p>
+        @if (! empty($certificate['closing_html']))
+            <div class="paragraph rich-content">
+                {!! $certificate['closing_html'] !!}
+            </div>
+        @else
+            <p class="paragraph">{{ $certificate['closing_text'] }}</p>
+        @endif
 
         <div class="signature-wrapper">
             <div class="signature-block">
