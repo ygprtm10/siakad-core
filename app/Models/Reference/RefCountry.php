@@ -27,6 +27,7 @@ class RefCountry extends Model
     protected $fillable = [
         'code',
         'name',
+        'emis_code',
     ];
 
     /**
@@ -39,6 +40,16 @@ class RefCountry extends Model
             ->logFillable()
             ->logOnlyDirty()
             ->dontLogEmptyChanges();
+    }
+
+    /**
+     * Get all provinces belonging to this country.
+     *
+     * @return HasMany<RefProvince, $this>
+     */
+    public function provinces(): HasMany
+    {
+        return $this->hasMany(RefProvince::class, 'ref_country_id');
     }
 
     /**
