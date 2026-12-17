@@ -23,6 +23,20 @@ class RoleAndPermissionSeeder extends Seeder
     {
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
+        $voucherPermissions = [
+            'ViewAny:FinVoucher',
+            'View:FinVoucher',
+            'Create:FinVoucher',
+            'Update:FinVoucher',
+            'Delete:FinVoucher',
+            'DeleteAny:FinVoucher',
+            'ViewAny:FinVoucherRule',
+            'View:FinVoucherRule',
+            'Create:FinVoucherRule',
+            'Update:FinVoucherRule',
+            'Delete:FinVoucherRule',
+        ];
+
         $permissions = [
             'ViewAny:Role',
             'View:Role',
@@ -496,6 +510,7 @@ class RoleAndPermissionSeeder extends Seeder
             'Update:FinDiscount',
             'Delete:FinDiscount',
             'DeleteAny:FinDiscount',
+            ...$voucherPermissions,
         ];
 
         foreach ($permissions as $permissionName) {
@@ -1041,6 +1056,7 @@ class RoleAndPermissionSeeder extends Seeder
             'Update:FinDiscount',
             'Delete:FinDiscount',
             'DeleteAny:FinDiscount',
+            ...$voucherPermissions,
         ]);
 
         $superAdmin = User::query()->firstOrCreate(
