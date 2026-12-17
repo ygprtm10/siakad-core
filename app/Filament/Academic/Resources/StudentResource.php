@@ -21,7 +21,11 @@ use App\Models\Reference\RefEducationLevel;
 use App\Models\Reference\RefIncomeBracket;
 use App\Models\Reference\RefLearningSystem;
 use App\Models\Reference\RefOccupation;
+use App\Models\Reference\RefResidenceType;
 use App\Models\Reference\RefSchool;
+use App\Models\Reference\RefSpecialNeed;
+use App\Models\Reference\RefStudentStatus;
+use App\Models\Reference\RefTransportation;
 use App\Models\Reference\Region;
 use App\Models\Reference\RegistrationType;
 use App\Models\Reference\Religion;
@@ -210,7 +214,7 @@ class StudentResource extends Resource
                     ->options(static fn (): array => self::cohortYearOptions()),
                 SelectFilter::make('status_code')
                     ->label(__('academic.students.fields.status_code'))
-                    ->options(StudentStatusCode::options())
+                    ->options(static fn (): array => self::studentStatusOptions())
                     ->searchable(),
                 SelectFilter::make('learning_system')
                     ->label(__('academic.students.fields.learning_system'))
@@ -413,7 +417,7 @@ class StudentResource extends Resource
         return [
             Select::make('status_code')
                 ->label(__('academic.students.fields.status_code'))
-                ->options(StudentStatusCode::options())
+                ->options(static fn (): array => self::studentStatusOptions())
                 ->searchable()
                 ->nullable(),
             Select::make('learning_system')
@@ -590,12 +594,14 @@ class StudentResource extends Resource
                                 ->label(__('academic.students.fields.entry_date')),
                             DatePicker::make('reregistration_date')
                                 ->label(__('academic.students.fields.reregistration_date')),
-                            TextInput::make('special_needs')
+                            Select::make('special_needs')
                                 ->label(__('academic.students.fields.special_needs'))
-                                ->maxLength(150),
+                                ->options(static fn (): array => self::specialNeedOptions())
+                                ->searchable()
+                                ->nullable(),
                             Select::make('status_code')
                                 ->label(__('academic.students.fields.status_code'))
-                                ->options(StudentStatusCode::options())
+                                ->options(static fn (): array => self::studentStatusOptions())
                                 ->default(StudentStatusCode::Active->value)
                                 ->searchable()
                                 ->required(),
@@ -653,9 +659,11 @@ class StudentResource extends Resource
                                     ->label(__('academic.students.fields.blood_type'))
                                     ->options(__('academic.students.options.blood_type'))
                                     ->nullable(),
-                                TextInput::make('transportation')
+                                Select::make('transportation')
                                     ->label(__('academic.students.fields.transportation'))
-                                    ->maxLength(100),
+                                    ->options(static fn (): array => self::transportationOptions())
+                                    ->searchable()
+                                    ->nullable(),
                             ]),
                         Section::make(__('academic.students.sections.contact'))
                             ->columns(2)
@@ -861,7 +869,8 @@ class StudentResource extends Resource
                                             ->disabled(static fn (Get $get): bool => (bool) $get('domicile_same_as_ktp')),
                                         Select::make('residence_status')
                                             ->label(__('academic.students.fields.residence_status'))
-                                            ->options(__('academic.students.options.residence_status'))
+                                            ->options(static fn (): array => self::residenceTypeOptions())
+                                            ->searchable()
                                             ->nullable(),
                                     ]),
                             ]),
@@ -1685,6 +1694,110 @@ class StudentResource extends Resource
             ->all();
 
         return array_merge($fromRef, $fromStudents);
+    }
+
+    /**
+     * Resolve student status options dynamically from RefStudentStatus with enum fallback.
+     *
+     * @return array<string, string>
+     */
+    public static function studentStatusOptions(): array
+    {
+        $fromRef = RefStudentStatus::query()
+            ->orderBy('code')
+            ->get()
+            ->mapWithKeys(static fn (RefStudentStatus $status): array => [
+                $status->code => sprintf('%s - %s', $status->code, $status->name),
+            ])
+            ->all();
+
+        if ($fromRef !== []) {
+            return $fromRef;
+        }
+
+        return StudentStatusCode::options();
+    }
+
+    /**
+     * Resolve residence type options dynamically from RefResidenceType while preserving existing values.
+     *
+     * @return array<string, string>
+     */
+    public static function residenceTypeOptions(): array
+    {
+        $fromRef = RefResidenceType::query()
+            ->orderBy('code')
+            ->pluck('name', 'name')
+            ->all();
+
+        $fromStudents = Student::query()
+            ->withoutUnitScope()
+            ->whereNotNull('residence_status')
+            ->where('residence_status', '!=', '')
+            ->distinct()
+            ->orderBy('residence_status')
+            ->pluck('residence_status', 'residence_status')
+            ->all();
+
+        $legacy = __('academic.students.options.residence_status');
+        $legacyOptions = is_array($legacy) ? $legacy : [];
+
+        return $fromRef + $fromStudents + $legacyOptions;
+    }
+
+    /**
+     * Resolve transportation options dynamically from RefTransportation while preserving existing values.
+     *
+     * @return array<string, string>
+     */
+    public static function transportationOptions(): array
+    {
+        $fromRef = RefTransportation::query()
+            ->orderBy('code')
+            ->pluck('name', 'name')
+            ->all();
+
+        $fromStudents = Student::query()
+            ->withoutUnitScope()
+            ->whereNotNull('transportation')
+            ->where('transportation', '!=', '')
+            ->distinct()
+            ->orderBy('transportation')
+            ->pluck('transportation', 'transportation')
+            ->all();
+
+        return $fromRef + $fromStudents + [
+            'Sepeda Motor' => 'Sepeda Motor',
+        ];
+    }
+
+    /**
+     * Resolve special needs options dynamically from RefSpecialNeed while preserving existing values.
+     *
+     * @return array<string, string>
+     */
+    public static function specialNeedOptions(): array
+    {
+        $fromRef = RefSpecialNeed::query()
+            ->orderBy('code')
+            ->get()
+            ->mapWithKeys(static fn (RefSpecialNeed $item): array => [
+                $item->name => sprintf('%s - %s', $item->code, $item->name),
+            ])
+            ->all();
+
+        $fromStudents = Student::query()
+            ->withoutUnitScope()
+            ->whereNotNull('special_needs')
+            ->where('special_needs', '!=', '')
+            ->distinct()
+            ->orderBy('special_needs')
+            ->pluck('special_needs', 'special_needs')
+            ->all();
+
+        return [
+            'Tidak Ada' => __('academic.students.options.no_special_needs'),
+        ] + $fromRef + $fromStudents;
     }
 
     /**

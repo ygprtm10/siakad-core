@@ -47,6 +47,7 @@ class ReferenceSeeder extends Seeder
         $this->seedCampusLocationsAndBuildings();
         $this->seedExternalUniversities();
         $this->seedInstitutionsAndContacts();
+        $this->call(LectureReferenceSeeder::class);
     }
 
     /**

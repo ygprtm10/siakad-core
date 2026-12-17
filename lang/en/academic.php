@@ -93,6 +93,384 @@ return [
         ],
     ],
 
+    'lecture_references' => [
+        'cluster_label' => 'Lectures',
+        'actions' => [
+            'create' => 'Add',
+            'delete' => 'Delete',
+        ],
+        'course_types' => [
+            'navigation_label' => 'Course Types',
+            'label' => 'Course Type',
+            'plural_label' => 'Course Types',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Course Type Name',
+            ],
+        ],
+        'course_groups' => [
+            'navigation_label' => 'Course Groups',
+            'label' => 'Course Group',
+            'plural_label' => 'Course Groups',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Course Group Name',
+            ],
+        ],
+        'science_fields' => [
+            'navigation_label' => 'Science Fields',
+            'label' => 'Science Field',
+            'plural_label' => 'Science Fields',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Science Field Name',
+            ],
+        ],
+        'grade_components' => [
+            'navigation_label' => 'Grade Components',
+            'label' => 'Grade Component',
+            'plural_label' => 'Grade Components',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Component Name',
+                'short_name' => 'Short Name',
+                'component_group' => 'Component Group',
+                'evaluation_method' => 'Evaluation Method',
+            ],
+        ],
+        'class_sections' => [
+            'navigation_label' => 'Class Sections',
+            'label' => 'Class Section',
+            'plural_label' => 'Class Sections',
+            'fields' => [
+                'code' => 'Class Code',
+                'name' => 'Class Name',
+            ],
+        ],
+        'time_slots' => [
+            'navigation_label' => 'Time Slots',
+            'label' => 'Time Slot',
+            'plural_label' => 'Time Slots',
+            'fields' => [
+                'slot_time' => 'Time',
+                'time_period' => 'Period',
+            ],
+            'tabs' => [
+                'all' => 'All',
+                'morning' => 'Morning (06:00–12:00)',
+                'afternoon' => 'Afternoon (12:00–18:00)',
+                'evening' => 'Evening (18:00–24:00)',
+            ],
+            'periods' => [
+                'morning' => 'Morning',
+                'afternoon' => 'Afternoon',
+                'evening' => 'Evening',
+            ],
+        ],
+        'attendance_statuses' => [
+            'navigation_label' => 'Attendance Statuses',
+            'label' => 'Attendance Status',
+            'plural_label' => 'Attendance Statuses',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Attendance Status Name',
+                'is_counted_present' => 'Counted Present?',
+                'applies_to_lecturer' => 'Applies to Lecturer?',
+                'applies_to_student' => 'Applies to Student?',
+            ],
+        ],
+        'meeting_types' => [
+            'navigation_label' => 'Meeting Types',
+            'label' => 'Meeting Type',
+            'plural_label' => 'Meeting Types',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Meeting Type Name',
+                'short_name' => 'Short Name',
+                'is_exam' => 'Is Exam?',
+                'counts_as_meeting' => 'Counts as Meeting?',
+            ],
+        ],
+        'lecture_groups' => [
+            'navigation_label' => 'Lecture Groups',
+            'label' => 'Lecture Group',
+            'plural_label' => 'Lecture Groups',
+            'fields' => [
+                'sort_order' => 'Order',
+                'name' => 'Group Name',
+            ],
+        ],
+        'required_elective_groups' => [
+            'navigation_label' => 'Required Elective Groups',
+            'label' => 'Required Elective Group',
+            'plural_label' => 'Required Elective Groups',
+            'fields' => [
+                'name' => 'Course Group Name',
+            ],
+        ],
+        'supporting_activity_types' => [
+            'navigation_label' => 'Supporting Activity Types',
+            'label' => 'Supporting Activity Type',
+            'plural_label' => 'Supporting Activity Types',
+            'info_callout_heading' => 'Information',
+            'info_callout_description' => 'Codes starting with A can only be added by the system',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Academic Activity Name',
+            ],
+            'validation' => [
+                'code_prefix_a_reserved' => 'Codes starting with A can only be added by the system.',
+            ],
+        ],
+    ],
+
+    'biodata_references' => [
+        'cluster_label' => 'Biodata',
+        'actions' => [
+            'create' => 'Add',
+            'delete' => 'Delete',
+        ],
+        'religions' => [
+            'navigation_label' => 'Religions',
+            'label' => 'Religion',
+            'plural_label' => 'Religions',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Religion Name',
+            ],
+        ],
+        'occupations' => [
+            'navigation_label' => 'Occupations',
+            'label' => 'Occupation',
+            'plural_label' => 'Occupations',
+            'search_placeholder' => 'Search Occupations',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Occupation Name',
+            ],
+        ],
+        'income_brackets' => [
+            'navigation_label' => 'Income Brackets',
+            'label' => 'Income Bracket',
+            'plural_label' => 'Income Brackets',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Income Bracket Name',
+            ],
+        ],
+        'ethnicities' => [
+            'navigation_label' => 'Ethnicities',
+            'label' => 'Ethnicity',
+            'plural_label' => 'Ethnicities',
+            'search_placeholder' => 'Search Ethnicities',
+            'fields' => [
+                'name' => 'Ethnicity Name',
+            ],
+        ],
+        'almamater_sizes' => [
+            'navigation_label' => 'Almamater Sizes',
+            'label' => 'Almamater Size',
+            'plural_label' => 'Almamater Sizes',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Almamater Size',
+            ],
+        ],
+    ],
+
+    'student_references' => [
+        'cluster_label' => 'Students',
+        'actions' => [
+            'create' => 'Add',
+            'delete' => 'Delete',
+        ],
+        'student_statuses' => [
+            'navigation_label' => 'Student Statuses',
+            'label' => 'Student Status',
+            'plural_label' => 'Student Statuses',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Student Status Name',
+                'can_be_requested' => 'Student Requestable',
+                'is_active' => 'Active',
+                'is_attending_lecture' => 'Attending Lecture',
+            ],
+        ],
+        'residence_types' => [
+            'navigation_label' => 'Residence Types',
+            'label' => 'Residence Type',
+            'plural_label' => 'Residence Types',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Residence Type Name',
+            ],
+        ],
+        'transportations' => [
+            'navigation_label' => 'Transportations',
+            'label' => 'Transportation',
+            'plural_label' => 'Transportations',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Transportation Name',
+            ],
+        ],
+        'special_needs' => [
+            'navigation_label' => 'Special Needs',
+            'label' => 'Special Need',
+            'plural_label' => 'Special Needs',
+            'info_callout_heading' => 'Standard PDDikti / Neo Feeder Reference (Read-Only)',
+            'info_callout_description' => 'Special needs follow the official PDDikti / Neo Feeder classification and are locked as read-only for reporting consistency.',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Special Need Name',
+            ],
+        ],
+    ],
+
+    'employee_references' => [
+        'cluster_label' => 'Employees',
+        'actions' => [
+            'create' => 'Add',
+            'delete' => 'Delete',
+            'edit' => 'Edit',
+            'save' => 'Save',
+            'back_to_list' => 'Back to List',
+        ],
+        'position_types' => [
+            'lecturer' => 'Lecturer',
+            'staff' => 'Education Staff',
+        ],
+        'employee_types' => [
+            'navigation_label' => 'Employee Types',
+            'label' => 'Employee Type',
+            'plural_label' => 'Employee Types',
+            'fields' => [
+                'position_type' => 'Position Type',
+                'code' => 'Code',
+                'name' => 'Employee Type Name',
+            ],
+        ],
+        'rank_grades' => [
+            'navigation_label' => 'Rank / Grade',
+            'label' => 'Rank / Grade',
+            'plural_label' => 'Ranks / Grades',
+            'fields' => [
+                'rank_code' => 'Rank',
+                'name' => 'Grade Name',
+                'sort_order' => 'Sort Order',
+            ],
+        ],
+        'functional_positions' => [
+            'navigation_label' => 'Functional Positions',
+            'label' => 'Functional Position',
+            'plural_label' => 'Functional Positions',
+            'fields' => [
+                'academic_position' => 'Academic Position',
+                'code' => 'Code',
+                'name' => 'Functional Position Name',
+                'max_credits' => 'Max Credits',
+            ],
+        ],
+        'structural_positions' => [
+            'navigation_label' => 'Structural Positions',
+            'label' => 'Structural Position',
+            'plural_label' => 'Structural Positions',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Structural Position Name',
+                'parent' => 'Parent Position',
+            ],
+            'actions' => [
+                'add_child' => 'Sub-Position',
+                'add_child_heading' => 'Add Sub-Position under :parent',
+            ],
+            'notifications' => [
+                'child_created' => 'Sub-structural position created successfully.',
+            ],
+        ],
+        'lecturer_predicates' => [
+            'navigation_label' => 'Employee Predicates',
+            'page_title' => 'Lecturer Predicates',
+            'label' => 'Lecturer Predicate',
+            'plural_label' => 'Lecturer Predicates',
+            'fields' => [
+                'academic_period' => 'Period',
+                'code' => 'Code',
+                'name' => 'Predicate Name',
+                'name_en' => 'Predicate Name (EN)',
+                'min_score' => 'Min Score',
+                'max_score' => 'Max Score',
+                'source_period' => 'From Period',
+                'target_period' => 'To Period',
+            ],
+            'actions' => [
+                'copy_data' => 'Copy Data',
+                'copy_modal_heading' => 'Copy Lecturer Predicate Data',
+                'copy_modal_description' => 'Copy all lecturer predicate records from the source academic period to the target period.',
+                'copy_submit' => 'Copy Data',
+            ],
+            'notifications' => [
+                'copy_empty_title' => 'Source Period Has No Data',
+                'copy_empty_body' => 'There are no lecturer predicate records in the selected source period.',
+                'copied_title' => 'Lecturer Predicates Copied Successfully',
+                'copied_body' => ':created record(s) created and :updated record(s) updated.',
+            ],
+        ],
+        'honor_types' => [
+            'navigation_label' => 'Honorarium Types',
+            'label' => 'Honorarium Type',
+            'plural_label' => 'Honorarium Types',
+            'fields' => [
+                'code' => 'Honorarium Code',
+                'name' => 'Honorarium Name',
+            ],
+        ],
+        'honor_rates' => [
+            'navigation_label' => 'Honorarium Rates',
+            'label' => 'Honorarium Rate',
+            'plural_label' => 'Honorarium Rates',
+            'detail_title' => 'Honorarium Rate Details',
+            'columns' => [
+                'honor_type' => 'Honorarium Name',
+                'employee_type' => 'Employee Type',
+                'functional_position' => 'Functional Position',
+                'structural_position' => 'Structural Position',
+                'education_level' => 'Education',
+                'rate_amount' => 'Rate Amount',
+            ],
+            'fields' => [
+                'honor_type' => 'Honorarium Type',
+                'employee_type' => 'Employee Type',
+                'functional_position' => 'Functional Position',
+                'structural_position' => 'Structural Position',
+                'education_level' => 'Last Education',
+                'rate_amount' => 'Rate Amount',
+            ],
+            'placeholders' => [
+                'select_honor_type' => '-- Select Honorarium Type --',
+                'select_employee_type' => '-- Select Employee Type --',
+                'all_honor_types' => '-- All Honorarium Types --',
+                'all_employee_types' => '-- All Employee Types --',
+                'all_functional_positions' => '-- All Functional Positions --',
+                'all_structural_positions' => '-- All Structural Positions --',
+                'all_education_levels' => '-- All Education Levels --',
+            ],
+            'validation' => [
+                'duplicate_combination' => 'This combination of honorarium type, employee type, functional position, structural position, and last education already exists.',
+            ],
+        ],
+        'active_statuses' => [
+            'navigation_label' => 'Active Statuses',
+            'label' => 'Active Status',
+            'plural_label' => 'Active Statuses',
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Active Status Name',
+                'is_exit_status' => 'Exit Status',
+            ],
+        ],
+    ],
+
     'higher_education' => [
         'actions' => [
             'create' => 'Add',
@@ -760,6 +1138,7 @@ return [
                 'Panti Asuhan' => 'Orphanage',
                 'Lainnya' => 'Other',
             ],
+            'no_special_needs' => 'None',
             'origin_education_level' => [
                 'SMA' => 'Senior High School (SMA)',
                 'SMK' => 'Vocational High School (SMK)',

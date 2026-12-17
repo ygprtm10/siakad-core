@@ -93,6 +93,384 @@ return [
         ],
     ],
 
+    'lecture_references' => [
+        'cluster_label' => 'Perkuliahan',
+        'actions' => [
+            'create' => 'Tambah',
+            'delete' => 'Hapus',
+        ],
+        'course_types' => [
+            'navigation_label' => 'Jenis Mata Kuliah',
+            'label' => 'Jenis Mata Kuliah',
+            'plural_label' => 'Daftar Jenis Mata Kuliah',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama Jenis Mata Kuliah',
+            ],
+        ],
+        'course_groups' => [
+            'navigation_label' => 'Kelompok Mata Kuliah',
+            'label' => 'Kelompok Mata Kuliah',
+            'plural_label' => 'Daftar Kelompok Mata Kuliah',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama Kelompok Mata Kuliah',
+            ],
+        ],
+        'science_fields' => [
+            'navigation_label' => 'Bidang Ilmu',
+            'label' => 'Bidang Ilmu',
+            'plural_label' => 'Daftar Bidang Ilmu',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama Bidang Ilmu',
+            ],
+        ],
+        'grade_components' => [
+            'navigation_label' => 'Unsur Nilai',
+            'label' => 'Unsur Nilai',
+            'plural_label' => 'Daftar Unsur Nilai',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama Unsur',
+                'short_name' => 'Nama Singkat',
+                'component_group' => 'Kelompok Unsur',
+                'evaluation_method' => 'Metode Evaluasi',
+            ],
+        ],
+        'class_sections' => [
+            'navigation_label' => 'Kelas Perkuliahan',
+            'label' => 'Kelas Perkuliahan',
+            'plural_label' => 'Daftar Kelas Perkuliahan',
+            'fields' => [
+                'code' => 'Kode Kelas',
+                'name' => 'Nama Kelas',
+            ],
+        ],
+        'time_slots' => [
+            'navigation_label' => 'Slot Waktu',
+            'label' => 'Slot Waktu',
+            'plural_label' => 'Daftar Slot Waktu',
+            'fields' => [
+                'slot_time' => 'Waktu',
+                'time_period' => 'Periode',
+            ],
+            'tabs' => [
+                'all' => 'Semua',
+                'morning' => 'Waktu Pagi (06:00–12:00)',
+                'afternoon' => 'Waktu Siang (12:00–18:00)',
+                'evening' => 'Waktu Malam (18:00–24:00)',
+            ],
+            'periods' => [
+                'morning' => 'Waktu Pagi',
+                'afternoon' => 'Waktu Siang',
+                'evening' => 'Waktu Malam',
+            ],
+        ],
+        'attendance_statuses' => [
+            'navigation_label' => 'Status Hadir',
+            'label' => 'Status Hadir',
+            'plural_label' => 'Daftar Status Hadir',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama Status Hadir',
+                'is_counted_present' => 'Terhitung Hadir?',
+                'applies_to_lecturer' => 'Berlaku Untuk Dosen?',
+                'applies_to_student' => 'Berlaku Untuk Mahasiswa?',
+            ],
+        ],
+        'meeting_types' => [
+            'navigation_label' => 'Jenis Pertemuan',
+            'label' => 'Jenis Pertemuan',
+            'plural_label' => 'Daftar Jenis Pertemuan',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama Jenis Pertemuan',
+                'short_name' => 'Nama Singkat',
+                'is_exam' => 'Termasuk Ujian?',
+                'counts_as_meeting' => 'Terhitung Pertemuan?',
+            ],
+        ],
+        'lecture_groups' => [
+            'navigation_label' => 'Kelompok Perkuliahan',
+            'label' => 'Kelompok Perkuliahan',
+            'plural_label' => 'Daftar Kelompok Perkuliahan',
+            'fields' => [
+                'sort_order' => 'Urutan',
+                'name' => 'Nama Kelompok',
+            ],
+        ],
+        'required_elective_groups' => [
+            'navigation_label' => 'Grup MK Wajib Pilihan',
+            'label' => 'Grup MK Wajib Pilihan',
+            'plural_label' => 'Daftar Grup MK Wajib Pilihan',
+            'fields' => [
+                'name' => 'Nama Grup MK',
+            ],
+        ],
+        'supporting_activity_types' => [
+            'navigation_label' => 'Jenis Kegiatan Pendukung',
+            'label' => 'Jenis Kegiatan Pendukung',
+            'plural_label' => 'Daftar Jenis Kegiatan Pendukung',
+            'info_callout_heading' => 'Informasi',
+            'info_callout_description' => 'Kode dengan awalan A hanya bisa ditambahkan oleh sistem',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama Kegiatan Akademik',
+            ],
+            'validation' => [
+                'code_prefix_a_reserved' => 'Kode dengan awalan A hanya bisa ditambahkan oleh sistem.',
+            ],
+        ],
+    ],
+
+    'biodata_references' => [
+        'cluster_label' => 'Biodata',
+        'actions' => [
+            'create' => 'Tambah',
+            'delete' => 'Hapus',
+        ],
+        'religions' => [
+            'navigation_label' => 'Agama',
+            'label' => 'Agama',
+            'plural_label' => 'Daftar Agama',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama Agama',
+            ],
+        ],
+        'occupations' => [
+            'navigation_label' => 'Pekerjaan',
+            'label' => 'Pekerjaan',
+            'plural_label' => 'Daftar Pekerjaan',
+            'search_placeholder' => 'Cari Pekerjaan',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama Pekerjaan',
+            ],
+        ],
+        'income_brackets' => [
+            'navigation_label' => 'Penghasilan',
+            'label' => 'Penghasilan',
+            'plural_label' => 'Daftar Penghasilan',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama Penghasilan',
+            ],
+        ],
+        'ethnicities' => [
+            'navigation_label' => 'Suku',
+            'label' => 'Suku',
+            'plural_label' => 'Daftar Suku',
+            'search_placeholder' => 'Cari Suku',
+            'fields' => [
+                'name' => 'Nama Suku',
+            ],
+        ],
+        'almamater_sizes' => [
+            'navigation_label' => 'Jas Almamater',
+            'label' => 'Jas Almamater',
+            'plural_label' => 'Daftar Jas Almamater',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Jas Almamater',
+            ],
+        ],
+    ],
+
+    'student_references' => [
+        'cluster_label' => 'Mahasiswa',
+        'actions' => [
+            'create' => 'Tambah',
+            'delete' => 'Hapus',
+        ],
+        'student_statuses' => [
+            'navigation_label' => 'Status Mahasiswa',
+            'label' => 'Status Mahasiswa',
+            'plural_label' => 'Daftar Status Mahasiswa',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama Status Mahasiswa',
+                'can_be_requested' => 'Diajukan Mahasiswa',
+                'is_active' => 'Aktif',
+                'is_attending_lecture' => 'Kuliah',
+            ],
+        ],
+        'residence_types' => [
+            'navigation_label' => 'Jenis Tinggal',
+            'label' => 'Jenis Tinggal',
+            'plural_label' => 'Daftar Jenis Tinggal',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama Jenis Tinggal',
+            ],
+        ],
+        'transportations' => [
+            'navigation_label' => 'Transportasi',
+            'label' => 'Transportasi',
+            'plural_label' => 'Daftar Transportasi',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama Transportasi',
+            ],
+        ],
+        'special_needs' => [
+            'navigation_label' => 'Kebutuhan Khusus',
+            'label' => 'Kebutuhan Khusus',
+            'plural_label' => 'Daftar Kebutuhan Khusus',
+            'info_callout_heading' => 'Referensi Standar PDDikti / Neo Feeder (Hanya Baca)',
+            'info_callout_description' => 'Data kebutuhan khusus mengikuti klasifikasi resmi PDDikti / Neo Feeder dan dikunci sebagai hanya baca demi konsistensi pelaporan.',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama Kebutuhan Khusus',
+            ],
+        ],
+    ],
+
+    'employee_references' => [
+        'cluster_label' => 'Pegawai',
+        'actions' => [
+            'create' => 'Tambah',
+            'delete' => 'Hapus',
+            'edit' => 'Edit',
+            'save' => 'Simpan',
+            'back_to_list' => 'Kembali ke Daftar',
+        ],
+        'position_types' => [
+            'lecturer' => 'Dosen',
+            'staff' => 'Tenaga Kependidikan',
+        ],
+        'employee_types' => [
+            'navigation_label' => 'Jenis Pegawai',
+            'label' => 'Jenis Pegawai',
+            'plural_label' => 'Daftar Jenis Pegawai',
+            'fields' => [
+                'position_type' => 'Jenis Jabatan',
+                'code' => 'Kode',
+                'name' => 'Nama Jenis Pegawai',
+            ],
+        ],
+        'rank_grades' => [
+            'navigation_label' => 'Golongan/Pangkat',
+            'label' => 'Golongan/Pangkat',
+            'plural_label' => 'Daftar Golongan/Pangkat',
+            'fields' => [
+                'rank_code' => 'Pangkat',
+                'name' => 'Nama Golongan',
+                'sort_order' => 'Urutan',
+            ],
+        ],
+        'functional_positions' => [
+            'navigation_label' => 'Jabatan Fungsional',
+            'label' => 'Jabatan Fungsional',
+            'plural_label' => 'Daftar Jabatan Fungsional',
+            'fields' => [
+                'academic_position' => 'Jabatan Akademik',
+                'code' => 'Kode',
+                'name' => 'Nama Jabatan Fungsional',
+                'max_credits' => 'SKS Maksimal',
+            ],
+        ],
+        'structural_positions' => [
+            'navigation_label' => 'Jabatan Struktural',
+            'label' => 'Jabatan Struktural',
+            'plural_label' => 'Daftar Jabatan Struktural',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama Jabatan Struktural',
+                'parent' => 'Parent Jabatan',
+            ],
+            'actions' => [
+                'add_child' => 'Sub-Jabatan',
+                'add_child_heading' => 'Tambah Sub-Jabatan untuk :parent',
+            ],
+            'notifications' => [
+                'child_created' => 'Sub-jabatan struktural berhasil ditambahkan.',
+            ],
+        ],
+        'lecturer_predicates' => [
+            'navigation_label' => 'Predikat Pegawai',
+            'page_title' => 'Predikat Dosen',
+            'label' => 'Predikat Dosen',
+            'plural_label' => 'Predikat Dosen',
+            'fields' => [
+                'academic_period' => 'Periode',
+                'code' => 'Kode',
+                'name' => 'Nama Predikat',
+                'name_en' => 'Nama Predikat (EN)',
+                'min_score' => 'Nilai Min',
+                'max_score' => 'Nilai Max',
+                'source_period' => 'Dari Periode',
+                'target_period' => 'Ke Periode',
+            ],
+            'actions' => [
+                'copy_data' => 'Salin Data',
+                'copy_modal_heading' => 'Salin Data Predikat Dosen',
+                'copy_modal_description' => 'Salin seluruh data predikat dosen dari periode sumber ke periode tujuan.',
+                'copy_submit' => 'Salin Data',
+            ],
+            'notifications' => [
+                'copy_empty_title' => 'Data Periode Sumber Kosong',
+                'copy_empty_body' => 'Tidak ada data predikat dosen pada periode sumber yang dipilih.',
+                'copied_title' => 'Data Predikat Dosen Berhasil Disalin',
+                'copied_body' => ':created data baru ditambahkan dan :updated data diperbarui.',
+            ],
+        ],
+        'honor_types' => [
+            'navigation_label' => 'Jenis Honor',
+            'label' => 'Jenis Honor',
+            'plural_label' => 'Daftar Jenis Honor',
+            'fields' => [
+                'code' => 'Kode Honor',
+                'name' => 'Nama Honor',
+            ],
+        ],
+        'honor_rates' => [
+            'navigation_label' => 'Tarif Honor',
+            'label' => 'Tarif Honor',
+            'plural_label' => 'Daftar Tarif Honor',
+            'detail_title' => 'Detail Tarif Honor',
+            'columns' => [
+                'honor_type' => 'Nama Honor',
+                'employee_type' => 'Jenis Pegawai',
+                'functional_position' => 'Jabatan Fungsional',
+                'structural_position' => 'Jabatan Struktural',
+                'education_level' => 'Pendidikan',
+                'rate_amount' => 'Nominal Tarif',
+            ],
+            'fields' => [
+                'honor_type' => 'Jenis Honor',
+                'employee_type' => 'Jenis Pegawai',
+                'functional_position' => 'Jabatan Fungsional',
+                'structural_position' => 'Jabatan Struktural',
+                'education_level' => 'Pendidikan Terakhir',
+                'rate_amount' => 'Nominal Tarif',
+            ],
+            'placeholders' => [
+                'select_honor_type' => '-- Pilih Jenis Honor --',
+                'select_employee_type' => '-- Pilih Jenis Pegawai --',
+                'all_honor_types' => '-- Semua Jenis Honor --',
+                'all_employee_types' => '-- Semua Jenis Pegawai --',
+                'all_functional_positions' => '-- Semua Jabatan Fungsional --',
+                'all_structural_positions' => '-- Semua Jabatan Struktural --',
+                'all_education_levels' => '-- Semua Jenjang --',
+            ],
+            'validation' => [
+                'duplicate_combination' => 'Kombinasi jenis honor, jenis pegawai, jabatan fungsional, jabatan struktural, dan pendidikan terakhir sudah terdaftar.',
+            ],
+        ],
+        'active_statuses' => [
+            'navigation_label' => 'Status Keaktifan',
+            'label' => 'Status Keaktifan',
+            'plural_label' => 'Status Keaktifan',
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama Status Aktif',
+                'is_exit_status' => 'Status Keluar',
+            ],
+        ],
+    ],
+
     'higher_education' => [
         'actions' => [
             'create' => 'Tambah',
@@ -760,6 +1138,7 @@ return [
                 'Panti Asuhan' => 'Panti Asuhan',
                 'Lainnya' => 'Lainnya',
             ],
+            'no_special_needs' => 'Tidak Ada',
             'origin_education_level' => [
                 'SMA' => 'SMA',
                 'SMK' => 'SMK',

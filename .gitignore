@@ -26,10 +26,10 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 
-# Internal blueprints & stage prompts (local only, never push)
-/docs/
-SIAKAD_CORE_BLUEPRINT.md
-SIAKAD_CORE_STAGE_PROMPTS.md
+# # Internal blueprints & stage prompts (local only, never push)
+# /docs/
+# SIAKAD_CORE_BLUEPRINT.md
+# SIAKAD_CORE_STAGE_PROMPTS.md
 
 # Local credential seeders (Midtrans & Neo Feeder keys)
 /database/seeders/LocalCredentialsSeeder.php
