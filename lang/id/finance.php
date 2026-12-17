@@ -221,6 +221,31 @@ return [
         ],
     ],
 
+    'complementary_references' => [
+        'cluster_label' => 'Pelengkap',
+        'academic_rules' => [
+            'label' => 'Aturan Akademik',
+            'plural_label' => 'Aturan Akademik',
+            'title' => 'Kegiatan Akademik',
+        ],
+        'partners' => [
+            'label' => 'Rekanan',
+            'plural_label' => 'Rekanan',
+            'table_heading' => 'Daftar Rekanan',
+            'create' => 'Tambah',
+            'delete_confirmation' => 'Hapus rekanan ini? Potongan yang terkait akan tetap tersimpan, tetapi kolom rekanannya akan dikosongkan.',
+        ],
+        'fields' => [
+            'row_index' => 'No',
+            'code' => 'Kode',
+            'name' => 'Nama',
+            'is_event' => 'Event',
+            'city' => 'Kota',
+            'phone' => 'Telepon',
+            'email' => 'Email',
+        ],
+    ],
+
     'financing_codes' => [
         '1' => '1 — Mandiri',
         '2' => '2 — Beasiswa Tidak Penuh',

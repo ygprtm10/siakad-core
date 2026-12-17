@@ -95,11 +95,34 @@ class FinTransactionAccount extends Model
     }
 
     /**
-     * Get localized auto-generation event options.
+     * Include saved events even when they are no longer billing triggers.
      *
      * @return array<string, string>
      */
     public static function autoEventOptions(): array
+    {
+        $events = FinAcademicRule::query()
+            ->where('is_event', true)
+            ->orderBy('name')
+            ->pluck('name', 'name');
+
+        $saved = static::query()
+            ->whereNotNull('auto_event')
+            ->where('auto_event', '!=', '')
+            ->distinct()
+            ->orderBy('auto_event')
+            ->pluck('auto_event', 'auto_event')
+            ->filter(static fn (string $event): bool => filled($event));
+
+        $labels = static::legacyEventLabels();
+
+        return $events->union($saved->map(static fn (string $event): string => $labels[$event] ?? $event))->all();
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function legacyEventLabels(): array
     {
         return [
             self::EVENT_REGISTRATION => __('finance.transaction_references.auto_events.registration'),
