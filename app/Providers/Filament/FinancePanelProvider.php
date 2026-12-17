@@ -3,6 +3,8 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Actions\SwitchModuleAction;
+use App\Filament\Finance\Resources\Discounts\DiscountResource;
+use App\Http\Controllers\Finance\DownloadDiscountTemplate;
 use App\Http\Middleware\AuthenticateToGate;
 use App\Services\Gate\AdminImpersonationService;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -21,6 +23,7 @@ use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 /**
@@ -55,6 +58,11 @@ class FinancePanelProvider extends PanelProvider
             ])
             ->discoverClusters(in: app_path('Filament/Finance/Clusters'), for: 'App\Filament\Finance\Clusters')
             ->discoverResources(in: app_path('Filament/Resources/Finance'), for: 'App\Filament\Resources\Finance')
+            ->resources([DiscountResource::class])
+            ->authenticatedRoutes(static function (): void {
+                Route::get('discounts/import-template', DownloadDiscountTemplate::class)
+                    ->name('discounts.import-template');
+            })
             ->discoverPages(in: app_path('Filament/Finance/Pages'), for: 'App\Filament\Finance\Pages')
             ->pages([
                 Dashboard::class,

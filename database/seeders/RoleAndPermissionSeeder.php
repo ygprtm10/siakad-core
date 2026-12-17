@@ -468,6 +468,13 @@ class RoleAndPermissionSeeder extends Seeder
             'Update:FinTransactionAccount',
             'Delete:FinTransactionAccount',
             'DeleteAny:FinTransactionAccount',
+
+            'ViewAny:FinDiscount',
+            'View:FinDiscount',
+            'Create:FinDiscount',
+            'Update:FinDiscount',
+            'Delete:FinDiscount',
+            'DeleteAny:FinDiscount',
         ];
 
         foreach ($permissions as $permissionName) {
@@ -977,6 +984,12 @@ class RoleAndPermissionSeeder extends Seeder
             'Update:FinTransactionAccount',
             'Delete:FinTransactionAccount',
             'DeleteAny:FinTransactionAccount',
+            'ViewAny:FinDiscount',
+            'View:FinDiscount',
+            'Create:FinDiscount',
+            'Update:FinDiscount',
+            'Delete:FinDiscount',
+            'DeleteAny:FinDiscount',
         ]);
 
         $superAdmin = User::query()->firstOrCreate(

@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Finance\FinFrequency;
+use App\Models\Finance\FinPartner;
 use App\Models\Finance\FinTransactionAccount;
 use App\Models\Finance\FinTransactionGroup;
 use App\Models\Finance\FinTransactionType;
@@ -23,6 +24,7 @@ class FinanceReferenceSeeder extends Seeder
         $groups = $this->seedTransactionGroups($types);
         $frequencies = $this->seedFrequencies();
         $this->seedTransactionAccounts($groups, $frequencies);
+        FinPartner::query()->updateOrCreate(['name' => 'BAZNAS'], ['is_active' => true]);
     }
 
     /**
