@@ -31,6 +31,7 @@ class DatabaseSeeder extends Seeder
             SpmbGraduationOperationSeeder::class,
             FinanceSeeder::class,
             FinanceReferenceSeeder::class,
+            PaymentReferenceSeeder::class,
             AcademicSeeder::class,
             BridgefeederSeeder::class,
             AdminLogSeeder::class,
