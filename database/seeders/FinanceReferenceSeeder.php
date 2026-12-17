@@ -8,10 +8,13 @@ use App\Models\Finance\FinPartner;
 use App\Models\Finance\FinTransactionAccount;
 use App\Models\Finance\FinTransactionGroup;
 use App\Models\Finance\FinTransactionType;
+use App\Models\Finance\FinVoucher;
+use App\Models\Finance\FinVoucherRule;
+use App\Models\Reference\AcademicPeriod;
 use Illuminate\Database\Seeder;
 
 /**
- * Seeds finance transaction references, academic rules, and partners.
+ * Seeds finance transaction references, vouchers, academic rules, and partners.
  */
 class FinanceReferenceSeeder extends Seeder
 {
@@ -24,6 +27,7 @@ class FinanceReferenceSeeder extends Seeder
         $groups = $this->seedTransactionGroups($types);
         $frequencies = $this->seedFrequencies();
         $this->seedTransactionAccounts($groups, $frequencies);
+        $this->seedVoucher();
         $this->seedAcademicRules();
 
         FinPartner::query()->updateOrCreate(['name' => 'BAZNAS'], [
@@ -31,6 +35,35 @@ class FinanceReferenceSeeder extends Seeder
             'phone' => null,
             'email' => null,
             'is_active' => true,
+        ]);
+    }
+
+    private function seedVoucher(): void
+    {
+        $periodId = AcademicPeriod::query()->where('code', '20251')->value('id')
+            ?? AcademicPeriod::query()->where('name', '2025 Ganjil')->value('id')
+            ?? AcademicPeriod::query()->orderByDesc('code')->value('id');
+        $accountId = FinTransactionAccount::query()->where('code', 'FRM')->value('id');
+
+        if ($periodId === null || $accountId === null) {
+            return;
+        }
+
+        $voucher = FinVoucher::query()->updateOrCreate(['code' => 'KURBANPMB'], [
+            'name' => 'Vocer Potongan Formulir',
+            'start_period_id' => $periodId,
+            'end_period_id' => $periodId,
+            'expired_at' => '2025-07-03',
+            'nominal_amount' => 100000.00,
+            'budget_amount' => 0.00,
+            'realized_amount' => 0.00,
+        ]);
+
+        FinVoucherRule::query()->updateOrCreate([
+            'fin_voucher_id' => $voucher->getKey(),
+            'fin_transaction_account_id' => $accountId,
+        ], [
+            'max_nominal' => 100.00,
         ]);
     }
 
