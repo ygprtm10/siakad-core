@@ -3,21 +3,59 @@
 namespace App\Filament\Academic\Resources\AcademicPeriods\Pages;
 
 use App\Filament\Academic\Resources\AcademicPeriods\AcademicPeriodResource;
-use App\Models\Reference\AcademicPeriod;
-use App\Services\Reference\AcademicPeriodService;
+use Filament\Actions\Action;
 use Filament\Resources\Pages\CreateRecord;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\Support\Htmlable;
 
+/**
+ * Create page for SIM Akademik Setting > Periode Akademik.
+ */
 class CreateAcademicPeriod extends CreateRecord
 {
     protected static string $resource = AcademicPeriodResource::class;
 
-    protected function afterCreate(): void
+    public function getTitle(): string|Htmlable
     {
-        /** @var AcademicPeriod $record */
-        $record = $this->record;
+        return __('academic.academic_periods.titles.create');
+    }
 
-        if ($record->is_active) {
-            app(AcademicPeriodService::class)->activate($record);
-        }
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('backToList')
+                ->label(__('academic.academic_periods.actions.back_to_list'))
+                ->icon(Heroicon::OutlinedArrowLeft)
+                ->color('info')
+                ->url(static fn (): string => AcademicPeriodResource::getUrl('index')),
+            Action::make('save')
+                ->label(__('academic.academic_periods.actions.save'))
+                ->icon(Heroicon::OutlinedCheck)
+                ->color('success')
+                ->action('create'),
+        ];
+    }
+
+    protected function getFormActions(): array
+    {
+        return [];
+    }
+
+    /**
+     * Ensure newly created periods start inactive until explicitly activated via Set Aktif.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function mutateFormDataBeforeCreate(array $data): array
+    {
+        $data['is_active'] = false;
+
+        return $data;
+    }
+
+    protected function getRedirectUrl(): string
+    {
+        return AcademicPeriodResource::getUrl('view', ['record' => $this->record]);
     }
 }
