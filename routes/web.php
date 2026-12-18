@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Academic\ActiveStudentCertificateController;
+use App\Http\Controllers\Academic\EmployeeBiodataPrintController;
 use App\Http\Controllers\Academic\LetterTemplatePreviewController;
 use App\Http\Controllers\Academic\StudentReportController;
 use App\Http\Controllers\AcademicDocumentPdfController;
@@ -109,6 +110,15 @@ Route::middleware(['auth'])->get('/academic/reports/students/{reportType}', [Stu
 
 Route::middleware(['auth'])->get('/academic/students/{student}/semesters/{semester}/active-certificate', [ActiveStudentCertificateController::class, 'show'])
     ->name('academic.students.semesters.active-certificate');
+
+Route::middleware(['auth'])->get('/academic/rep-biodatapegawai/{employee}', [EmployeeBiodataPrintController::class, 'show'])
+    ->whereNumber('employee')
+    ->name('academic.employees.biodata');
+
+// SEVIMA-aligned URL aliases for Portal > Pegawai create and detail screens.
+Route::middleware(['auth'])->get('/academic/data-pegawai', static fn (): RedirectResponse => redirect('/academic/list-pegawai/create'));
+Route::middleware(['auth'])->get('/academic/data-pegawai/detail/{record}', static fn (string $record): RedirectResponse => redirect('/academic/list-pegawai/'.$record))
+    ->whereNumber('record');
 
 Route::middleware(['auth'])->get('/academic/letter-templates/{letterTemplate}/preview-pdf', [LetterTemplatePreviewController::class, 'previewPdf'])
     ->name('academic.letter-templates.preview-pdf');

@@ -42,6 +42,7 @@ class DatabaseSeeder extends Seeder
             AdminLogSeeder::class,
             SystemSettingSeeder::class,
             UniversityProfileSeeder::class,
+            EmployeeSeeder::class,
             StudyProgramSettingSeeder::class,
             ServiceQuestionnaireSeeder::class,
             ReportTemplateSeeder::class,

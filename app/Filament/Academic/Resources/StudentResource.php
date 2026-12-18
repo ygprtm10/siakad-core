@@ -951,7 +951,7 @@ class StudentResource extends Resource
                             ->schema([
                                 Select::make('origin_education_level')
                                     ->label(__('academic.students.fields.origin_education_level'))
-                                    ->options(__('academic.students.options.origin_education_level'))
+                                    ->options(static fn (): array => self::originEducationLevelOptions())
                                     ->searchable()
                                     ->nullable(),
                                 Select::make('school_province_id')
@@ -1643,6 +1643,33 @@ class StudentResource extends Resource
         }
 
         return $results;
+    }
+
+    /**
+     * Resolve origin education level options dynamically from RefEducationLevel while preserving legacy values.
+     *
+     * @return array<string, string>
+     */
+    private static function originEducationLevelOptions(): array
+    {
+        $fromRef = RefEducationLevel::query()
+            ->orderBy('sort_order')
+            ->pluck('name', 'code')
+            ->all();
+
+        $fromStudents = Student::query()
+            ->withoutUnitScope()
+            ->whereNotNull('origin_education_level')
+            ->where('origin_education_level', '!=', '')
+            ->distinct()
+            ->orderBy('origin_education_level')
+            ->pluck('origin_education_level', 'origin_education_level')
+            ->all();
+
+        $legacy = __('academic.students.options.origin_education_level');
+        $legacyOptions = is_array($legacy) ? $legacy : [];
+
+        return $fromRef + $legacyOptions + $fromStudents;
     }
 
     /**
