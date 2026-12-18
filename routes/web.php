@@ -3,6 +3,7 @@
 use App\Http\Controllers\Academic\ActiveStudentCertificateController;
 use App\Http\Controllers\Academic\EmployeeBiodataPrintController;
 use App\Http\Controllers\Academic\EmployeeSchedulePrintController;
+use App\Http\Controllers\Academic\LetterRequestPrintController;
 use App\Http\Controllers\Academic\LetterTemplatePreviewController;
 use App\Http\Controllers\Academic\StudentReportController;
 use App\Http\Controllers\AcademicDocumentPdfController;
@@ -152,6 +153,19 @@ Route::middleware(['auth'])->get('/academic/data-templatesurat/detail/{record}',
 Route::middleware(['auth'])->get('/academic/data-berita', static fn (): RedirectResponse => redirect('/academic/list-berita/create'));
 Route::middleware(['auth'])->get('/academic/data-berita/detail/{record}', static fn (string $record): RedirectResponse => redirect('/academic/list-berita/'.$record))
     ->whereNumber('record');
+
+// SEVIMA-aligned URL aliases for Portal > Broadcast create and edit screens.
+Route::middleware(['auth'])->get('/academic/data-broadcast', static fn (): RedirectResponse => redirect('/academic/list-broadcast/create'));
+Route::middleware(['auth'])->get('/academic/data-broadcast/edit/{record}', static fn (string $record): RedirectResponse => redirect('/academic/list-broadcast/'.$record.'/edit'))
+    ->whereNumber('record');
+
+// SEVIMA-aligned URL aliases and printable A4 PDF endpoint for Portal > Pengajuan Surat.
+Route::middleware(['auth'])->get('/academic/data-pengajuansurat', static fn (): RedirectResponse => redirect('/academic/list-pengajuansurat/create'));
+Route::middleware(['auth'])->get('/academic/data-pengajuansurat/edit/{record}', static fn (string $record): RedirectResponse => redirect('/academic/list-pengajuansurat/'.$record.'/edit'))
+    ->whereNumber('record');
+Route::middleware(['auth'])->get('/academic/rep-persuratan/{letterRequest}', [LetterRequestPrintController::class, 'show'])
+    ->whereNumber('letterRequest')
+    ->name('academic.letter-requests.print');
 
 Route::middleware(['auth'])->prefix('documents')->name('documents.')->group(function (): void {
     Route::get('/study-plan/{studyPlan}/pdf', [AcademicDocumentPdfController::class, 'studyPlan'])

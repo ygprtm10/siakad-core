@@ -50,6 +50,7 @@ class DatabaseSeeder extends Seeder
             AppAndLetterSettingsSeeder::class,
             PortalAnnouncementAndConsultationSeeder::class,
             AcademicActivityAndCalendarSeeder::class,
+            PortalBroadcastAndLetterRequestSeeder::class,
         ]);
 
         app(WorkUnitSyncService::class)->sync();
