@@ -4,6 +4,7 @@ namespace App\Models\Reference;
 
 use App\Enums\SemesterType;
 use App\Models\Academic\Lecturer;
+use App\Models\Academic\ServiceQuestionnaire;
 use App\Services\Reference\AcademicPeriodService;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -141,6 +142,16 @@ class AcademicPeriod extends Model
     public function examChairperson(): BelongsTo
     {
         return $this->belongsTo(Lecturer::class, 'exam_chairperson_id')->withoutUnitScope();
+    }
+
+    /**
+     * Get the service questionnaire assigned to this academic period.
+     *
+     * @return BelongsTo<ServiceQuestionnaire, $this>
+     */
+    public function serviceQuestionnaire(): BelongsTo
+    {
+        return $this->belongsTo(ServiceQuestionnaire::class, 'service_questionnaire_id');
     }
 
     /**

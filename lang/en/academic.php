@@ -2186,4 +2186,115 @@ return [
             'rows' => 'No academic periods or organizational units are available yet.',
         ],
     ],
+
+    'service_questionnaires' => [
+        'cluster_label' => 'Service Questionnaires',
+        'actions' => [
+            'add' => 'Add',
+            'add_new' => 'Add New',
+            'back_to_list' => 'Back to List',
+            'save' => 'Save',
+            'cancel' => 'Cancel',
+            'edit' => 'Edit',
+            'delete' => 'Delete',
+        ],
+        'question_types' => [
+            'choice' => 'Choice',
+            'essay' => 'Essay',
+        ],
+        'categories' => [
+            'navigation_label' => 'Questionnaire Categories',
+            'label' => 'Service Questionnaire Category',
+            'plural_label' => 'Service Questionnaire Categories',
+            'title' => 'Service Questionnaire Categories',
+            'columns' => [
+                'no' => 'No.',
+                'name' => 'Category Name',
+            ],
+            'fields' => [
+                'name' => 'Category Name',
+            ],
+            'notifications' => [
+                'deleted' => 'Category :name deleted successfully.',
+                'cannot_delete_referenced' => 'Category :name cannot be deleted because it is still referenced by questionnaire questions.',
+                'bulk_deleted' => ':count questionnaire categories deleted successfully.',
+                'bulk_skipped_referenced' => ':count categories were skipped because they are still referenced by questionnaire questions.',
+            ],
+        ],
+        'answer_types' => [
+            'navigation_label' => 'Answer Types',
+            'label' => 'Answer Type',
+            'plural_label' => 'Answer Types',
+            'titles' => [
+                'list' => 'Answer Types List',
+                'detail' => 'Answer Type Details',
+            ],
+            'sections' => [
+                'detail' => 'Answer Type Details',
+                'options' => 'Answer Options',
+            ],
+            'columns' => [
+                'name' => 'Answer Type',
+                'options' => 'Answers',
+            ],
+            'fields' => [
+                'name' => 'Answer Type Name',
+            ],
+            'option_columns' => [
+                'sort_order' => 'No.',
+                'label' => 'Answer',
+                'score' => 'Score',
+            ],
+            'actions' => [
+                'add_option' => 'Add Answer',
+            ],
+            'notifications' => [
+                'deleted' => 'Answer type :name deleted successfully.',
+                'cannot_delete_referenced' => 'Answer type :name cannot be deleted because it is still used by a service questionnaire.',
+                'bulk_deleted' => ':count answer types deleted successfully.',
+                'bulk_skipped_referenced' => ':count answer types were skipped because they are still used by a service questionnaire.',
+            ],
+        ],
+        'questionnaires' => [
+            'navigation_label' => 'Service Questionnaires',
+            'label' => 'Service Questionnaire',
+            'plural_label' => 'Service Questionnaires',
+            'titles' => [
+                'list' => 'Service Questionnaires List',
+                'detail' => 'Service Questionnaire Details',
+            ],
+            'sections' => [
+                'detail' => 'Service Questionnaire Details',
+                'questions' => 'Question List',
+            ],
+            'columns' => [
+                'name' => 'Questionnaire Name',
+                'answer_type' => 'Answer Type',
+                'questions_count' => 'Question Count',
+            ],
+            'fields' => [
+                'name' => 'Service Questionnaire Name',
+                'answer_type_id' => 'Questionnaire Answer Type',
+            ],
+            'placeholders' => [
+                'answer_type' => '-- Select Questionnaire Answer Type --',
+                'category' => '-- Select Category --',
+            ],
+            'question_columns' => [
+                'sort_order' => 'No',
+                'question_text' => 'Question',
+                'category_id' => 'Category',
+                'question_type' => 'Answer Type',
+            ],
+            'actions' => [
+                'add_question' => 'Add Question',
+            ],
+            'notifications' => [
+                'deleted' => 'Service questionnaire :name deleted successfully.',
+                'cannot_delete_referenced' => 'Service questionnaire :name cannot be deleted because it is still referenced by an academic period.',
+                'bulk_deleted' => ':count service questionnaires deleted successfully.',
+                'bulk_skipped_referenced' => ':count service questionnaires were skipped because they are still referenced by an academic period.',
+            ],
+        ],
+    ],
 ];

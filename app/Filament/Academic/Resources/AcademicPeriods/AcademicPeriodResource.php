@@ -8,6 +8,7 @@ use App\Filament\Academic\Resources\AcademicPeriods\Pages\EditAcademicPeriod;
 use App\Filament\Academic\Resources\AcademicPeriods\Pages\ListAcademicPeriods;
 use App\Filament\Academic\Resources\AcademicPeriods\Pages\ViewAcademicPeriod;
 use App\Models\Academic\Lecturer;
+use App\Models\Academic\ServiceQuestionnaire;
 use App\Models\Reference\AcademicPeriod;
 use App\Services\Reference\AcademicPeriodService;
 use BackedEnum;
@@ -235,7 +236,12 @@ class AcademicPeriodResource extends Resource
                                 Select::make('service_questionnaire_id')
                                     ->label(__('academic.academic_periods.fields.service_questionnaire_id'))
                                     ->placeholder(__('academic.academic_periods.placeholders.service_questionnaire'))
-                                    ->options([])
+                                    ->options(static fn (): array => ServiceQuestionnaire::query()
+                                        ->orderBy('name')
+                                        ->pluck('name', 'id')
+                                        ->all())
+                                    ->searchable()
+                                    ->preload()
                                     ->native(false)
                                     ->nullable(),
                                 IconEntry::make('is_active_indicator')
@@ -322,7 +328,7 @@ class AcademicPeriodResource extends Resource
                                 TextEntry::make('formatted_min_attendance_percent')
                                     ->label(__('academic.academic_periods.fields.min_attendance_percent'))
                                     ->placeholder('-'),
-                                TextEntry::make('service_questionnaire_id')
+                                TextEntry::make('serviceQuestionnaire.name')
                                     ->label(__('academic.academic_periods.fields.service_questionnaire_id'))
                                     ->placeholder('-'),
                                 IconEntry::make('is_active')

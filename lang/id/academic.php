@@ -2186,4 +2186,115 @@ return [
             'rows' => 'Belum ada periode akademik atau unit kerja yang tersedia.',
         ],
     ],
+
+    'service_questionnaires' => [
+        'cluster_label' => 'Kuesioner Layanan',
+        'actions' => [
+            'add' => 'Tambah',
+            'add_new' => 'Tambah Baru',
+            'back_to_list' => 'Kembali ke Daftar',
+            'save' => 'Simpan',
+            'cancel' => 'Batal',
+            'edit' => 'Edit',
+            'delete' => 'Hapus',
+        ],
+        'question_types' => [
+            'choice' => 'Pilihan',
+            'essay' => 'Uraian',
+        ],
+        'categories' => [
+            'navigation_label' => 'Kategori Kuesioner Layanan',
+            'label' => 'Kategori Kuesioner Layanan',
+            'plural_label' => 'Kategori Kuesioner Layanan',
+            'title' => 'Kategori Kuesioner Layanan',
+            'columns' => [
+                'no' => 'No.',
+                'name' => 'Nama Kategori',
+            ],
+            'fields' => [
+                'name' => 'Nama Kategori',
+            ],
+            'notifications' => [
+                'deleted' => 'Kategori :name berhasil dihapus.',
+                'cannot_delete_referenced' => 'Kategori :name tidak dapat dihapus karena masih digunakan oleh pertanyaan kuesioner.',
+                'bulk_deleted' => ':count kategori kuesioner berhasil dihapus.',
+                'bulk_skipped_referenced' => ':count kategori dilewati karena masih digunakan oleh pertanyaan kuesioner.',
+            ],
+        ],
+        'answer_types' => [
+            'navigation_label' => 'Jenis Jawaban',
+            'label' => 'Jenis Jawaban',
+            'plural_label' => 'Daftar Jenis Jawaban',
+            'titles' => [
+                'list' => 'Daftar Jenis Jawaban',
+                'detail' => 'Detail Jenis Jawaban',
+            ],
+            'sections' => [
+                'detail' => 'Detail Jenis Jawaban',
+                'options' => 'Daftar Jawaban',
+            ],
+            'columns' => [
+                'name' => 'Jenis Jawaban',
+                'options' => 'Jawaban',
+            ],
+            'fields' => [
+                'name' => 'Nama Jenis Jawaban',
+            ],
+            'option_columns' => [
+                'sort_order' => 'No.',
+                'label' => 'Jawaban',
+                'score' => 'Nilai',
+            ],
+            'actions' => [
+                'add_option' => 'Tambah Jawaban',
+            ],
+            'notifications' => [
+                'deleted' => 'Jenis jawaban :name berhasil dihapus.',
+                'cannot_delete_referenced' => 'Jenis jawaban :name tidak dapat dihapus karena masih digunakan oleh kuesioner layanan.',
+                'bulk_deleted' => ':count jenis jawaban berhasil dihapus.',
+                'bulk_skipped_referenced' => ':count jenis jawaban dilewati karena masih digunakan oleh kuesioner layanan.',
+            ],
+        ],
+        'questionnaires' => [
+            'navigation_label' => 'Daftar Kuesioner Layanan',
+            'label' => 'Kuesioner Layanan',
+            'plural_label' => 'Daftar Kuesioner Layanan',
+            'titles' => [
+                'list' => 'Daftar Kuesioner Layanan',
+                'detail' => 'Detail Kuesioner Layanan',
+            ],
+            'sections' => [
+                'detail' => 'Detail Kuesioner Layanan',
+                'questions' => 'Daftar Pertanyaan',
+            ],
+            'columns' => [
+                'name' => 'Nama Kuesioner',
+                'answer_type' => 'Jenis Jawaban',
+                'questions_count' => 'Jumlah Pertanyaan',
+            ],
+            'fields' => [
+                'name' => 'Nama Kuesioner Layanan',
+                'answer_type_id' => 'Jenis Jawaban Kuesioner',
+            ],
+            'placeholders' => [
+                'answer_type' => '-- Pilih Jenis Jawaban Kuesioner --',
+                'category' => '-- Pilih Kategori --',
+            ],
+            'question_columns' => [
+                'sort_order' => 'No',
+                'question_text' => 'Pertanyaan',
+                'category_id' => 'Kategori',
+                'question_type' => 'Jenis Jawaban',
+            ],
+            'actions' => [
+                'add_question' => 'Tambah Pertanyaan',
+            ],
+            'notifications' => [
+                'deleted' => 'Kuesioner layanan :name berhasil dihapus.',
+                'cannot_delete_referenced' => 'Kuesioner layanan :name tidak dapat dihapus karena masih digunakan pada periode akademik.',
+                'bulk_deleted' => ':count kuesioner layanan berhasil dihapus.',
+                'bulk_skipped_referenced' => ':count kuesioner layanan dilewati karena masih digunakan pada periode akademik.',
+            ],
+        ],
+    ],
 ];
