@@ -3,8 +3,6 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Academic\Pages\UniversityProfilePage;
-use App\Filament\Academic\Resources\AcademicActivities\AcademicActivityResource;
-use App\Filament\Academic\Resources\AcademicCalendars\AcademicCalendarResource;
 use App\Filament\Academic\Resources\Buildings\BuildingResource;
 use App\Filament\Academic\Resources\CampusLocations\CampusLocationResource;
 use App\Filament\Academic\Resources\Classrooms\ClassroomResource;
@@ -90,11 +88,9 @@ class AcademicPanelProvider extends PanelProvider
                         || UniversityEducationLevelResource::canViewAny()
                         || LearningSystemResource::canViewAny()
                         || ClassroomResource::canViewAny()
-                        || AcademicActivityResource::canViewAny()
                         || ExternalUniversityResource::canViewAny()
                         || InstitutionResource::canViewAny()
                         || InstitutionContactResource::canViewAny()
-                        || AcademicCalendarResource::canViewAny()
                         || EducationLevelResource::canViewAny()
                         || DepartmentResource::canViewAny()
                         || BuildingResource::canViewAny()

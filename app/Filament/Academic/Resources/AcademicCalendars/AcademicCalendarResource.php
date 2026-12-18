@@ -2,6 +2,7 @@
 
 namespace App\Filament\Academic\Resources\AcademicCalendars;
 
+use App\Filament\Academic\Clusters\ActivityCluster;
 use App\Filament\Academic\Resources\AcademicCalendars\Pages\ManageAcademicCalendars;
 use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\RefAcademicActivity;
@@ -11,61 +12,54 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Colors\Color;
-use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Modal-driven Filament resource in SIM Akademik (/academic) under Data Pelengkap > Perguruan Tinggi
+ * Modal-driven Filament 5 resource in SIM Akademik (/academic) under Portal > Kegiatan
  * for managing academic calendar schedules (Kalender Akademik / ms-kalender).
  */
 class AcademicCalendarResource extends Resource
 {
+    protected static ?string $cluster = ActivityCluster::class;
+
     protected static ?string $model = RefAcademicCalendar::class;
 
     protected static ?string $slug = 'ms-kalender';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendarDateRange;
 
-    protected static ?int $navigationSort = 12;
+    protected static ?int $navigationSort = 2;
 
-    protected static ?string $recordTitleAttribute = 'notes';
-
-    public static function getNavigationGroup(): ?string
-    {
-        return __('academic.nav_groups.data_pelengkap');
-    }
-
-    public static function getNavigationParentItem(): ?string
-    {
-        return __('academic.university_profile.nav_parent');
-    }
+    protected static ?string $recordTitleAttribute = 'description';
 
     public static function getNavigationLabel(): string
     {
-        return __('academic.higher_education.academic_calendars.navigation_label');
+        return __('academic.activities.calendars.navigation_label');
     }
 
     public static function getModelLabel(): string
     {
-        return __('academic.higher_education.academic_calendars.label');
+        return __('academic.activities.calendars.label');
     }
 
     public static function getPluralModelLabel(): string
     {
-        return __('academic.higher_education.academic_calendars.plural_label');
+        return __('academic.activities.calendars.plural_label');
     }
 
     /**
@@ -75,105 +69,156 @@ class AcademicCalendarResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['academicPeriod', 'academicActivity']);
+        return parent::getEloquentQuery()->with(['academicPeriod', 'activity']);
     }
 
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
             Select::make('ref_academic_period_id')
-                ->label(__('academic.higher_education.academic_calendars.fields.academic_period'))
+                ->label(__('academic.activities.calendars.fields.academic_period'))
                 ->relationship('academicPeriod', 'name', static fn (Builder $query): Builder => $query->orderByDesc('code'))
-                ->getOptionLabelFromRecordUsing(static fn (AcademicPeriod $record): string => sprintf('%s — %s', $record->code, $record->name))
+                ->getOptionLabelFromRecordUsing(static fn (AcademicPeriod $record): string => $record->name)
                 ->searchable()
                 ->preload()
                 ->native(false)
-                ->required(),
-            Select::make('ref_academic_activity_id')
-                ->label(__('academic.higher_education.academic_calendars.fields.academic_activity'))
-                ->relationship('academicActivity', 'name', static fn (Builder $query): Builder => $query->orderBy('code'))
-                ->getOptionLabelFromRecordUsing(static fn (RefAcademicActivity $record): string => sprintf('%s — %s', $record->code, $record->name))
-                ->searchable()
-                ->preload()
-                ->native(false)
-                ->required(),
+                ->required()
+                ->columnSpanFull(),
             DatePicker::make('start_date')
-                ->label(__('academic.higher_education.academic_calendars.fields.start_date'))
+                ->label(__('academic.activities.calendars.fields.start_date'))
                 ->native(false)
-                ->displayFormat('d M Y')
+                ->displayFormat('d-m-Y')
                 ->required(),
             DatePicker::make('end_date')
-                ->label(__('academic.higher_education.academic_calendars.fields.end_date'))
+                ->label(__('academic.activities.calendars.fields.end_date'))
                 ->native(false)
-                ->displayFormat('d M Y')
+                ->displayFormat('d-m-Y')
                 ->afterOrEqual('start_date')
                 ->required(),
-            TextInput::make('notes')
-                ->label(__('academic.higher_education.academic_calendars.fields.notes'))
-                ->maxLength(255)
-                ->nullable()
+            Select::make('ref_academic_activity_id')
+                ->label(__('academic.activities.calendars.fields.activity_type'))
+                ->relationship('activity', 'name', static fn (Builder $query): Builder => $query->orderBy('code'))
+                ->searchable()
+                ->preload()
+                ->live()
+                ->native(false)
+                ->required()
+                ->afterStateUpdated(static function (mixed $state, Set $set): void {
+                    if (blank($state)) {
+                        return;
+                    }
+
+                    $activityName = RefAcademicActivity::query()->whereKey($state)->value('name');
+
+                    if (in_array($activityName, [
+                        RefAcademicActivity::NAME_ACADEMIC_HOLIDAY,
+                        RefAcademicActivity::NAME_NATIONAL_HOLIDAY,
+                    ], true)) {
+                        $set('is_holiday', true);
+                    }
+                })
                 ->columnSpanFull(),
-            Checkbox::make('is_active')
-                ->label(__('academic.higher_education.academic_calendars.fields.status_active'))
-                ->default(true),
+            Textarea::make('description')
+                ->label(__('academic.activities.calendars.fields.description'))
+                ->rows(2)
+                ->maxLength(255)
+                ->required()
+                ->columnSpanFull(),
+            Toggle::make('is_holiday')
+                ->label(__('academic.activities.calendars.fields.is_holiday_toggle'))
+                ->default(false)
+                ->columnSpanFull(),
         ]);
     }
 
     public static function table(Table $table): Table
     {
         return $table
-            ->defaultSort('start_date', 'desc')
+            ->heading(__('academic.activities.calendars.table_heading'))
+            ->defaultSort('start_date', 'asc')
             ->columns([
-                TextColumn::make('academicPeriod.name')
-                    ->label(__('academic.higher_education.academic_calendars.fields.academic_period'))
-                    ->weight(FontWeight::SemiBold)
-                    ->searchable()
+                TextColumn::make('start_date')
+                    ->label(__('academic.activities.calendars.columns.start_date'))
+                    ->formatStateUsing(static fn (mixed $state): string => AcademicPeriod::formatLocalizedDate($state, false) ?? '-')
                     ->sortable(),
-                TextColumn::make('academicActivity.name')
-                    ->label(__('academic.higher_education.academic_calendars.fields.academic_activity'))
+                TextColumn::make('end_date')
+                    ->label(__('academic.activities.calendars.columns.end_date'))
+                    ->formatStateUsing(static fn (mixed $state): string => AcademicPeriod::formatLocalizedDate($state, false) ?? '-')
+                    ->sortable(),
+                TextColumn::make('activity.name')
+                    ->label(__('academic.activities.calendars.columns.activity_type'))
                     ->badge()
                     ->color(static function (RefAcademicCalendar $record): array|string {
-                        $hex = $record->academicActivity?->background_color;
+                        $hex = $record->activity?->normalizedBackgroundColor();
 
-                        if (is_string($hex) && preg_match('/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/', $hex) === 1) {
-                            return Color::hex($hex);
-                        }
-
-                        return 'gray';
+                        return $hex !== null ? Color::hex($hex) : 'gray';
                     })
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('start_date')
-                    ->label(__('academic.higher_education.academic_calendars.fields.start_date'))
-                    ->date('d M Y')
-                    ->sortable(),
-                TextColumn::make('end_date')
-                    ->label(__('academic.higher_education.academic_calendars.fields.end_date'))
-                    ->date('d M Y')
-                    ->sortable(),
-                TextColumn::make('notes')
-                    ->label(__('academic.higher_education.academic_calendars.fields.notes'))
+                TextColumn::make('description')
+                    ->label(__('academic.activities.calendars.columns.description'))
+                    ->getStateUsing(static fn (RefAcademicCalendar $record): string => $record->resolved_description)
                     ->placeholder('-')
-                    ->limit(60)
                     ->wrap()
-                    ->searchable(),
-                IconColumn::make('is_active')
-                    ->label(__('academic.higher_education.academic_calendars.fields.is_active'))
+                    ->searchable(query: static function (Builder $query, string $search): Builder {
+                        return $query->where(static function (Builder $subQuery) use ($search): void {
+                            $subQuery->where('description', 'like', "%{$search}%")
+                                ->orWhere('notes', 'like', "%{$search}%");
+                        });
+                    }),
+                IconColumn::make('is_holiday')
+                    ->label(__('academic.activities.calendars.columns.is_holiday'))
                     ->boolean()
                     ->alignCenter()
                     ->sortable(),
             ])
             ->filters([
                 SelectFilter::make('ref_academic_period_id')
-                    ->label(__('academic.higher_education.academic_calendars.fields.academic_period'))
-                    ->relationship('academicPeriod', 'name', static fn (Builder $query): Builder => $query->orderByDesc('code'))
+                    ->label(__('academic.activities.calendars.filters.academic_period'))
+                    ->options(static fn (): array => AcademicPeriod::query()
+                        ->orderByDesc('code')
+                        ->pluck('name', 'id')
+                        ->all())
+                    ->default(static fn (): ?int => AcademicPeriod::query()
+                        ->active()
+                        ->orderByDesc('code')
+                        ->value('id')
+                        ?? AcademicPeriod::query()->orderByDesc('code')->value('id'))
                     ->searchable()
                     ->preload(),
+                SelectFilter::make('ref_academic_activity_id')
+                    ->label(__('academic.activities.calendars.filters.activity_type'))
+                    ->relationship('activity', 'name', static fn (Builder $query): Builder => $query->orderBy('code'))
+                    ->searchable()
+                    ->preload(),
+                Filter::make('academic_holiday')
+                    ->label(__('academic.activities.calendars.filters.academic_holiday'))
+                    ->query(static fn (Builder $query): Builder => $query->where(static function (Builder $subQuery): void {
+                        $subQuery->whereHas('activity', static fn (Builder $activityQuery): Builder => $activityQuery->where('name', RefAcademicActivity::NAME_ACADEMIC_HOLIDAY))
+                            ->orWhere(static function (Builder $holidayQuery): void {
+                                $holidayQuery->where('is_holiday', true)
+                                    ->whereDoesntHave('activity', static fn (Builder $activityQuery): Builder => $activityQuery->where('name', RefAcademicActivity::NAME_NATIONAL_HOLIDAY));
+                            });
+                    })),
+                Filter::make('national_holiday')
+                    ->label(__('academic.activities.calendars.filters.national_holiday'))
+                    ->query(static fn (Builder $query): Builder => $query->where(static function (Builder $subQuery): void {
+                        $subQuery->whereHas('activity', static fn (Builder $activityQuery): Builder => $activityQuery->where('name', RefAcademicActivity::NAME_NATIONAL_HOLIDAY))
+                            ->orWhere(static function (Builder $holidayQuery): void {
+                                $holidayQuery->where('is_holiday', true)
+                                    ->where(static function (Builder $descQuery): void {
+                                        $descQuery->where('description', 'like', '%Nasional%')
+                                            ->orWhere('notes', 'like', '%Nasional%');
+                                    });
+                            });
+                    })),
             ], layout: FiltersLayout::AboveContent)
-            ->filtersFormColumns(2)
+            ->filtersFormColumns(4)
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
+                EditAction::make()
+                    ->color('warning'),
+                DeleteAction::make()
+                    ->color('danger'),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

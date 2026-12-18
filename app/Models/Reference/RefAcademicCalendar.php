@@ -25,6 +25,7 @@ class RefAcademicCalendar extends Model
      * @var array<string, mixed>
      */
     protected $attributes = [
+        'is_holiday' => false,
         'is_active' => true,
     ];
 
@@ -38,7 +39,9 @@ class RefAcademicCalendar extends Model
         'ref_academic_activity_id',
         'start_date',
         'end_date',
+        'description',
         'notes',
+        'is_holiday',
         'is_active',
     ];
 
@@ -52,8 +55,23 @@ class RefAcademicCalendar extends Model
         return [
             'start_date' => 'date',
             'end_date' => 'date',
+            'is_holiday' => 'boolean',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * Keep description and legacy notes synchronized so all callers read consistent text.
+     */
+    protected static function booted(): void
+    {
+        static::saving(static function (self $calendar): void {
+            if ($calendar->isDirty('description')) {
+                $calendar->notes = $calendar->description;
+            } elseif ($calendar->isDirty('notes') && blank($calendar->description)) {
+                $calendar->description = $calendar->notes;
+            }
+        });
     }
 
     /**
@@ -86,5 +104,23 @@ class RefAcademicCalendar extends Model
     public function academicActivity(): BelongsTo
     {
         return $this->belongsTo(RefAcademicActivity::class, 'ref_academic_activity_id');
+    }
+
+    /**
+     * Canonical relation alias to the linked academic activity.
+     *
+     * @return BelongsTo<RefAcademicActivity, $this>
+     */
+    public function activity(): BelongsTo
+    {
+        return $this->belongsTo(RefAcademicActivity::class, 'ref_academic_activity_id');
+    }
+
+    /**
+     * Resolve display description with graceful fallback to legacy notes.
+     */
+    public function getResolvedDescriptionAttribute(): string
+    {
+        return (string) ($this->description ?? $this->notes ?? '');
     }
 }
