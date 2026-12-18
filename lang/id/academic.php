@@ -2876,4 +2876,104 @@ return [
             'empty_lecture_schedule' => 'Tidak ada data jadwal perkuliahan untuk periode ini.',
         ],
     ],
+
+    'announcements' => [
+        'navigation_label' => 'Pengumuman',
+        'label' => 'Pengumuman',
+        'plural_label' => 'Pengumuman',
+        'titles' => [
+            'list' => 'Daftar Pengumuman',
+            'detail' => 'Detail Pengumuman',
+        ],
+        'sections' => [
+            'banner' => 'Gambar Pengumuman',
+            'detail' => 'Detail Pengumuman',
+        ],
+        'filters' => [
+            'status' => 'Status',
+        ],
+        'status_options' => [
+            'active' => 'Aktif',
+            'priority' => 'Prioritas',
+            'active_priority' => 'Aktif dan Prioritas',
+        ],
+        'placeholders' => [
+            'all_status' => '-- Semua Status --',
+            'unit' => '-- Pilih Unit --',
+            'recipient' => '-- Pilih Penerima --',
+        ],
+        'columns' => [
+            'published_at' => 'Tanggal',
+            'author' => 'Penulis',
+            'unit' => 'Unit',
+            'title' => 'Judul',
+            'is_active' => 'Aktif',
+            'is_priority' => 'Prioritas',
+        ],
+        'fields' => [
+            'image_path' => 'Gambar Pengumuman',
+            'unit' => 'Unit',
+            'title' => 'Judul',
+            'content' => 'Pengumuman',
+            'file_path' => 'File',
+            'is_active' => 'Aktif',
+            'is_priority' => 'Prioritas',
+            'is_priority_checkbox' => 'Pengumuman tetap muncul meskipun banyak yang lebih baru',
+            'recipients' => 'Penerima Pengumuman',
+        ],
+        'helpers' => [
+            'image_path' => 'jpg (maks. 5 MB)',
+            'file_path' => 'pdf (maks. 5 MB)',
+        ],
+        'status_labels' => [
+            'active' => 'Aktif',
+            'inactive' => 'Nonaktif',
+            'priority_note' => 'Pengumuman tetap muncul meskipun banyak yang lebih baru',
+        ],
+        'recipient_roles' => [
+            'student' => 'Mahasiswa',
+            'lecturer' => 'Dosen',
+            'staff' => 'Pegawai',
+            'admin' => 'Admin',
+            'applicant' => 'Pendaftar',
+        ],
+        'actions' => [
+            'add' => 'Tambah',
+            'add_new' => 'Tambah Baru',
+            'back_to_list' => 'Kembali ke Daftar',
+            'save' => 'Simpan',
+            'edit' => 'Edit',
+            'delete' => 'Hapus',
+            'add_recipient' => '+ Tambah Penerima',
+        ],
+        'validation' => [
+            'invalid_unit' => 'Unit yang dipilih tidak valid.',
+        ],
+    ],
+
+    'consultations' => [
+        'navigation_label' => 'Konsultasi',
+        'label' => 'Konsultasi Pembimbing',
+        'plural_label' => 'Konsultasi Pembimbing',
+        'titles' => [
+            'list' => 'Konsultasi Pembimbing',
+        ],
+        'subheading' => 'Daftar pemantauan konsultasi akademik (hanya-baca). Topik konsultasi diinisiasi oleh mahasiswa dan ditanggapi oleh dosen pembimbing akademik melalui portal masing-masing.',
+        'columns' => [
+            'student_nim' => 'NIM',
+            'student_name' => 'Nama Mahasiswa',
+            'advisor_nip' => 'NIP',
+            'advisor_name' => 'Nama Pembimbing',
+            'topic' => 'Topik',
+            'last_post_at' => 'Post Terakhir',
+            'is_krs_approved' => 'KRS Disetujui',
+            'status' => 'Status',
+        ],
+        'statuses' => [
+            'not_started' => 'Belum Dimulai',
+            'in_progress' => 'Berlangsung',
+            'completed' => 'Selesai',
+        ],
+        'empty' => 'Belum ada data konsultasi pembimbing.',
+    ],
 ];

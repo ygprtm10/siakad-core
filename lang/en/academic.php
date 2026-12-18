@@ -2876,4 +2876,104 @@ return [
             'empty_lecture_schedule' => 'No lecture schedule data for this academic period.',
         ],
     ],
+
+    'announcements' => [
+        'navigation_label' => 'Announcements',
+        'label' => 'Announcement',
+        'plural_label' => 'Announcements',
+        'titles' => [
+            'list' => 'Announcement List',
+            'detail' => 'Announcement Detail',
+        ],
+        'sections' => [
+            'banner' => 'Announcement Image',
+            'detail' => 'Announcement Detail',
+        ],
+        'filters' => [
+            'status' => 'Status',
+        ],
+        'status_options' => [
+            'active' => 'Active',
+            'priority' => 'Priority',
+            'active_priority' => 'Active and Priority',
+        ],
+        'placeholders' => [
+            'all_status' => '-- All Statuses --',
+            'unit' => '-- Select Unit --',
+            'recipient' => '-- Select Recipient --',
+        ],
+        'columns' => [
+            'published_at' => 'Date',
+            'author' => 'Author',
+            'unit' => 'Unit',
+            'title' => 'Title',
+            'is_active' => 'Active',
+            'is_priority' => 'Priority',
+        ],
+        'fields' => [
+            'image_path' => 'Announcement Image',
+            'unit' => 'Unit',
+            'title' => 'Title',
+            'content' => 'Announcement',
+            'file_path' => 'File',
+            'is_active' => 'Active',
+            'is_priority' => 'Priority',
+            'is_priority_checkbox' => 'Keep announcement pinned even when newer ones are published',
+            'recipients' => 'Announcement Recipients',
+        ],
+        'helpers' => [
+            'image_path' => 'jpg (max. 5 MB)',
+            'file_path' => 'pdf (max. 5 MB)',
+        ],
+        'status_labels' => [
+            'active' => 'Active',
+            'inactive' => 'Inactive',
+            'priority_note' => 'Keep announcement pinned even when newer ones are published',
+        ],
+        'recipient_roles' => [
+            'student' => 'Student',
+            'lecturer' => 'Lecturer',
+            'staff' => 'Staff',
+            'admin' => 'Admin',
+            'applicant' => 'Applicant',
+        ],
+        'actions' => [
+            'add' => 'Add',
+            'add_new' => 'Add New',
+            'back_to_list' => 'Back to List',
+            'save' => 'Save',
+            'edit' => 'Edit',
+            'delete' => 'Delete',
+            'add_recipient' => '+ Add Recipient',
+        ],
+        'validation' => [
+            'invalid_unit' => 'The selected unit is invalid.',
+        ],
+    ],
+
+    'consultations' => [
+        'navigation_label' => 'Consultations',
+        'label' => 'Advisor Consultation',
+        'plural_label' => 'Advisor Consultations',
+        'titles' => [
+            'list' => 'Advisor Consultations',
+        ],
+        'subheading' => 'Read-only academic consultation monitor. Consultation topics are initiated by students and answered by academic advisors from their respective portals.',
+        'columns' => [
+            'student_nim' => 'Student ID (NIM)',
+            'student_name' => 'Student Name',
+            'advisor_nip' => 'NIP',
+            'advisor_name' => 'Advisor Name',
+            'topic' => 'Topic',
+            'last_post_at' => 'Last Post',
+            'is_krs_approved' => 'KRS Approved',
+            'status' => 'Status',
+        ],
+        'statuses' => [
+            'not_started' => 'Not Started',
+            'in_progress' => 'In Progress',
+            'completed' => 'Completed',
+        ],
+        'empty' => 'No advisor consultation records found.',
+    ],
 ];

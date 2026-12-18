@@ -148,6 +148,11 @@ Route::middleware(['auth'])->get('/academic/data-templatesurat', static fn (): R
 Route::middleware(['auth'])->get('/academic/data-templatesurat/detail/{record}', static fn (string $record): RedirectResponse => redirect('/academic/list-templatesurat/'.$record))
     ->whereNumber('record');
 
+// SEVIMA-aligned URL aliases for Portal > Pengumuman create and detail screens.
+Route::middleware(['auth'])->get('/academic/data-berita', static fn (): RedirectResponse => redirect('/academic/list-berita/create'));
+Route::middleware(['auth'])->get('/academic/data-berita/detail/{record}', static fn (string $record): RedirectResponse => redirect('/academic/list-berita/'.$record))
+    ->whereNumber('record');
+
 Route::middleware(['auth'])->prefix('documents')->name('documents.')->group(function (): void {
     Route::get('/study-plan/{studyPlan}/pdf', [AcademicDocumentPdfController::class, 'studyPlan'])
         ->name('krs.pdf');
