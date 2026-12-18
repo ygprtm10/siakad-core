@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Academic\ActiveStudentCertificateController;
+use App\Http\Controllers\Academic\LetterTemplatePreviewController;
 use App\Http\Controllers\Academic\StudentReportController;
 use App\Http\Controllers\AcademicDocumentPdfController;
 use App\Http\Controllers\Admin\AdminImpersonationController;
@@ -108,6 +109,17 @@ Route::middleware(['auth'])->get('/academic/reports/students/{reportType}', [Stu
 
 Route::middleware(['auth'])->get('/academic/students/{student}/semesters/{semester}/active-certificate', [ActiveStudentCertificateController::class, 'show'])
     ->name('academic.students.semesters.active-certificate');
+
+Route::middleware(['auth'])->get('/academic/letter-templates/{letterTemplate}/preview-pdf', [LetterTemplatePreviewController::class, 'previewPdf'])
+    ->name('academic.letter-templates.preview-pdf');
+
+Route::middleware(['auth'])->get('/academic/letter-templates/{letterTemplate}/download', [LetterTemplatePreviewController::class, 'download'])
+    ->name('academic.letter-templates.download');
+
+// SEVIMA-aligned URL aliases for Setting > Setting Persuratan detail and create screens.
+Route::middleware(['auth'])->get('/academic/data-templatesurat', static fn (): RedirectResponse => redirect('/academic/list-templatesurat/create'));
+Route::middleware(['auth'])->get('/academic/data-templatesurat/detail/{record}', static fn (string $record): RedirectResponse => redirect('/academic/list-templatesurat/'.$record))
+    ->whereNumber('record');
 
 Route::middleware(['auth'])->prefix('documents')->name('documents.')->group(function (): void {
     Route::get('/study-plan/{studyPlan}/pdf', [AcademicDocumentPdfController::class, 'studyPlan'])
