@@ -14,10 +14,11 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Data Pegawai - Detail Pegawai read-only view with top identity summary,
- * 3 horizontal tabs (Kontak, Kepegawaian, Pembimbing), photo quick-update modal,
+ * 4 horizontal tabs (Kontak, Kepegawaian, Pembimbing, Lain-lain), photo quick-update modal,
  * and Cetak Biodata action.
  */
 class ViewEmployee extends ViewRecord
@@ -87,8 +88,17 @@ class ViewEmployee extends ViewRecord
                 ->action(function (array $data): void {
                     /** @var Employee $record */
                     $record = $this->getRecord();
-                    $record->update(['photo_path' => $data['photo_path'] ?? null]);
+                    $oldPhotoPath = Employee::normalizePublicStoragePath($record->photo_path);
+                    $newPhotoPath = Employee::normalizePublicStoragePath(
+                        is_string($data['photo_path'] ?? null) ? $data['photo_path'] : null,
+                    );
+
+                    $record->update(['photo_path' => $newPhotoPath]);
                     $record->refresh();
+
+                    if ($oldPhotoPath !== null && $oldPhotoPath !== $newPhotoPath && Storage::disk('public')->exists($oldPhotoPath)) {
+                        Storage::disk('public')->delete($oldPhotoPath);
+                    }
 
                     Notification::make()
                         ->success()

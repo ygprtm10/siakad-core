@@ -1,17 +1,14 @@
 <!-- Dynamic employee status code legend footer rendered from ref_employee_active_statuses -->
 @if (! empty($statuses))
-    <div class="rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-xs dark:border-white/10 dark:bg-gray-900">
-        <div class="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-            {{ $heading }}
-        </div>
-        <div class="grid grid-cols-2 gap-x-6 gap-y-1 text-xs text-gray-700 sm:grid-cols-3 lg:grid-cols-4 dark:text-gray-300">
+    <x-filament::section :heading="$heading" compact>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.35rem 1rem; font-size: 0.8125rem; line-height: 1.45;">
             @foreach ($statuses as $status)
-                <div class="flex items-baseline gap-1.5">
-                    <span class="font-semibold text-gray-950 dark:text-white">{{ $status['code'] }}</span>
-                    <span class="text-gray-400">:</span>
+                <div style="display: flex; align-items: baseline; gap: 0.375rem;">
+                    <strong style="font-weight: 600; white-space: nowrap;">{{ $status['code'] }}</strong>
+                    <span style="opacity: 0.55;">:</span>
                     <span>{{ $status['name'] }}</span>
                 </div>
             @endforeach
         </div>
-    </div>
+    </x-filament::section>
 @endif

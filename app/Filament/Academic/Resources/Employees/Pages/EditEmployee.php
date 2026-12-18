@@ -12,6 +12,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Edit SIM Akademik Portal > Pegawai record alongside left record sub-navigation.
@@ -81,6 +82,30 @@ class EditEmployee extends EditRecord
      */
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        return EmployeeResource::extractHomebaseFormData($data);
+        $data = EmployeeResource::extractHomebaseFormData($data);
+
+        /** @var Employee $record */
+        $record = $this->getRecord();
+        $oldPhotoPath = Employee::normalizePublicStoragePath($record->photo_path);
+        $newPhotoPath = Employee::normalizePublicStoragePath(
+            is_string($data['photo_path'] ?? null) ? $data['photo_path'] : null,
+        );
+
+        if ($oldPhotoPath !== null && $oldPhotoPath !== $newPhotoPath && Storage::disk('public')->exists($oldPhotoPath)) {
+            Storage::disk('public')->delete($oldPhotoPath);
+        }
+
+        $oldSignaturePath = is_string($record->signature_path) ? trim($record->signature_path) : '';
+        $newSignaturePath = is_string($data['signature_path'] ?? null) ? trim((string) $data['signature_path']) : '';
+
+        if ($newSignaturePath === '') {
+            $data['signature_original_filename'] = null;
+        }
+
+        if ($oldSignaturePath !== '' && $oldSignaturePath !== $newSignaturePath && Storage::disk('public')->exists($oldSignaturePath)) {
+            Storage::disk('public')->delete($oldSignaturePath);
+        }
+
+        return $data;
     }
 }

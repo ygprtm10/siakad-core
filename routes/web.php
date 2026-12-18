@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Academic\ActiveStudentCertificateController;
 use App\Http\Controllers\Academic\EmployeeBiodataPrintController;
+use App\Http\Controllers\Academic\EmployeeSchedulePrintController;
 use App\Http\Controllers\Academic\LetterTemplatePreviewController;
 use App\Http\Controllers\Academic\StudentReportController;
 use App\Http\Controllers\AcademicDocumentPdfController;
@@ -115,9 +116,25 @@ Route::middleware(['auth'])->get('/academic/rep-biodatapegawai/{employee}', [Emp
     ->whereNumber('employee')
     ->name('academic.employees.biodata');
 
-// SEVIMA-aligned URL aliases for Portal > Pegawai create and detail screens.
+Route::middleware(['auth'])->get('/academic/rep-jadwalmengajar/{employee}', [EmployeeSchedulePrintController::class, 'teachingSchedule'])
+    ->whereNumber('employee')
+    ->name('academic.employees.teaching-schedule.print');
+
+Route::middleware(['auth'])->get('/academic/rep-jadwalajar/{employee}', [EmployeeSchedulePrintController::class, 'lectureSchedule'])
+    ->whereNumber('employee')
+    ->name('academic.employees.lecture-schedule.print');
+
+// SEVIMA-aligned URL aliases for Portal > Pegawai create, detail, and schedule screens.
 Route::middleware(['auth'])->get('/academic/data-pegawai', static fn (): RedirectResponse => redirect('/academic/list-pegawai/create'));
 Route::middleware(['auth'])->get('/academic/data-pegawai/detail/{record}', static fn (string $record): RedirectResponse => redirect('/academic/list-pegawai/'.$record))
+    ->whereNumber('record');
+Route::middleware(['auth'])->get('/academic/list-jadwalajar/{record}', static fn (string $record): RedirectResponse => redirect('/academic/list-pegawai/'.$record.'/jadwal-minggu-ini'))
+    ->whereNumber('record');
+Route::middleware(['auth'])->get('/academic/list-jadwalmengajar/{record}', static fn (string $record): RedirectResponse => redirect('/academic/list-pegawai/'.$record.'/jadwal-mengajar'))
+    ->whereNumber('record');
+Route::middleware(['auth'])->get('/academic/list-jadwalajarsmt/{record}', static fn (string $record): RedirectResponse => redirect('/academic/list-pegawai/'.$record.'/jadwal-perkuliahan'))
+    ->whereNumber('record');
+Route::middleware(['auth'])->get('/academic/list-jadwalujianpeg/{record}', static fn (string $record): RedirectResponse => redirect('/academic/list-pegawai/'.$record.'/ujian-tugas-akhir'))
     ->whereNumber('record');
 
 Route::middleware(['auth'])->get('/academic/letter-templates/{letterTemplate}/preview-pdf', [LetterTemplatePreviewController::class, 'previewPdf'])

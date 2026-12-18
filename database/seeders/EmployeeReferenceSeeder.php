@@ -9,6 +9,8 @@ use App\Models\Reference\RefHonorType;
 use App\Models\Reference\RefRankGrade;
 use App\Models\Reference\RefStructuralPosition;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Idempotently seeds SEVIMA-aligned SIM Akademik (/academic)
@@ -20,7 +22,7 @@ use Illuminate\Database\Seeder;
  * - Lecturer Predicates (ref_lecturer_predicates — intentionally left empty)
  * - Honorarium Types (ref_honor_types — 3 rows)
  * - Honorarium Rates (ref_honor_rates — 2 default SKS rate rows)
- * - Employee Active Statuses (ref_employee_active_statuses — 15 rows, AA & TA system-protected)
+ * - Employee Active Statuses (ref_employee_active_statuses — 16 rows, AA & TA system-protected)
  */
 class EmployeeReferenceSeeder extends Seeder
 {
@@ -198,7 +200,8 @@ class EmployeeReferenceSeeder extends Seeder
     }
 
     /**
-     * Seed the 15 canonical SEVIMA employee active statuses keyed by code.
+     * Seed the 16 canonical SEVIMA employee active statuses keyed by code and
+     * clean up any legacy duplicate M5 row safely.
      */
     private function seedEmployeeActiveStatuses(): void
     {
@@ -207,8 +210,8 @@ class EmployeeReferenceSeeder extends Seeder
             ['code' => 'CL', 'name' => 'Cuti Luar Tanggungan', 'is_exit_status' => false, 'is_system' => false],
             ['code' => 'KH', 'name' => 'Kontrak Habis', 'is_exit_status' => true, 'is_system' => false],
             ['code' => 'M', 'name' => 'Meninggal Dunia', 'is_exit_status' => true, 'is_system' => false],
-            ['code' => 'M5', 'name' => 'Mangkir 5 Kali Berturut-turut', 'is_exit_status' => true, 'is_system' => false],
-            ['code' => 'MD', 'name' => 'Mengundurkan diri', 'is_exit_status' => true, 'is_system' => false],
+            ['code' => 'MD', 'name' => 'Mengundurkan Diri', 'is_exit_status' => true, 'is_system' => false],
+            ['code' => 'MS', 'name' => 'Mangkir 5 Kali Berturut-turut', 'is_exit_status' => true, 'is_system' => false],
             ['code' => 'PD', 'name' => 'Pensiun Dini', 'is_exit_status' => true, 'is_system' => false],
             ['code' => 'PH', 'name' => 'PHK', 'is_exit_status' => true, 'is_system' => false],
             ['code' => 'PL', 'name' => 'Pelanggaran', 'is_exit_status' => true, 'is_system' => false],
@@ -218,6 +221,7 @@ class EmployeeReferenceSeeder extends Seeder
             ['code' => 'SP', 'name' => 'Sakit Berkepanjangan', 'is_exit_status' => true, 'is_system' => false],
             ['code' => 'TA', 'name' => 'Tidak Aktif', 'is_exit_status' => true, 'is_system' => true],
             ['code' => 'TB', 'name' => 'Tugas Belajar', 'is_exit_status' => false, 'is_system' => false],
+            ['code' => 'TW', 'name' => 'Ditahan Pihak Berwajib', 'is_exit_status' => true, 'is_system' => false],
         ];
 
         foreach ($statuses as $status) {
@@ -229,6 +233,20 @@ class EmployeeReferenceSeeder extends Seeder
                     'is_system' => $status['is_system'],
                 ],
             );
+        }
+
+        $duplicateM5 = RefEmployeeActiveStatus::query()->where('code', 'M5')->first();
+
+        if ($duplicateM5 instanceof RefEmployeeActiveStatus) {
+            $canonicalMsId = RefEmployeeActiveStatus::query()->where('code', 'MS')->value('id');
+
+            if ($canonicalMsId !== null && Schema::hasTable('academic_lecturers') && Schema::hasColumn('academic_lecturers', 'employee_status_id')) {
+                DB::table('academic_lecturers')
+                    ->where('employee_status_id', $duplicateM5->getKey())
+                    ->update(['employee_status_id' => (int) $canonicalMsId]);
+            }
+
+            $duplicateM5->delete();
         }
     }
 }

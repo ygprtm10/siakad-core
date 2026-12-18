@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -108,7 +109,10 @@ class Lecturer extends Model
         'thesis_advisor_quota',
         'last_education_id',
         'alma_mater_university',
+        'alma_mater_study_program',
         'field_of_study',
+        'signature_path',
+        'signature_original_filename',
         'is_active',
         'feeder_id',
         'feeder_assignment_id',
@@ -521,6 +525,72 @@ class Lecturer extends Model
     }
 
     /**
+     * Normalize a relative public-disk storage path without duplicating any leading storage/ prefix.
+     */
+    public static function normalizePublicStoragePath(?string $path): ?string
+    {
+        if (blank($path)) {
+            return null;
+        }
+
+        $normalized = ltrim(str_replace('\\', '/', trim((string) $path)), '/');
+
+        while (str_starts_with($normalized, 'storage/')) {
+            $normalized = substr($normalized, strlen('storage/'));
+        }
+
+        if (str_starts_with($normalized, 'public/')) {
+            $normalized = substr($normalized, strlen('public/'));
+        }
+
+        return $normalized !== '' ? $normalized : null;
+    }
+
+    /**
+     * Get the safe request-host-aware public URL for the uploaded employee photo if the file exists.
+     */
+    public function getPhotoUrlAttribute(): ?string
+    {
+        $normalized = self::normalizePublicStoragePath($this->photo_path);
+
+        if ($normalized === null || ! Storage::disk('public')->exists($normalized)) {
+            return null;
+        }
+
+        return asset('storage/'.$normalized);
+    }
+
+    /**
+     * Get the public disk URL for the uploaded signature image if present on disk.
+     */
+    public function getSignatureUrlAttribute(): ?string
+    {
+        $normalized = self::normalizePublicStoragePath($this->signature_path);
+
+        if ($normalized === null || ! Storage::disk('public')->exists($normalized)) {
+            return null;
+        }
+
+        return asset('storage/'.$normalized);
+    }
+
+    /**
+     * Get the display filename for the uploaded signature file.
+     */
+    public function getSignatureDisplayNameAttribute(): ?string
+    {
+        if (blank($this->signature_path)) {
+            return null;
+        }
+
+        if (filled($this->signature_original_filename)) {
+            return (string) $this->signature_original_filename;
+        }
+
+        return basename((string) $this->signature_path);
+    }
+
+    /**
      * Get academic periods where this employee is assigned as exam chairperson.
      *
      * @return HasMany<AcademicPeriod, $this>
@@ -528,5 +598,35 @@ class Lecturer extends Model
     public function chairedAcademicPeriods(): HasMany
     {
         return $this->hasMany(AcademicPeriod::class, 'exam_chairperson_id');
+    }
+
+    /**
+     * Get teaching schedules assigned to this employee (Jadwal Mengajar).
+     *
+     * @return HasMany<TeachingSchedule, $this>
+     */
+    public function teachingSchedules(): HasMany
+    {
+        return $this->hasMany(TeachingSchedule::class, 'employee_id');
+    }
+
+    /**
+     * Get scheduled or completed lecture sessions for this employee (Jadwal Perkuliahan / Minggu Ini).
+     *
+     * @return HasMany<LectureSession, $this>
+     */
+    public function lectureSessions(): HasMany
+    {
+        return $this->hasMany(LectureSession::class, 'employee_id');
+    }
+
+    /**
+     * Get thesis examination assignments for this employee (Ujian Tugas Akhir).
+     *
+     * @return HasMany<ThesisExam, $this>
+     */
+    public function thesisExams(): HasMany
+    {
+        return $this->hasMany(ThesisExam::class, 'employee_id');
     }
 }

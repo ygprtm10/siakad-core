@@ -288,6 +288,60 @@ class EmployeeManagementService
     }
 
     /**
+     * Delete the employee's uploaded signature image from public disk and clear database metadata.
+     */
+    public function deleteSignatureFile(Employee $employee): void
+    {
+        $path = is_string($employee->signature_path) ? trim($employee->signature_path) : '';
+
+        if ($path !== '' && Storage::disk('public')->exists($path)) {
+            Storage::disk('public')->delete($path);
+        }
+
+        $employee->forceFill([
+            'signature_path' => null,
+            'signature_original_filename' => null,
+        ])->save();
+
+        $employee->refresh();
+    }
+
+    /**
+     * Build the dynamic institutional letterhead payload shared across employee print documents.
+     *
+     * @return array{
+     *     logo_src: ?string,
+     *     institution_name: string,
+     *     address: string,
+     *     contact_line: string,
+     *     campus_city: string
+     * }
+     */
+    public function buildLetterheadPayload(bool $forPdf = false): array
+    {
+        $profile = $this->universityProfileSyncService->resolveOrCreateProfile();
+        $institutionName = trim((string) ($profile->name ?: $this->resolveFallbackInstitutionName()));
+        $address = trim((string) ($profile->address ?: ($this->systemSettingService->get('university_address') ?? '')));
+        $website = trim((string) ($profile->website ?: ''));
+        $email = trim((string) ($profile->email ?: ($this->systemSettingService->get('university_email') ?? '')));
+        $phone = trim((string) ($profile->phone ?: ''));
+
+        $contactParts = array_values(array_filter([
+            $website !== '' ? 'Website: '.$website : null,
+            $email !== '' ? 'Email: '.$email : null,
+            $phone !== '' ? 'Telp: '.$phone : null,
+        ]));
+
+        return [
+            'logo_src' => $this->resolveCampusLogoSource($forPdf),
+            'institution_name' => mb_strtoupper($institutionName),
+            'address' => $address,
+            'contact_line' => implode('  |  ', $contactParts),
+            'campus_city' => $this->extractCampusCity($address),
+        ];
+    }
+
+    /**
      * Guard against deleting an employee that is already referenced by academic records.
      *
      * @return array{can_delete: bool, reason: ?string}

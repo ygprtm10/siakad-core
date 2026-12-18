@@ -5,6 +5,10 @@ namespace App\Filament\Academic\Resources\Employees;
 use App\Filament\Academic\Resources\Employees\Pages\CreateEmployee;
 use App\Filament\Academic\Resources\Employees\Pages\EditEmployee;
 use App\Filament\Academic\Resources\Employees\Pages\ListEmployees;
+use App\Filament\Academic\Resources\Employees\Pages\ManageEmployeeLectureSchedule;
+use App\Filament\Academic\Resources\Employees\Pages\ManageEmployeeTeachingSchedule;
+use App\Filament\Academic\Resources\Employees\Pages\ManageEmployeeThesisExams;
+use App\Filament\Academic\Resources\Employees\Pages\ManageEmployeeWeeklySchedule;
 use App\Filament\Academic\Resources\Employees\Pages\ViewEmployee;
 use App\Models\Academic\Employee;
 use App\Models\Reference\RefEducationLevel;
@@ -16,6 +20,7 @@ use App\Models\Reference\RefStructuralPosition;
 use App\Models\Reference\Religion;
 use App\Services\Academic\EmployeeManagementService;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -37,6 +42,7 @@ use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\View as SchemaView;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -49,10 +55,8 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 /**
  * Native Filament 5 Resource for SIM Akademik (/academic) Portal > Pegawai (list-pegawai).
  *
- * Detail record sub-navigation renders "Detail Pegawai" cleanly using SubNavigationPosition::Start.
- * Future Perkuliahan-dependent sub-navigation pages (Jadwal Minggu Ini, Jadwal Mengajar,
- * Jadwal Perkuliahan, Ujian Tugas Akhir) are intentionally omitted until the Perkuliahan
- * module is implemented and can be registered directly in getRecordSubNavigation().
+ * Detail record sub-navigation renders Detail Pegawai, Jadwal Minggu Ini, Jadwal Mengajar,
+ * Jadwal Perkuliahan, and Ujian Tugas Akhir cleanly using SubNavigationPosition::Start.
  */
 class EmployeeResource extends Resource
 {
@@ -364,7 +368,7 @@ class EmployeeResource extends Resource
     }
 
     /**
-     * Render native Filament 5 record sub-navigation with "Detail Pegawai" active on View & Edit pages.
+     * Render native Filament 5 record sub-navigation in canonical SEVIMA order.
      *
      * @return array<int, \Filament\Navigation\NavigationItem>
      */
@@ -372,6 +376,10 @@ class EmployeeResource extends Resource
     {
         $items = $page->generateNavigationItems([
             ViewEmployee::class,
+            ManageEmployeeWeeklySchedule::class,
+            ManageEmployeeTeachingSchedule::class,
+            ManageEmployeeLectureSchedule::class,
+            ManageEmployeeThesisExams::class,
         ]);
 
         if ($page instanceof EditEmployee && isset($items[0])) {
@@ -388,7 +396,49 @@ class EmployeeResource extends Resource
             'create' => CreateEmployee::route('/create'),
             'view' => ViewEmployee::route('/{record}'),
             'edit' => EditEmployee::route('/{record}/edit'),
+            'weekly-schedule' => ManageEmployeeWeeklySchedule::route('/{record}/jadwal-minggu-ini'),
+            'teaching-schedule' => ManageEmployeeTeachingSchedule::route('/{record}/jadwal-mengajar'),
+            'lecture-schedule' => ManageEmployeeLectureSchedule::route('/{record}/jadwal-perkuliahan'),
+            'thesis-exams' => ManageEmployeeThesisExams::route('/{record}/ujian-tugas-akhir'),
         ];
+    }
+
+    /**
+     * Prepare logic-free view data for the reusable compact Employee Summary Strip (pages 2-5).
+     *
+     * @return array{
+     *     labels: array{nip: string, name: string, employee_type: string, email: string},
+     *     summary: array{nip: string, name: string, employee_type: string, email: string}
+     * }
+     */
+    public static function buildCompactSummaryStripData(Employee $employee): array
+    {
+        $employee->loadMissing(['employeeType']);
+
+        return [
+            'labels' => [
+                'nip' => __('academic.employees.fields.nip'),
+                'name' => __('academic.employees.fields.name'),
+                'employee_type' => __('academic.employees.fields.employee_type'),
+                'email' => __('academic.employees.columns.email'),
+            ],
+            'summary' => [
+                'nip' => filled($employee->nip) ? (string) $employee->nip : '-',
+                'name' => filled($employee->full_name_with_titles) ? $employee->full_name_with_titles : '-',
+                'employee_type' => filled($employee->employeeType?->name) ? (string) $employee->employeeType->name : '-',
+                'email' => filled($employee->primary_email) ? (string) $employee->primary_email : '-',
+            ],
+        ];
+    }
+
+    /**
+     * Reusable compact Employee Summary Strip Schema component pinned at the top of pages 2-5.
+     */
+    public static function buildCompactSummaryStripComponent(Employee $employee): SchemaView
+    {
+        return SchemaView::make('filament.academic.components.employee-summary-strip')
+            ->viewData(self::buildCompactSummaryStripData($employee))
+            ->columnSpanFull();
     }
 
     /**
@@ -478,7 +528,7 @@ class EmployeeResource extends Resource
     }
 
     /**
-     * Native Filament 5 3-tab form layout (Kontak, Kepegawaian, Pembimbing — omitting Lain-lain).
+     * Native Filament 5 4-tab form layout (Kontak, Kepegawaian, Pembimbing, Lain-lain).
      */
     private static function buildDetailFormTabs(): Tabs
     {
@@ -548,17 +598,6 @@ class EmployeeResource extends Resource
                                         ->options(static fn (): array => RefEmployeeType::query()->orderBy('name')->pluck('name', 'id')->all())
                                         ->searchable()
                                         ->nullable(),
-                                    Select::make('last_education_id')
-                                        ->label(__('academic.employees.fields.last_education'))
-                                        ->options(static fn (): array => RefEducationLevel::query()
-                                            ->orderBy('sort_order')
-                                            ->get()
-                                            ->mapWithKeys(static fn (RefEducationLevel $level): array => [
-                                                $level->getKey() => sprintf('%s - %s', $level->code, $level->name),
-                                            ])
-                                            ->all())
-                                        ->searchable()
-                                        ->nullable(),
                                 ])->columnSpan(1),
 
                                 Group::make([
@@ -591,14 +630,6 @@ class EmployeeResource extends Resource
                                             ->all())
                                         ->searchable()
                                         ->nullable(),
-                                    TextInput::make('alma_mater_university')
-                                        ->label(__('academic.employees.fields.alma_mater_university'))
-                                        ->maxLength(150)
-                                        ->nullable(),
-                                    TextInput::make('field_of_study')
-                                        ->label(__('academic.employees.fields.field_of_study'))
-                                        ->maxLength(150)
-                                        ->nullable(),
                                 ])->columnSpan(1),
                             ]),
                     ]),
@@ -622,6 +653,53 @@ class EmployeeResource extends Resource
                                     ->nullable(),
                             ]),
                     ]),
+
+                Tab::make(__('academic.employees.tabs.others'))
+                    ->icon(Heroicon::OutlinedDocumentText)
+                    ->schema([
+                        Grid::make(['default' => 1, 'lg' => 2])
+                            ->schema([
+                                Group::make([
+                                    Select::make('last_education_id')
+                                        ->label(__('academic.employees.fields.last_education'))
+                                        ->options(static fn (): array => RefEducationLevel::query()
+                                            ->orderBy('sort_order')
+                                            ->get()
+                                            ->mapWithKeys(static fn (RefEducationLevel $level): array => [
+                                                $level->getKey() => sprintf('%s - %s', $level->code, $level->name),
+                                            ])
+                                            ->all())
+                                        ->searchable()
+                                        ->nullable(),
+                                    TextInput::make('alma_mater_university')
+                                        ->label(__('academic.employees.fields.alma_mater_university'))
+                                        ->maxLength(150)
+                                        ->nullable(),
+                                    TextInput::make('alma_mater_study_program')
+                                        ->label(__('academic.employees.fields.alma_mater_study_program'))
+                                        ->maxLength(150)
+                                        ->nullable(),
+                                ])->columnSpan(1),
+
+                                Group::make([
+                                    TextInput::make('field_of_study')
+                                        ->label(__('academic.employees.fields.field_of_study'))
+                                        ->maxLength(150)
+                                        ->nullable(),
+                                    FileUpload::make('signature_path')
+                                        ->label(__('academic.employees.fields.signature_file'))
+                                        ->helperText(__('academic.employees.fields.signature_helper'))
+                                        ->disk('public')
+                                        ->directory('employee-signatures')
+                                        ->visibility('public')
+                                        ->acceptedFileTypes(['image/png', 'image/jpeg'])
+                                        ->image()
+                                        ->maxSize(2048)
+                                        ->storeFileNamesIn('signature_original_filename')
+                                        ->nullable(),
+                                ])->columnSpan(1),
+                            ]),
+                    ]),
             ]);
     }
 
@@ -634,20 +712,19 @@ class EmployeeResource extends Resource
             ->icon(Heroicon::OutlinedIdentification)
             ->columnSpanFull()
             ->schema([
-                Grid::make(['default' => 1, 'lg' => 5])
+                Grid::make(['default' => 1, 'md' => 12])
                     ->schema([
                         Group::make([
                             ImageEntry::make('photo_path')
                                 ->hiddenLabel()
-                                ->disk('public')
-                                ->visibility('public')
-                                ->imageWidth(128)
+                                ->state(static fn (Employee $record): ?string => $record->photo_url)
+                                ->imageWidth(120)
                                 ->imageHeight(160)
                                 ->extraImgAttributes([
-                                    'class' => 'rounded-lg border border-zinc-200 dark:border-zinc-700 object-cover',
+                                    'style' => 'width: 120px; max-width: 100%; height: 160px; object-fit: cover; object-position: top; border-radius: 0.5rem; display: block; border: 1px solid rgba(161, 161, 170, 0.35);',
                                 ])
                                 ->defaultImageUrl(static fn (Employee $record): string => self::initialsAvatarDataUri($record->initials)),
-                        ])->columnSpan(1),
+                        ])->columnSpan(['default' => 1, 'md' => 3]),
 
                         Group::make([
                             TextEntry::make('nip')
@@ -672,7 +749,7 @@ class EmployeeResource extends Resource
                             TextEntry::make('full_name')
                                 ->label(__('academic.employees.fields.name'))
                                 ->placeholder('-'),
-                        ])->columnSpan(2),
+                        ])->columnSpan(['default' => 1, 'md' => 5]),
 
                         Group::make([
                             TextEntry::make('front_title')
@@ -695,13 +772,13 @@ class EmployeeResource extends Resource
                             TextEntry::make('religion.name')
                                 ->label(__('academic.employees.fields.religion'))
                                 ->placeholder('-'),
-                        ])->columnSpan(2),
+                        ])->columnSpan(['default' => 1, 'md' => 4]),
                     ]),
             ]);
     }
 
     /**
-     * Native Filament 5 3-tab Infolist layout (Kontak, Kepegawaian, Pembimbing — omitting Lain-lain).
+     * Native Filament 5 4-tab Infolist layout (Kontak, Kepegawaian, Pembimbing, Lain-lain).
      */
     private static function buildDetailInfolistTabs(): Tabs
     {
@@ -759,12 +836,6 @@ class EmployeeResource extends Resource
                                     TextEntry::make('employeeType.name')
                                         ->label(__('academic.employees.fields.employee_type'))
                                         ->placeholder('-'),
-                                    TextEntry::make('lastEducation.name')
-                                        ->label(__('academic.employees.fields.last_education'))
-                                        ->state(static fn (Employee $record): ?string => $record->lastEducation !== null
-                                            ? sprintf('%s - %s', $record->lastEducation->code, $record->lastEducation->name)
-                                            : null)
-                                        ->placeholder('-'),
                                 ])->columnSpan(1),
 
                                 Group::make([
@@ -779,12 +850,6 @@ class EmployeeResource extends Resource
                                         ->placeholder('-'),
                                     TextEntry::make('structuralPosition.name')
                                         ->label(__('academic.employees.fields.structural_position'))
-                                        ->placeholder('-'),
-                                    TextEntry::make('alma_mater_university')
-                                        ->label(__('academic.employees.fields.alma_mater_university'))
-                                        ->placeholder('-'),
-                                    TextEntry::make('field_of_study')
-                                        ->label(__('academic.employees.fields.field_of_study'))
                                         ->placeholder('-'),
                                 ])->columnSpan(1),
                             ]),
@@ -801,6 +866,67 @@ class EmployeeResource extends Resource
                                 TextEntry::make('thesis_advisor_quota')
                                     ->label(__('academic.employees.fields.thesis_advisor_quota_detail'))
                                     ->placeholder('-'),
+                            ]),
+                    ]),
+
+                Tab::make(__('academic.employees.tabs.others'))
+                    ->icon(Heroicon::OutlinedDocumentText)
+                    ->schema([
+                        Grid::make(['default' => 1, 'lg' => 2])
+                            ->schema([
+                                Group::make([
+                                    TextEntry::make('lastEducation.name')
+                                        ->label(__('academic.employees.fields.last_education'))
+                                        ->state(static fn (Employee $record): ?string => $record->lastEducation !== null
+                                            ? sprintf('%s - %s', $record->lastEducation->code, $record->lastEducation->name)
+                                            : null)
+                                        ->placeholder('-'),
+                                    TextEntry::make('alma_mater_university')
+                                        ->label(__('academic.employees.fields.alma_mater_university'))
+                                        ->placeholder('-'),
+                                    TextEntry::make('alma_mater_study_program')
+                                        ->label(__('academic.employees.fields.alma_mater_study_program'))
+                                        ->placeholder('-'),
+                                ])->columnSpan(1),
+
+                                Group::make([
+                                    TextEntry::make('field_of_study')
+                                        ->label(__('academic.employees.fields.field_of_study'))
+                                        ->placeholder('-'),
+                                    TextEntry::make('signature_path')
+                                        ->label(__('academic.employees.fields.signature_file'))
+                                        ->state(static fn (Employee $record): ?string => $record->signature_display_name)
+                                        ->url(
+                                            static fn (Employee $record): ?string => $record->signature_url,
+                                            shouldOpenInNewTab: true,
+                                        )
+                                        ->icon(static fn (Employee $record): ?Heroicon => filled($record->signature_path)
+                                            ? Heroicon::OutlinedDocumentArrowDown
+                                            : null)
+                                        ->color(static fn (Employee $record): ?string => filled($record->signature_path)
+                                            ? 'primary'
+                                            : null)
+                                        ->placeholder('-')
+                                        ->hintAction(
+                                            Action::make('deleteSignature')
+                                                ->label(__('academic.employees.actions.delete_file'))
+                                                ->icon(Heroicon::OutlinedTrash)
+                                                ->color('danger')
+                                                ->requiresConfirmation()
+                                                ->modalHeading(__('academic.employees.modals.delete_signature_heading'))
+                                                ->modalDescription(__('academic.employees.modals.delete_signature_description'))
+                                                ->modalSubmitActionLabel(__('academic.employees.actions.delete_file'))
+                                                ->visible(static fn (Employee $record): bool => filled($record->signature_path) && self::canEdit($record))
+                                                ->action(static function (Employee $record): void {
+                                                    app(EmployeeManagementService::class)->deleteSignatureFile($record);
+
+                                                    Notification::make()
+                                                        ->success()
+                                                        ->title(__('academic.employees.notifications.signature_deleted'))
+                                                        ->send();
+                                                }),
+                                        ),
+                                ])->columnSpan(1),
                             ]),
                     ]),
             ]);

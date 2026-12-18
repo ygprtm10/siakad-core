@@ -10,6 +10,8 @@ use App\Models\Reference\RefEmployeeType;
 use App\Models\Reference\Religion;
 use App\Models\Reference\StudyProgram;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Idempotently ensures all 16 canonical SEVIMA employee active status codes exist in
@@ -38,8 +40,8 @@ class EmployeeSeeder extends Seeder
             ['code' => 'CL', 'name' => 'Cuti Luar Tanggungan', 'is_exit_status' => false, 'is_system' => false],
             ['code' => 'KH', 'name' => 'Kontrak Habis', 'is_exit_status' => true, 'is_system' => false],
             ['code' => 'M', 'name' => 'Meninggal Dunia', 'is_exit_status' => true, 'is_system' => false],
-            ['code' => 'MS', 'name' => 'Mangkir 5 Kali Berturut-turut', 'is_exit_status' => true, 'is_system' => false],
             ['code' => 'MD', 'name' => 'Mengundurkan Diri', 'is_exit_status' => true, 'is_system' => false],
+            ['code' => 'MS', 'name' => 'Mangkir 5 Kali Berturut-turut', 'is_exit_status' => true, 'is_system' => false],
             ['code' => 'PD', 'name' => 'Pensiun Dini', 'is_exit_status' => true, 'is_system' => false],
             ['code' => 'PH', 'name' => 'PHK', 'is_exit_status' => true, 'is_system' => false],
             ['code' => 'PL', 'name' => 'Pelanggaran', 'is_exit_status' => true, 'is_system' => false],
@@ -49,7 +51,7 @@ class EmployeeSeeder extends Seeder
             ['code' => 'SP', 'name' => 'Sakit Berkepanjangan', 'is_exit_status' => true, 'is_system' => false],
             ['code' => 'TA', 'name' => 'Tidak Aktif', 'is_exit_status' => true, 'is_system' => true],
             ['code' => 'TB', 'name' => 'Tugas Belajar', 'is_exit_status' => false, 'is_system' => false],
-            ['code' => 'TW', 'name' => 'Tewas', 'is_exit_status' => true, 'is_system' => false],
+            ['code' => 'TW', 'name' => 'Ditahan Pihak Berwajib', 'is_exit_status' => true, 'is_system' => false],
         ];
 
         foreach ($statuses as $status) {
@@ -61,6 +63,21 @@ class EmployeeSeeder extends Seeder
                     'is_system' => $status['is_system'],
                 ],
             );
+        }
+
+        // Reassign any legacy duplicate M5 reference to canonical MS before removing M5.
+        $duplicateM5 = RefEmployeeActiveStatus::query()->where('code', 'M5')->first();
+
+        if ($duplicateM5 instanceof RefEmployeeActiveStatus) {
+            $canonicalMsId = RefEmployeeActiveStatus::query()->where('code', 'MS')->value('id');
+
+            if ($canonicalMsId !== null && Schema::hasTable('academic_lecturers') && Schema::hasColumn('academic_lecturers', 'employee_status_id')) {
+                DB::table('academic_lecturers')
+                    ->where('employee_status_id', $duplicateM5->getKey())
+                    ->update(['employee_status_id' => (int) $canonicalMsId]);
+            }
+
+            $duplicateM5->delete();
         }
     }
 
