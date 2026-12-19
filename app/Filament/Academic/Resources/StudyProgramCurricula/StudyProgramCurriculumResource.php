@@ -5,6 +5,7 @@ namespace App\Filament\Academic\Resources\StudyProgramCurricula;
 use App\Enums\UserRole;
 use App\Filament\Academic\Resources\StudyProgramCurricula\Pages\ListStudyProgramCurricula;
 use App\Filament\Academic\Resources\StudyProgramCurricula\Pages\ManageCurriculumCourses;
+use App\Filament\Academic\Resources\StudyProgramCurricula\Pages\ManageCurriculumGradeScales;
 use App\Filament\Academic\Resources\StudyProgramCurricula\Pages\ViewCurriculumCourse;
 use App\Models\Academic\Course;
 use App\Models\Academic\StudyProgramCurriculum;
@@ -31,11 +32,11 @@ use Illuminate\Support\Facades\DB;
  * Native Filament 5 resource for SIM Akademik Perkuliahan > Manajemen Kurikulum > Kurikulum Prodi
  * (SEVIMA list_kurikulum).
  *
- * Record sub-navigation (SubNavigationPosition::Start) currently registers ONLY:
+ * Record sub-navigation (SubNavigationPosition::Start) currently registers:
  * 1. Mata Kuliah Kurikulum (ManageCurriculumCourses, slug '{record}/mata-kuliah-kurikulum')
+ * 2. Skala Nilai (ManageCurriculumGradeScales, slug '{record}/skala-nilai')
  *
  * TODO (Deferred Left Record Sub-Navigation Pages):
- * - Skala Nilai
  * - Ekivalensi Mata Kuliah
  * - Predikat Kelulusan
  */
@@ -101,9 +102,9 @@ class StudyProgramCurriculumResource extends Resource
     }
 
     /**
-     * Register left record sub-navigation containing ONLY Mata Kuliah Kurikulum for now.
+     * Register left record sub-navigation for Kurikulum Prodi detail pages.
      *
-     * TODO (Deferred): Add Skala Nilai, Ekivalensi Mata Kuliah, and Predikat Kelulusan pages.
+     * TODO (Deferred): Add Ekivalensi Mata Kuliah and Predikat Kelulusan pages.
      *
      * @return array<int, NavigationItem>
      */
@@ -111,6 +112,7 @@ class StudyProgramCurriculumResource extends Resource
     {
         $items = $page->generateNavigationItems([
             ManageCurriculumCourses::class,
+            ManageCurriculumGradeScales::class,
         ]);
 
         if ($page instanceof ViewCurriculumCourse && isset($items[0])) {
@@ -294,6 +296,7 @@ class StudyProgramCurriculumResource extends Resource
         return [
             'index' => ListStudyProgramCurricula::route('/'),
             'courses' => ManageCurriculumCourses::route('/{record}/mata-kuliah-kurikulum'),
+            'grade-scales' => ManageCurriculumGradeScales::route('/{record}/skala-nilai'),
             'course-detail' => ViewCurriculumCourse::route('/{record}/mata-kuliah-kurikulum/{curriculumCourse}'),
         ];
     }

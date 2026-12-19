@@ -7,6 +7,7 @@ use App\Models\Academic\Course;
 use App\Models\Academic\StudyProgramCurriculum;
 use App\Models\Academic\StudyProgramCurriculumCourse;
 use App\Models\Academic\StudyProgramCurriculumCoursePrerequisite;
+use App\Services\Academic\CurriculumGradeScaleService;
 use App\Services\Academic\StudyProgramCurriculumService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Radio;
@@ -210,8 +211,13 @@ class ViewCurriculumCourse extends Page
         /** @var StudyProgramCurriculum $curriculum */
         $curriculum = $this->record;
         $service = app(StudyProgramCurriculumService::class);
+        $gradeScaleService = app(CurriculumGradeScaleService::class);
         $prerequisiteOptions = $service->getPrerequisiteOptions($curriculum, $this->curriculumCourse);
         $concentrationOptions = $service->getConcentrationOptions($curriculum);
+        $gradeOptions = $gradeScaleService->getGradeLettersForCurriculum(
+            $curriculum,
+            filled($this->curriculumCourse->min_grade) ? (string) $this->curriculumCourse->min_grade : null,
+        );
 
         return $schema
             ->statePath('detailData')
@@ -229,7 +235,7 @@ class ViewCurriculumCourse extends Page
                                     ->required(),
                                 Select::make('min_grade')
                                     ->label(__('academic.curriculum_management.study_program_curricula.course_detail.fields.min_grade'))
-                                    ->options(StudyProgramCurriculumCourse::gradeSelectOptions())
+                                    ->options($gradeOptions)
                                     ->native(false)
                                     ->required(),
                                 Radio::make('is_mandatory')
@@ -297,7 +303,7 @@ class ViewCurriculumCourse extends Page
                                     ->columnSpan(['default' => 1, 'md' => 3]),
                                 Select::make('min_grade')
                                     ->label(__('academic.curriculum_management.study_program_curricula.course_detail.fields.prerequisite_min_grade'))
-                                    ->options(StudyProgramCurriculumCourse::gradeSelectOptions())
+                                    ->options($gradeOptions)
                                     ->placeholder('-')
                                     ->native(false)
                                     ->nullable()

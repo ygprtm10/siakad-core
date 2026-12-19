@@ -97,6 +97,18 @@ class StudyProgramCurriculum extends Model
     }
 
     /**
+     * Get configured curriculum grade scales ordered by display sequence.
+     *
+     * @return HasMany<CurriculumGradeScale, $this>
+     */
+    public function gradeScales(): HasMany
+    {
+        return $this->hasMany(CurriculumGradeScale::class, 'study_program_curriculum_id')
+            ->orderBy('sort_order')
+            ->orderBy('id');
+    }
+
+    /**
      * Format a human-readable record title combining study program and curriculum year.
      */
     public function getDisplayTitleAttribute(): string

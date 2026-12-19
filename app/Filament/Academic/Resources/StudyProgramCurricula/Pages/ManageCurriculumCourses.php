@@ -6,6 +6,7 @@ use App\Filament\Academic\Resources\StudyProgramCurricula\StudyProgramCurriculum
 use App\Models\Academic\Course;
 use App\Models\Academic\StudyProgramCurriculum;
 use App\Models\Academic\StudyProgramCurriculumCourse;
+use App\Services\Academic\CurriculumGradeScaleService;
 use App\Services\Academic\StudyProgramCurriculumService;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -29,7 +30,7 @@ use InvalidArgumentException;
  * Aksi > Salin Data modal, Aksi > Nonaktifkan MK bulk deactivation workflow, and Cetak dropdown.
  *
  * TODO (Deferred):
- * - Sibling record sub-navigation pages: Skala Nilai, Ekivalensi Mata Kuliah, Predikat Kelulusan.
+ * - Sibling record sub-navigation pages: Ekivalensi Mata Kuliah, Predikat Kelulusan.
  *
  * @property-read Schema $quickAddForm
  */
@@ -319,7 +320,12 @@ class ManageCurriculumCourses extends Page
                     ->columnSpan(['default' => 1, 'md' => 2]),
                 Select::make('min_grade')
                     ->label(__('academic.curriculum_management.study_program_curricula.quick_add.min_grade'))
-                    ->options(StudyProgramCurriculumCourse::gradeSelectOptions())
+                    ->options(function (): array {
+                        /** @var StudyProgramCurriculum $curriculum */
+                        $curriculum = $this->record;
+
+                        return app(CurriculumGradeScaleService::class)->getGradeLettersForCurriculum($curriculum, 'D');
+                    })
                     ->default('D')
                     ->native(false)
                     ->required()
