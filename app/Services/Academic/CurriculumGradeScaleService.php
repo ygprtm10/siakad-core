@@ -3,9 +3,11 @@
 namespace App\Services\Academic;
 
 use App\Models\Academic\CurriculumGradeScale;
+use App\Models\Academic\CurriculumLevelGradeScale;
 use App\Models\Academic\StudyProgramCurriculum;
 use App\Models\Academic\StudyProgramCurriculumCourse;
 use App\Models\Reference\AcademicPeriod;
+use App\Models\Reference\RefUniversityEducationLevel;
 use App\Models\Reference\StudyProgram;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -249,7 +251,8 @@ class CurriculumGradeScaleService
             return [
                 'source' => self::SOURCE_UNIVERSITY,
                 'inherited_from_label' => null,
-                'items' => $this->getUniversityDefaultScales(),
+                'items' => $this->resolveUniversityLevelFallbackItems($curriculum, $periodId)
+                    ?? $this->getUniversityDefaultScales(),
             ];
         }
 
@@ -329,12 +332,134 @@ class CurriculumGradeScaleService
             }
         }
 
-        // 3. University-level default fallback
+        // 3. University/education-level fallback (Ketentuan Akademik > Skala Nilai first, then A-E default)
         return [
             'source' => self::SOURCE_UNIVERSITY,
             'inherited_from_label' => null,
-            'items' => $this->getUniversityDefaultScales(),
+            'items' => $this->resolveUniversityLevelFallbackItems($curriculum, $periodId)
+                ?? $this->getUniversityDefaultScales(),
         ];
+    }
+
+    /**
+     * Resolve live university-level grade scales configured under Tahun Kurikulum > Ketentuan Akademik
+     * for the study program's degree level and curriculum year (exact period -> earlier period -> initial period).
+     *
+     * @return list<array{
+     *     grade: string,
+     *     grade_point: float,
+     *     min_score: float,
+     *     max_score: float,
+     *     description: string|null,
+     *     is_default: bool,
+     *     sort_order: int
+     * }>|null
+     */
+    public function resolveUniversityLevelFallbackItems(StudyProgramCurriculum $curriculum, ?int $periodId = null): ?array
+    {
+        if (
+            ! Schema::hasTable('curriculum_level_grade_scales')
+            || ! Schema::hasTable('ref_university_education_levels')
+        ) {
+            return null;
+        }
+
+        $curriculum->loadMissing('studyProgram');
+        $degreeCode = strtoupper(trim((string) ($curriculum->studyProgram?->degree_level ?? '')));
+        $curriculumYear = trim((string) $curriculum->curriculum_year);
+
+        if ($degreeCode === '' || $curriculumYear === '') {
+            return null;
+        }
+
+        $educationLevelId = RefUniversityEducationLevel::query()
+            ->whereRaw('UPPER(TRIM(degree_code)) = ?', [$degreeCode])
+            ->value('id');
+
+        if ($educationLevelId === null) {
+            return null;
+        }
+
+        $levelScales = CurriculumLevelGradeScale::query()
+            ->with('academicPeriod:id,code,name')
+            ->where('curriculum_year', $curriculumYear)
+            ->where('education_level_id', (int) $educationLevelId)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        if ($levelScales->isEmpty()) {
+            return null;
+        }
+
+        $matched = null;
+
+        if ($periodId === null) {
+            $initial = $levelScales
+                ->filter(static fn (CurriculumLevelGradeScale $row): bool => $row->ref_academic_period_id === null)
+                ->values();
+
+            if ($initial->isNotEmpty()) {
+                $matched = $initial;
+            }
+        } else {
+            $exact = $levelScales
+                ->filter(static fn (CurriculumLevelGradeScale $row): bool => (int) $row->ref_academic_period_id === $periodId)
+                ->values();
+
+            if ($exact->isNotEmpty()) {
+                $matched = $exact;
+            } else {
+                $selectedPeriod = AcademicPeriod::query()->find($periodId, ['id', 'code']);
+                $selectedCode = $selectedPeriod instanceof AcademicPeriod ? trim((string) $selectedPeriod->code) : '';
+
+                $earlier = $levelScales
+                    ->filter(static function (CurriculumLevelGradeScale $row) use ($selectedCode): bool {
+                        if ($row->ref_academic_period_id === null || ! $row->academicPeriod instanceof AcademicPeriod) {
+                            return false;
+                        }
+
+                        return $selectedCode === '' || strcmp(trim((string) $row->academicPeriod->code), $selectedCode) <= 0;
+                    });
+
+                if ($earlier->isNotEmpty()) {
+                    $latestEarlierPeriodId = $earlier
+                        ->sortByDesc(static fn (CurriculumLevelGradeScale $row): string => (string) $row->academicPeriod?->code)
+                        ->first()
+                        ?->ref_academic_period_id;
+
+                    $matched = $earlier
+                        ->where('ref_academic_period_id', $latestEarlierPeriodId)
+                        ->sortBy(['sort_order', 'id'])
+                        ->values();
+                } else {
+                    $initial = $levelScales
+                        ->filter(static fn (CurriculumLevelGradeScale $row): bool => $row->ref_academic_period_id === null)
+                        ->values();
+
+                    if ($initial->isNotEmpty()) {
+                        $matched = $initial;
+                    }
+                }
+            }
+        }
+
+        if ($matched === null || $matched->isEmpty()) {
+            return null;
+        }
+
+        return $matched
+            ->values()
+            ->map(static fn (CurriculumLevelGradeScale $row): array => [
+                'grade' => (string) $row->grade,
+                'grade_point' => round((float) $row->grade_point, 2),
+                'min_score' => round((float) $row->min_score, 2),
+                'max_score' => round((float) $row->max_score, 2),
+                'description' => filled($row->description) ? (string) $row->description : null,
+                'is_default' => (bool) $row->is_default,
+                'sort_order' => (int) $row->sort_order,
+            ])
+            ->all();
     }
 
     /**

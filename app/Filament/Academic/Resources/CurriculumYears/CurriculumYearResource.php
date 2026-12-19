@@ -6,10 +6,13 @@ use App\Enums\UserRole;
 use App\Filament\Academic\Resources\CurriculumYears\Pages\CreateCurriculumYear;
 use App\Filament\Academic\Resources\CurriculumYears\Pages\EditCurriculumYear;
 use App\Filament\Academic\Resources\CurriculumYears\Pages\ListCurriculumYears;
+use App\Filament\Academic\Resources\CurriculumYears\Pages\ManageCurriculumAcademicProvisions;
 use App\Filament\Academic\Resources\CurriculumYears\Pages\ManageCurriculumGeneralCpls;
 use App\Filament\Academic\Resources\CurriculumYears\Pages\ViewCurriculumYear;
 use App\Models\Reference\RefCurriculumYear;
+use App\Models\Reference\RefUniversityEducationLevel;
 use App\Models\User;
+use App\Services\Academic\CurriculumAcademicProvisionService;
 use App\Services\Academic\CurriculumYearService;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
@@ -39,12 +42,12 @@ use Illuminate\Support\Facades\DB;
  * (SEVIMA ms_thnkurikulum). Uses the locked $navigationParentItem nested sidebar pattern
  * without a Filament Cluster.
  *
- * Record sub-navigation (SubNavigationPosition::Start) exposes ONLY these 2 pages:
+ * Record sub-navigation (SubNavigationPosition::Start) exposes:
  * 1. Tahun Kurikulum (ViewCurriculumYear / EditCurriculumYear)
  * 2. CPL Umum (ManageCurriculumGeneralCpls, slug '{record}/cpl-umum')
- *
- * TODO (Deferred to Future Stage):
- * - Ketentuan Akademik (S1 - Strata 1, etc.) under Tahun Kurikulum record sub-navigation.
+ * 3. Ketentuan Akademik group — dynamically generated from active University Education Levels
+ *    (ManageCurriculumAcademicProvisions, slug '{record}/ketentuan-akademik/{educationLevel}')
+ *    with all 4 tabs: Skala Nilai, Batas SKS, Predikat Kelulusan, Aturan Evaluasi.
  */
 class CurriculumYearResource extends Resource
 {
@@ -108,9 +111,8 @@ class CurriculumYearResource extends Resource
     }
 
     /**
-     * Register left record sub-navigation with ONLY Tahun Kurikulum and CPL Umum.
-     *
-     * TODO: Add Ketentuan Akademik sub-navigation pages in a future prompt.
+     * Register left record sub-navigation: Tahun Kurikulum, CPL Umum, and the dynamic
+     * Ketentuan Akademik section populated from active University Education Levels.
      *
      * @return array<int, NavigationItem>
      */
@@ -123,6 +125,32 @@ class CurriculumYearResource extends Resource
 
         if ($page instanceof EditCurriculumYear && isset($items[0])) {
             $items[0]->isActiveWhen(static fn (): bool => true);
+        }
+
+        $record = method_exists($page, 'getRecord') ? $page->getRecord() : null;
+
+        if ($record instanceof RefCurriculumYear && self::canView($record)) {
+            $levels = app(CurriculumAcademicProvisionService::class)->getUniversityEducationLevels();
+            $sort = 10;
+
+            foreach ($levels as $level) {
+                if (! $level instanceof RefUniversityEducationLevel) {
+                    continue;
+                }
+
+                $levelId = (int) $level->getKey();
+
+                $items[] = NavigationItem::make($level->display_label)
+                    ->group(__('academic.curriculum_management.curriculum_years.sub_navigation.academic_provisions'))
+                    ->icon(Heroicon::OutlinedAcademicCap)
+                    ->sort($sort++)
+                    ->url(self::getUrl('academic-provisions', [
+                        'record' => $record,
+                        'educationLevel' => $levelId,
+                    ]))
+                    ->isActiveWhen(static fn (): bool => $page instanceof ManageCurriculumAcademicProvisions
+                        && (int) $page->educationLevelId === $levelId);
+            }
         }
 
         return $items;
@@ -341,6 +369,7 @@ class CurriculumYearResource extends Resource
             'view' => ViewCurriculumYear::route('/{record}'),
             'edit' => EditCurriculumYear::route('/{record}/edit'),
             'general-cpls' => ManageCurriculumGeneralCpls::route('/{record}/cpl-umum'),
+            'academic-provisions' => ManageCurriculumAcademicProvisions::route('/{record}/ketentuan-akademik/{educationLevel}'),
         ];
     }
 }

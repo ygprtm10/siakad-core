@@ -4698,6 +4698,7 @@ return [
             'sub_navigation' => [
                 'curriculum_year' => 'Curriculum Year',
                 'general_cpls' => 'General CPLs',
+                'academic_provisions' => 'Academic Provisions',
             ],
             'fields' => [
                 'year' => 'Curriculum Year',
@@ -4787,6 +4788,132 @@ return [
                     'created' => 'General CPL created successfully.',
                     'updated' => 'General CPL updated successfully.',
                     'deleted' => 'General CPL deleted successfully.',
+                ],
+            ],
+            'academic_provisions' => [
+                'titles' => [
+                    'grade_scales' => 'Grade Scales (:level)',
+                    'credit_limits' => 'Credit Limits (:level)',
+                    'graduation_predicates' => 'Graduation Predicates (:level)',
+                    'evaluation_rules' => 'Evaluation Rules (:level)',
+                ],
+                'tabs' => [
+                    'grade_scales' => 'Grade Scales',
+                    'credit_limits' => 'Credit Limits',
+                    'graduation_predicates' => 'Graduation Predicates',
+                    'evaluation_rules' => 'Evaluation Rules',
+                ],
+                'actions' => [
+                    'add_data' => 'Add Data',
+                    'edit_data' => 'Edit Data',
+                    'save_data' => 'Save Data',
+                    'add_row' => '+ Add Row',
+                    'preview' => 'View Preview',
+                ],
+                'empty' => [
+                    'no_data' => 'No data available',
+                ],
+                'copy_modal' => [
+                    'step_select' => 'Select Source',
+                    'step_preview' => 'Preview Data',
+                    'notice_heading' => 'Notice',
+                    'target_heading' => 'Copy Target',
+                    'education_level' => 'Education Level',
+                    'source_year' => 'From Curriculum Year',
+                    'source_level' => 'Education Level',
+                    'preview_source' => 'Source',
+                    'preview_target' => 'Target',
+                    'overwrite_warning' => 'Existing records on the target will be replaced completely with the source records shown below.',
+                ],
+                'grade_scales' => [
+                    'banners' => [
+                        'inherited_level' => 'No custom grade scale is configured for this period yet. Showing inherited scales from :period.',
+                        'default_fallback' => 'No custom grade scale is configured for this curriculum year and level yet. Showing standard A–E scales.',
+                    ],
+                    'copy_modal' => [
+                        'heading' => 'Copy Grade Scales',
+                        'notice' => 'Select the source curriculum year, education level, and effective period to copy grade scales into the current target.',
+                        'origin_custom' => 'Custom Grade Scale',
+                        'origin_inherited' => 'Inherited from :period',
+                        'origin_default' => 'Standard A–E Scale',
+                    ],
+                    'validation' => [
+                        'different_source_target' => 'Source and target grade scale scopes must be different.',
+                    ],
+                    'notifications' => [
+                        'saved' => 'Grade scales for :period saved successfully.',
+                        'copied' => 'Successfully copied :count grade scale row(s).',
+                    ],
+                ],
+                'credit_limits' => [
+                    'edit_section_heading' => 'Credit Limit Configuration',
+                    'columns' => [
+                        'min_ips' => 'Min. GPA (IPS)',
+                        'max_ips' => 'Max. GPA (IPS)',
+                        'max_credits' => 'Credit Limit',
+                    ],
+                    'regulatory_notice' => 'In accordance with Permendikbudristek No. 53 of 2023 Article 17(2) and Article 18(2), the system displays a warning when diploma, applied bachelor, or bachelor students in active semesters 1 and 2 take more than 20 credits. This warning does not alter the credit limits configured on this page.',
+                    'footer_note' => [
+                        'heading' => 'Notes:',
+                        'body' => 'These credit limits serve as the reference for determining the maximum credits students may take during course registration (KRS).',
+                    ],
+                    'copy_modal' => [
+                        'heading' => 'Copy Credit Limits',
+                        'notice' => 'Select the source curriculum year and education level to copy credit limit rules into the current target.',
+                    ],
+                    'validation' => [
+                        'invalid_ips_range' => 'Row :row: Min. IPS and Max. IPS must be between 0.00 and 4.00 with Min. IPS <= Max. IPS.',
+                        'invalid_max_credits' => 'Row :row: Credit Limit must be an integer of at least 1.',
+                        'overlapping_ips' => 'IPS ranges across rows must not overlap.',
+                        'different_source_target' => 'Source and target credit limit scopes must be different.',
+                        'empty_source' => 'No credit limit records were found for the selected source curriculum year and education level.',
+                    ],
+                    'notifications' => [
+                        'saved' => 'Credit limit settings saved successfully.',
+                        'copied' => 'Successfully copied :count credit limit row(s).',
+                    ],
+                ],
+                'graduation_predicates' => [
+                    'copy_modal' => [
+                        'heading' => 'Copy Graduation Predicates',
+                        'notice' => 'Select the source curriculum year and education level to copy graduation predicates into the current target.',
+                    ],
+                    'validation' => [
+                        'different_source_target' => 'Source and target graduation predicate scopes must be different.',
+                        'empty_source' => 'No graduation predicate records were found for the selected source curriculum year and education level.',
+                    ],
+                    'notifications' => [
+                        'saved' => 'Graduation predicates saved successfully.',
+                        'copied' => 'Successfully copied :count graduation predicate(s).',
+                    ],
+                ],
+                'evaluation_rules' => [
+                    'edit_section_heading' => 'Evaluation Rules Configuration',
+                    'semester_label' => 'Semester :semester',
+                    'placeholders' => [
+                        'semester' => '-- Select Semester --',
+                    ],
+                    'columns' => [
+                        'semester' => 'Evaluation Semester',
+                        'min_total_credits' => 'Minimum Total Credits',
+                        'min_gpa' => 'Minimum GPA Threshold',
+                    ],
+                    'copy_modal' => [
+                        'heading' => 'Copy Evaluation Rules',
+                        'notice' => 'Select the source curriculum year and education level to copy evaluation rules into the current target.',
+                    ],
+                    'validation' => [
+                        'invalid_semester' => 'Row :row: Evaluation Semester must be between Semester 1 and Semester 14.',
+                        'duplicate_semester' => 'Evaluation Semester :semester cannot be duplicated.',
+                        'invalid_min_credits' => 'Row :row: Minimum Total Credits must be an integer of at least 0.',
+                        'invalid_min_gpa' => 'Row :row: Minimum GPA Threshold must be between 0.00 and 4.00.',
+                        'different_source_target' => 'Source and target evaluation rule scopes must be different.',
+                        'empty_source' => 'No evaluation rule records were found for the selected source curriculum year and education level.',
+                    ],
+                    'notifications' => [
+                        'saved' => 'Evaluation rules saved successfully.',
+                        'copied' => 'Successfully copied :count evaluation rule row(s).',
+                    ],
                 ],
             ],
         ],

@@ -3,6 +3,10 @@
 namespace App\Models\Reference;
 
 use App\Models\Academic\Course;
+use App\Models\Academic\CurriculumLevelCreditLimit;
+use App\Models\Academic\CurriculumLevelEvaluationRule;
+use App\Models\Academic\CurriculumLevelGradeScale;
+use App\Models\Academic\CurriculumLevelGraduationPredicate;
 use App\Models\Academic\CurriculumMandatoryElectiveGroup;
 use App\Models\Academic\StudyProgramCurriculum;
 use App\Models\Academic\UniversityCpl;
@@ -111,6 +115,46 @@ class RefCurriculumYear extends Model
     public function mandatoryElectiveCourseGroups(): HasMany
     {
         return $this->hasMany(CurriculumMandatoryElectiveGroup::class, 'curriculum_year', 'year');
+    }
+
+    /**
+     * Get level-scoped grade scales belonging to this curriculum year.
+     *
+     * @return HasMany<CurriculumLevelGradeScale, $this>
+     */
+    public function levelGradeScales(): HasMany
+    {
+        return $this->hasMany(CurriculumLevelGradeScale::class, 'curriculum_year', 'year');
+    }
+
+    /**
+     * Get level-scoped credit limits belonging to this curriculum year.
+     *
+     * @return HasMany<CurriculumLevelCreditLimit, $this>
+     */
+    public function levelCreditLimits(): HasMany
+    {
+        return $this->hasMany(CurriculumLevelCreditLimit::class, 'curriculum_year', 'year');
+    }
+
+    /**
+     * Get level-scoped graduation predicates belonging to this curriculum year.
+     *
+     * @return HasMany<CurriculumLevelGraduationPredicate, $this>
+     */
+    public function levelGraduationPredicates(): HasMany
+    {
+        return $this->hasMany(CurriculumLevelGraduationPredicate::class, 'curriculum_year', 'year');
+    }
+
+    /**
+     * Get level-scoped evaluation rules belonging to this curriculum year.
+     *
+     * @return HasMany<CurriculumLevelEvaluationRule, $this>
+     */
+    public function levelEvaluationRules(): HasMany
+    {
+        return $this->hasMany(CurriculumLevelEvaluationRule::class, 'curriculum_year', 'year');
     }
 
     /**

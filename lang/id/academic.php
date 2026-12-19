@@ -4698,6 +4698,7 @@ return [
             'sub_navigation' => [
                 'curriculum_year' => 'Tahun Kurikulum',
                 'general_cpls' => 'CPL Umum',
+                'academic_provisions' => 'Ketentuan Akademik',
             ],
             'fields' => [
                 'year' => 'Tahun Kurikulum',
@@ -4787,6 +4788,132 @@ return [
                     'created' => 'Data CPL Umum berhasil ditambahkan.',
                     'updated' => 'Data CPL Umum berhasil diperbarui.',
                     'deleted' => 'Data CPL Umum berhasil dihapus.',
+                ],
+            ],
+            'academic_provisions' => [
+                'titles' => [
+                    'grade_scales' => 'Skala Nilai (:level)',
+                    'credit_limits' => 'Batas SKS (:level)',
+                    'graduation_predicates' => 'Predikat Kelulusan (:level)',
+                    'evaluation_rules' => 'Aturan Evaluasi (:level)',
+                ],
+                'tabs' => [
+                    'grade_scales' => 'Skala Nilai',
+                    'credit_limits' => 'Batas SKS',
+                    'graduation_predicates' => 'Predikat Kelulusan',
+                    'evaluation_rules' => 'Aturan Evaluasi',
+                ],
+                'actions' => [
+                    'add_data' => 'Tambah Data',
+                    'edit_data' => 'Ubah Data',
+                    'save_data' => 'Simpan Data',
+                    'add_row' => '+ Tambah data',
+                    'preview' => 'Lihat Pratinjau',
+                ],
+                'empty' => [
+                    'no_data' => 'Belum ada data',
+                ],
+                'copy_modal' => [
+                    'step_select' => 'Pilih Sumber Data',
+                    'step_preview' => 'Pratinjau Data',
+                    'notice_heading' => 'Perhatian',
+                    'target_heading' => 'Tujuan Penyalinan',
+                    'education_level' => 'Jenjang Pendidikan',
+                    'source_year' => 'Dari Tahun Kurikulum',
+                    'source_level' => 'Jenjang Pendidikan',
+                    'preview_source' => 'Sumber Data',
+                    'preview_target' => 'Tujuan Data',
+                    'overwrite_warning' => 'Data yang sudah ada pada tujuan akan diganti seluruhnya dengan data sumber di bawah ini.',
+                ],
+                'grade_scales' => [
+                    'banners' => [
+                        'inherited_level' => 'Periode ini belum memiliki skala nilai khusus. Sistem menampilkan skala nilai dari periode sebelumnya (:period).',
+                        'default_fallback' => 'Belum ada skala nilai khusus pada tahun kurikulum dan jenjang ini. Sistem menampilkan skala nilai standar A–E.',
+                    ],
+                    'copy_modal' => [
+                        'heading' => 'Salin Skala Nilai',
+                        'notice' => 'Pilih tahun kurikulum, jenjang pendidikan, dan periode asal untuk menyalin skala nilai ke tujuan saat ini.',
+                        'origin_custom' => 'Skala Nilai Khusus',
+                        'origin_inherited' => 'Mewarisi Periode :period',
+                        'origin_default' => 'Skala Nilai Standar A–E',
+                    ],
+                    'validation' => [
+                        'different_source_target' => 'Sumber dan tujuan penyalinan skala nilai tidak boleh sama.',
+                    ],
+                    'notifications' => [
+                        'saved' => 'Skala nilai untuk periode :period berhasil disimpan.',
+                        'copied' => 'Berhasil menyalin :count baris skala nilai.',
+                    ],
+                ],
+                'credit_limits' => [
+                    'edit_section_heading' => 'Pengaturan Batas SKS',
+                    'columns' => [
+                        'min_ips' => 'IPS Minimal',
+                        'max_ips' => 'IPS Maksimal',
+                        'max_credits' => 'Batas SKS',
+                    ],
+                    'regulatory_notice' => 'Sesuai Permendikbudristek No. 53 Tahun 2023 Pasal 17 ayat (2) dan Pasal 18 ayat (2), sistem menampilkan peringatan bila mahasiswa program diploma, sarjana terapan, atau sarjana pada semester aktif 1 dan 2 mengambil lebih dari 20 SKS. Peringatan ini tidak mengubah batas SKS di halaman ini.',
+                    'footer_note' => [
+                        'heading' => 'Keterangan:',
+                        'body' => 'Batas SKS ini digunakan sebagai acuan untuk menentukan jumlah SKS yang bisa diambil mahasiswa saat melakukan KRS.',
+                    ],
+                    'copy_modal' => [
+                        'heading' => 'Salin Batas SKS',
+                        'notice' => 'Pilih tahun kurikulum dan jenjang pendidikan asal untuk menyalin aturan batas SKS ke tujuan saat ini.',
+                    ],
+                    'validation' => [
+                        'invalid_ips_range' => 'Baris :row: rentang IPS Minimal dan IPS Maksimal harus berada antara 0,00 sampai 4,00 dengan IPS Minimal <= IPS Maksimal.',
+                        'invalid_max_credits' => 'Baris :row: Batas SKS harus berupa bilangan bulat minimal 1.',
+                        'overlapping_ips' => 'Rentang IPS antar baris tidak boleh saling tumpang tindih.',
+                        'different_source_target' => 'Sumber dan tujuan penyalinan batas SKS tidak boleh sama.',
+                        'empty_source' => 'Tidak ada data batas SKS pada tahun kurikulum dan jenjang pendidikan sumber yang dipilih.',
+                    ],
+                    'notifications' => [
+                        'saved' => 'Pengaturan batas SKS berhasil disimpan.',
+                        'copied' => 'Berhasil menyalin :count baris batas SKS.',
+                    ],
+                ],
+                'graduation_predicates' => [
+                    'copy_modal' => [
+                        'heading' => 'Salin Predikat Kelulusan',
+                        'notice' => 'Pilih tahun kurikulum dan jenjang pendidikan asal untuk menyalin predikat kelulusan ke tujuan saat ini.',
+                    ],
+                    'validation' => [
+                        'different_source_target' => 'Sumber dan tujuan penyalinan predikat kelulusan tidak boleh sama.',
+                        'empty_source' => 'Tidak ada data predikat kelulusan pada tahun kurikulum dan jenjang pendidikan sumber yang dipilih.',
+                    ],
+                    'notifications' => [
+                        'saved' => 'Predikat kelulusan berhasil disimpan.',
+                        'copied' => 'Berhasil menyalin :count predikat kelulusan.',
+                    ],
+                ],
+                'evaluation_rules' => [
+                    'edit_section_heading' => 'Pengaturan Aturan Evaluasi',
+                    'semester_label' => 'Semester :semester',
+                    'placeholders' => [
+                        'semester' => '-- Pilih Semester --',
+                    ],
+                    'columns' => [
+                        'semester' => 'Evaluasi Semester ke-',
+                        'min_total_credits' => 'Total SKS Minimal',
+                        'min_gpa' => 'Batas IPK Minimal',
+                    ],
+                    'copy_modal' => [
+                        'heading' => 'Salin Aturan Evaluasi',
+                        'notice' => 'Pilih tahun kurikulum dan jenjang pendidikan asal untuk menyalin aturan evaluasi ke tujuan saat ini.',
+                    ],
+                    'validation' => [
+                        'invalid_semester' => 'Baris :row: Evaluasi Semester ke- harus dipilih antara Semester 1 sampai Semester 14.',
+                        'duplicate_semester' => 'Evaluasi Semester :semester tidak boleh duplikat.',
+                        'invalid_min_credits' => 'Baris :row: Total SKS Minimal harus berupa bilangan bulat minimal 0.',
+                        'invalid_min_gpa' => 'Baris :row: Batas IPK Minimal harus berada antara 0,00 sampai 4,00.',
+                        'different_source_target' => 'Sumber dan tujuan penyalinan aturan evaluasi tidak boleh sama.',
+                        'empty_source' => 'Tidak ada data aturan evaluasi pada tahun kurikulum dan jenjang pendidikan sumber yang dipilih.',
+                    ],
+                    'notifications' => [
+                        'saved' => 'Aturan evaluasi berhasil disimpan.',
+                        'copied' => 'Berhasil menyalin :count baris aturan evaluasi.',
+                    ],
                 ],
             ],
         ],

@@ -3,6 +3,10 @@
 namespace App\Services\Academic;
 
 use App\Models\Academic\Course;
+use App\Models\Academic\CurriculumLevelCreditLimit;
+use App\Models\Academic\CurriculumLevelEvaluationRule;
+use App\Models\Academic\CurriculumLevelGradeScale;
+use App\Models\Academic\CurriculumLevelGraduationPredicate;
 use App\Models\Academic\CurriculumMandatoryElectiveGroup;
 use App\Models\Academic\EvaluationTemplate;
 use App\Models\Academic\StudyProgramCpl;
@@ -236,6 +240,30 @@ class CurriculumYearService
                 UniversityCpl::query()
                     ->where('curriculum_year', $record->year)
                     ->delete();
+
+                if (Schema::hasTable('curriculum_level_grade_scales')) {
+                    CurriculumLevelGradeScale::query()
+                        ->where('curriculum_year', $record->year)
+                        ->delete();
+                }
+
+                if (Schema::hasTable('curriculum_level_credit_limits')) {
+                    CurriculumLevelCreditLimit::query()
+                        ->where('curriculum_year', $record->year)
+                        ->delete();
+                }
+
+                if (Schema::hasTable('curriculum_level_graduation_predicates')) {
+                    CurriculumLevelGraduationPredicate::query()
+                        ->where('curriculum_year', $record->year)
+                        ->delete();
+                }
+
+                if (Schema::hasTable('curriculum_level_evaluation_rules')) {
+                    CurriculumLevelEvaluationRule::query()
+                        ->where('curriculum_year', $record->year)
+                        ->delete();
+                }
 
                 $record->delete();
             });
