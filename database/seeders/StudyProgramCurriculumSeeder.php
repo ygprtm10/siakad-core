@@ -45,6 +45,7 @@ class StudyProgramCurriculumSeeder extends Seeder
         ];
 
         $teknikLingkungan = null;
+        $agribisnis = null;
 
         foreach ($targetLookups as $lookup) {
             $program = $this->findStudyProgram($lookup['codes'], $lookup['names'], $lookup['degree']);
@@ -64,12 +65,42 @@ class StudyProgramCurriculumSeeder extends Seeder
                     'curriculum' => $curriculum,
                 ];
             }
+
+            if (in_array('Agribisnis', $lookup['names'], true)) {
+                $agribisnis = $program;
+            }
         }
 
         if ($teknikLingkungan !== null) {
             $this->seedTeknikLingkunganCourses(
                 program: $teknikLingkungan['program'],
                 curriculum: $teknikLingkungan['curriculum'],
+                kuliahTypeId: $kuliahTypeId,
+            );
+
+            $this->seedPriorYearSampleCourses(
+                program: $teknikLingkungan['program'],
+                curriculumYear: '2022',
+                courses: [
+                    ['code' => 'NU6W001', 'name' => 'Bahasa Inggris 1', 'credits' => 2.00, 'is_mku' => true],
+                    ['code' => 'NU2W003', 'name' => 'Bahasa Indonesia', 'credits' => 2.00, 'is_mku' => true],
+                    ['code' => 'TL2202', 'name' => 'Fisika Dasar I', 'credits' => 3.00, 'is_mku' => false],
+                    ['code' => 'TL2203', 'name' => 'Kimia Dasar', 'credits' => 3.00, 'is_mku' => false],
+                ],
+                kuliahTypeId: $kuliahTypeId,
+            );
+        }
+
+        if ($agribisnis instanceof StudyProgram) {
+            $this->seedPriorYearSampleCourses(
+                program: $agribisnis,
+                curriculumYear: '2022',
+                courses: [
+                    ['code' => 'AB2201', 'name' => 'Ekonomi Makro', 'credits' => 2.00, 'is_mku' => false],
+                    ['code' => 'AB2202', 'name' => 'Ekonomi Mikro', 'credits' => 2.00, 'is_mku' => false],
+                    ['code' => 'AB2203', 'name' => 'Dasar Budidaya Tanaman', 'credits' => 2.00, 'is_mku' => false],
+                    ['code' => 'AB2204', 'name' => 'Dasar Ilmu Tanah', 'credits' => 2.00, 'is_mku' => false],
+                ],
                 kuliahTypeId: $kuliahTypeId,
             );
         }
@@ -127,6 +158,78 @@ class StudyProgramCurriculumSeeder extends Seeder
             StudyProgramCurriculumCourse::query()->updateOrCreate(
                 [
                     'study_program_curriculum_id' => $curriculum->getKey(),
+                    'course_id' => $course->getKey(),
+                ],
+                [
+                    'semester' => 1,
+                    'min_grade' => 'C',
+                    'is_mandatory' => true,
+                    'is_package' => false,
+                    'is_active' => true,
+                ],
+            );
+        }
+    }
+
+    /**
+     * Seed realistic prior-year curriculum courses (e.g. 2022) when the study program has no
+     * courses yet in that prior year, enabling immediate Ekivalensi Mata Kuliah Rekomendasi
+     * demonstrations without altering any 2026 curriculum counts.
+     *
+     * @param  list<array{code: string, name: string, credits: float, is_mku: bool}>  $courses
+     */
+    private function seedPriorYearSampleCourses(
+        StudyProgram $program,
+        string $curriculumYear,
+        array $courses,
+        ?int $kuliahTypeId,
+    ): void {
+        $hasExistingPriorCourses = Course::query()
+            ->withoutUnitScope()
+            ->where('study_program_id', $program->getKey())
+            ->where('curriculum_year', $curriculumYear)
+            ->exists();
+
+        $priorCurriculum = StudyProgramCurriculum::query()->withoutUnitScope()->firstOrCreate([
+            'study_program_id' => $program->getKey(),
+            'curriculum_year' => $curriculumYear,
+        ]);
+
+        if ($hasExistingPriorCourses) {
+            return;
+        }
+
+        foreach ($courses as $definition) {
+            $creditsFloat = (float) $definition['credits'];
+            $creditsInt = (int) round($creditsFloat);
+
+            $course = Course::query()->withoutUnitScope()->updateOrCreate(
+                [
+                    'curriculum_year' => $curriculumYear,
+                    'code' => $definition['code'],
+                    'study_program_id' => $program->getKey(),
+                ],
+                [
+                    'name' => $definition['name'],
+                    'theory_credits' => $creditsInt,
+                    'practice_credits' => 0,
+                    'total_credits' => $creditsInt,
+                    'credits' => $creditsFloat,
+                    'sks_face_to_face' => $creditsFloat,
+                    'sks_practicum' => 0.00,
+                    'sks_field_practice' => 0.00,
+                    'sks_simulation' => 0.00,
+                    'course_type' => CourseType::Mandatory,
+                    'course_type_id' => $kuliahTypeId,
+                    'is_active' => true,
+                    'is_mku' => (bool) $definition['is_mku'],
+                    'default_semester' => 1,
+                ],
+            );
+
+            StudyProgramCurriculumCourse::query()->updateOrCreate(
+                [
+                    'study_program_curriculum_id' => $priorCurriculum->getKey(),
                     'course_id' => $course->getKey(),
                 ],
                 [

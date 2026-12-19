@@ -3833,6 +3833,42 @@ return [
             'sub_navigation' => [
                 'curriculum_courses' => 'Mata Kuliah Kurikulum',
                 'grade_scales' => 'Skala Nilai',
+                'equivalencies' => 'Ekivalensi Mata Kuliah',
+            ],
+            'equivalencies' => [
+                'title' => 'Ekivalensi Mata Kuliah',
+                'fields' => [
+                    'source_curriculum_year' => 'Dari Tahun Kurikulum',
+                ],
+                'placeholders' => [
+                    'select_source_course' => '-- Pilih Mata Kuliah --',
+                ],
+                'actions' => [
+                    'add' => 'Tambah Data',
+                    'edit' => 'Ubah Data',
+                    'save' => 'Simpan Data',
+                    'recommend' => 'Rekomendasi',
+                    'add_slot' => 'Tambah Padanan Mata Kuliah',
+                    'remove_slot' => 'Hapus Padanan Mata Kuliah',
+                ],
+                'table' => [
+                    'group_heading' => 'Mata Kuliah Kurikulum :year',
+                    'source_group_fallback' => 'Mata Kuliah Kurikulum Asal',
+                ],
+                'inactive_note' => 'Mata kuliah nonaktif tetap bisa dipetakan agar nilai mahasiswa yang sudah menempuhnya tetap terkonversi.',
+                'empty' => [
+                    'active' => 'Tidak ada mata kuliah aktif',
+                    'inactive' => 'Tidak ada mata kuliah nonaktif',
+                ],
+                'validation' => [
+                    'invalid_source_year' => 'Tahun kurikulum asal harus dipilih dan berbeda dari tahun kurikulum saat ini.',
+                ],
+                'notifications' => [
+                    'no_source_year' => 'Belum tersedia tahun kurikulum asal yang dapat dipetakan.',
+                    'recommended' => 'Berhasil merekomendasikan :count padanan mata kuliah. Periksa kembali lalu klik Simpan Data.',
+                    'no_recommendations' => 'Tidak ditemukan padanan otomatis baru.',
+                    'saved' => 'Berhasil menyimpan :count padanan ekivalensi mata kuliah dari kurikulum :year.',
+                ],
             ],
             'grade_scales' => [
                 'title' => 'Skala Nilai',

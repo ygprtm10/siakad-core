@@ -109,6 +109,18 @@ class StudyProgramCurriculum extends Model
     }
 
     /**
+     * Get course equivalency mappings (Ekivalensi Mata Kuliah) ordered by display sequence.
+     *
+     * @return HasMany<CurriculumCourseEquivalency, $this>
+     */
+    public function courseEquivalencies(): HasMany
+    {
+        return $this->hasMany(CurriculumCourseEquivalency::class, 'study_program_curriculum_id')
+            ->orderBy('sort_order')
+            ->orderBy('id');
+    }
+
+    /**
      * Format a human-readable record title combining study program and curriculum year.
      */
     public function getDisplayTitleAttribute(): string

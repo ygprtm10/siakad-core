@@ -30,7 +30,7 @@ use InvalidArgumentException;
  * Aksi > Salin Data modal, Aksi > Nonaktifkan MK bulk deactivation workflow, and Cetak dropdown.
  *
  * TODO (Deferred):
- * - Sibling record sub-navigation pages: Ekivalensi Mata Kuliah, Predikat Kelulusan.
+ * - Sibling record sub-navigation page: Predikat Kelulusan.
  *
  * @property-read Schema $quickAddForm
  */

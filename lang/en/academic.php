@@ -3833,6 +3833,42 @@ return [
             'sub_navigation' => [
                 'curriculum_courses' => 'Curriculum Courses',
                 'grade_scales' => 'Grade Scales',
+                'equivalencies' => 'Course Equivalencies',
+            ],
+            'equivalencies' => [
+                'title' => 'Course Equivalencies',
+                'fields' => [
+                    'source_curriculum_year' => 'From Curriculum Year',
+                ],
+                'placeholders' => [
+                    'select_source_course' => '-- Select Course --',
+                ],
+                'actions' => [
+                    'add' => 'Add Data',
+                    'edit' => 'Edit Data',
+                    'save' => 'Save Data',
+                    'recommend' => 'Recommend',
+                    'add_slot' => 'Add Equivalent Course',
+                    'remove_slot' => 'Remove Equivalent Course',
+                ],
+                'table' => [
+                    'group_heading' => 'Curriculum :year Courses',
+                    'source_group_fallback' => 'Source Curriculum Courses',
+                ],
+                'inactive_note' => 'Inactive courses can still be mapped so that grades of students who have already taken them remain properly converted.',
+                'empty' => [
+                    'active' => 'No active courses',
+                    'inactive' => 'No inactive courses',
+                ],
+                'validation' => [
+                    'invalid_source_year' => 'Source curriculum year is required and must differ from the current curriculum year.',
+                ],
+                'notifications' => [
+                    'no_source_year' => 'No source curriculum year is available for equivalency mapping yet.',
+                    'recommended' => 'Successfully recommended :count course equivalency match(es). Review and click Save Data.',
+                    'no_recommendations' => 'No new automatic equivalency matches were found.',
+                    'saved' => 'Successfully saved :count course equivalency mapping(s) from curriculum :year.',
+                ],
             ],
             'grade_scales' => [
                 'title' => 'Grade Scales',

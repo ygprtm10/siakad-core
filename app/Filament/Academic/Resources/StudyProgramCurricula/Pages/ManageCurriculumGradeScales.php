@@ -39,7 +39,7 @@ use InvalidArgumentException;
  * ("Salin Skala Nilai") for copying scales across study programs, curriculum years, and periods.
  *
  * TODO (Deferred):
- * - Sibling record sub-navigation pages: Ekivalensi Mata Kuliah, Predikat Kelulusan.
+ * - Sibling record sub-navigation page: Predikat Kelulusan.
  *
  * @property-read Schema $periodFilterForm
  * @property-read Schema $editScalesForm
