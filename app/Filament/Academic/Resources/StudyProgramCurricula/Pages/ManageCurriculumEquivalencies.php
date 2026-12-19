@@ -25,9 +25,6 @@ use InvalidArgumentException;
  * preserving unsaved edit state, 1-to-many / many-to-many dynamic mapping slots (+ / trash),
  * and the 3-tier automatic Rekomendasi matching engine.
  *
- * TODO (Deferred):
- * - Sibling record sub-navigation page: Predikat Kelulusan.
- *
  * @property-read Schema $sourceYearFilterForm
  */
 class ManageCurriculumEquivalencies extends Page

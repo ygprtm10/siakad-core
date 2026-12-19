@@ -38,9 +38,6 @@ use InvalidArgumentException;
  * Filament 5 Repeater (enforcing at most one default grade), and a 2-step Wizard modal
  * ("Salin Skala Nilai") for copying scales across study programs, curriculum years, and periods.
  *
- * TODO (Deferred):
- * - Sibling record sub-navigation page: Predikat Kelulusan.
- *
  * @property-read Schema $periodFilterForm
  * @property-read Schema $editScalesForm
  */

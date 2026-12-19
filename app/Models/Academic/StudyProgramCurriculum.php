@@ -121,6 +121,18 @@ class StudyProgramCurriculum extends Model
     }
 
     /**
+     * Get graduation predicate rules (Predikat Kelulusan) ordered by order_number ascending.
+     *
+     * @return HasMany<CurriculumGraduationPredicate, $this>
+     */
+    public function graduationPredicates(): HasMany
+    {
+        return $this->hasMany(CurriculumGraduationPredicate::class, 'study_program_curriculum_id')
+            ->orderBy('order_number')
+            ->orderBy('id');
+    }
+
+    /**
      * Format a human-readable record title combining study program and curriculum year.
      */
     public function getDisplayTitleAttribute(): string

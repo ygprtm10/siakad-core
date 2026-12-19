@@ -7,6 +7,7 @@ use App\Filament\Academic\Resources\StudyProgramCurricula\Pages\ListStudyProgram
 use App\Filament\Academic\Resources\StudyProgramCurricula\Pages\ManageCurriculumCourses;
 use App\Filament\Academic\Resources\StudyProgramCurricula\Pages\ManageCurriculumEquivalencies;
 use App\Filament\Academic\Resources\StudyProgramCurricula\Pages\ManageCurriculumGradeScales;
+use App\Filament\Academic\Resources\StudyProgramCurricula\Pages\ManageCurriculumGraduationPredicates;
 use App\Filament\Academic\Resources\StudyProgramCurricula\Pages\ViewCurriculumCourse;
 use App\Models\Academic\Course;
 use App\Models\Academic\StudyProgramCurriculum;
@@ -33,13 +34,11 @@ use Illuminate\Support\Facades\DB;
  * Native Filament 5 resource for SIM Akademik Perkuliahan > Manajemen Kurikulum > Kurikulum Prodi
  * (SEVIMA list_kurikulum).
  *
- * Record sub-navigation (SubNavigationPosition::Start) currently registers:
+ * Record sub-navigation (SubNavigationPosition::Start) registers all 4 canonical pages:
  * 1. Mata Kuliah Kurikulum (ManageCurriculumCourses, slug '{record}/mata-kuliah-kurikulum')
  * 2. Skala Nilai (ManageCurriculumGradeScales, slug '{record}/skala-nilai')
  * 3. Ekivalensi Mata Kuliah (ManageCurriculumEquivalencies, slug '{record}/ekivalensi-mata-kuliah')
- *
- * TODO (Deferred Left Record Sub-Navigation Page):
- * - Predikat Kelulusan
+ * 4. Predikat Kelulusan (ManageCurriculumGraduationPredicates, slug '{record}/predikat-kelulusan')
  */
 class StudyProgramCurriculumResource extends Resource
 {
@@ -105,8 +104,6 @@ class StudyProgramCurriculumResource extends Resource
     /**
      * Register left record sub-navigation for Kurikulum Prodi detail pages.
      *
-     * TODO (Deferred): Add Predikat Kelulusan page.
-     *
      * @return array<int, NavigationItem>
      */
     public static function getRecordSubNavigation(Page $page): array
@@ -115,6 +112,7 @@ class StudyProgramCurriculumResource extends Resource
             ManageCurriculumCourses::class,
             ManageCurriculumGradeScales::class,
             ManageCurriculumEquivalencies::class,
+            ManageCurriculumGraduationPredicates::class,
         ]);
 
         if ($page instanceof ViewCurriculumCourse && isset($items[0])) {
@@ -300,6 +298,7 @@ class StudyProgramCurriculumResource extends Resource
             'courses' => ManageCurriculumCourses::route('/{record}/mata-kuliah-kurikulum'),
             'grade-scales' => ManageCurriculumGradeScales::route('/{record}/skala-nilai'),
             'equivalencies' => ManageCurriculumEquivalencies::route('/{record}/ekivalensi-mata-kuliah'),
+            'graduation-predicates' => ManageCurriculumGraduationPredicates::route('/{record}/predikat-kelulusan'),
             'course-detail' => ViewCurriculumCourse::route('/{record}/mata-kuliah-kurikulum/{curriculumCourse}'),
         ];
     }
