@@ -1027,7 +1027,7 @@ class StudyProgramSettingService
      *
      * @return array{0: ?string, 1: ?int}
      */
-    private function parseUnitKey(?string $unitFilterKey): array
+    public function parseUnitKey(?string $unitFilterKey): array
     {
         if (blank($unitFilterKey) || ! str_contains((string) $unitFilterKey, ':')) {
             return [null, null];

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Academic\ActiveStudentCertificateController;
+use App\Http\Controllers\Academic\CourseRpsTemplateController;
 use App\Http\Controllers\Academic\EmployeeBiodataPrintController;
 use App\Http\Controllers\Academic\EmployeeSchedulePrintController;
 use App\Http\Controllers\Academic\LetterRequestPrintController;
@@ -166,6 +167,11 @@ Route::middleware(['auth'])->get('/academic/data-pengajuansurat/edit/{record}', 
 Route::middleware(['auth'])->get('/academic/rep-persuratan/{letterRequest}', [LetterRequestPrintController::class, 'show'])
     ->whereNumber('letterRequest')
     ->name('academic.letter-requests.print');
+
+// Authenticated Template RPS.xlsx download and SEVIMA list alias for Perkuliahan > Manajemen Kurikulum > Mata Kuliah.
+Route::middleware(['auth'])->get('/academic/courses/rps-template', CourseRpsTemplateController::class)
+    ->name('academic.courses.rps-template');
+Route::middleware(['auth'])->get('/academic/list-matakuliah', static fn (): RedirectResponse => redirect('/academic/curriculum-management/list-matakuliah'));
 
 Route::middleware(['auth'])->prefix('documents')->name('documents.')->group(function (): void {
     Route::get('/study-plan/{studyPlan}/pdf', [AcademicDocumentPdfController::class, 'studyPlan'])
