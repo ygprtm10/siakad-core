@@ -4,6 +4,8 @@ namespace App\Models\Academic;
 
 use App\Models\Concerns\HasUnitScope;
 use App\Models\Reference\StudyProgram;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -130,6 +132,42 @@ class StudyProgramCurriculum extends Model
         return $this->hasMany(CurriculumGraduationPredicate::class, 'study_program_curriculum_id')
             ->orderBy('order_number')
             ->orderBy('id');
+    }
+
+    /**
+     * Get graduate profiles (Profil Lulusan / PL) ordered by sort_order and code.
+     *
+     * @return HasMany<StudyProgramGraduateProfile, $this>
+     */
+    public function graduateProfiles(): HasMany
+    {
+        return $this->hasMany(StudyProgramGraduateProfile::class, 'study_program_curriculum_id')
+            ->orderBy('sort_order')
+            ->orderBy('code');
+    }
+
+    /**
+     * Build a query for StudyProgramCpl records matching this curriculum's study program and year.
+     *
+     * @return Builder<StudyProgramCpl>
+     */
+    public function programCplsQuery(): Builder
+    {
+        return StudyProgramCpl::query()
+            ->where('study_program_id', $this->study_program_id)
+            ->where('curriculum_year', $this->curriculum_year)
+            ->orderBy('sort_order')
+            ->orderBy('code');
+    }
+
+    /**
+     * Fetch StudyProgramCpl records matching this curriculum's study program and year.
+     *
+     * @return Collection<int, StudyProgramCpl>
+     */
+    public function getProgramCpls(): Collection
+    {
+        return $this->programCplsQuery()->get();
     }
 
     /**

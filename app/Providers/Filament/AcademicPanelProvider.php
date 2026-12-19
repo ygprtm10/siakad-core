@@ -15,6 +15,7 @@ use App\Filament\Academic\Resources\Faculties\FacultyResource;
 use App\Filament\Academic\Resources\InstitutionContacts\InstitutionContactResource;
 use App\Filament\Academic\Resources\Institutions\InstitutionResource;
 use App\Filament\Academic\Resources\LearningSystems\LearningSystemResource;
+use App\Filament\Academic\Resources\OutcomeManagements\OutcomeManagementResource;
 use App\Filament\Academic\Resources\StudyConcentrations\StudyConcentrationResource;
 use App\Filament\Academic\Resources\StudyProgramCurricula\StudyProgramCurriculumResource;
 use App\Filament\Academic\Resources\StudyPrograms\StudyProgramResource;
@@ -86,7 +87,8 @@ class AcademicPanelProvider extends PanelProvider
                     ->sort(1)
                     ->visible(static fn (): bool => CourseResource::canViewAny()
                         || StudyProgramCurriculumResource::canViewAny()
-                        || EvaluationTemplateResource::canViewAny()),
+                        || EvaluationTemplateResource::canViewAny()
+                        || OutcomeManagementResource::canViewAny()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))
