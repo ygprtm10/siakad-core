@@ -8,6 +8,7 @@ use App\Models\Academic\CourseLecturer;
 use App\Models\Academic\CourseRpsDeveloper;
 use App\Models\Academic\Employee;
 use App\Models\Reference\RefCourseType;
+use App\Models\Reference\RefMeetingType;
 use App\Models\Reference\StudyProgram;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Schema;
@@ -30,8 +31,40 @@ class CourseCatalogSeeder extends Seeder
         }
 
         $kuliahType = $this->ensureCourseTypes();
+        $this->ensureMeetingTypes();
         $this->backfillExistingCourses($kuliahType);
         $this->seedSampleCatalogCourses($kuliahType);
+    }
+
+    /**
+     * Ensure the 4 canonical Daftar Jenis Pertemuan codes (A=UAS, K=Kuliah, P=Praktikum, T=UTS)
+     * exist in ref_meeting_types without removing any older seeded meeting types.
+     */
+    private function ensureMeetingTypes(): void
+    {
+        if (! Schema::hasTable('ref_meeting_types')) {
+            return;
+        }
+
+        $rows = [
+            ['code' => 'A', 'name' => 'UAS', 'short_name' => 'UAS', 'is_exam' => true, 'counts_as_meeting' => true, 'is_system' => true],
+            ['code' => 'K', 'name' => 'Kuliah', 'short_name' => 'K', 'is_exam' => false, 'counts_as_meeting' => true, 'is_system' => true],
+            ['code' => 'P', 'name' => 'Praktikum', 'short_name' => 'P', 'is_exam' => false, 'counts_as_meeting' => true, 'is_system' => false],
+            ['code' => 'T', 'name' => 'UTS', 'short_name' => 'UTS', 'is_exam' => true, 'counts_as_meeting' => true, 'is_system' => true],
+        ];
+
+        foreach ($rows as $row) {
+            RefMeetingType::query()->updateOrCreate(
+                ['code' => $row['code']],
+                [
+                    'name' => $row['name'],
+                    'short_name' => $row['short_name'],
+                    'is_exam' => $row['is_exam'],
+                    'counts_as_meeting' => $row['counts_as_meeting'],
+                    'is_system' => $row['is_system'],
+                ],
+            );
+        }
     }
 
     /**

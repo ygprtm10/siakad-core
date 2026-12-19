@@ -3325,6 +3325,7 @@ return [
                 'cpl_mapping' => 'Pemetaan CPL',
                 'cpmk' => 'Data CPMK',
                 'rps_detail' => 'Detail RPS',
+                'learning_plans' => 'Rencana Pembelajaran',
             ],
             'summary' => [
                 'code' => 'Kode Mata Kuliah',
@@ -3489,6 +3490,84 @@ return [
                 'notifications' => [
                     'saved' => 'Detail RPS berhasil disimpan.',
                     'copied' => 'Detail RPS berhasil disalin dari kurikulum :source.',
+                ],
+            ],
+            'learning_plans' => [
+                'titles' => [
+                    'list' => 'Rencana Pembelajaran',
+                    'create' => 'Tambah Rencana Pembelajaran',
+                    'edit' => 'Ubah Rencana Pembelajaran',
+                ],
+                'subheading_list' => 'Detail Rencana Pembelajaran Tiap Sesi',
+                'sections' => [
+                    'detail' => 'Detail Rencana Pembelajaran',
+                    'cpmk_mapping' => 'Mapping CPMK',
+                ],
+                'columns' => [
+                    'session' => 'Sesi',
+                    'cpmk' => 'CPMK & Sub-CPMK',
+                    'material' => 'Materi Perkuliahan',
+                    'indicator' => 'Indikator Penilaian',
+                    'methods' => 'Metode Pembelajaran',
+                ],
+                'fields' => [
+                    'session_number' => 'Pertemuan (Sesi) Ke-',
+                    'meeting_type' => 'Jenis Pertemuan',
+                    'material_id' => 'Materi Perkuliahan (IND)',
+                    'material_en' => 'Materi Perkuliahan (EN)',
+                    'assessment_indicator' => 'Indikator Penilaian',
+                    'assessment_criteria' => 'Bentuk & Kriteria Penilaian',
+                    'offline_method' => 'Metode Pembelajaran Luring',
+                    'online_method' => 'Metode Pembelajaran Daring',
+                    'assessment_weight' => 'Bobot Penilaian (%)',
+                    'select_cpmks' => 'Pilih CPMK',
+                ],
+                'placeholders' => [
+                    'meeting_type' => '-- Pilih Jenis Pertemuan --',
+                ],
+                'helpers' => [
+                    'neofeeder_limit' => 'Hanya 1000 karakter pertama yang akan dilaporkan ke Neofeeder (sesuai batasan Neofeeder).',
+                ],
+                'labels' => [
+                    'offline_short' => 'Luring',
+                    'online_short' => 'Daring',
+                ],
+                'actions' => [
+                    'import' => 'Import Data',
+                ],
+                'empty' => [
+                    'heading' => 'Belum ada Rencana Pembelajaran',
+                    'description' => 'Anda belum menambahkan Rencana Pembelajaran. Silahkan klik tombol hijau Tambah di atas untuk menambahkan.',
+                    'cpmk' => 'Belum ada data CPMK',
+                ],
+                'import' => [
+                    'modal_heading' => 'Import Data Rencana Pembelajaran',
+                    'callout_heading' => 'Petunjuk Import Rencana Pembelajaran',
+                    'instructions' => "1. Unduh template dalam format Excel dengan klik tombol Unduh Template.\n2. Isi data sesuai dengan format dan kolom yang sudah disediakan pada sheet Format Isian (lihat sheet Contoh Isian dan Daftar Jenis Pertemuan sebagai acuan).\n3. Unggah kembali file Excel yang telah diisi pada form yang telah tersedia.",
+                    'cancel' => 'Batalkan',
+                    'temp_file_error' => 'Gagal menyiapkan file sementara untuk Template Rincian RPS.',
+                    'unreadable_file' => 'File Excel yang diunggah tidak dapat dibaca.',
+                    'legacy_xls_unsupported' => 'Format biner .xls lama belum didukung. Silakan simpan ulang file dalam format .xlsx menggunakan Template Rincian RPS.xlsx.',
+                    'invalid_workbook' => 'File Excel tidak valid atau rusak. Pastikan menggunakan format Template Rincian RPS.xlsx.',
+                    'missing_sheet' => 'Sheet "Format Isian" tidak ditemukan di dalam workbook Excel.',
+                    'missing_headers' => 'Header wajib tidak lengkap. Pastikan kolom Pertemuan Ke-, ID Jenis Pertemuan (Lihat Daftar Jenis Pertemuan), dan Materi Pembelajaran (IND) tersedia.',
+                    'row_error' => 'Baris :row: :error',
+                    'errors' => [
+                        'invalid_session' => 'Pertemuan Ke- wajib berupa bilangan bulat positif (>= 1).',
+                        'meeting_type_required' => 'ID Jenis Pertemuan wajib diisi.',
+                        'meeting_type_not_found' => 'Jenis pertemuan ":code" tidak ditemukan pada Daftar Jenis Pertemuan.',
+                        'material_id_required' => 'Materi Pembelajaran (IND) wajib diisi.',
+                        'invalid_weight' => 'Bobot Penilaian (%) harus berupa angka antara 0 sampai 100.',
+                    ],
+                    'warnings' => [
+                        'unknown_cpmk' => 'Kode CPMK tidak ditemukan pada mata kuliah ini dan dilewati: :codes.',
+                    ],
+                ],
+                'notifications' => [
+                    'created' => 'Rencana pembelajaran berhasil ditambahkan.',
+                    'updated' => 'Rencana pembelajaran berhasil diperbarui.',
+                    'import_failed' => 'Import Rencana Pembelajaran Gagal',
+                    'import_summary' => 'Import selesai: :imported sesi berhasil diimpor, :skipped dilewati.',
                 ],
             ],
             'print' => [

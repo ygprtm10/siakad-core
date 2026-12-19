@@ -3325,6 +3325,7 @@ return [
                 'cpl_mapping' => 'CPL Mapping',
                 'cpmk' => 'CPMK Data',
                 'rps_detail' => 'RPS Details',
+                'learning_plans' => 'Learning Plans',
             ],
             'summary' => [
                 'code' => 'Course Code',
@@ -3489,6 +3490,84 @@ return [
                 'notifications' => [
                     'saved' => 'RPS details saved successfully.',
                     'copied' => 'RPS details copied successfully from curriculum :source.',
+                ],
+            ],
+            'learning_plans' => [
+                'titles' => [
+                    'list' => 'Learning Plans',
+                    'create' => 'Add Learning Plan',
+                    'edit' => 'Edit Learning Plan',
+                ],
+                'subheading_list' => 'Session-by-Session Learning Plan Details',
+                'sections' => [
+                    'detail' => 'Learning Plan Details',
+                    'cpmk_mapping' => 'CPMK Mapping',
+                ],
+                'columns' => [
+                    'session' => 'Session',
+                    'cpmk' => 'CPMK & Sub-CPMK',
+                    'material' => 'Course Materials',
+                    'indicator' => 'Assessment Indicators',
+                    'methods' => 'Learning Methods',
+                ],
+                'fields' => [
+                    'session_number' => 'Session Number',
+                    'meeting_type' => 'Meeting Type',
+                    'material_id' => 'Course Materials (IND)',
+                    'material_en' => 'Course Materials (EN)',
+                    'assessment_indicator' => 'Assessment Indicators',
+                    'assessment_criteria' => 'Assessment Criteria & Forms',
+                    'offline_method' => 'Offline Learning Method',
+                    'online_method' => 'Online Learning Method',
+                    'assessment_weight' => 'Assessment Weight (%)',
+                    'select_cpmks' => 'Select CPMKs',
+                ],
+                'placeholders' => [
+                    'meeting_type' => '-- Select Meeting Type --',
+                ],
+                'helpers' => [
+                    'neofeeder_limit' => 'Only the first 1000 characters will be reported to Neofeeder (per Neofeeder limit).',
+                ],
+                'labels' => [
+                    'offline_short' => 'Offline',
+                    'online_short' => 'Online',
+                ],
+                'actions' => [
+                    'import' => 'Import Data',
+                ],
+                'empty' => [
+                    'heading' => 'No Learning Plans Yet',
+                    'description' => 'You have not added any Learning Plans yet. Click the green Add button above to add a session.',
+                    'cpmk' => 'No CPMK data available',
+                ],
+                'import' => [
+                    'modal_heading' => 'Import Learning Plan Data',
+                    'callout_heading' => 'Learning Plan Import Instructions',
+                    'instructions' => "1. Download the Excel template by clicking the Download Template button.\n2. Fill in the rows on the Format Isian sheet (refer to Contoh Isian and Daftar Jenis Pertemuan sheets for guidance).\n3. Upload the completed Excel file using the upload field below.",
+                    'cancel' => 'Cancel',
+                    'temp_file_error' => 'Unable to prepare temporary file for Template Rincian RPS.',
+                    'unreadable_file' => 'The uploaded Excel file could not be read.',
+                    'legacy_xls_unsupported' => 'Legacy binary .xls files are not supported. Please save the file as .xlsx using Template Rincian RPS.xlsx.',
+                    'invalid_workbook' => 'Invalid or corrupted Excel workbook. Please use Template Rincian RPS.xlsx.',
+                    'missing_sheet' => 'Worksheet "Format Isian" was not found in the Excel workbook.',
+                    'missing_headers' => 'Required header columns are missing. Ensure Pertemuan Ke-, ID Jenis Pertemuan (Lihat Daftar Jenis Pertemuan), and Materi Pembelajaran (IND) are present.',
+                    'row_error' => 'Row :row: :error',
+                    'errors' => [
+                        'invalid_session' => 'Session number must be a positive integer (>= 1).',
+                        'meeting_type_required' => 'Meeting Type ID is required.',
+                        'meeting_type_not_found' => 'Meeting type ":code" was not found in Daftar Jenis Pertemuan.',
+                        'material_id_required' => 'Course Materials (IND) is required.',
+                        'invalid_weight' => 'Assessment Weight (%) must be a number between 0 and 100.',
+                    ],
+                    'warnings' => [
+                        'unknown_cpmk' => 'CPMK code(s) not found on this course and skipped: :codes.',
+                    ],
+                ],
+                'notifications' => [
+                    'created' => 'Learning plan session added successfully.',
+                    'updated' => 'Learning plan session updated successfully.',
+                    'import_failed' => 'Learning Plan Import Failed',
+                    'import_summary' => 'Import completed: :imported session(s) imported, :skipped skipped.',
                 ],
             ],
             'print' => [

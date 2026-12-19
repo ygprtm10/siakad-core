@@ -6,6 +6,7 @@ use App\Models\Academic\AcademicUnitSetting;
 use App\Models\Academic\Course;
 use App\Models\Academic\CourseCplMapping;
 use App\Models\Academic\CourseCpmk;
+use App\Models\Academic\CourseLearningPlan;
 use App\Models\Academic\CourseLecturer;
 use App\Models\Academic\CourseRps;
 use App\Models\Academic\CourseRpsDeveloper;
@@ -14,6 +15,7 @@ use App\Models\Academic\StudyProgramCpl;
 use App\Models\Academic\TeachingSchedule;
 use App\Models\Reference\RefCourseGroup;
 use App\Models\Reference\RefCourseType;
+use App\Models\Reference\RefMeetingType;
 use App\Models\Reference\StudyProgram;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
@@ -741,6 +743,87 @@ class CourseCatalogService
                     'document_original_filename' => $sourceRps->document_original_filename,
                 ],
             );
+        });
+    }
+
+    /**
+     * Build dynamic Jenis Pertemuan (ref_meeting_types) options ordered by code ascending.
+     *
+     * @return array<int, string>
+     */
+    public function getMeetingTypeOptions(): array
+    {
+        if (! Schema::hasTable('ref_meeting_types')) {
+            return [];
+        }
+
+        return RefMeetingType::query()
+            ->orderBy('code')
+            ->get(['id', 'code', 'name'])
+            ->mapWithKeys(static fn (RefMeetingType $meetingType): array => [
+                (int) $meetingType->getKey() => sprintf('%s - %s', $meetingType->code, $meetingType->name),
+            ])
+            ->all();
+    }
+
+    /**
+     * Compute the next default session number for a course's Rencana Pembelajaran.
+     */
+    public function getNextLearningPlanSessionNumber(Course $course): int
+    {
+        $maxSession = CourseLearningPlan::query()
+            ->where('course_id', $course->getKey())
+            ->max('session_number');
+
+        return ((int) $maxSession) + 1;
+    }
+
+    /**
+     * Transactionally create or update a CourseLearningPlan and sync its mapped CPMK IDs.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  list<int|string>  $cpmkIds
+     */
+    public function saveCourseLearningPlan(
+        Course $course,
+        ?int $planId,
+        array $data,
+        array $cpmkIds,
+    ): CourseLearningPlan {
+        $validCpmkIds = CourseCpmk::query()
+            ->where('course_id', $course->getKey())
+            ->whereIn('id', array_map('intval', $cpmkIds))
+            ->pluck('id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->values()
+            ->all();
+
+        return DB::transaction(static function () use ($course, $planId, $data, $validCpmkIds): CourseLearningPlan {
+            $attributes = [
+                'course_id' => $course->getKey(),
+                'session_number' => (int) $data['session_number'],
+                'meeting_type_id' => (int) $data['meeting_type_id'],
+                'material_id' => (string) $data['material_id'],
+                'material_en' => filled($data['material_en'] ?? null) ? (string) $data['material_en'] : null,
+                'assessment_indicator' => filled($data['assessment_indicator'] ?? null) ? (string) $data['assessment_indicator'] : null,
+                'assessment_criteria' => filled($data['assessment_criteria'] ?? null) ? (string) $data['assessment_criteria'] : null,
+                'offline_method' => filled($data['offline_method'] ?? null) ? (string) $data['offline_method'] : null,
+                'online_method' => filled($data['online_method'] ?? null) ? (string) $data['online_method'] : null,
+                'assessment_weight' => filled($data['assessment_weight'] ?? null) ? round((float) $data['assessment_weight'], 2) : null,
+            ];
+
+            if ($planId !== null) {
+                $plan = CourseLearningPlan::query()
+                    ->where('course_id', $course->getKey())
+                    ->findOrFail($planId);
+                $plan->update($attributes);
+            } else {
+                $plan = CourseLearningPlan::query()->create($attributes);
+            }
+
+            $plan->cpmks()->sync($validCpmkIds);
+
+            return $plan;
         });
     }
 

@@ -8,6 +8,7 @@ use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\
 use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\ListCourses;
 use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\ManageCourseCplMapping;
 use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\ManageCourseCpmk;
+use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\ManageCourseLearningPlans;
 use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\ManageCourseRps;
 use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\ViewCourse;
 use App\Filament\Academic\Clusters\CurriculumManagementCluster;
@@ -53,15 +54,15 @@ use Illuminate\Validation\Rules\Unique;
  * Native Filament 5 resource for SIM Akademik Perkuliahan > Manajemen Kurikulum > Mata Kuliah
  * (SEVIMA list_matakuliah & data_matakuliah).
  *
- * Record sub-navigation (SubNavigationPosition::Start) exposes 4 canonical pages:
+ * Record sub-navigation (SubNavigationPosition::Start) exposes 5 canonical pages:
  * 1. Data Mata Kuliah (ViewCourse / EditCourse)
  * 2. Pemetaan CPL (ManageCourseCplMapping)
  * 3. Data CPMK (ManageCourseCpmk)
  * 4. Detail RPS (ManageCourseRps)
+ * 5. Rencana Pembelajaran (ManageCourseLearningPlans)
  *
  * TODO (Deferred to Next Prompt):
  * - Prerequisite chain icon ("rantai") row action on list-matakuliah.
- * - Sub-navigation page: Rencana Pembelajaran (weekly teaching plan & topics).
  * - Sub-navigation page: Rencana Evaluasi (evaluation weights & OBE rubrics).
  * - Bulk DeleteBulkAction once mass-delete guard confirmation rules are finalized.
  */
@@ -118,7 +119,7 @@ class CourseResource extends Resource
     }
 
     /**
-     * Render native Filament 5 left record sub-navigation with ONLY the 4 implemented pages.
+     * Render native Filament 5 left record sub-navigation with the 5 implemented pages.
      *
      * @return array<int, NavigationItem>
      */
@@ -129,6 +130,7 @@ class CourseResource extends Resource
             ManageCourseCplMapping::class,
             ManageCourseCpmk::class,
             ManageCourseRps::class,
+            ManageCourseLearningPlans::class,
         ]);
 
         if ($page instanceof EditCourse && isset($items[0])) {
@@ -669,7 +671,8 @@ class CourseResource extends Resource
             'cpl-mapping' => ManageCourseCplMapping::route('/{record}/pemetaan-cpl'),
             'cpmk' => ManageCourseCpmk::route('/{record}/data-cpmk'),
             'rps' => ManageCourseRps::route('/{record}/detail-rps'),
-            // TODO (Deferred): Add 'learning-plan' (Rencana Pembelajaran) and 'evaluation-plan' (Rencana Evaluasi).
+            'learning-plans' => ManageCourseLearningPlans::route('/{record}/rencana-pembelajaran'),
+            // TODO (Deferred): Add 'evaluation-plan' (Rencana Evaluasi).
         ];
     }
 }

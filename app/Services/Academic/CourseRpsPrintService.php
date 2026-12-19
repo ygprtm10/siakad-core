@@ -4,6 +4,7 @@ namespace App\Services\Academic;
 
 use App\Models\Academic\Course;
 use App\Models\Academic\CourseCpmk;
+use App\Models\Academic\CourseLearningPlan;
 use App\Models\Academic\CourseRps;
 use App\Models\Academic\Employee;
 use App\Models\Academic\StudyProgramCpl;
@@ -41,6 +42,8 @@ class CourseRpsPrintService
             'cpmks',
             'rps',
             'prerequisites',
+            'learningPlans.cpmks',
+            'learningPlans.meetingType',
         ]);
 
         $university = $this->universityProfileSyncService->resolveOrCreateProfile();
@@ -129,6 +132,28 @@ class CourseRpsPrintService
             ->values()
             ->all();
 
+        $learningPlans = $course->learningPlans
+            ->map(static fn (CourseLearningPlan $plan): array => [
+                'session_number' => (int) $plan->session_number,
+                'meeting_type' => $plan->meetingType?->name,
+                'cpmks' => $plan->cpmks
+                    ->map(static fn (CourseCpmk $cpmk): array => [
+                        'code' => (string) $cpmk->code,
+                        'description_id' => (string) $cpmk->description_id,
+                    ])
+                    ->values()
+                    ->all(),
+                'assessment_indicator' => filled($plan->assessment_indicator) ? (string) $plan->assessment_indicator : null,
+                'assessment_criteria' => filled($plan->assessment_criteria) ? (string) $plan->assessment_criteria : null,
+                'offline_method' => filled($plan->offline_method) ? (string) $plan->offline_method : null,
+                'online_method' => filled($plan->online_method) ? (string) $plan->online_method : null,
+                'material_id' => filled($plan->material_id) ? (string) $plan->material_id : null,
+                'material_en' => filled($plan->material_en) ? (string) $plan->material_en : null,
+                'assessment_weight' => $plan->formatted_weight,
+            ])
+            ->values()
+            ->all();
+
         return [
             'document_title' => __('academic.curriculum_management.courses.print.page_title', [
                 'code' => $course->code,
@@ -155,6 +180,7 @@ class CourseRpsPrintService
             'prerequisites' => $prerequisites,
             'cpls' => $cpls,
             'cpmks' => $cpmks,
+            'learning_plans' => $learningPlans,
             'description_id' => $rps instanceof CourseRps && filled($rps->description_id) ? (string) $rps->description_id : null,
             'description_en' => $rps instanceof CourseRps && filled($rps->description_en) ? (string) $rps->description_en : null,
             'objectives' => $rps instanceof CourseRps && filled($rps->objectives) ? (string) $rps->objectives : null,

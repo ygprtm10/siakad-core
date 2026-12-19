@@ -293,6 +293,18 @@ class Course extends Model
     }
 
     /**
+     * Get per-session learning plans (Rencana Pembelajaran) ordered by session_number ascending.
+     *
+     * @return HasMany<CourseLearningPlan, $this>
+     */
+    public function learningPlans(): HasMany
+    {
+        return $this->hasMany(CourseLearningPlan::class, 'course_id')
+            ->orderBy('session_number')
+            ->orderBy('id');
+    }
+
+    /**
      * Format decimal credit values cleanly without trailing ".00" when whole numbers.
      */
     public static function formatDecimalNumber(float|int|string|null $value): string

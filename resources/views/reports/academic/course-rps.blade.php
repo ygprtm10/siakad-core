@@ -404,7 +404,7 @@
             </tr>
         </table>
 
-        <!-- Rencana Pembelajaran (Deferred 8-Column Weekly Plan Section) -->
+        <!-- Rencana Pembelajaran (Live 8-Column Weekly Plan Section) -->
         <table class="rps-table">
             <tr class="header-band">
                 <td colspan="8" class="bold">{{ $report['labels']['learning_plan_heading'] }}</td>
@@ -429,9 +429,73 @@
                 <td>(7)</td>
                 <td>(8)</td>
             </tr>
-            <tr>
-                <td colspan="8" class="center muted">{{ $report['labels']['no_data'] }}</td>
-            </tr>
+            @forelse ($report['learning_plans'] as $plan)
+                <tr>
+                    <td class="center">
+                        <div class="bold">{{ $plan['session_number'] }}</div>
+                        @if ($plan['meeting_type'])
+                            <div class="muted">{{ $plan['meeting_type'] }}</div>
+                        @endif
+                    </td>
+                    <td>
+                        @if ($plan['cpmks'] !== [])
+                            @foreach ($plan['cpmks'] as $cpmk)
+                                <div style="margin-bottom: 4px;">
+                                    <span class="bold">{{ $cpmk['code'] }}:</span>
+                                    <span>{{ $cpmk['description_id'] }}</span>
+                                </div>
+                            @endforeach
+                        @else
+                            <span class="muted">-</span>
+                        @endif
+                    </td>
+                    <td class="rich-content">
+                        @if ($plan['assessment_indicator'])
+                            {!! $plan['assessment_indicator'] !!}
+                        @else
+                            <span class="muted">-</span>
+                        @endif
+                    </td>
+                    <td class="rich-content">
+                        @if ($plan['assessment_criteria'])
+                            {!! $plan['assessment_criteria'] !!}
+                        @else
+                            <span class="muted">-</span>
+                        @endif
+                    </td>
+                    <td class="rich-content">
+                        @if ($plan['offline_method'])
+                            {!! $plan['offline_method'] !!}
+                        @else
+                            <span class="muted">-</span>
+                        @endif
+                    </td>
+                    <td class="rich-content">
+                        @if ($plan['online_method'])
+                            {!! $plan['online_method'] !!}
+                        @else
+                            <span class="muted">-</span>
+                        @endif
+                    </td>
+                    <td class="rich-content">
+                        @if ($plan['material_id'])
+                            {!! $plan['material_id'] !!}
+                            @if ($plan['material_en'])
+                                <div class="muted" style="margin-top: 4px;">{!! $plan['material_en'] !!}</div>
+                            @endif
+                        @else
+                            <span class="muted">-</span>
+                        @endif
+                    </td>
+                    <td class="center">
+                        {{ $plan['assessment_weight'] ?? '' }}
+                    </td>
+                </tr>
+            @empty
+                <tr>
+                    <td colspan="8" class="center muted">{{ $report['labels']['no_data'] }}</td>
+                </tr>
+            @endforelse
         </table>
 
         <!-- Rencana Evaluasi (Deferred Evaluation Plan Section) -->
