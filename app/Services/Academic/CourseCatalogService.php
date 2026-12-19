@@ -4,10 +4,19 @@ namespace App\Services\Academic;
 
 use App\Models\Academic\AcademicUnitSetting;
 use App\Models\Academic\Course;
+use App\Models\Academic\CourseCplMapping;
+use App\Models\Academic\CourseCpmk;
+use App\Models\Academic\CourseLecturer;
+use App\Models\Academic\CourseRps;
+use App\Models\Academic\CourseRpsDeveloper;
+use App\Models\Academic\Employee;
+use App\Models\Academic\StudyProgramCpl;
+use App\Models\Academic\TeachingSchedule;
 use App\Models\Reference\RefCourseGroup;
 use App\Models\Reference\RefCourseType;
 use App\Models\Reference\StudyProgram;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -235,15 +244,28 @@ class CourseCatalogService
                     'curriculum_year' => $targetYear,
                     'code' => trim((string) $sourceCourse->code),
                     'name' => $sourceCourse->name,
+                    'name_en' => $sourceCourse->name_en,
                     'theory_credits' => $sourceCourse->theory_credits,
                     'practice_credits' => $sourceCourse->practice_credits,
                     'total_credits' => $sourceCourse->total_credits,
                     'credits' => $sourceCourse->credits,
+                    'sks_face_to_face' => $sourceCourse->sks_face_to_face,
+                    'sks_practicum' => $sourceCourse->sks_practicum,
+                    'sks_field_practice' => $sourceCourse->sks_field_practice,
+                    'sks_simulation' => $sourceCourse->sks_simulation,
                     'course_type' => $sourceCourse->course_type,
                     'course_type_id' => $sourceCourse->course_type_id,
                     'course_group_id' => $sourceCourse->course_group_id,
+                    'course_cluster' => $sourceCourse->course_cluster,
                     'coordinator_id' => $sourceCourse->coordinator_id,
                     'is_active' => $sourceCourse->is_active,
+                    'is_mku' => $sourceCourse->is_mku,
+                    'has_sap' => $sourceCourse->has_sap,
+                    'has_syllabus' => $sourceCourse->has_syllabus,
+                    'has_teaching_material' => $sourceCourse->has_teaching_material,
+                    'has_textbook' => $sourceCourse->has_textbook,
+                    'default_semester' => $sourceCourse->default_semester,
+                    'is_locked_in_curriculum' => false,
                     'has_cpl' => false,
                     'has_cpmk' => false,
                     'feeder_id' => null,
@@ -291,6 +313,434 @@ class CourseCatalogService
             }
 
             return $updated;
+        });
+    }
+
+    /**
+     * Build searchable employee select options formatted as "{nip/nidn} - {full_name_with_titles}".
+     *
+     * @return array<int, string>
+     */
+    public function getEmployeeSelectOptions(): array
+    {
+        if (! Schema::hasTable('academic_lecturers')) {
+            return [];
+        }
+
+        return Employee::query()
+            ->withoutUnitScope()
+            ->orderBy('full_name')
+            ->get(['id', 'nip', 'nidn', 'full_name', 'front_title', 'back_title'])
+            ->mapWithKeys(fn (Employee $employee): array => [
+                (int) $employee->getKey() => $this->formatEmployeeDisplay($employee),
+            ])
+            ->all();
+    }
+
+    /**
+     * Format an Employee record as "{nip/nidn} - {full_name_with_titles}".
+     */
+    public function formatEmployeeDisplay(?Employee $employee): string
+    {
+        if (! $employee instanceof Employee) {
+            return '-';
+        }
+
+        $identifier = trim((string) ($employee->nip ?: $employee->nidn ?: ''));
+        $name = trim((string) ($employee->full_name_with_titles ?: $employee->full_name));
+
+        if ($identifier === '') {
+            return $name !== '' ? $name : '-';
+        }
+
+        return sprintf('%s - %s', $identifier, $name);
+    }
+
+    /**
+     * Build accessible study program select options formatted as "{degree_level} - {name}".
+     *
+     * @return array<int, string>
+     */
+    public function getStudyProgramSelectOptions(): array
+    {
+        if (! Schema::hasTable('ref_study_programs')) {
+            return [];
+        }
+
+        return StudyProgram::query()
+            ->orderBy('degree_level')
+            ->orderBy('name')
+            ->get(['id', 'degree_level', 'name'])
+            ->mapWithKeys(static fn (StudyProgram $program): array => [
+                (int) $program->getKey() => $program->formatted_name,
+            ])
+            ->all();
+    }
+
+    /**
+     * Resolve display labels for all RPS developers assigned to a course.
+     *
+     * @return list<string>
+     */
+    public function resolveCourseRpsDevelopersDisplay(Course $course): array
+    {
+        $course->loadMissing(['rpsDevelopers.employee']);
+
+        return $course->rpsDevelopers
+            ->map(fn (CourseRpsDeveloper $developer): ?string => $developer->employee instanceof Employee
+                ? $this->formatEmployeeDisplay($developer->employee)
+                : null)
+            ->filter(static fn (?string $label): bool => filled($label))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Resolve display labels for assigned course lecturers, falling back to teaching_schedules
+     * matching the course code when explicit course_lecturers rows are empty.
+     *
+     * @return list<string>
+     */
+    public function resolveCourseLecturersDisplay(Course $course): array
+    {
+        $course->loadMissing(['courseLecturers.employee']);
+
+        $assigned = $course->courseLecturers
+            ->map(fn (CourseLecturer $lecturer): ?string => $lecturer->employee instanceof Employee
+                ? $this->formatEmployeeDisplay($lecturer->employee)
+                : null)
+            ->filter(static fn (?string $label): bool => filled($label))
+            ->values()
+            ->all();
+
+        if ($assigned !== []) {
+            return $assigned;
+        }
+
+        if (! Schema::hasTable('teaching_schedules')) {
+            return [];
+        }
+
+        $code = mb_strtolower(trim((string) $course->code));
+
+        if ($code === '') {
+            return [];
+        }
+
+        $scheduleEmployeeIds = TeachingSchedule::query()
+            ->whereRaw('LOWER(TRIM(course_code)) = ?', [$code])
+            ->when(
+                $course->study_program_id !== null,
+                static fn (Builder $query): Builder => $query->where(static function (Builder $subQuery) use ($course): void {
+                    $subQuery->where('study_program_id', $course->study_program_id)
+                        ->orWhereNull('study_program_id');
+                }),
+            )
+            ->distinct()
+            ->pluck('employee_id')
+            ->filter()
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->all();
+
+        if ($scheduleEmployeeIds === []) {
+            return [];
+        }
+
+        return Employee::query()
+            ->withoutUnitScope()
+            ->whereIn('id', $scheduleEmployeeIds)
+            ->orderBy('full_name')
+            ->get(['id', 'nip', 'nidn', 'full_name', 'front_title', 'back_title'])
+            ->map(fn (Employee $employee): string => $this->formatEmployeeDisplay($employee))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Build logic-free ViewModel payload for the compact Course Summary Header strip.
+     *
+     * @return array{
+     *     labels: array{code: string, name: string, curriculum_year: string, credits: string, course_type: string, study_program: string},
+     *     summary: array{code: string, name: string, curriculum_year: string, credits: string, course_type: string, study_program: string}
+     * }
+     */
+    public function buildSummaryStripData(Course $course): array
+    {
+        $course->loadMissing(['courseType', 'studyProgram']);
+
+        return [
+            'labels' => [
+                'code' => __('academic.curriculum_management.courses.summary.code'),
+                'name' => __('academic.curriculum_management.courses.summary.name'),
+                'curriculum_year' => __('academic.curriculum_management.courses.summary.curriculum_year'),
+                'credits' => __('academic.curriculum_management.courses.summary.credits'),
+                'course_type' => __('academic.curriculum_management.courses.summary.course_type'),
+                'study_program' => __('academic.curriculum_management.courses.summary.study_program'),
+            ],
+            'summary' => [
+                'code' => (string) $course->code,
+                'name' => (string) $course->name,
+                'curriculum_year' => $course->curriculum_year_label,
+                'credits' => $course->formatted_credits,
+                'course_type' => (string) ($course->courseType?->name ?: '-'),
+                'study_program' => (string) ($course->studyProgram?->formatted_name ?: '-'),
+            ],
+        ];
+    }
+
+    /**
+     * Safely delete a course record after checking academic curriculum/class references.
+     *
+     * @return array{deleted: bool, message: string}
+     */
+    public function deleteCourseSafely(Course $course): array
+    {
+        if ($course->is_locked_in_curriculum || $course->curriculumCourses()->exists()) {
+            return [
+                'deleted' => false,
+                'message' => __('academic.curriculum_management.courses.notifications.delete_blocked_curriculum'),
+            ];
+        }
+
+        if ($course->courseClasses()->exists()) {
+            return [
+                'deleted' => false,
+                'message' => __('academic.curriculum_management.courses.notifications.delete_blocked_classes'),
+            ];
+        }
+
+        try {
+            $course->delete();
+        } catch (QueryException) {
+            return [
+                'deleted' => false,
+                'message' => __('academic.curriculum_management.courses.notifications.delete_blocked_referenced'),
+            ];
+        }
+
+        return [
+            'deleted' => true,
+            'message' => __('academic.curriculum_management.courses.notifications.deleted'),
+        ];
+    }
+
+    /**
+     * Sync CPL mappings for a course transactionally against valid StudyProgramCpl records.
+     *
+     * @param  list<int|string>  $cplIds
+     */
+    public function syncCourseCplMappings(Course $course, array $cplIds): int
+    {
+        $validIds = StudyProgramCpl::query()
+            ->where('study_program_id', $course->study_program_id)
+            ->where('curriculum_year', $course->curriculum_year_label)
+            ->whereIn('id', array_map('intval', $cplIds))
+            ->pluck('id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->values()
+            ->all();
+
+        return DB::transaction(static function () use ($course, $validIds): int {
+            if ($validIds === []) {
+                CourseCplMapping::query()
+                    ->where('course_id', $course->getKey())
+                    ->delete();
+            } else {
+                CourseCplMapping::query()
+                    ->where('course_id', $course->getKey())
+                    ->whereNotIn('study_program_cpl_id', $validIds)
+                    ->delete();
+
+                foreach ($validIds as $cplId) {
+                    CourseCplMapping::query()->firstOrCreate([
+                        'course_id' => $course->getKey(),
+                        'study_program_cpl_id' => $cplId,
+                    ]);
+                }
+            }
+
+            $course->update([
+                'has_cpl' => $validIds !== [],
+            ]);
+
+            return count($validIds);
+        });
+    }
+
+    /**
+     * Transactionally sync CourseCpmk records for a course (update/insert active items, delete removed).
+     *
+     * @param  array<int, array{id?: int|string|null, code?: string|null, description_id?: string|null, description_en?: string|null}>  $items
+     */
+    public function syncCourseCpmks(Course $course, array $items): int
+    {
+        return DB::transaction(static function () use ($course, $items): int {
+            $retainedIds = [];
+            $sortOrder = 1;
+
+            foreach ($items as $item) {
+                $code = trim((string) ($item['code'] ?? ''));
+                $descriptionId = trim((string) ($item['description_id'] ?? ''));
+                $descriptionEn = trim((string) ($item['description_en'] ?? ''));
+
+                if ($code === '' || $descriptionId === '') {
+                    continue;
+                }
+
+                $existing = null;
+
+                if (filled($item['id'] ?? null)) {
+                    $existing = CourseCpmk::query()
+                        ->where('course_id', $course->getKey())
+                        ->whereKey((int) $item['id'])
+                        ->first();
+                }
+
+                if (! $existing instanceof CourseCpmk) {
+                    $existing = CourseCpmk::query()
+                        ->where('course_id', $course->getKey())
+                        ->whereRaw('LOWER(TRIM(code)) = ?', [mb_strtolower($code)])
+                        ->first();
+                }
+
+                if ($existing instanceof CourseCpmk) {
+                    $existing->update([
+                        'code' => $code,
+                        'description_id' => $descriptionId,
+                        'description_en' => $descriptionEn !== '' ? $descriptionEn : null,
+                        'sort_order' => $sortOrder,
+                    ]);
+                    $retainedIds[] = (int) $existing->getKey();
+                } else {
+                    $created = CourseCpmk::query()->create([
+                        'course_id' => $course->getKey(),
+                        'code' => $code,
+                        'description_id' => $descriptionId,
+                        'description_en' => $descriptionEn !== '' ? $descriptionEn : null,
+                        'sort_order' => $sortOrder,
+                    ]);
+                    $retainedIds[] = (int) $created->getKey();
+                }
+
+                $sortOrder++;
+            }
+
+            if ($retainedIds === []) {
+                CourseCpmk::query()
+                    ->where('course_id', $course->getKey())
+                    ->delete();
+            } else {
+                CourseCpmk::query()
+                    ->where('course_id', $course->getKey())
+                    ->whereNotIn('id', $retainedIds)
+                    ->delete();
+            }
+
+            $course->update([
+                'has_cpmk' => $retainedIds !== [],
+            ]);
+
+            return count($retainedIds);
+        });
+    }
+
+    /**
+     * List sibling courses (same study program and course code across other curriculum years)
+     * that already have a saved CourseRps record for the Salin - Detail RPS modal.
+     *
+     * @return array<int, string>
+     */
+    public function getSiblingCoursesWithRps(Course $course): array
+    {
+        $code = mb_strtolower(trim((string) $course->code));
+
+        if ($code === '') {
+            return [];
+        }
+
+        return Course::query()
+            ->withoutUnitScope()
+            ->where('study_program_id', $course->study_program_id)
+            ->whereRaw('LOWER(TRIM(code)) = ?', [$code])
+            ->where('curriculum_year', '!=', $course->curriculum_year_label)
+            ->whereKeyNot($course->getKey())
+            ->whereHas('rps')
+            ->orderByDesc('curriculum_year')
+            ->get(['id', 'curriculum_year', 'code', 'name'])
+            ->mapWithKeys(static fn (Course $sibling): array => [
+                (int) $sibling->getKey() => sprintf('%s — %s (%s)', $sibling->curriculum_year_label, $sibling->code, $sibling->name),
+            ])
+            ->all();
+    }
+
+    /**
+     * Build read-only preview payload for a chosen source sibling course in the Salin - Detail RPS modal.
+     *
+     * @return array<string, string>|null
+     */
+    public function buildRpsPreviewData(?int $sourceCourseId): ?array
+    {
+        if ($sourceCourseId === null || $sourceCourseId <= 0) {
+            return null;
+        }
+
+        $source = Course::query()
+            ->withoutUnitScope()
+            ->with('rps')
+            ->find($sourceCourseId);
+
+        if (! $source instanceof Course || ! $source->rps instanceof CourseRps) {
+            return null;
+        }
+
+        $rps = $source->rps;
+        $empty = __('academic.curriculum_management.courses.rps.empty_value');
+
+        return [
+            'curriculum_year' => $source->curriculum_year_label,
+            'compiled_date' => $rps->compiled_date?->locale(app()->getLocale())->translatedFormat('d F Y') ?? $empty,
+            'rps_version' => filled($rps->rps_version) ? (string) $rps->rps_version : $empty,
+            'description_id' => filled($rps->description_id) ? (string) $rps->description_id : $empty,
+            'description_en' => filled($rps->description_en) ? (string) $rps->description_en : $empty,
+            'objectives' => filled($rps->objectives) ? (string) $rps->objectives : $empty,
+            'learning_materials' => filled($rps->learning_materials) ? (string) $rps->learning_materials : $empty,
+            'primary_references' => filled($rps->primary_references) ? (string) $rps->primary_references : $empty,
+            'secondary_references' => filled($rps->secondary_references) ? (string) $rps->secondary_references : $empty,
+            'software_media' => filled($rps->software_media) ? (string) $rps->software_media : $empty,
+            'hardware_media' => filled($rps->hardware_media) ? (string) $rps->hardware_media : $empty,
+            'document_name' => $rps->document_display_name ?? $empty,
+        ];
+    }
+
+    /**
+     * Transactionally overwrite the target course's RPS record with data copied from a sibling course.
+     */
+    public function copyRpsFromCourse(Course $sourceCourse, Course $targetCourse): CourseRps
+    {
+        $sourceRps = $sourceCourse->rps()->first();
+
+        if (! $sourceRps instanceof CourseRps) {
+            throw new InvalidArgumentException(__('academic.curriculum_management.courses.rps.copy_source_missing'));
+        }
+
+        return DB::transaction(static function () use ($sourceRps, $targetCourse): CourseRps {
+            return CourseRps::query()->updateOrCreate(
+                ['course_id' => $targetCourse->getKey()],
+                [
+                    'compiled_date' => $sourceRps->compiled_date,
+                    'rps_version' => $sourceRps->rps_version,
+                    'description_id' => $sourceRps->description_id,
+                    'description_en' => $sourceRps->description_en,
+                    'objectives' => $sourceRps->objectives,
+                    'learning_materials' => $sourceRps->learning_materials,
+                    'primary_references' => $sourceRps->primary_references,
+                    'secondary_references' => $sourceRps->secondary_references,
+                    'software_media' => $sourceRps->software_media,
+                    'hardware_media' => $sourceRps->hardware_media,
+                    'document_path' => $sourceRps->document_path,
+                    'document_original_filename' => $sourceRps->document_original_filename,
+                ],
+            );
         });
     }
 

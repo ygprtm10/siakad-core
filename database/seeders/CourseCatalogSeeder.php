@@ -4,6 +4,9 @@ namespace Database\Seeders;
 
 use App\Enums\CourseType;
 use App\Models\Academic\Course;
+use App\Models\Academic\CourseLecturer;
+use App\Models\Academic\CourseRpsDeveloper;
+use App\Models\Academic\Employee;
 use App\Models\Reference\RefCourseType;
 use App\Models\Reference\StudyProgram;
 use Illuminate\Database\Seeder;
@@ -11,8 +14,9 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Idempotently ensures the 8 confirmed Jenis Mata Kuliah reference rows exist,
- * backfills course_type_id/credits on existing courses, and seeds the 6 sample
- * 2026 courses for S1 - Agribisnis and S1 - Agroteknologi when present in DB.
+ * backfills course_type_id/credits/SKS breakdowns on existing courses, seeds the 6 sample
+ * 2026 courses for S1 - Agribisnis and S1 - Agroteknologi when present in DB, and enriches
+ * AB1102 with sanitized curriculum lock, SKS breakdown, and lecturer assignments.
  */
 class CourseCatalogSeeder extends Seeder
 {
@@ -72,18 +76,12 @@ class CourseCatalogSeeder extends Seeder
     }
 
     /**
-     * Backfill missing curriculum_year, credits, and course_type_id on previously seeded courses.
+     * Backfill missing curriculum_year, credits, SKS components, and course_type_id on existing courses.
      */
     private function backfillExistingCourses(RefCourseType $kuliahType): void
     {
         Course::query()
             ->withoutUnitScope()
-            ->where(static function ($query): void {
-                $query->whereNull('course_type_id')
-                    ->orWhereNull('curriculum_year')
-                    ->orWhere('curriculum_year', '')
-                    ->orWhere('credits', 0);
-            })
             ->get()
             ->each(static function (Course $course) use ($kuliahType): void {
                 $updates = [];
@@ -100,6 +98,23 @@ class CourseCatalogSeeder extends Seeder
                     $updates['credits'] = (float) $course->total_credits;
                 }
 
+                $sksSum = (float) ($course->sks_face_to_face ?? 0)
+                    + (float) ($course->sks_practicum ?? 0)
+                    + (float) ($course->sks_field_practice ?? 0)
+                    + (float) ($course->sks_simulation ?? 0);
+
+                if ($sksSum <= 0 && (float) ($updates['credits'] ?? $course->credits ?? 0) > 0) {
+                    $theory = (int) ($course->theory_credits ?? 0);
+                    $practice = (int) ($course->practice_credits ?? 0);
+
+                    if ($theory + $practice > 0) {
+                        $updates['sks_face_to_face'] = (float) $theory;
+                        $updates['sks_practicum'] = (float) $practice;
+                    } else {
+                        $updates['sks_face_to_face'] = (float) ($updates['credits'] ?? $course->credits);
+                    }
+                }
+
                 if ($updates !== []) {
                     $course->update($updates);
                 }
@@ -108,12 +123,14 @@ class CourseCatalogSeeder extends Seeder
 
     /**
      * Seed the 6 sample 2026 courses dynamically matched to S1 - Agribisnis and S1 - Agroteknologi,
-     * skipping gracefully when either study program is absent in ref_study_programs.
+     * enriching AB1102 with sanitized SKS breakdown, lock status, and dummy Employee assignments.
      */
     private function seedSampleCatalogCourses(RefCourseType $kuliahType): void
     {
         $agribisnis = $this->findStudyProgramByName('Agribisnis', 'S1');
         $agroteknologi = $this->findStudyProgramByName('Agroteknologi', 'S1');
+        $dummyEmployee = Employee::query()->withoutUnitScope()->where('is_active', true)->orderBy('id')->first()
+            ?? Employee::query()->withoutUnitScope()->orderBy('id')->first();
 
         $samples = [
             ['program' => $agribisnis, 'code' => 'AB1101', 'name' => 'Ekonomi Makro', 'credits' => 2.00],
@@ -131,27 +148,63 @@ class CourseCatalogSeeder extends Seeder
                 continue;
             }
 
+            $isAb1102 = $sample['code'] === 'AB1102';
             $creditsInt = (int) round((float) $sample['credits']);
 
-            Course::query()->withoutUnitScope()->updateOrCreate(
+            $attributes = [
+                'name' => $sample['name'],
+                'theory_credits' => $isAb1102 ? 1 : $creditsInt,
+                'practice_credits' => $isAb1102 ? 1 : 0,
+                'total_credits' => $creditsInt,
+                'credits' => $sample['credits'],
+                'sks_face_to_face' => $isAb1102 ? 1.00 : (float) $sample['credits'],
+                'sks_practicum' => $isAb1102 ? 1.00 : 0.00,
+                'sks_field_practice' => 0.00,
+                'sks_simulation' => 0.00,
+                'course_type' => CourseType::Mandatory,
+                'course_type_id' => $kuliahType->getKey(),
+                'is_active' => true,
+                'is_mku' => $isAb1102,
+                'default_semester' => $isAb1102 ? 1 : null,
+                'is_locked_in_curriculum' => $isAb1102,
+                'has_cpl' => false,
+                'has_cpmk' => false,
+            ];
+
+            if ($isAb1102 && $dummyEmployee instanceof Employee) {
+                $attributes['coordinator_id'] = $dummyEmployee->getKey();
+            }
+
+            $course = Course::query()->withoutUnitScope()->updateOrCreate(
                 [
                     'curriculum_year' => '2026',
                     'code' => $sample['code'],
                     'study_program_id' => $program->getKey(),
                 ],
-                [
-                    'name' => $sample['name'],
-                    'theory_credits' => $creditsInt,
-                    'practice_credits' => 0,
-                    'total_credits' => $creditsInt,
-                    'credits' => $sample['credits'],
-                    'course_type' => CourseType::Mandatory,
-                    'course_type_id' => $kuliahType->getKey(),
-                    'is_active' => true,
-                    'has_cpl' => false,
-                    'has_cpmk' => false,
-                ],
+                $attributes,
             );
+
+            if ($isAb1102 && $dummyEmployee instanceof Employee) {
+                if (Schema::hasTable('course_rps_developers')) {
+                    CourseRpsDeveloper::query()->updateOrCreate(
+                        [
+                            'course_id' => $course->getKey(),
+                            'employee_id' => $dummyEmployee->getKey(),
+                        ],
+                        ['sort_order' => 1],
+                    );
+                }
+
+                if (Schema::hasTable('course_lecturers')) {
+                    CourseLecturer::query()->updateOrCreate(
+                        [
+                            'course_id' => $course->getKey(),
+                            'employee_id' => $dummyEmployee->getKey(),
+                        ],
+                        ['sort_order' => 1],
+                    );
+                }
+            }
         }
     }
 

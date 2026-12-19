@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Academic\ActiveStudentCertificateController;
+use App\Http\Controllers\Academic\CourseRpsPrintController;
 use App\Http\Controllers\Academic\CourseRpsTemplateController;
 use App\Http\Controllers\Academic\EmployeeBiodataPrintController;
 use App\Http\Controllers\Academic\EmployeeSchedulePrintController;
@@ -168,9 +169,12 @@ Route::middleware(['auth'])->get('/academic/rep-persuratan/{letterRequest}', [Le
     ->whereNumber('letterRequest')
     ->name('academic.letter-requests.print');
 
-// Authenticated Template RPS.xlsx download and SEVIMA list alias for Perkuliahan > Manajemen Kurikulum > Mata Kuliah.
+// Authenticated Template RPS.xlsx download, printable A4 rep-rps, and SEVIMA list alias for Perkuliahan > Manajemen Kurikulum > Mata Kuliah.
 Route::middleware(['auth'])->get('/academic/courses/rps-template', CourseRpsTemplateController::class)
     ->name('academic.courses.rps-template');
+Route::middleware(['auth'])->get('/academic/rep-rps/{course}', [CourseRpsPrintController::class, 'show'])
+    ->whereNumber('course')
+    ->name('academic.courses.rps.print');
 Route::middleware(['auth'])->get('/academic/list-matakuliah', static fn (): RedirectResponse => redirect('/academic/curriculum-management/list-matakuliah'));
 
 Route::middleware(['auth'])->prefix('documents')->name('documents.')->group(function (): void {

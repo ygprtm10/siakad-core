@@ -36,6 +36,16 @@ class Course extends Model
     protected $attributes = [
         'curriculum_year' => '2026',
         'credits' => 0.00,
+        'sks_face_to_face' => 0.00,
+        'sks_practicum' => 0.00,
+        'sks_field_practice' => 0.00,
+        'sks_simulation' => 0.00,
+        'is_mku' => false,
+        'has_sap' => false,
+        'has_syllabus' => false,
+        'has_teaching_material' => false,
+        'has_textbook' => false,
+        'is_locked_in_curriculum' => false,
         'has_cpl' => false,
         'has_cpmk' => false,
     ];
@@ -50,15 +60,28 @@ class Course extends Model
         'curriculum_year',
         'code',
         'name',
+        'name_en',
         'theory_credits',
         'practice_credits',
         'total_credits',
         'credits',
+        'sks_face_to_face',
+        'sks_practicum',
+        'sks_field_practice',
+        'sks_simulation',
         'course_type',
         'course_type_id',
         'course_group_id',
+        'course_cluster',
         'coordinator_id',
         'is_active',
+        'is_mku',
+        'has_sap',
+        'has_syllabus',
+        'has_teaching_material',
+        'has_textbook',
+        'default_semester',
+        'is_locked_in_curriculum',
         'has_cpl',
         'has_cpmk',
         'feeder_id',
@@ -66,7 +89,7 @@ class Course extends Model
     ];
 
     /**
-     * Keep curriculum_year trimmed and synchronize decimal credits with legacy total_credits.
+     * Keep curriculum_year trimmed and synchronize SKS components, credits, and legacy total_credits.
      */
     protected static function booted(): void
     {
@@ -74,7 +97,31 @@ class Course extends Model
             $year = trim((string) ($course->curriculum_year ?? ''));
             $course->curriculum_year = $year !== '' ? $year : '2026';
 
-            if ($course->isDirty(['theory_credits', 'practice_credits'])) {
+            $componentFields = [
+                'sks_face_to_face',
+                'sks_practicum',
+                'sks_field_practice',
+                'sks_simulation',
+            ];
+
+            $componentSum = round(
+                (float) ($course->sks_face_to_face ?? 0)
+                + (float) ($course->sks_practicum ?? 0)
+                + (float) ($course->sks_field_practice ?? 0)
+                + (float) ($course->sks_simulation ?? 0),
+                2,
+            );
+
+            if ($course->isDirty($componentFields)) {
+                $course->credits = $componentSum;
+                $course->theory_credits = (int) round((float) ($course->sks_face_to_face ?? 0));
+                $course->practice_credits = (int) round(
+                    (float) ($course->sks_practicum ?? 0)
+                    + (float) ($course->sks_field_practice ?? 0)
+                    + (float) ($course->sks_simulation ?? 0),
+                );
+                $course->total_credits = (int) round($componentSum);
+            } elseif ($course->isDirty(['theory_credits', 'practice_credits'])) {
                 $computed = (int) $course->theory_credits + (int) $course->practice_credits;
 
                 if ($computed > 0) {
@@ -104,8 +151,19 @@ class Course extends Model
             'practice_credits' => 'integer',
             'total_credits' => 'integer',
             'credits' => 'decimal:2',
+            'sks_face_to_face' => 'decimal:2',
+            'sks_practicum' => 'decimal:2',
+            'sks_field_practice' => 'decimal:2',
+            'sks_simulation' => 'decimal:2',
             'course_type' => CourseType::class,
             'is_active' => 'boolean',
+            'is_mku' => 'boolean',
+            'has_sap' => 'boolean',
+            'has_syllabus' => 'boolean',
+            'has_teaching_material' => 'boolean',
+            'has_textbook' => 'boolean',
+            'default_semester' => 'integer',
+            'is_locked_in_curriculum' => 'boolean',
             'has_cpl' => 'boolean',
             'has_cpmk' => 'boolean',
             'feeder_synced_at' => 'datetime',
@@ -175,6 +233,80 @@ class Course extends Model
     }
 
     /**
+     * Get assigned RPS developer records ordered by sort_order.
+     *
+     * @return HasMany<CourseRpsDeveloper, $this>
+     */
+    public function rpsDevelopers(): HasMany
+    {
+        return $this->hasMany(CourseRpsDeveloper::class, 'course_id')->orderBy('sort_order')->orderBy('id');
+    }
+
+    /**
+     * Get assigned teaching lecturer records ordered by sort_order.
+     *
+     * @return HasMany<CourseLecturer, $this>
+     */
+    public function courseLecturers(): HasMany
+    {
+        return $this->hasMany(CourseLecturer::class, 'course_id')->orderBy('sort_order')->orderBy('id');
+    }
+
+    /**
+     * Get CPL mapping pivot rows for this course.
+     *
+     * @return HasMany<CourseCplMapping, $this>
+     */
+    public function cplMappings(): HasMany
+    {
+        return $this->hasMany(CourseCplMapping::class, 'course_id');
+    }
+
+    /**
+     * Get mapped StudyProgramCpl outcomes for this course ordered by sort_order and code.
+     *
+     * @return BelongsToMany<StudyProgramCpl, $this>
+     */
+    public function cpls(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            StudyProgramCpl::class,
+            'course_cpl_mappings',
+            'course_id',
+            'study_program_cpl_id',
+        )
+            ->orderBy('study_program_cpls.sort_order')
+            ->orderBy('study_program_cpls.code')
+            ->withTimestamps();
+    }
+
+    /**
+     * Get Course Learning Outcomes (CPMK) ordered by sort_order and code.
+     *
+     * @return HasMany<CourseCpmk, $this>
+     */
+    public function cpmks(): HasMany
+    {
+        return $this->hasMany(CourseCpmk::class, 'course_id')
+            ->orderBy('sort_order')
+            ->orderBy('id');
+    }
+
+    /**
+     * Format decimal credit values cleanly without trailing ".00" when whole numbers.
+     */
+    public static function formatDecimalNumber(float|int|string|null $value): string
+    {
+        $numeric = (float) ($value ?? 0);
+
+        if ((float) (int) $numeric === $numeric) {
+            return (string) (int) $numeric;
+        }
+
+        return rtrim(rtrim(number_format($numeric, 2, '.', ''), '0'), '.');
+    }
+
+    /**
      * Return the 4-digit curriculum year label (e.g., "2026").
      */
     public function getCurriculumYearLabelAttribute(): string
@@ -193,17 +325,11 @@ class Course extends Model
      */
     public function getFormattedCreditsAttribute(): string
     {
-        $numeric = (float) ($this->credits ?? $this->total_credits ?? 0);
-
-        if ((float) (int) $numeric === $numeric) {
-            return (string) (int) $numeric;
-        }
-
-        return rtrim(rtrim(number_format($numeric, 2, '.', ''), '0'), '.');
+        return self::formatDecimalNumber($this->credits ?? $this->total_credits ?? 0);
     }
 
     /**
-     * Determine whether an RPS record exists, honoring eager-loaded withExists('rps') counts.
+     * Determine whether an RPS record exists, honoring eager-loaded withExists('rps').
      */
     public function getHasRpsAttribute(): bool
     {
@@ -216,6 +342,38 @@ class Course extends Model
         }
 
         return $this->rps()->exists();
+    }
+
+    /**
+     * Determine whether any CPL mapping exists (falling back to legacy has_cpl boolean flag).
+     */
+    public function getHasMappedCplAttribute(): bool
+    {
+        if (array_key_exists('cpl_mappings_exists', $this->attributes)) {
+            return (bool) $this->attributes['cpl_mappings_exists'] || (bool) $this->has_cpl;
+        }
+
+        if ($this->relationLoaded('cplMappings')) {
+            return $this->cplMappings->isNotEmpty() || (bool) $this->has_cpl;
+        }
+
+        return (bool) $this->has_cpl || $this->cplMappings()->exists();
+    }
+
+    /**
+     * Determine whether any CPMK record exists (falling back to legacy has_cpmk boolean flag).
+     */
+    public function getHasMappedCpmkAttribute(): bool
+    {
+        if (array_key_exists('cpmks_exists', $this->attributes)) {
+            return (bool) $this->attributes['cpmks_exists'] || (bool) $this->has_cpmk;
+        }
+
+        if ($this->relationLoaded('cpmks')) {
+            return $this->cpmks->isNotEmpty() || (bool) $this->has_cpmk;
+        }
+
+        return (bool) $this->has_cpmk || $this->cpmks()->exists();
     }
 
     /**

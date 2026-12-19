@@ -8,6 +8,7 @@ use App\Services\Academic\CourseCatalogService;
 use App\Services\Academic\CourseRpsExcelService;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\CreateAction;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
@@ -41,6 +42,11 @@ class ListCourses extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            CreateAction::make()
+                ->label(__('academic.curriculum_management.courses.actions.add'))
+                ->icon(Heroicon::OutlinedPlus)
+                ->color('success'),
+
             ActionGroup::make([
                 Action::make('copyCourses')
                     ->label(__('academic.curriculum_management.courses.actions.copy_courses'))
