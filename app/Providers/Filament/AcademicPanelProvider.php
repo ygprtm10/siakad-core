@@ -7,6 +7,7 @@ use App\Filament\Academic\Resources\Buildings\BuildingResource;
 use App\Filament\Academic\Resources\CampusLocations\CampusLocationResource;
 use App\Filament\Academic\Resources\Classrooms\ClassroomResource;
 use App\Filament\Academic\Resources\Courses\CourseResource;
+use App\Filament\Academic\Resources\CurriculumYears\CurriculumYearResource;
 use App\Filament\Academic\Resources\Departments\DepartmentResource;
 use App\Filament\Academic\Resources\EducationLevels\EducationLevelResource;
 use App\Filament\Academic\Resources\EvaluationTemplates\EvaluationTemplateResource;
@@ -15,6 +16,7 @@ use App\Filament\Academic\Resources\Faculties\FacultyResource;
 use App\Filament\Academic\Resources\InstitutionContacts\InstitutionContactResource;
 use App\Filament\Academic\Resources\Institutions\InstitutionResource;
 use App\Filament\Academic\Resources\LearningSystems\LearningSystemResource;
+use App\Filament\Academic\Resources\MandatoryElectiveCourseGroups\MandatoryElectiveCourseGroupResource;
 use App\Filament\Academic\Resources\OutcomeManagements\OutcomeManagementResource;
 use App\Filament\Academic\Resources\StudyConcentrations\StudyConcentrationResource;
 use App\Filament\Academic\Resources\StudyProgramCurricula\StudyProgramCurriculumResource;
@@ -88,7 +90,9 @@ class AcademicPanelProvider extends PanelProvider
                     ->visible(static fn (): bool => CourseResource::canViewAny()
                         || StudyProgramCurriculumResource::canViewAny()
                         || EvaluationTemplateResource::canViewAny()
-                        || OutcomeManagementResource::canViewAny()),
+                        || OutcomeManagementResource::canViewAny()
+                        || MandatoryElectiveCourseGroupResource::canViewAny()
+                        || CurriculumYearResource::canViewAny()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))

@@ -342,49 +342,57 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <!-- University Group Header Row -->
-                            <tr style="border-top: 1px solid rgba(128, 128, 128, 0.22); background-color: rgba(148, 163, 184, 0.12);">
-                                <td colspan="5" style="padding: 0.6rem 0.75rem; font-size: 0.84rem; font-weight: 700;">
-                                    {{ $this->universityCplModalData['university_name'] }}
-                                </td>
-                            </tr>
-
-                            @if (count($this->universityCplModalData['items']) === 0)
+                            @if (count($this->universityCplModalData['groups']) === 0)
+                                <!-- Fallback University Header + Empty State -->
+                                <tr style="border-top: 1px solid rgba(128, 128, 128, 0.22); background-color: rgba(148, 163, 184, 0.12);">
+                                    <td colspan="5" style="padding: 0.6rem 0.75rem; font-size: 0.84rem; font-weight: 700;">
+                                        {{ $this->universityCplModalData['university_name'] }}
+                                    </td>
+                                </tr>
                                 <tr>
                                     <td colspan="5" style="padding: 1.5rem 0.75rem; text-align: center; font-size: 0.875rem; opacity: 0.72;">
                                         {{ __('academic.curriculum_management.outcome_management.cpl.map_modal.empty') }}
                                     </td>
                                 </tr>
                             @else
-                                @foreach ($this->universityCplModalData['items'] as $uCpl)
-                                    <tr class="fi-ta-row" wire:key="university-cpl-{{ $uCpl['id'] }}" style="border-top: 1px solid rgba(128, 128, 128, 0.18); vertical-align: top;">
-                                        <td style="padding: 0.65rem 0.5rem; text-align: center;">
-                                            <input
-                                                type="radio"
-                                                name="selected_university_cpl"
-                                                value="{{ $uCpl['id'] }}"
-                                                wire:model="selectedUniversityCplId"
-                                                style="width: 1rem; height: 1rem; cursor: pointer;"
-                                            />
-                                        </td>
-                                        <td style="padding: 0.65rem 0.75rem; font-size: 0.875rem; font-weight: 600; white-space: nowrap;">
-                                            {{ $uCpl['code'] }}
-                                        </td>
-                                        <td style="padding: 0.65rem 0.75rem; font-size: 0.875rem; line-height: 1.5; white-space: normal; word-break: break-word; overflow-wrap: anywhere;">
-                                            <div>{{ $uCpl['description_id'] }}</div>
-                                            @if ($uCpl['description_en'])
-                                                <div style="margin-top: 0.2rem; font-size: 0.8rem; opacity: 0.68; font-style: italic; white-space: normal; word-break: break-word;">
-                                                    {{ $uCpl['description_en'] }}
-                                                </div>
-                                            @endif
-                                        </td>
-                                        <td style="padding: 0.65rem 0.75rem; text-align: center; font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums;">
-                                            {{ $uCpl['target_score_display'] }}
-                                        </td>
-                                        <td style="padding: 0.65rem 0.75rem; font-size: 0.875rem; white-space: normal; word-break: break-word;">
-                                            {{ $uCpl['category_label'] }}
+                                @foreach ($this->universityCplModalData['groups'] as $group)
+                                    <!-- Level Group Header Row (University / Faculty) -->
+                                    <tr wire:key="map-group-{{ $loop->index }}" style="border-top: 1px solid rgba(128, 128, 128, 0.22); background-color: rgba(148, 163, 184, 0.12);">
+                                        <td colspan="5" style="padding: 0.6rem 0.75rem; font-size: 0.84rem; font-weight: 700;">
+                                            {{ $group['label'] }}
                                         </td>
                                     </tr>
+
+                                    @foreach ($group['items'] as $uCpl)
+                                        <tr class="fi-ta-row" wire:key="university-cpl-{{ $uCpl['id'] }}" style="border-top: 1px solid rgba(128, 128, 128, 0.18); vertical-align: top;">
+                                            <td style="padding: 0.65rem 0.5rem; text-align: center;">
+                                                <input
+                                                    type="radio"
+                                                    name="selected_university_cpl"
+                                                    value="{{ $uCpl['id'] }}"
+                                                    wire:model="selectedUniversityCplId"
+                                                    style="width: 1rem; height: 1rem; cursor: pointer;"
+                                                />
+                                            </td>
+                                            <td style="padding: 0.65rem 0.75rem; font-size: 0.875rem; font-weight: 600; white-space: nowrap;">
+                                                {{ $uCpl['code'] }}
+                                            </td>
+                                            <td style="padding: 0.65rem 0.75rem; font-size: 0.875rem; line-height: 1.5; white-space: normal; word-break: break-word; overflow-wrap: anywhere;">
+                                                <div>{{ $uCpl['description_id'] }}</div>
+                                                @if ($uCpl['description_en'])
+                                                    <div style="margin-top: 0.2rem; font-size: 0.8rem; opacity: 0.68; font-style: italic; white-space: normal; word-break: break-word;">
+                                                        {{ $uCpl['description_en'] }}
+                                                    </div>
+                                                @endif
+                                            </td>
+                                            <td style="padding: 0.65rem 0.75rem; text-align: center; font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums;">
+                                                {{ $uCpl['target_score_display'] }}
+                                            </td>
+                                            <td style="padding: 0.65rem 0.75rem; font-size: 0.875rem; white-space: normal; word-break: break-word;">
+                                                {{ $uCpl['category_label'] }}
+                                            </td>
+                                        </tr>
+                                    @endforeach
                                 @endforeach
                             @endif
                         </tbody>
@@ -449,48 +457,56 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <!-- University Group Header Row -->
-                            <tr style="border-top: 1px solid rgba(128, 128, 128, 0.22); background-color: rgba(148, 163, 184, 0.12);">
-                                <td colspan="5" style="padding: 0.6rem 0.75rem; font-size: 0.84rem; font-weight: 700;">
-                                    {{ $this->universityCplModalData['university_name'] }}
-                                </td>
-                            </tr>
-
-                            @if (count($this->universityCplModalData['items']) === 0)
+                            @if (count($this->universityCplModalData['groups']) === 0)
+                                <!-- Fallback University Header + Empty State -->
+                                <tr style="border-top: 1px solid rgba(128, 128, 128, 0.22); background-color: rgba(148, 163, 184, 0.12);">
+                                    <td colspan="5" style="padding: 0.6rem 0.75rem; font-size: 0.84rem; font-weight: 700;">
+                                        {{ $this->universityCplModalData['university_name'] }}
+                                    </td>
+                                </tr>
                                 <tr>
                                     <td colspan="5" style="padding: 1.5rem 0.75rem; text-align: center; font-size: 0.875rem; opacity: 0.72;">
                                         {{ __('academic.curriculum_management.outcome_management.cpl.map_modal.empty') }}
                                     </td>
                                 </tr>
                             @else
-                                @foreach ($this->universityCplModalData['items'] as $uCpl)
-                                    <tr class="fi-ta-row" wire:key="add-university-cpl-{{ $uCpl['id'] }}" style="border-top: 1px solid rgba(128, 128, 128, 0.18); vertical-align: top;">
-                                        <td style="padding: 0.65rem 0.5rem; text-align: center;">
-                                            <input
-                                                type="checkbox"
-                                                value="{{ $uCpl['id'] }}"
-                                                wire:model.live="selectedAddUniversityCplIds"
-                                                style="width: 1rem; height: 1rem; cursor: pointer;"
-                                            />
-                                        </td>
-                                        <td style="padding: 0.65rem 0.75rem; font-size: 0.875rem; font-weight: 600; white-space: nowrap;">
-                                            {{ $uCpl['code'] }}
-                                        </td>
-                                        <td style="padding: 0.65rem 0.75rem; font-size: 0.875rem; line-height: 1.5; white-space: normal; word-break: break-word; overflow-wrap: anywhere;">
-                                            <div>{{ $uCpl['description_id'] }}</div>
-                                            @if ($uCpl['description_en'])
-                                                <div style="margin-top: 0.2rem; font-size: 0.8rem; opacity: 0.68; font-style: italic; white-space: normal; word-break: break-word;">
-                                                    {{ $uCpl['description_en'] }}
-                                                </div>
-                                            @endif
-                                        </td>
-                                        <td style="padding: 0.65rem 0.75rem; text-align: center; font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums;">
-                                            {{ $uCpl['target_score_display'] }}
-                                        </td>
-                                        <td style="padding: 0.65rem 0.75rem; font-size: 0.875rem; white-space: normal; word-break: break-word;">
-                                            {{ $uCpl['category_label'] }}
+                                @foreach ($this->universityCplModalData['groups'] as $group)
+                                    <!-- Level Group Header Row (University / Faculty) -->
+                                    <tr wire:key="add-group-{{ $loop->index }}" style="border-top: 1px solid rgba(128, 128, 128, 0.22); background-color: rgba(148, 163, 184, 0.12);">
+                                        <td colspan="5" style="padding: 0.6rem 0.75rem; font-size: 0.84rem; font-weight: 700;">
+                                            {{ $group['label'] }}
                                         </td>
                                     </tr>
+
+                                    @foreach ($group['items'] as $uCpl)
+                                        <tr class="fi-ta-row" wire:key="add-university-cpl-{{ $uCpl['id'] }}" style="border-top: 1px solid rgba(128, 128, 128, 0.18); vertical-align: top;">
+                                            <td style="padding: 0.65rem 0.5rem; text-align: center;">
+                                                <input
+                                                    type="checkbox"
+                                                    value="{{ $uCpl['id'] }}"
+                                                    wire:model.live="selectedAddUniversityCplIds"
+                                                    style="width: 1rem; height: 1rem; cursor: pointer;"
+                                                />
+                                            </td>
+                                            <td style="padding: 0.65rem 0.75rem; font-size: 0.875rem; font-weight: 600; white-space: nowrap;">
+                                                {{ $uCpl['code'] }}
+                                            </td>
+                                            <td style="padding: 0.65rem 0.75rem; font-size: 0.875rem; line-height: 1.5; white-space: normal; word-break: break-word; overflow-wrap: anywhere;">
+                                                <div>{{ $uCpl['description_id'] }}</div>
+                                                @if ($uCpl['description_en'])
+                                                    <div style="margin-top: 0.2rem; font-size: 0.8rem; opacity: 0.68; font-style: italic; white-space: normal; word-break: break-word;">
+                                                        {{ $uCpl['description_en'] }}
+                                                    </div>
+                                                @endif
+                                            </td>
+                                            <td style="padding: 0.65rem 0.75rem; text-align: center; font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums;">
+                                                {{ $uCpl['target_score_display'] }}
+                                            </td>
+                                            <td style="padding: 0.65rem 0.75rem; font-size: 0.875rem; white-space: normal; word-break: break-word;">
+                                                {{ $uCpl['category_label'] }}
+                                            </td>
+                                        </tr>
+                                    @endforeach
                                 @endforeach
                             @endif
                         </tbody>

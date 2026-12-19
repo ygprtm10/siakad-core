@@ -15,6 +15,7 @@ use App\Models\Academic\StudyProgramCpl;
 use App\Models\Academic\TeachingSchedule;
 use App\Models\Reference\RefCourseGroup;
 use App\Models\Reference\RefCourseType;
+use App\Models\Reference\RefCurriculumYear;
 use App\Models\Reference\RefMeetingType;
 use App\Models\Reference\StudyProgram;
 use Illuminate\Database\Eloquent\Builder;
@@ -45,6 +46,18 @@ class CourseCatalogService
     {
         $years = array_keys($this->studyProgramSettingService->buildCurriculumYearOptions());
         $years = array_map(static fn (int|string $year): string => (string) $year, $years);
+
+        if (Schema::hasTable('ref_curriculum_years')) {
+            $refYears = RefCurriculumYear::query()
+                ->whereNotNull('year')
+                ->where('year', '!=', '')
+                ->pluck('year')
+                ->map(static fn (mixed $year): string => trim((string) $year))
+                ->filter(static fn (string $year): bool => $year !== '')
+                ->all();
+
+            $years = array_merge($years, $refYears);
+        }
 
         if (Schema::hasTable('academic_courses') && Schema::hasColumn('academic_courses', 'curriculum_year')) {
             $courseYears = Course::query()

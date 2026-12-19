@@ -4635,5 +4635,160 @@ return [
                 ],
             ],
         ],
+        'mandatory_elective_groups' => [
+            'navigation_label' => 'Set Grup MK Wajib Pilihan',
+            'label' => 'Set Grup MK Wajib Pilihan',
+            'plural_label' => 'Set Grup Mata Kuliah Wajib Pilihan',
+            'title' => 'Set Grup Mata Kuliah Wajib Pilihan',
+            'credits_unit' => 'SKS',
+            'filters' => [
+                'curriculum_year' => 'Kurikulum',
+                'course_group' => 'Grup Mata Kuliah',
+            ],
+            'fields' => [
+                'curriculum_year' => 'Kurikulum',
+                'course_group' => 'Grup MK',
+                'course' => 'Mata Kuliah',
+            ],
+            'placeholders' => [
+                'curriculum_year' => '-- Pilih Kurikulum --',
+                'course_group' => '-- Pilih Grup MK --',
+                'course' => '-- Pilih Mata Kuliah --',
+                'all_curriculum_years' => '-- Semua --',
+                'all_course_groups' => '-- Semua --',
+            ],
+            'columns' => [
+                'course_group' => 'Grup MK',
+                'course' => 'Mata Kuliah',
+            ],
+            'actions' => [
+                'add' => 'Tambah',
+                'edit' => 'Edit',
+                'delete' => 'Hapus',
+                'save' => 'Simpan',
+                'cancel' => 'Batal',
+            ],
+            'modals' => [
+                'create_heading' => 'Tambah Grup Mata Kuliah Wajib Pilihan',
+                'edit_heading' => 'Edit Grup Mata Kuliah Wajib Pilihan',
+                'delete_heading' => 'Hapus Grup Mata Kuliah Wajib Pilihan',
+                'delete_description' => 'Apakah Anda yakin ingin menghapus pemetaan mata kuliah dari grup wajib pilihan ini?',
+            ],
+            'empty' => [
+                'heading' => 'Data kosong',
+            ],
+            'validation' => [
+                'duplicate_mapping' => 'Mata kuliah tersebut sudah terdaftar pada grup dan kurikulum yang dipilih.',
+            ],
+            'notifications' => [
+                'created' => 'Pemetaan grup mata kuliah wajib pilihan berhasil ditambahkan.',
+                'updated' => 'Pemetaan grup mata kuliah wajib pilihan berhasil diperbarui.',
+                'deleted' => 'Pemetaan grup mata kuliah wajib pilihan berhasil dihapus.',
+            ],
+        ],
+        'curriculum_years' => [
+            'navigation_label' => 'Tahun Kurikulum',
+            'label' => 'Tahun Kurikulum',
+            'plural_label' => 'Daftar Tahun Kurikulum',
+            'title' => 'Daftar Tahun Kurikulum',
+            'titles' => [
+                'create' => 'Tambah Tahun Kurikulum',
+                'detail' => 'Data Tahun Kurikulum',
+            ],
+            'sub_navigation' => [
+                'curriculum_year' => 'Tahun Kurikulum',
+                'general_cpls' => 'CPL Umum',
+            ],
+            'fields' => [
+                'year' => 'Tahun Kurikulum',
+                'description' => 'Keterangan',
+                'effective_period' => 'Mulai Berlaku',
+                'start_date' => 'Tanggal Awal',
+                'end_date' => 'Tanggal Akhir',
+            ],
+            'placeholders' => [
+                'effective_period' => '-- Pilih Periode Mulai Berlaku --',
+            ],
+            'helpers' => [
+                'year_locked' => 'Tahun kurikulum tidak dapat diubah karena sudah digunakan oleh mata kuliah atau kurikulum program studi.',
+            ],
+            'columns' => [
+                'year' => 'Tahun',
+                'start_date' => 'Tanggal Awal',
+                'end_date' => 'Tanggal Akhir',
+                'effective_period' => 'Mulai Berlaku',
+                'description' => 'Keterangan',
+            ],
+            'summary' => [
+                'curriculum' => 'Kurikulum',
+                'description' => 'Keterangan',
+                'effective_period' => 'Mulai Berlaku',
+                'start_date' => 'Tanggal Awal',
+                'end_date' => 'Tanggal Akhir',
+            ],
+            'actions' => [
+                'add' => 'Tambah',
+                'back_to_list' => 'Kembali ke Daftar',
+                'view' => 'Detail',
+                'edit' => 'Edit',
+                'save' => 'Simpan',
+                'cancel' => 'Batal',
+                'delete' => 'Hapus',
+            ],
+            'modals' => [
+                'delete_heading' => 'Hapus Tahun Kurikulum',
+                'delete_description' => 'Apakah Anda yakin ingin menghapus data tahun kurikulum ini?',
+            ],
+            'empty' => [
+                'table' => 'Belum ada data tahun kurikulum.',
+            ],
+            'notifications' => [
+                'deleted' => 'Data tahun kurikulum berhasil dihapus.',
+                'delete_blocked_referenced' => 'Tahun kurikulum :year tidak dapat dihapus karena masih digunakan oleh mata kuliah, kurikulum program studi, template evaluasi, atau grup MK wajib pilihan.',
+            ],
+            'general_cpls' => [
+                'title' => 'CPL Umum',
+                'actions' => [
+                    'add_data' => 'Tambah Data',
+                ],
+                'columns' => [
+                    'code' => 'Kode CPL',
+                    'description' => 'Deskripsi CPL',
+                    'target_score' => 'Target CPL',
+                    'category' => 'Kategori',
+                    'level' => 'Tingkat CPL',
+                ],
+                'fields' => [
+                    'code' => 'Kode CPL',
+                    'level' => 'Tingkat CPL',
+                    'category' => 'Kategori',
+                    'target_score' => 'Target CPL',
+                    'description_id' => 'Deskripsi CPL (Bahasa Indonesia)',
+                    'description_en' => 'Deskripsi CPL (Bahasa Inggris)',
+                ],
+                'placeholders' => [
+                    'category' => '-- Pilih Kategori --',
+                ],
+                'modals' => [
+                    'create_heading' => 'Tambah CPL Umum',
+                    'edit_heading' => 'Edit CPL Umum',
+                    'delete_heading' => 'Hapus CPL Umum',
+                    'delete_description' => 'Apakah Anda yakin ingin menghapus data CPL Umum ini?',
+                ],
+                'empty' => [
+                    'heading' => 'Belum ada data CPL Umum untuk tahun kurikulum ini.',
+                    'description' => 'Klik "+ Tambah Data" untuk menambahkan CPL Umum tingkat Universitas atau Fakultas.',
+                ],
+                'validation' => [
+                    'duplicate_code' => 'Kode CPL ":code" sudah terdaftar pada tahun kurikulum :year.',
+                    'invalid_level' => 'Tingkat CPL yang dipilih tidak valid.',
+                ],
+                'notifications' => [
+                    'created' => 'Data CPL Umum berhasil ditambahkan.',
+                    'updated' => 'Data CPL Umum berhasil diperbarui.',
+                    'deleted' => 'Data CPL Umum berhasil dihapus.',
+                ],
+            ],
+        ],
     ],
 ];

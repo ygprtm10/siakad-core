@@ -91,12 +91,13 @@ class ManageCurriculumCpls extends Page
     public ?int $selectedUniversityCplId = null;
 
     /**
-     * University name and active UniversityCpl rows for the mapping and bulk-add modals.
+     * University/Faculty-grouped General CPL rows for the mapping and bulk-add modals.
      *
-     * @var array{university_name: string, items: list<array<string, mixed>>}
+     * @var array{university_name: string, groups: list<array<string, mixed>>, items: list<array<string, mixed>>}
      */
     public array $universityCplModalData = [
         'university_name' => '',
+        'groups' => [],
         'items' => [],
     ];
 
@@ -187,7 +188,7 @@ class ManageCurriculumCpls extends Page
         $service = app(OutcomeManagementService::class);
 
         $this->cplRows = $service->buildCplHierarchyData($curriculum);
-        $this->universityCplModalData = $service->buildUniversityCplModalData();
+        $this->universityCplModalData = $service->buildUniversityCplModalData($curriculum);
     }
 
     /**
@@ -296,7 +297,7 @@ class ManageCurriculumCpls extends Page
             ->whereKey($cplId)
             ->firstOrFail();
 
-        $this->universityCplModalData = app(OutcomeManagementService::class)->buildUniversityCplModalData();
+        $this->universityCplModalData = app(OutcomeManagementService::class)->buildUniversityCplModalData($curriculum);
         $this->mappingTargetCpl = [
             'id' => (int) $cpl->getKey(),
             'code' => (string) $cpl->code,
@@ -347,8 +348,8 @@ class ManageCurriculumCpls extends Page
             ->whereKey($this->mappingTargetCpl['id'])
             ->firstOrFail();
 
-        $universityCpl = UniversityCpl::query()
-            ->where('is_active', true)
+        $universityCpl = app(OutcomeManagementService::class)
+            ->eligibleGeneralCplsQuery($curriculum)
             ->findOrFail($this->selectedUniversityCplId);
 
         try {
@@ -378,7 +379,10 @@ class ManageCurriculumCpls extends Page
     {
         abort_unless($this->canManage(), 403);
 
-        $this->universityCplModalData = app(OutcomeManagementService::class)->buildUniversityCplModalData();
+        /** @var StudyProgramCurriculum $curriculum */
+        $curriculum = $this->record;
+
+        $this->universityCplModalData = app(OutcomeManagementService::class)->buildUniversityCplModalData($curriculum);
         $this->selectedAddUniversityCplIds = [];
         $this->selectAllUniversityCpls = false;
 

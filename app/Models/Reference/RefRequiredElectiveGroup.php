@@ -2,7 +2,9 @@
 
 namespace App\Models\Reference;
 
+use App\Models\Academic\CurriculumMandatoryElectiveGroup;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -38,5 +40,15 @@ class RefRequiredElectiveGroup extends Model
             ->logFillable()
             ->logOnlyDirty()
             ->dontLogEmptyChanges();
+    }
+
+    /**
+     * Get curriculum mandatory elective course group mappings referencing this group.
+     *
+     * @return HasMany<CurriculumMandatoryElectiveGroup, $this>
+     */
+    public function mandatoryElectiveMappings(): HasMany
+    {
+        return $this->hasMany(CurriculumMandatoryElectiveGroup::class, 'course_group_id');
     }
 }

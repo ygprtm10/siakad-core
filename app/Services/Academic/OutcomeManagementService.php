@@ -13,6 +13,7 @@ use App\Models\Academic\StudyProgramGraduateProfile;
 use App\Models\Academic\UniversityCpl;
 use App\Models\User;
 use App\Settings\CampusSettings;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -523,6 +524,34 @@ class OutcomeManagementService
     }
 
     /**
+     * Build a query for active General CPLs (CPL Umum) eligible for a specific StudyProgramCurriculum:
+     * matching the curriculum's year (plus legacy null-year rows) and belonging to either University
+     * level (faculty_id IS NULL) or the study program's parent faculty.
+     *
+     * @return Builder<UniversityCpl>
+     */
+    public function eligibleGeneralCplsQuery(StudyProgramCurriculum $curriculum): Builder
+    {
+        $curriculum->loadMissing('studyProgram');
+        $year = trim((string) $curriculum->curriculum_year);
+        $facultyId = $curriculum->studyProgram?->faculty_id;
+
+        return UniversityCpl::query()
+            ->where('is_active', true)
+            ->where(static function (Builder $query) use ($year): void {
+                $query->where('curriculum_year', $year)
+                    ->orWhereNull('curriculum_year');
+            })
+            ->where(static function (Builder $query) use ($facultyId): void {
+                $query->whereNull('faculty_id');
+
+                if ($facultyId !== null) {
+                    $query->orWhere('faculty_id', (int) $facultyId);
+                }
+            });
+    }
+
+    /**
      * Add selected master UniversityCpl records into a curriculum's study_program_cpls,
      * skipping any university_cpl_id or code already present in the study program and year.
      *
@@ -543,9 +572,8 @@ class OutcomeManagementService
             ];
         }
 
-        return DB::transaction(static function () use ($curriculum, $ids): array {
-            $universityCpls = UniversityCpl::query()
-                ->where('is_active', true)
+        return DB::transaction(function () use ($curriculum, $ids): array {
+            $universityCpls = $this->eligibleGeneralCplsQuery($curriculum)
                 ->whereIn('id', $ids)
                 ->orderBy('code')
                 ->get();
@@ -981,44 +1009,110 @@ class OutcomeManagementService
     }
 
     /**
-     * Build the logic-free University CPL (CPL Umum) modal dataset grouped under the institution name.
+     * Build the logic-free General CPL (CPL Umum) modal dataset scoped to a StudyProgramCurriculum
+     * (matching curriculum_year + legacy null-year rows, University level + prodi's parent Faculty)
+     * and grouped cleanly by Tingkat CPL (University name first, then Faculty name).
      *
      * @return array{
      *     university_name: string,
+     *     groups: list<array{
+     *         label: string,
+     *         is_faculty: bool,
+     *         items: list<array{
+     *             id: int,
+     *             code: string,
+     *             description_id: string,
+     *             description_en: ?string,
+     *             target_score_display: string,
+     *             category_label: string,
+     *             level_label: string
+     *         }>
+     *     }>,
      *     items: list<array{
      *         id: int,
      *         code: string,
      *         description_id: string,
      *         description_en: ?string,
      *         target_score_display: string,
-     *         category_label: string
+     *         category_label: string,
+     *         level_label: string
      *     }>
      * }
      */
-    public function buildUniversityCplModalData(): array
+    public function buildUniversityCplModalData(?StudyProgramCurriculum $curriculum = null): array
     {
         $university = $this->universityProfileSyncService->resolveOrCreateProfile();
         $campusSettings = app(CampusSettings::class);
         $universityName = trim((string) ($university->name ?: $campusSettings->institution_name ?: __('academic.curriculum_management.outcome_management.cpl.map_modal.default_university')));
 
-        $items = UniversityCpl::query()
-            ->where('is_active', true)
+        $query = $curriculum instanceof StudyProgramCurriculum
+            ? $this->eligibleGeneralCplsQuery($curriculum)
+            : UniversityCpl::query()->where('is_active', true);
+
+        $records = $query
+            ->with('faculty')
+            ->orderByRaw('CASE WHEN faculty_id IS NULL THEN 0 ELSE 1 END')
             ->orderBy('code')
-            ->get()
-            ->map(static fn (UniversityCpl $cpl): array => [
+            ->get();
+
+        $universityItems = [];
+        $facultyBuckets = [];
+        $flatItems = [];
+
+        foreach ($records as $cpl) {
+            $levelLabel = $cpl->faculty_id === null
+                ? $universityName
+                : trim((string) ($cpl->faculty?->name ?: $universityName));
+
+            $row = [
                 'id' => (int) $cpl->getKey(),
                 'code' => (string) $cpl->code,
                 'description_id' => (string) $cpl->description_id,
                 'description_en' => filled($cpl->description_en) ? (string) $cpl->description_en : null,
-                'target_score_display' => number_format((float) $cpl->target_score, 2, '.', ''),
+                'target_score_display' => number_format((float) $cpl->target_score, 2, ',', '.'),
                 'category_label' => self::resolveCategoryLabel($cpl->category),
-            ])
-            ->values()
-            ->all();
+                'level_label' => $levelLabel,
+            ];
+
+            $flatItems[] = $row;
+
+            if ($cpl->faculty_id === null) {
+                $universityItems[] = $row;
+            } else {
+                $facultyKey = (string) $cpl->faculty_id;
+
+                if (! isset($facultyBuckets[$facultyKey])) {
+                    $facultyBuckets[$facultyKey] = [
+                        'label' => $levelLabel,
+                        'is_faculty' => true,
+                        'items' => [],
+                    ];
+                }
+
+                $facultyBuckets[$facultyKey]['items'][] = $row;
+            }
+        }
+
+        $groups = [];
+
+        if ($universityItems !== []) {
+            $groups[] = [
+                'label' => $universityName,
+                'is_faculty' => false,
+                'items' => $universityItems,
+            ];
+        }
+
+        uasort($facultyBuckets, static fn (array $a, array $b): int => strnatcasecmp($a['label'], $b['label']));
+
+        foreach ($facultyBuckets as $facultyGroup) {
+            $groups[] = $facultyGroup;
+        }
 
         return [
             'university_name' => $universityName,
-            'items' => $items,
+            'groups' => $groups,
+            'items' => $flatItems,
         ];
     }
 

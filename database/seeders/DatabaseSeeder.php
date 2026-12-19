@@ -51,6 +51,7 @@ class DatabaseSeeder extends Seeder
             PortalAnnouncementAndConsultationSeeder::class,
             AcademicActivityAndCalendarSeeder::class,
             PortalBroadcastAndLetterRequestSeeder::class,
+            CurriculumYearSeeder::class,
             CourseCatalogSeeder::class,
             StudyProgramCurriculumSeeder::class,
             EvaluationTemplateSeeder::class,

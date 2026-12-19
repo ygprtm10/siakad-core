@@ -6,6 +6,7 @@ use App\Models\Academic\StudyProgramCpl;
 use App\Models\Academic\StudyProgramCurriculum;
 use App\Models\Academic\StudyProgramGraduateProfile;
 use App\Models\Academic\UniversityCpl;
+use App\Models\Reference\Faculty;
 use App\Models\Reference\StudyProgram;
 use App\Services\Academic\OutcomeManagementService;
 use Illuminate\Database\Seeder;
@@ -13,7 +14,9 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Idempotently seeds sanitized OBE Outcome Management baseline data:
- * - 1 active master UniversityCpl (CPLU01) so "Petakan CPL Umum" works immediately.
+ * - 1 active University-level General CPL (CPLU01, curriculum_year 2026, faculty_id null)
+ *   and 1 Faculty-level General CPL (CPLF01, curriculum_year 2026, first seeded Faculty)
+ *   so Tahun Kurikulum > CPL Umum and Manajemen Capaian > Manajemen CPL sync immediately.
  * - 3 Graduate Profiles (PL1, PL2, PL-03) and 4 StudyProgramCpls (CPL-01..CPL-04) on S1 - Manajemen (2026)
  *   (falling back to the first seeded 2026 curriculum if absent), while keeping other curricula at 0
  *   so mixed completion badge states appear cleanly.
@@ -34,9 +37,22 @@ class OutcomeManagementSeeder extends Seeder
             return;
         }
 
+        // Backfill legacy null-year CPLU01 row cleanly before upserting year-scoped General CPLs.
+        UniversityCpl::query()
+            ->where('code', 'CPLU01')
+            ->whereNull('curriculum_year')
+            ->update([
+                'curriculum_year' => '2026',
+                'faculty_id' => null,
+            ]);
+
         UniversityCpl::query()->updateOrCreate(
-            ['code' => 'CPLU01'],
             [
+                'curriculum_year' => '2026',
+                'code' => 'CPLU01',
+            ],
+            [
+                'faculty_id' => null,
                 'description_id' => 'Mampu menerapkan nilai etika, profesionalisme, dan tanggung jawab sosial.',
                 'description_en' => 'Able to apply ethical values, professionalism, and social responsibility.',
                 'target_score' => 70.00,
@@ -44,6 +60,27 @@ class OutcomeManagementSeeder extends Seeder
                 'is_active' => true,
             ],
         );
+
+        $firstFaculty = Schema::hasTable('ref_faculties')
+            ? Faculty::query()->orderBy('id')->first()
+            : null;
+
+        if ($firstFaculty instanceof Faculty) {
+            UniversityCpl::query()->updateOrCreate(
+                [
+                    'curriculum_year' => '2026',
+                    'code' => 'CPLF01',
+                ],
+                [
+                    'faculty_id' => $firstFaculty->getKey(),
+                    'description_id' => 'Mampu menerapkan prinsip kolaborasi dan keilmuan lintas program studi di tingkat fakultas.',
+                    'description_en' => 'Able to apply cross-study-program collaboration and interdisciplinary scientific principles at the faculty level.',
+                    'target_score' => 70.00,
+                    'category' => OutcomeManagementService::CATEGORY_GENERAL_SKILL,
+                    'is_active' => true,
+                ],
+            );
+        }
 
         $curriculum = $this->resolveTargetCurriculum();
 

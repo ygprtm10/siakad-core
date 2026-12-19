@@ -4635,5 +4635,160 @@ return [
                 ],
             ],
         ],
+        'mandatory_elective_groups' => [
+            'navigation_label' => 'Mandatory Elective Course Groups',
+            'label' => 'Mandatory Elective Course Group',
+            'plural_label' => 'Mandatory Elective Course Groups',
+            'title' => 'Mandatory Elective Course Groups',
+            'credits_unit' => 'Credits',
+            'filters' => [
+                'curriculum_year' => 'Curriculum',
+                'course_group' => 'Course Group',
+            ],
+            'fields' => [
+                'curriculum_year' => 'Curriculum',
+                'course_group' => 'Course Group',
+                'course' => 'Course',
+            ],
+            'placeholders' => [
+                'curriculum_year' => '-- Select Curriculum --',
+                'course_group' => '-- Select Course Group --',
+                'course' => '-- Select Course --',
+                'all_curriculum_years' => '-- All --',
+                'all_course_groups' => '-- All --',
+            ],
+            'columns' => [
+                'course_group' => 'Course Group',
+                'course' => 'Course',
+            ],
+            'actions' => [
+                'add' => 'Add',
+                'edit' => 'Edit',
+                'delete' => 'Delete',
+                'save' => 'Save',
+                'cancel' => 'Cancel',
+            ],
+            'modals' => [
+                'create_heading' => 'Add Mandatory Elective Course Group Mapping',
+                'edit_heading' => 'Edit Mandatory Elective Course Group Mapping',
+                'delete_heading' => 'Delete Mandatory Elective Course Group Mapping',
+                'delete_description' => 'Are you sure you want to remove this course from the mandatory elective group?',
+            ],
+            'empty' => [
+                'heading' => 'No data available',
+            ],
+            'validation' => [
+                'duplicate_mapping' => 'This course is already assigned to the selected group and curriculum year.',
+            ],
+            'notifications' => [
+                'created' => 'Mandatory elective course group mapping added successfully.',
+                'updated' => 'Mandatory elective course group mapping updated successfully.',
+                'deleted' => 'Mandatory elective course group mapping deleted successfully.',
+            ],
+        ],
+        'curriculum_years' => [
+            'navigation_label' => 'Curriculum Years',
+            'label' => 'Curriculum Year',
+            'plural_label' => 'Curriculum Years',
+            'title' => 'Curriculum Years',
+            'titles' => [
+                'create' => 'Add Curriculum Year',
+                'detail' => 'Curriculum Year Details',
+            ],
+            'sub_navigation' => [
+                'curriculum_year' => 'Curriculum Year',
+                'general_cpls' => 'General CPLs',
+            ],
+            'fields' => [
+                'year' => 'Curriculum Year',
+                'description' => 'Description',
+                'effective_period' => 'Effective Period',
+                'start_date' => 'Start Date',
+                'end_date' => 'End Date',
+            ],
+            'placeholders' => [
+                'effective_period' => '-- Select Effective Period --',
+            ],
+            'helpers' => [
+                'year_locked' => 'Curriculum year cannot be changed because it is already referenced by courses or study program curricula.',
+            ],
+            'columns' => [
+                'year' => 'Year',
+                'start_date' => 'Start Date',
+                'end_date' => 'End Date',
+                'effective_period' => 'Effective Period',
+                'description' => 'Description',
+            ],
+            'summary' => [
+                'curriculum' => 'Curriculum',
+                'description' => 'Description',
+                'effective_period' => 'Effective Period',
+                'start_date' => 'Start Date',
+                'end_date' => 'End Date',
+            ],
+            'actions' => [
+                'add' => 'Add',
+                'back_to_list' => 'Back to List',
+                'view' => 'View',
+                'edit' => 'Edit',
+                'save' => 'Save',
+                'cancel' => 'Cancel',
+                'delete' => 'Delete',
+            ],
+            'modals' => [
+                'delete_heading' => 'Delete Curriculum Year',
+                'delete_description' => 'Are you sure you want to delete this curriculum year?',
+            ],
+            'empty' => [
+                'table' => 'No curriculum years configured yet.',
+            ],
+            'notifications' => [
+                'deleted' => 'Curriculum year deleted successfully.',
+                'delete_blocked_referenced' => 'Curriculum year :year cannot be deleted because it is still referenced by courses, study program curricula, evaluation templates, or mandatory elective course groups.',
+            ],
+            'general_cpls' => [
+                'title' => 'General CPLs (CPL Umum)',
+                'actions' => [
+                    'add_data' => 'Add Data',
+                ],
+                'columns' => [
+                    'code' => 'CPL Code',
+                    'description' => 'CPL Description',
+                    'target_score' => 'Target Score',
+                    'category' => 'Category',
+                    'level' => 'CPL Level',
+                ],
+                'fields' => [
+                    'code' => 'CPL Code',
+                    'level' => 'CPL Level',
+                    'category' => 'Category',
+                    'target_score' => 'Target Score',
+                    'description_id' => 'CPL Description (Indonesian)',
+                    'description_en' => 'CPL Description (English)',
+                ],
+                'placeholders' => [
+                    'category' => '-- Select Category --',
+                ],
+                'modals' => [
+                    'create_heading' => 'Add General CPL',
+                    'edit_heading' => 'Edit General CPL',
+                    'delete_heading' => 'Delete General CPL',
+                    'delete_description' => 'Are you sure you want to delete this General CPL?',
+                ],
+                'empty' => [
+                    'heading' => 'No General CPLs configured for this curriculum year yet.',
+                    'description' => 'Click "+ Add Data" to add University-level or Faculty-level General CPLs.',
+                ],
+                'validation' => [
+                    'duplicate_code' => 'CPL Code ":code" already exists for curriculum year :year.',
+                    'invalid_level' => 'The selected CPL Level is invalid.',
+                ],
+                'notifications' => [
+                    'created' => 'General CPL created successfully.',
+                    'updated' => 'General CPL updated successfully.',
+                    'deleted' => 'General CPL deleted successfully.',
+                ],
+            ],
+        ],
     ],
 ];
