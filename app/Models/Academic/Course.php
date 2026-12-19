@@ -305,6 +305,41 @@ class Course extends Model
     }
 
     /**
+     * Get top-level evaluation components (Komponen Evaluasi) ordered by sort_order ascending.
+     *
+     * @return HasMany<CourseEvaluationComponent, $this>
+     */
+    public function evaluationComponents(): HasMany
+    {
+        return $this->hasMany(CourseEvaluationComponent::class, 'course_id')
+            ->whereNull('parent_id')
+            ->orderBy('sort_order')
+            ->orderBy('id');
+    }
+
+    /**
+     * Get all evaluation components (top-level and nested sub-methods) for this course.
+     *
+     * @return HasMany<CourseEvaluationComponent, $this>
+     */
+    public function allEvaluationComponents(): HasMany
+    {
+        return $this->hasMany(CourseEvaluationComponent::class, 'course_id')
+            ->orderBy('sort_order')
+            ->orderBy('id');
+    }
+
+    /**
+     * Get PDDIKTI Neo Feeder evaluation reporting rows (Pelaporan Metode Evaluasi).
+     *
+     * @return HasMany<CourseEvaluationReport, $this>
+     */
+    public function evaluationReports(): HasMany
+    {
+        return $this->hasMany(CourseEvaluationReport::class, 'course_id');
+    }
+
+    /**
      * Format decimal credit values cleanly without trailing ".00" when whole numbers.
      */
     public static function formatDecimalNumber(float|int|string|null $value): string

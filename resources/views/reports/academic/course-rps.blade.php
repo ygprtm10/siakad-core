@@ -498,20 +498,37 @@
             @endforelse
         </table>
 
-        <!-- Rencana Evaluasi (Deferred Evaluation Plan Section) -->
+        <!-- Rencana Evaluasi (Live Evaluation Plan Section) -->
         <table class="rps-table">
             <tr class="header-band">
-                <td colspan="4" class="bold">{{ $report['labels']['evaluation_plan_heading'] }}</td>
+                <td colspan="3" class="bold">{{ $report['labels']['evaluation_plan_heading'] }}</td>
             </tr>
             <tr class="sub-band center">
-                <td style="width: 30%;">{{ $report['labels']['eval_component'] }}</td>
-                <td style="width: 34%;">{{ $report['labels']['eval_method'] }}</td>
-                <td style="width: 16%;">{{ $report['labels']['eval_total'] }}</td>
-                <td style="width: 20%;">{{ $report['labels']['eval_total_percentage'] }}</td>
+                <td style="width: 34%;">{{ $report['labels']['eval_component'] }}</td>
+                <td style="width: 46%;">{{ $report['labels']['eval_method'] }}</td>
+                <td style="width: 20%;">{{ $report['labels']['eval_total'] }}</td>
             </tr>
-            <tr>
-                <td colspan="4" class="center muted">{{ $report['labels']['no_data'] }}</td>
-            </tr>
+            @forelse ($report['evaluation_rows'] as $evalRow)
+                <tr>
+                    <td style="padding-left: {{ $evalRow['is_child'] ? '22px' : '8px' }}; font-weight: {{ $evalRow['is_child'] ? '400' : '600' }};">
+                        {{ $evalRow['grade_element'] }}
+                    </td>
+                    <td>{{ $evalRow['evaluation_method'] }}</td>
+                    <td class="center" style="font-weight: {{ $evalRow['is_child'] ? '400' : '600' }};">
+                        {{ $evalRow['total'] }}
+                    </td>
+                </tr>
+            @empty
+                <tr>
+                    <td colspan="3" class="center muted">{{ $report['labels']['no_data'] }}</td>
+                </tr>
+            @endforelse
+            @if ($report['evaluation_rows'] !== [])
+                <tr class="sub-band">
+                    <td colspan="2" style="text-align: right;">{{ $report['labels']['eval_total_percentage'] }}</td>
+                    <td class="center bold">{{ $report['evaluation_total'] }}</td>
+                </tr>
+            @endif
         </table>
     </div>
 </body>

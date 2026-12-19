@@ -44,6 +44,8 @@ class CourseRpsPrintService
             'prerequisites',
             'learningPlans.cpmks',
             'learningPlans.meetingType',
+            'evaluationComponents.gradeElement',
+            'evaluationComponents.children.gradeElement',
         ]);
 
         $university = $this->universityProfileSyncService->resolveOrCreateProfile();
@@ -154,6 +156,38 @@ class CourseRpsPrintService
             ->values()
             ->all();
 
+        $evaluationRows = [];
+        $evaluationTotal = 0.0;
+
+        foreach ($course->evaluationComponents as $component) {
+            $hasChildren = $component->children->isNotEmpty();
+            $effectiveWeight = $hasChildren
+                ? round((float) $component->children->sum('weight'), 2)
+                : round((float) $component->weight, 2);
+
+            $evaluationTotal = round($evaluationTotal + $effectiveWeight, 2);
+
+            $evaluationRows[] = [
+                'is_child' => false,
+                'grade_element' => $component->display_name,
+                'evaluation_method' => CourseEvaluationService::resolveEvaluationTypeLabel($component->evaluation_type_code),
+                'total' => number_format($effectiveWeight, 2, '.', ''),
+            ];
+
+            foreach ($component->children as $child) {
+                $childTypeCode = filled($child->evaluation_type_code)
+                    ? (string) $child->evaluation_type_code
+                    : $component->evaluation_type_code;
+
+                $evaluationRows[] = [
+                    'is_child' => true,
+                    'grade_element' => $child->display_name,
+                    'evaluation_method' => CourseEvaluationService::resolveEvaluationTypeLabel($childTypeCode),
+                    'total' => number_format((float) $child->weight, 2, '.', ''),
+                ];
+            }
+        }
+
         return [
             'document_title' => __('academic.curriculum_management.courses.print.page_title', [
                 'code' => $course->code,
@@ -181,6 +215,8 @@ class CourseRpsPrintService
             'cpls' => $cpls,
             'cpmks' => $cpmks,
             'learning_plans' => $learningPlans,
+            'evaluation_rows' => $evaluationRows,
+            'evaluation_total' => number_format($evaluationTotal, 2, '.', ''),
             'description_id' => $rps instanceof CourseRps && filled($rps->description_id) ? (string) $rps->description_id : null,
             'description_en' => $rps instanceof CourseRps && filled($rps->description_en) ? (string) $rps->description_en : null,
             'objectives' => $rps instanceof CourseRps && filled($rps->objectives) ? (string) $rps->objectives : null,

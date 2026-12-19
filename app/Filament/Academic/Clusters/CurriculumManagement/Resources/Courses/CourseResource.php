@@ -8,6 +8,7 @@ use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\
 use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\ListCourses;
 use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\ManageCourseCplMapping;
 use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\ManageCourseCpmk;
+use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\ManageCourseEvaluationPlan;
 use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\ManageCourseLearningPlans;
 use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\ManageCourseRps;
 use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\ViewCourse;
@@ -54,17 +55,18 @@ use Illuminate\Validation\Rules\Unique;
  * Native Filament 5 resource for SIM Akademik Perkuliahan > Manajemen Kurikulum > Mata Kuliah
  * (SEVIMA list_matakuliah & data_matakuliah).
  *
- * Record sub-navigation (SubNavigationPosition::Start) exposes 5 canonical pages:
+ * Record sub-navigation (SubNavigationPosition::Start) exposes all 6 canonical pages:
  * 1. Data Mata Kuliah (ViewCourse / EditCourse)
  * 2. Pemetaan CPL (ManageCourseCplMapping)
  * 3. Data CPMK (ManageCourseCpmk)
  * 4. Detail RPS (ManageCourseRps)
  * 5. Rencana Pembelajaran (ManageCourseLearningPlans)
+ * 6. Rencana Evaluasi (ManageCourseEvaluationPlan)
  *
- * TODO (Deferred to Next Prompt):
+ * TODO (Deferred to Future Stage):
  * - Prerequisite chain icon ("rantai") row action on list-matakuliah.
- * - Sub-navigation page: Rencana Evaluasi (evaluation weights & OBE rubrics).
  * - Bulk DeleteBulkAction once mass-delete guard confirmation rules are finalized.
+ * - Wire Reset Data on Rencana Evaluasi to Manajemen Kurikulum > Template Evaluasi once built.
  */
 class CourseResource extends Resource
 {
@@ -119,7 +121,7 @@ class CourseResource extends Resource
     }
 
     /**
-     * Render native Filament 5 left record sub-navigation with the 5 implemented pages.
+     * Render native Filament 5 left record sub-navigation with all 6 canonical pages.
      *
      * @return array<int, NavigationItem>
      */
@@ -131,6 +133,7 @@ class CourseResource extends Resource
             ManageCourseCpmk::class,
             ManageCourseRps::class,
             ManageCourseLearningPlans::class,
+            ManageCourseEvaluationPlan::class,
         ]);
 
         if ($page instanceof EditCourse && isset($items[0])) {
@@ -672,7 +675,7 @@ class CourseResource extends Resource
             'cpmk' => ManageCourseCpmk::route('/{record}/data-cpmk'),
             'rps' => ManageCourseRps::route('/{record}/detail-rps'),
             'learning-plans' => ManageCourseLearningPlans::route('/{record}/rencana-pembelajaran'),
-            // TODO (Deferred): Add 'evaluation-plan' (Rencana Evaluasi).
+            'evaluation-plan' => ManageCourseEvaluationPlan::route('/{record}/rencana-evaluasi'),
         ];
     }
 }
