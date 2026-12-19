@@ -65,7 +65,6 @@ use Illuminate\Validation\Rules\Unique;
  * TODO (Deferred to Future Stage):
  * - Prerequisite chain icon ("rantai") row action on list-matakuliah.
  * - Bulk DeleteBulkAction once mass-delete guard confirmation rules are finalized.
- * - Wire Reset Data on Rencana Evaluasi to Manajemen Kurikulum > Template Evaluasi once built.
  */
 class CourseResource extends Resource
 {

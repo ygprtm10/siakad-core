@@ -5,6 +5,7 @@ namespace App\Services\Academic;
 use App\Models\Academic\Course;
 use App\Models\Academic\CourseEvaluationComponent;
 use App\Models\Academic\CourseEvaluationReport;
+use App\Models\Academic\EvaluationTemplate;
 use App\Models\Reference\RefGradeComponent;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -371,11 +372,90 @@ class CourseEvaluationService
     }
 
     /**
-     * Transactionally reset the course's Komponen Evaluasi to the institutional default 100%
-     * composition (future hook for the upcoming Manajemen Kurikulum > Template Evaluasi menu).
+     * Transactionally reset the course's Komponen Evaluasi by pulling from the matching
+     * Manajemen Kurikulum > Template Evaluasi record (study_program_id, curriculum_year,
+     * course_type_id) first, converting any sub-method shares into effective course weights,
+     * and falling back to the institutional 4-item default when no matching template exists.
      */
     public function resetToDefaultTemplate(Course $course): void
     {
+        if (
+            $course->course_type_id !== null
+            && Schema::hasTable('evaluation_templates')
+            && Schema::hasTable('evaluation_template_components')
+        ) {
+            $matchingTemplate = EvaluationTemplate::query()
+                ->withoutUnitScope()
+                ->where('study_program_id', $course->study_program_id)
+                ->where('curriculum_year', trim((string) $course->curriculum_year))
+                ->where('course_type_id', $course->course_type_id)
+                ->with('topLevelComponents.children')
+                ->first();
+
+            if (
+                $matchingTemplate instanceof EvaluationTemplate
+                && $matchingTemplate->topLevelComponents->isNotEmpty()
+            ) {
+                $templateItems = [];
+
+                foreach ($matchingTemplate->topLevelComponents as $parent) {
+                    $parentWeight = round((float) $parent->weight, 2);
+                    $children = $parent->children;
+
+                    if ($children->isNotEmpty()) {
+                        $subItems = [];
+                        $effectiveSum = 0.0;
+                        $childCount = $children->count();
+
+                        foreach ($children->values() as $childIndex => $child) {
+                            $effectiveWeight = round(($parentWeight * (float) $child->weight) / 100.0, 2);
+
+                            if ($childIndex === $childCount - 1) {
+                                $residual = round($parentWeight - ($effectiveSum + $effectiveWeight), 2);
+                                if (abs($residual) <= 0.05) {
+                                    $effectiveWeight = round($effectiveWeight + $residual, 2);
+                                }
+                            }
+
+                            $effectiveSum = round($effectiveSum + $effectiveWeight, 2);
+
+                            $subItems[] = [
+                                'grade_element_id' => (int) $child->grade_element_id,
+                                'custom_name' => null,
+                                'evaluation_type_code' => $child->evaluation_type_code,
+                                'weight' => $effectiveWeight,
+                                'is_passing_requirement' => (bool) $child->is_passing_requirement,
+                            ];
+                        }
+
+                        $templateItems[] = [
+                            'grade_element_id' => (int) $parent->grade_element_id,
+                            'custom_name' => null,
+                            'evaluation_type_code' => null,
+                            'weight' => $parentWeight,
+                            'is_passing_requirement' => false,
+                            'sub_components' => $subItems,
+                        ];
+
+                        continue;
+                    }
+
+                    $templateItems[] = [
+                        'grade_element_id' => (int) $parent->grade_element_id,
+                        'custom_name' => null,
+                        'evaluation_type_code' => $parent->evaluation_type_code,
+                        'weight' => $parentWeight,
+                        'is_passing_requirement' => (bool) $parent->is_passing_requirement,
+                        'sub_components' => [],
+                    ];
+                }
+
+                $this->syncComponents($course, $templateItems);
+
+                return;
+            }
+        }
+
         $elementsByName = RefGradeComponent::query()
             ->get(['id', 'name'])
             ->mapWithKeys(static fn (RefGradeComponent $element): array => [
