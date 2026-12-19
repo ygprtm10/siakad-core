@@ -1,8 +1,8 @@
 <?php
 
-namespace App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages;
+namespace App\Filament\Academic\Resources\Courses\Pages;
 
-use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\CourseResource;
+use App\Filament\Academic\Resources\Courses\CourseResource;
 use App\Filament\Academic\Pages\CourseReportPage;
 use App\Services\Academic\CourseCatalogService;
 use App\Services\Academic\CourseRpsExcelService;

@@ -452,13 +452,23 @@ class Course extends Model
     }
 
     /**
-     * Get curriculum mappings referencing this course.
+     * Get legacy curriculum mappings referencing this course.
      *
      * @return HasMany<CurriculumCourse, $this>
      */
     public function curriculumCourses(): HasMany
     {
         return $this->hasMany(CurriculumCourse::class, 'course_id');
+    }
+
+    /**
+     * Get Study Program Curriculum mappings (Kurikulum Prodi) referencing this course.
+     *
+     * @return HasMany<StudyProgramCurriculumCourse, $this>
+     */
+    public function curriculumMappings(): HasMany
+    {
+        return $this->hasMany(StudyProgramCurriculumCourse::class, 'course_id');
     }
 
     /**

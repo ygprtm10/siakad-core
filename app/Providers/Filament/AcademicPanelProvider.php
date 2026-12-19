@@ -6,6 +6,7 @@ use App\Filament\Academic\Pages\UniversityProfilePage;
 use App\Filament\Academic\Resources\Buildings\BuildingResource;
 use App\Filament\Academic\Resources\CampusLocations\CampusLocationResource;
 use App\Filament\Academic\Resources\Classrooms\ClassroomResource;
+use App\Filament\Academic\Resources\Courses\CourseResource;
 use App\Filament\Academic\Resources\Departments\DepartmentResource;
 use App\Filament\Academic\Resources\EducationLevels\EducationLevelResource;
 use App\Filament\Academic\Resources\ExternalUniversities\ExternalUniversityResource;
@@ -14,6 +15,7 @@ use App\Filament\Academic\Resources\InstitutionContacts\InstitutionContactResour
 use App\Filament\Academic\Resources\Institutions\InstitutionResource;
 use App\Filament\Academic\Resources\LearningSystems\LearningSystemResource;
 use App\Filament\Academic\Resources\StudyConcentrations\StudyConcentrationResource;
+use App\Filament\Academic\Resources\StudyProgramCurricula\StudyProgramCurriculumResource;
 use App\Filament\Academic\Resources\StudyPrograms\StudyProgramResource;
 use App\Filament\Academic\Resources\UniversityEducationLevels\UniversityEducationLevelResource;
 use App\Filament\Actions\SwitchModuleAction;
@@ -76,6 +78,13 @@ class AcademicPanelProvider extends PanelProvider
                 NavigationGroup::make(static fn (): string => __('academic.nav_groups.monitoring')),
             ])
             ->navigationItems([
+                NavigationItem::make(static fn (): string => __('academic.curriculum_management.cluster_label'))
+                    ->key('academic.perkuliahan.manajemen_kurikulum')
+                    ->group(static fn (): string => __('academic.nav_groups.perkuliahan'))
+                    ->icon(Heroicon::OutlinedBookOpen)
+                    ->sort(1)
+                    ->visible(static fn (): bool => CourseResource::canViewAny()
+                        || StudyProgramCurriculumResource::canViewAny()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))

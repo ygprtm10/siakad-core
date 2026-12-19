@@ -6,7 +6,7 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\Academic\Course;
 use App\Models\User;
-use App\Services\Academic\CourseRpsPrintService;
+use App\Services\Academic\CourseRpsPrintDataService;
 use Filament\Facades\Filament;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Auth;
 class CourseRpsPrintController extends Controller
 {
     public function __construct(
-        private readonly CourseRpsPrintService $courseRpsPrintService,
+        private readonly CourseRpsPrintDataService $courseRpsPrintDataService,
     ) {}
 
     /**
@@ -58,7 +58,7 @@ class CourseRpsPrintController extends Controller
             App::setLocale($locale);
         }
 
-        $report = $this->courseRpsPrintService->buildPrintViewModel($courseRecord);
+        $report = $this->courseRpsPrintDataService->buildForCourse($courseRecord);
 
         return response()->view('reports.academic.course-rps', [
             'report' => $report,

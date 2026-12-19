@@ -9,6 +9,7 @@ use App\Http\Controllers\Academic\EmployeeSchedulePrintController;
 use App\Http\Controllers\Academic\LetterRequestPrintController;
 use App\Http\Controllers\Academic\LetterTemplatePreviewController;
 use App\Http\Controllers\Academic\StudentReportController;
+use App\Http\Controllers\Academic\StudyProgramCurriculumPrintController;
 use App\Http\Controllers\AcademicDocumentPdfController;
 use App\Http\Controllers\Admin\AdminImpersonationController;
 use App\Http\Controllers\Admin\LoginLogReportController;
@@ -170,7 +171,7 @@ Route::middleware(['auth'])->get('/academic/rep-persuratan/{letterRequest}', [Le
     ->whereNumber('letterRequest')
     ->name('academic.letter-requests.print');
 
-// Authenticated Template RPS.xlsx & Template Rincian RPS.xlsx downloads, printable A4 rep-rps, and SEVIMA list alias.
+// Authenticated Template RPS.xlsx & Template Rincian RPS.xlsx downloads and printable A4 rep-rps.
 Route::middleware(['auth'])->get('/academic/courses/rps-template', CourseRpsTemplateController::class)
     ->name('academic.courses.rps-template');
 Route::middleware(['auth'])->get('/academic/courses/learning-plans-template', CourseLearningPlanTemplateController::class)
@@ -178,7 +179,12 @@ Route::middleware(['auth'])->get('/academic/courses/learning-plans-template', Co
 Route::middleware(['auth'])->get('/academic/rep-rps/{course}', [CourseRpsPrintController::class, 'show'])
     ->whereNumber('course')
     ->name('academic.courses.rps.print');
-Route::middleware(['auth'])->get('/academic/list-matakuliah', static fn (): RedirectResponse => redirect('/academic/curriculum-management/list-matakuliah'));
+Route::middleware(['auth'])->get('/academic/rep-silabus/{curriculum}', [StudyProgramCurriculumPrintController::class, 'printRps'])
+    ->whereNumber('curriculum')
+    ->name('academic.curricula.rps.print');
+Route::middleware(['auth'])->get('/academic/rep-kurikulumprodi/{curriculum}', [StudyProgramCurriculumPrintController::class, 'printCurriculumList'])
+    ->whereNumber('curriculum')
+    ->name('academic.curricula.report.print');
 
 Route::middleware(['auth'])->prefix('documents')->name('documents.')->group(function (): void {
     Route::get('/study-plan/{studyPlan}/pdf', [AcademicDocumentPdfController::class, 'studyPlan'])

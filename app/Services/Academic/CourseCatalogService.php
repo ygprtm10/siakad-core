@@ -497,7 +497,11 @@ class CourseCatalogService
      */
     public function deleteCourseSafely(Course $course): array
     {
-        if ($course->is_locked_in_curriculum || $course->curriculumCourses()->exists()) {
+        if (
+            $course->is_locked_in_curriculum
+            || $course->curriculumCourses()->exists()
+            || $course->curriculumMappings()->exists()
+        ) {
             return [
                 'deleted' => false,
                 'message' => __('academic.curriculum_management.courses.notifications.delete_blocked_curriculum'),

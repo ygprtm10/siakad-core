@@ -3,7 +3,7 @@
 namespace App\Filament\Academic\Pages;
 
 use App\Enums\UserRole;
-use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\CourseResource;
+use App\Filament\Academic\Resources\Courses\CourseResource;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Infolists\Components\TextEntry;

@@ -1,18 +1,17 @@
 <?php
 
-namespace App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses;
+namespace App\Filament\Academic\Resources\Courses;
 
 use App\Enums\UserRole;
-use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\CreateCourse;
-use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\EditCourse;
-use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\ListCourses;
-use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\ManageCourseCplMapping;
-use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\ManageCourseCpmk;
-use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\ManageCourseEvaluationPlan;
-use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\ManageCourseLearningPlans;
-use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\ManageCourseRps;
-use App\Filament\Academic\Clusters\CurriculumManagement\Resources\Courses\Pages\ViewCourse;
-use App\Filament\Academic\Clusters\CurriculumManagementCluster;
+use App\Filament\Academic\Resources\Courses\Pages\CreateCourse;
+use App\Filament\Academic\Resources\Courses\Pages\EditCourse;
+use App\Filament\Academic\Resources\Courses\Pages\ListCourses;
+use App\Filament\Academic\Resources\Courses\Pages\ManageCourseCplMapping;
+use App\Filament\Academic\Resources\Courses\Pages\ManageCourseCpmk;
+use App\Filament\Academic\Resources\Courses\Pages\ManageCourseEvaluationPlan;
+use App\Filament\Academic\Resources\Courses\Pages\ManageCourseLearningPlans;
+use App\Filament\Academic\Resources\Courses\Pages\ManageCourseRps;
+use App\Filament\Academic\Resources\Courses\Pages\ViewCourse;
 use App\Models\Academic\Course;
 use App\Models\User;
 use App\Services\Academic\CourseCatalogService;
@@ -70,8 +69,6 @@ use Illuminate\Validation\Rules\Unique;
  */
 class CourseResource extends Resource
 {
-    protected static ?string $cluster = CurriculumManagementCluster::class;
-
     protected static ?string $model = Course::class;
 
     protected static ?string $slug = 'list-matakuliah';
@@ -83,6 +80,16 @@ class CourseResource extends Resource
     protected static ?string $recordTitleAttribute = 'name';
 
     protected static ?SubNavigationPosition $subNavigationPosition = SubNavigationPosition::Start;
+
+    public static function getNavigationGroup(): ?string
+    {
+        return __('academic.nav_groups.perkuliahan');
+    }
+
+    public static function getNavigationParentItem(): ?string
+    {
+        return __('academic.curriculum_management.cluster_label');
+    }
 
     public static function getNavigationLabel(): string
     {
