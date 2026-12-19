@@ -4,6 +4,7 @@ namespace App\Filament\Academic\Resources\OutcomeManagements;
 
 use App\Enums\UserRole;
 use App\Filament\Academic\Resources\OutcomeManagements\Pages\ListOutcomeManagements;
+use App\Filament\Academic\Resources\OutcomeManagements\Pages\ManageCurriculumCplCourseMapping;
 use App\Filament\Academic\Resources\OutcomeManagements\Pages\ManageCurriculumCpls;
 use App\Filament\Academic\Resources\OutcomeManagements\Pages\ManageGraduateProfiles;
 use App\Models\Academic\StudyProgramCurriculum;
@@ -35,11 +36,12 @@ use Livewire\Component;
  * Native Filament 5 resource for SIM Akademik Perkuliahan > Manajemen Kurikulum > Manajemen Capaian
  * (SEVIMA list_capaian). Uses the $navigationParentItem nested sidebar pattern without a Filament Cluster.
  *
- * Record sub-navigation (SubNavigationPosition::Start) currently registers 2 pages:
+ * Record sub-navigation (SubNavigationPosition::Start) registers all 3 pages:
  * 1. Manajemen PL (ManageGraduateProfiles, slug '{record}/manajemen-pl')
  * 2. Manajemen CPL (ManageCurriculumCpls, slug '{record}/manajemen-cpl')
+ * 3. Pemetaan CPL -> MK (ManageCurriculumCplCourseMapping, slug '{record}/pemetaan-cpl-mk')
  *
- * TODO: Register the 3rd sub-navigation page Pemetaan CPL -> MK in the next prompt.
+ * TODO: Add Salin Data and Cetak Laporan header buttons on ManageCurriculumCplCourseMapping in the next prompt.
  */
 class OutcomeManagementResource extends Resource
 {
@@ -105,8 +107,6 @@ class OutcomeManagementResource extends Resource
     /**
      * Register left record sub-navigation for Manajemen Capaian detail pages.
      *
-     * TODO: Add ManageCurriculumCplCourseMapping (Pemetaan CPL -> MK) here in the next prompt.
-     *
      * @return array<int, NavigationItem>
      */
     public static function getRecordSubNavigation(Page $page): array
@@ -114,6 +114,7 @@ class OutcomeManagementResource extends Resource
         return $page->generateNavigationItems([
             ManageGraduateProfiles::class,
             ManageCurriculumCpls::class,
+            ManageCurriculumCplCourseMapping::class,
         ]);
     }
 
@@ -362,6 +363,7 @@ class OutcomeManagementResource extends Resource
             'index' => ListOutcomeManagements::route('/'),
             'graduate-profiles' => ManageGraduateProfiles::route('/{record}/manajemen-pl'),
             'cpls' => ManageCurriculumCpls::route('/{record}/manajemen-cpl'),
+            'cpl-course-mapping' => ManageCurriculumCplCourseMapping::route('/{record}/pemetaan-cpl-mk'),
         ];
     }
 }

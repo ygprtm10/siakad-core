@@ -7,29 +7,35 @@ use App\Models\Academic\StudyProgramCpl;
 use App\Models\Academic\StudyProgramCplIndicator;
 use App\Models\Academic\StudyProgramCurriculum;
 use App\Models\Academic\UniversityCpl;
+use App\Services\Academic\CurriculumCplExcelService;
 use App\Services\Academic\OutcomeManagementService;
 use App\Services\Academic\StudyProgramCurriculumService;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
+use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\View as SchemaView;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
+use Throwable;
+use UnexpectedValueException;
 
 /**
  * Detail Page 2: Manajemen CPL ({record}/manajemen-cpl) inside OutcomeManagementResource
  * left record sub-navigation. Reuses and extends study_program_cpls so every CPL managed here
  * immediately appears in Mata Kuliah > Pemetaan CPL, adds inline "+" Performance Indicators (IK),
- * Edit CPL modal, and chain dropdown (Petakan CPL Umum modal & Hapus CPL).
- *
- * NOTE: The "Aksi" dropdown button on Manajemen CPL is intentionally omitted per scope and
- * deferred to the next prompt.
+ * Edit CPL modal, chain dropdown (Petakan CPL Umum modal & Hapus CPL), and the "Aksi" dropdown
+ * (Tambah CPL Umum, Import Data CPL, Salin Data CPL).
  */
 class ManageCurriculumCpls extends Page
 {
@@ -85,7 +91,7 @@ class ManageCurriculumCpls extends Page
     public ?int $selectedUniversityCplId = null;
 
     /**
-     * University name and active UniversityCpl rows for the mapping modal.
+     * University name and active UniversityCpl rows for the mapping and bulk-add modals.
      *
      * @var array{university_name: string, items: list<array<string, mixed>>}
      */
@@ -93,6 +99,18 @@ class ManageCurriculumCpls extends Page
         'university_name' => '',
         'items' => [],
     ];
+
+    /**
+     * Checked UniversityCpl IDs inside the "Tambahkan CPL Umum" multi-select modal.
+     *
+     * @var list<string>
+     */
+    public array $selectedAddUniversityCplIds = [];
+
+    /**
+     * Master select-all toggle inside the "Tambahkan CPL Umum" modal.
+     */
+    public bool $selectAllUniversityCpls = false;
 
     public static function getNavigationLabel(): string
     {
@@ -354,6 +372,101 @@ class ManageCurriculumCpls extends Page
     }
 
     /**
+     * Open the native Filament modal for bulk-adding active University CPLs (Tambahkan CPL Umum).
+     */
+    public function openAddUniversityCplsModal(): void
+    {
+        abort_unless($this->canManage(), 403);
+
+        $this->universityCplModalData = app(OutcomeManagementService::class)->buildUniversityCplModalData();
+        $this->selectedAddUniversityCplIds = [];
+        $this->selectAllUniversityCpls = false;
+
+        $this->dispatch('open-modal', id: 'add-university-cpls-modal');
+    }
+
+    /**
+     * Close the "Tambahkan CPL Umum" modal and clear selections.
+     */
+    public function closeAddUniversityCplsModal(): void
+    {
+        $this->selectedAddUniversityCplIds = [];
+        $this->selectAllUniversityCpls = false;
+
+        $this->dispatch('close-modal', id: 'add-university-cpls-modal');
+    }
+
+    /**
+     * Synchronize all checkbox items when the select-all checkbox is toggled.
+     */
+    public function updatedSelectAllUniversityCpls(bool $value): void
+    {
+        if (! $value) {
+            $this->selectedAddUniversityCplIds = [];
+
+            return;
+        }
+
+        $this->selectedAddUniversityCplIds = array_values(array_map(
+            static fn (array $item): string => (string) $item['id'],
+            $this->universityCplModalData['items'],
+        ));
+    }
+
+    /**
+     * Keep the select-all checkbox synchronized when individual university CPL boxes change.
+     */
+    public function updatedSelectedAddUniversityCplIds(): void
+    {
+        $totalItems = count($this->universityCplModalData['items']);
+
+        $this->selectAllUniversityCpls = $totalItems > 0
+            && count($this->selectedAddUniversityCplIds) === $totalItems;
+    }
+
+    /**
+     * Persist selected UniversityCpl records into this curriculum's study_program_cpls.
+     */
+    public function confirmAddUniversityCpls(): void
+    {
+        abort_unless($this->canManage(), 403);
+
+        if ($this->selectedAddUniversityCplIds === []) {
+            Notification::make()
+                ->warning()
+                ->title(__('academic.curriculum_management.outcome_management.cpl.validation.select_university_cpl'))
+                ->send();
+
+            return;
+        }
+
+        /** @var StudyProgramCurriculum $curriculum */
+        $curriculum = $this->record;
+
+        $result = app(OutcomeManagementService::class)->addUniversityCpls(
+            curriculum: $curriculum,
+            universityCplIds: $this->selectedAddUniversityCplIds,
+        );
+
+        $this->closeAddUniversityCplsModal();
+        $this->refreshHierarchy();
+
+        $notification = Notification::make()
+            ->title(__('academic.curriculum_management.outcome_management.cpl.notifications.university_cpls_added', [
+                'added' => $result['added'],
+                'skipped' => $result['skipped'],
+            ]));
+
+        if ($result['added'] > 0) {
+            $notification->success();
+        } else {
+            $notification->warning();
+        }
+
+        $notification->send();
+    }
+
+    /**
      * Filament Action modal for editing a Study Program CPL row.
      */
     public function editCplAction(): Action
@@ -558,9 +671,10 @@ class ManageCurriculumCpls extends Page
     }
 
     /**
-     * Register all header actions unconditionally (strictly NO "Aksi" dropdown on Manajemen CPL).
+     * Register all header actions unconditionally so Filament's cachedHeaderActions
+     * evaluates dynamic visibility cleanly.
      *
-     * @return array<int, Action>
+     * @return array<int, Action|ActionGroup>
      */
     protected function getHeaderActions(): array
     {
@@ -606,6 +720,193 @@ class ManageCurriculumCpls extends Page
                         ->title(__('academic.curriculum_management.outcome_management.cpl.notifications.created'))
                         ->send();
                 }),
+
+            ActionGroup::make([
+                Action::make('addUniversityCpls')
+                    ->label(__('academic.curriculum_management.outcome_management.cpl.actions.add_university_cpl'))
+                    ->icon(Heroicon::OutlinedPlusCircle)
+                    ->action(fn () => $this->openAddUniversityCplsModal()),
+
+                Action::make('importCpls')
+                    ->label(__('academic.curriculum_management.outcome_management.actions.import_data'))
+                    ->icon(Heroicon::OutlinedArrowUpTray)
+                    ->modalHeading(__('academic.curriculum_management.outcome_management.cpl.import.modal_heading'))
+                    ->modalWidth('2xl')
+                    ->modalSubmitActionLabel(__('academic.curriculum_management.outcome_management.actions.import_data'))
+                    ->modalSubmitAction(static fn (Action $action): Action => $action->color('success'))
+                    ->modalCancelActionLabel(__('academic.curriculum_management.outcome_management.actions.cancel'))
+                    ->modalCancelAction(static fn (Action $action): Action => $action->color('warning'))
+                    ->schema([
+                        SchemaView::make('filament.academic.components.cpl-import-instructions'),
+
+                        Actions::make([
+                            Action::make('downloadCplTemplate')
+                                ->label(__('academic.curriculum_management.outcome_management.cpl.import.download_template'))
+                                ->icon(Heroicon::OutlinedArrowDownTray)
+                                ->color('info')
+                                ->url(static fn (): string => route('academic.outcomes.cpl.template', [
+                                    'curriculum' => $curriculum->getKey(),
+                                ])),
+
+                            Action::make('downloadCplData')
+                                ->label(__('academic.curriculum_management.outcome_management.cpl.import.download_existing'))
+                                ->icon(Heroicon::OutlinedDocumentArrowDown)
+                                ->color('info')
+                                ->url(static fn (): string => route('academic.outcomes.cpl.export', [
+                                    'curriculum' => $curriculum->getKey(),
+                                ])),
+                        ]),
+
+                        FileUpload::make('file')
+                            ->label(__('academic.curriculum_management.outcome_management.cpl.import.upload_file'))
+                            ->disk('local')
+                            ->directory('tmp-cpl-imports')
+                            ->visibility('private')
+                            ->preventFilePathTampering()
+                            ->acceptedFileTypes([
+                                CurriculumCplExcelService::MIME_TYPE_XLSX,
+                            ])
+                            ->maxSize(2048)
+                            ->required()
+                            ->helperText(__('academic.curriculum_management.outcome_management.cpl.import.file_helper')),
+                    ])
+                    ->action(function (array $data, CurriculumCplExcelService $excelService) use ($curriculum): void {
+                        abort_unless($this->canManage(), 403);
+
+                        $relativePath = (string) ($data['file'] ?? '');
+                        $disk = Storage::disk('local');
+
+                        try {
+                            $result = $excelService->importForCurriculum($curriculum, $disk->path($relativePath));
+                        } catch (UnexpectedValueException $exception) {
+                            Notification::make()
+                                ->danger()
+                                ->title(__('academic.curriculum_management.outcome_management.cpl.notifications.import_failed'))
+                                ->body($exception->getMessage())
+                                ->send();
+
+                            return;
+                        } catch (Throwable $exception) {
+                            report($exception);
+
+                            Notification::make()
+                                ->danger()
+                                ->title(__('academic.curriculum_management.outcome_management.cpl.notifications.import_failed'))
+                                ->body(__('academic.curriculum_management.outcome_management.cpl.import.invalid_workbook'))
+                                ->send();
+
+                            return;
+                        } finally {
+                            if ($relativePath !== '' && $disk->exists($relativePath)) {
+                                $disk->delete($relativePath);
+                            }
+                        }
+
+                        $this->refreshHierarchy();
+
+                        $notification = Notification::make()
+                            ->title(__('academic.curriculum_management.outcome_management.cpl.notifications.import_summary', [
+                                'cpls' => $result['imported_cpls'],
+                                'iks' => $result['imported_iks'],
+                                'skipped' => $result['skipped'],
+                            ]));
+
+                        if ($result['errors'] !== []) {
+                            $preview = array_slice($result['errors'], 0, 5);
+                            $remaining = count($result['errors']) - count($preview);
+
+                            if ($remaining > 0) {
+                                $preview[] = __('academic.curriculum_management.outcome_management.cpl.import.more_errors', [
+                                    'count' => $remaining,
+                                ]);
+                            }
+
+                            $notification
+                                ->warning()
+                                ->persistent()
+                                ->body(implode("\n", $preview));
+                        } else {
+                            $notification->success();
+                        }
+
+                        $notification->send();
+                    }),
+
+                Action::make('copyCpls')
+                    ->label(__('academic.curriculum_management.outcome_management.actions.copy_data'))
+                    ->icon(Heroicon::OutlinedDocumentDuplicate)
+                    ->modalHeading(__('academic.curriculum_management.outcome_management.cpl.copy_modal.heading'))
+                    ->modalWidth('lg')
+                    ->modalSubmitActionLabel(__('academic.curriculum_management.outcome_management.actions.copy_data'))
+                    ->modalSubmitAction(static fn (Action $action): Action => $action->color('success'))
+                    ->modalCancelActionLabel(__('academic.curriculum_management.outcome_management.actions.cancel'))
+                    ->modalCancelAction(static fn (Action $action): Action => $action->color('warning'))
+                    ->schema([
+                        SchemaView::make('filament.academic.components.pl-copy-target-info')
+                            ->viewData([
+                                'curriculumYear' => (string) $curriculum->curriculum_year,
+                                'studyProgramName' => (string) ($curriculum->studyProgram?->formatted_name ?: '-'),
+                            ]),
+
+                        Select::make('source_year')
+                            ->label(__('academic.curriculum_management.outcome_management.cpl.copy_modal.source_year'))
+                            ->options(static fn (): array => app(OutcomeManagementService::class)->getCopySourceYearOptions($curriculum))
+                            ->placeholder(__('academic.curriculum_management.outcome_management.cpl.copy_modal.source_year_placeholder'))
+                            ->searchable()
+                            ->native(false)
+                            ->required(),
+                    ])
+                    ->action(function (array $data, OutcomeManagementService $service) use ($curriculum): void {
+                        abort_unless($this->canManage(), 403);
+
+                        $sourceYear = (string) ($data['source_year'] ?? '');
+
+                        try {
+                            $result = $service->copyCurriculumCpls($curriculum, $sourceYear);
+                        } catch (InvalidArgumentException $exception) {
+                            Notification::make()
+                                ->warning()
+                                ->title($exception->getMessage())
+                                ->send();
+
+                            return;
+                        }
+
+                        if (! $result['source_found']) {
+                            Notification::make()
+                                ->warning()
+                                ->title(__('academic.curriculum_management.outcome_management.cpl.notifications.copy_empty', [
+                                    'year' => $sourceYear,
+                                ]))
+                                ->send();
+
+                            return;
+                        }
+
+                        $this->refreshHierarchy();
+
+                        $notification = Notification::make()
+                            ->title(__('academic.curriculum_management.outcome_management.cpl.notifications.copied', [
+                                'cpls' => $result['copied_cpls'],
+                                'iks' => $result['copied_iks'],
+                                'skipped' => $result['skipped_cpls'],
+                                'year' => $sourceYear,
+                            ]));
+
+                        if ($result['copied_cpls'] > 0) {
+                            $notification->success();
+                        } else {
+                            $notification->warning();
+                        }
+
+                        $notification->send();
+                    }),
+            ])
+                ->label(__('academic.curriculum_management.outcome_management.actions.action_menu'))
+                ->icon(Heroicon::OutlinedCog6Tooth)
+                ->color('warning')
+                ->button()
+                ->visible(static fn (): bool => OutcomeManagementResource::canManageOutcomes()),
         ];
     }
 

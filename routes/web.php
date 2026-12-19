@@ -4,6 +4,7 @@ use App\Http\Controllers\Academic\ActiveStudentCertificateController;
 use App\Http\Controllers\Academic\CourseLearningPlanTemplateController;
 use App\Http\Controllers\Academic\CourseRpsPrintController;
 use App\Http\Controllers\Academic\CourseRpsTemplateController;
+use App\Http\Controllers\Academic\CurriculumCplExcelController;
 use App\Http\Controllers\Academic\EmployeeBiodataPrintController;
 use App\Http\Controllers\Academic\EmployeeSchedulePrintController;
 use App\Http\Controllers\Academic\GraduateProfileExcelController;
@@ -188,7 +189,7 @@ Route::middleware(['auth'])->get('/academic/rep-kurikulumprodi/{curriculum}', [S
     ->whereNumber('curriculum')
     ->name('academic.curricula.report.print');
 
-// Authenticated Manajemen Capaian (OBE) A4 report and Graduate Profile (PL) Excel template/export routes.
+// Authenticated Manajemen Capaian (OBE) A4 report and PL/CPL Excel template/export routes.
 Route::middleware(['auth'])->get('/academic/rep-printoutobe', [OutcomeReportPrintController::class, 'show'])
     ->name('academic.outcomes.report.print');
 Route::middleware(['auth'])->get('/academic/outcomes/{curriculum}/pl-template', [GraduateProfileExcelController::class, 'downloadTemplate'])
@@ -197,6 +198,12 @@ Route::middleware(['auth'])->get('/academic/outcomes/{curriculum}/pl-template', 
 Route::middleware(['auth'])->get('/academic/outcomes/{curriculum}/pl-export', [GraduateProfileExcelController::class, 'downloadExistingData'])
     ->whereNumber('curriculum')
     ->name('academic.outcomes.pl.export');
+Route::middleware(['auth'])->get('/academic/outcomes/{curriculum}/cpl-template', [CurriculumCplExcelController::class, 'downloadTemplate'])
+    ->whereNumber('curriculum')
+    ->name('academic.outcomes.cpl.template');
+Route::middleware(['auth'])->get('/academic/outcomes/{curriculum}/cpl-export', [CurriculumCplExcelController::class, 'downloadExistingData'])
+    ->whereNumber('curriculum')
+    ->name('academic.outcomes.cpl.export');
 
 Route::middleware(['auth'])->prefix('documents')->name('documents.')->group(function (): void {
     Route::get('/study-plan/{studyPlan}/pdf', [AcademicDocumentPdfController::class, 'studyPlan'])

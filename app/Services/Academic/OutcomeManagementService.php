@@ -2,6 +2,8 @@
 
 namespace App\Services\Academic;
 
+use App\Filament\Academic\Resources\Courses\CourseResource;
+use App\Models\Academic\Course;
 use App\Models\Academic\CourseCplMapping;
 use App\Models\Academic\StudyProgramCpl;
 use App\Models\Academic\StudyProgramCplIndicator;
@@ -517,6 +519,410 @@ class OutcomeManagementService
             }
 
             $prodiCpl->update($payload);
+        });
+    }
+
+    /**
+     * Add selected master UniversityCpl records into a curriculum's study_program_cpls,
+     * skipping any university_cpl_id or code already present in the study program and year.
+     *
+     * @param  list<int|string>  $universityCplIds
+     * @return array{added: int, skipped: int}
+     */
+    public function addUniversityCpls(StudyProgramCurriculum $curriculum, array $universityCplIds): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $universityCplIds),
+            static fn (int $id): bool => $id > 0,
+        )));
+
+        if ($ids === []) {
+            return [
+                'added' => 0,
+                'skipped' => 0,
+            ];
+        }
+
+        return DB::transaction(static function () use ($curriculum, $ids): array {
+            $universityCpls = UniversityCpl::query()
+                ->where('is_active', true)
+                ->whereIn('id', $ids)
+                ->orderBy('code')
+                ->get();
+
+            $existing = StudyProgramCpl::query()
+                ->where('study_program_id', $curriculum->study_program_id)
+                ->where('curriculum_year', $curriculum->curriculum_year)
+                ->get(['code', 'university_cpl_id']);
+
+            $existingCodes = $existing
+                ->map(static fn (StudyProgramCpl $cpl): string => mb_strtolower(trim((string) $cpl->code)))
+                ->flip()
+                ->all();
+
+            $existingUniversityIds = $existing
+                ->pluck('university_cpl_id')
+                ->filter(static fn (mixed $id): bool => $id !== null)
+                ->map(static fn (mixed $id): int => (int) $id)
+                ->flip()
+                ->all();
+
+            $nextSortOrder = (int) (StudyProgramCpl::query()
+                ->where('study_program_id', $curriculum->study_program_id)
+                ->where('curriculum_year', $curriculum->curriculum_year)
+                ->max('sort_order') ?? 0) + 1;
+
+            $added = 0;
+            $skipped = 0;
+
+            foreach ($universityCpls as $uCpl) {
+                $uCplId = (int) $uCpl->getKey();
+                $normalizedCode = mb_strtolower(trim((string) $uCpl->code));
+
+                if (
+                    array_key_exists($uCplId, $existingUniversityIds)
+                    || array_key_exists($normalizedCode, $existingCodes)
+                ) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                StudyProgramCpl::query()->create([
+                    'study_program_id' => $curriculum->study_program_id,
+                    'curriculum_year' => $curriculum->curriculum_year,
+                    'code' => trim((string) $uCpl->code),
+                    'description_id' => (string) $uCpl->description_id,
+                    'description_en' => filled($uCpl->description_en) ? (string) $uCpl->description_en : null,
+                    'category' => filled($uCpl->category) ? (string) $uCpl->category : null,
+                    'university_cpl_id' => $uCplId,
+                    'sort_order' => $nextSortOrder++,
+                ]);
+
+                $existingUniversityIds[$uCplId] = true;
+                $existingCodes[$normalizedCode] = true;
+                $added++;
+            }
+
+            return [
+                'added' => $added,
+                'skipped' => $skipped,
+            ];
+        });
+    }
+
+    /**
+     * Copy StudyProgramCpl records and their child StudyProgramCplIndicator (IK) rows from another
+     * curriculum year of the same study program into the target curriculum, skipping existing codes.
+     *
+     * @return array{copied_cpls: int, copied_iks: int, skipped_cpls: int, source_found: bool}
+     */
+    public function copyCurriculumCpls(StudyProgramCurriculum $target, string $sourceYear): array
+    {
+        $normalizedYear = trim($sourceYear);
+
+        if ($normalizedYear === '' || $normalizedYear === trim((string) $target->curriculum_year)) {
+            throw new InvalidArgumentException(
+                __('academic.curriculum_management.outcome_management.cpl.validation.different_source_year'),
+            );
+        }
+
+        return DB::transaction(static function () use ($target, $normalizedYear): array {
+            $sourceCpls = StudyProgramCpl::query()
+                ->where('study_program_id', $target->study_program_id)
+                ->where('curriculum_year', $normalizedYear)
+                ->with('indicators')
+                ->orderBy('sort_order')
+                ->orderBy('code')
+                ->get();
+
+            if ($sourceCpls->isEmpty()) {
+                return [
+                    'copied_cpls' => 0,
+                    'copied_iks' => 0,
+                    'skipped_cpls' => 0,
+                    'source_found' => false,
+                ];
+            }
+
+            $existingCodes = StudyProgramCpl::query()
+                ->where('study_program_id', $target->study_program_id)
+                ->where('curriculum_year', $target->curriculum_year)
+                ->pluck('code')
+                ->map(static fn (mixed $code): string => mb_strtolower(trim((string) $code)))
+                ->flip()
+                ->all();
+
+            $nextSortOrder = (int) (StudyProgramCpl::query()
+                ->where('study_program_id', $target->study_program_id)
+                ->where('curriculum_year', $target->curriculum_year)
+                ->max('sort_order') ?? 0) + 1;
+
+            $copiedCpls = 0;
+            $copiedIks = 0;
+            $skippedCpls = 0;
+
+            foreach ($sourceCpls as $sourceCpl) {
+                $normalizedCode = mb_strtolower(trim((string) $sourceCpl->code));
+
+                if (array_key_exists($normalizedCode, $existingCodes)) {
+                    $skippedCpls++;
+
+                    continue;
+                }
+
+                $createdCpl = StudyProgramCpl::query()->create([
+                    'study_program_id' => $target->study_program_id,
+                    'curriculum_year' => $target->curriculum_year,
+                    'code' => (string) $sourceCpl->code,
+                    'description_id' => (string) $sourceCpl->description_id,
+                    'description_en' => filled($sourceCpl->description_en) ? (string) $sourceCpl->description_en : null,
+                    'category' => filled($sourceCpl->category) ? (string) $sourceCpl->category : null,
+                    'university_cpl_id' => $sourceCpl->university_cpl_id,
+                    'sort_order' => $nextSortOrder++,
+                ]);
+
+                $existingCodes[$normalizedCode] = true;
+                $copiedCpls++;
+
+                foreach ($sourceCpl->indicators as $indicator) {
+                    StudyProgramCplIndicator::query()->create([
+                        'study_program_cpl_id' => $createdCpl->getKey(),
+                        'code' => (string) $indicator->code,
+                        'description_id' => (string) $indicator->description_id,
+                        'description_en' => filled($indicator->description_en) ? (string) $indicator->description_en : null,
+                        'category' => filled($indicator->category) ? (string) $indicator->category : null,
+                        'sort_order' => (int) $indicator->sort_order,
+                    ]);
+
+                    $copiedIks++;
+                }
+            }
+
+            return [
+                'copied_cpls' => $copiedCpls,
+                'copied_iks' => $copiedIks,
+                'skipped_cpls' => $skippedCpls,
+                'source_found' => true,
+            ];
+        });
+    }
+
+    /**
+     * Build the logic-free CPL -> Course Mapping matrix payload for ManageCurriculumCplCourseMapping.
+     *
+     * @return array{
+     *     cpls: list<array{id: int, code: string, description_id: string, mapped_active_count: int, is_unmapped: bool}>,
+     *     active_courses: list<array{curriculum_course_id: int, course_id: int, semester: int, code: string, name: string, credits: string, is_mku: bool, course_url: string}>,
+     *     inactive_courses: list<array{curriculum_course_id: int, course_id: int, semester: int, code: string, name: string, credits: string, is_mku: bool, course_url: string}>,
+     *     mapped_lookup: array<int, array<int, bool>>,
+     *     editable_matrix: array<int, array<int, bool>>,
+     *     has_unmapped_cpl: bool,
+     *     has_editable_active_courses: bool
+     * }
+     */
+    public function buildCplCourseMappingData(StudyProgramCurriculum $curriculum): array
+    {
+        $cplsCollection = $curriculum->programCplsQuery()->get();
+        $cplIds = $cplsCollection
+            ->pluck('id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->values()
+            ->all();
+
+        $allItems = StudyProgramCurriculumCourse::query()
+            ->with(['course' => static fn ($query) => $query->withoutUnitScope()])
+            ->where('study_program_curriculum_id', $curriculum->getKey())
+            ->get()
+            ->filter(static fn (StudyProgramCurriculumCourse $item): bool => $item->course instanceof Course)
+            ->sortBy(static fn (StudyProgramCurriculumCourse $item): string => sprintf(
+                '%02d-%s',
+                (int) $item->semester,
+                mb_strtolower(trim((string) $item->course?->code)),
+            ))
+            ->values();
+
+        $allCourseIds = $allItems
+            ->pluck('course_id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $mappedLookup = [];
+
+        if ($allCourseIds !== [] && $cplIds !== []) {
+            CourseCplMapping::query()
+                ->whereIn('course_id', $allCourseIds)
+                ->whereIn('study_program_cpl_id', $cplIds)
+                ->get(['course_id', 'study_program_cpl_id'])
+                ->each(static function (CourseCplMapping $mapping) use (&$mappedLookup): void {
+                    $mappedLookup[(int) $mapping->course_id][(int) $mapping->study_program_cpl_id] = true;
+                });
+        }
+
+        $activeCourses = [];
+        $inactiveCourses = [];
+        $editableMatrix = [];
+        $activeMappedCountByCpl = array_fill_keys($cplIds, 0);
+        $hasEditableActiveCourses = false;
+
+        foreach ($allItems as $item) {
+            /** @var Course $course */
+            $course = $item->course;
+            $courseId = (int) $course->getKey();
+            $isMku = (bool) $course->is_mku;
+
+            $row = [
+                'curriculum_course_id' => (int) $item->getKey(),
+                'course_id' => $courseId,
+                'semester' => (int) $item->semester,
+                'code' => (string) $course->code,
+                'name' => (string) $course->name,
+                'credits' => $course->formatted_credits,
+                'is_mku' => $isMku,
+                'course_url' => CourseResource::getUrl('cpl-mapping', ['record' => $courseId]),
+            ];
+
+            if ((bool) $item->is_active) {
+                $activeCourses[] = $row;
+
+                foreach ($cplIds as $cplId) {
+                    if (! empty($mappedLookup[$courseId][$cplId])) {
+                        $activeMappedCountByCpl[$cplId] = ($activeMappedCountByCpl[$cplId] ?? 0) + 1;
+                    }
+                }
+
+                if (! $isMku) {
+                    $hasEditableActiveCourses = true;
+                    $editableMatrix[$courseId] = [];
+
+                    foreach ($cplIds as $cplId) {
+                        $editableMatrix[$courseId][$cplId] = ! empty($mappedLookup[$courseId][$cplId]);
+                    }
+                }
+            } else {
+                $inactiveCourses[] = $row;
+            }
+        }
+
+        $hasUnmappedCpl = false;
+        $cpls = [];
+
+        foreach ($cplsCollection as $cpl) {
+            $cplId = (int) $cpl->getKey();
+            $mappedActiveCount = (int) ($activeMappedCountByCpl[$cplId] ?? 0);
+            $isUnmapped = $mappedActiveCount === 0;
+
+            if ($isUnmapped) {
+                $hasUnmappedCpl = true;
+            }
+
+            $cpls[] = [
+                'id' => $cplId,
+                'code' => (string) $cpl->code,
+                'description_id' => (string) $cpl->description_id,
+                'mapped_active_count' => $mappedActiveCount,
+                'is_unmapped' => $isUnmapped,
+            ];
+        }
+
+        return [
+            'cpls' => $cpls,
+            'active_courses' => $activeCourses,
+            'inactive_courses' => $inactiveCourses,
+            'mapped_lookup' => $mappedLookup,
+            'editable_matrix' => $editableMatrix,
+            'has_unmapped_cpl' => $hasUnmappedCpl,
+            'has_editable_active_courses' => $hasEditableActiveCourses,
+        ];
+    }
+
+    /**
+     * Save editable active non-MKU course -> CPL matrix selections into course_cpl_mappings
+     * inside a single DB transaction while leaving MKU and inactive courses untouched.
+     *
+     * @param  array<int|string, array<int|string, mixed>>  $matrix
+     */
+    public function saveCplCourseMappings(StudyProgramCurriculum $curriculum, array $matrix): int
+    {
+        return DB::transaction(static function () use ($curriculum, $matrix): int {
+            $validCplIds = StudyProgramCpl::query()
+                ->where('study_program_id', $curriculum->study_program_id)
+                ->where('curriculum_year', $curriculum->curriculum_year)
+                ->pluck('id')
+                ->map(static fn (mixed $id): int => (int) $id)
+                ->values()
+                ->all();
+
+            if ($validCplIds === []) {
+                return 0;
+            }
+
+            $editableCourseIds = StudyProgramCurriculumCourse::query()
+                ->join('academic_courses', 'academic_courses.id', '=', 'study_program_curriculum_courses.course_id')
+                ->where('study_program_curriculum_courses.study_program_curriculum_id', $curriculum->getKey())
+                ->where('study_program_curriculum_courses.is_active', true)
+                ->where('academic_courses.is_mku', false)
+                ->pluck('study_program_curriculum_courses.course_id')
+                ->map(static fn (mixed $id): int => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            if ($editableCourseIds === []) {
+                return 0;
+            }
+
+            CourseCplMapping::query()
+                ->whereIn('course_id', $editableCourseIds)
+                ->whereIn('study_program_cpl_id', $validCplIds)
+                ->delete();
+
+            $savedCount = 0;
+            $validCplLookup = array_flip($validCplIds);
+
+            foreach ($editableCourseIds as $courseId) {
+                $rowState = $matrix[$courseId] ?? $matrix[(string) $courseId] ?? [];
+
+                if (! is_array($rowState)) {
+                    continue;
+                }
+
+                foreach ($rowState as $rawCplId => $isChecked) {
+                    $cplId = (int) $rawCplId;
+
+                    if (! filter_var($isChecked, FILTER_VALIDATE_BOOL) || ! array_key_exists($cplId, $validCplLookup)) {
+                        continue;
+                    }
+
+                    CourseCplMapping::query()->firstOrCreate([
+                        'course_id' => $courseId,
+                        'study_program_cpl_id' => $cplId,
+                    ]);
+
+                    $savedCount++;
+                }
+            }
+
+            $coursesWithAnyCpl = CourseCplMapping::query()
+                ->whereIn('course_id', $editableCourseIds)
+                ->distinct('course_id')
+                ->pluck('course_id')
+                ->map(static fn (mixed $id): int => (int) $id)
+                ->flip()
+                ->all();
+
+            foreach ($editableCourseIds as $courseId) {
+                Course::query()
+                    ->withoutUnitScope()
+                    ->whereKey($courseId)
+                    ->update([
+                        'has_cpl' => array_key_exists($courseId, $coursesWithAnyCpl),
+                    ]);
+            }
+
+            return $savedCount;
         });
     }
 
