@@ -3,6 +3,11 @@
 namespace App\Filament\Academic\Resources\LectureClasses\Pages;
 
 use App\Filament\Academic\Pages\MonitoringPerkuliahanPage;
+use App\Filament\Academic\Pages\Reports\AttendanceSheetReportPage;
+use App\Filament\Academic\Pages\Reports\ClassJournalReportPage;
+use App\Filament\Academic\Pages\Reports\GradeDistributionReportPage;
+use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
+use App\Filament\Academic\Pages\Reports\StudentGradesReportPage;
 use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
 use App\Livewire\Academic\LectureClassBatchTable;
 use App\Models\Academic\AcademicUnitSetting;
@@ -78,6 +83,13 @@ class ListLectureClasses extends ListRecords
                 $this->generateSchedulesAction(),
                 $this->monitoringLecturesAction(),
             ])->label(__('class_batch.actions'))->icon(Heroicon::OutlinedCog6Tooth)->color('warning')->button(),
+            ActionGroup::make([
+                $this->printReportAction('printClassJournal', 'academic.reports.print_menu.class_journal', ClassJournalReportPage::class),
+                $this->printReportAction('printAttendanceSheet', 'academic.reports.print_menu.attendance_sheet', AttendanceSheetReportPage::class),
+                $this->printReportAction('printLectureGrades', 'academic.reports.print_menu.lecture_grades', LectureGradesReportPage::class),
+                $this->printReportAction('printStudentGrades', 'academic.reports.print_menu.student_grades', StudentGradesReportPage::class),
+                $this->printReportAction('printGradeDistribution', 'academic.reports.print_menu.grade_distribution', GradeDistributionReportPage::class),
+            ])->label(__('academic.reports.print_menu.label'))->icon(Heroicon::OutlinedPrinter)->color('info')->button(),
             Action::make('create')
                 ->label(__('academic.class_data.lecture_classes.actions.add'))
                 ->icon(Heroicon::OutlinedPlus)
@@ -493,6 +505,30 @@ class ListLectureClasses extends ListRecords
                 ], static fn (mixed $v): bool => filled($v));
 
                 return MonitoringPerkuliahanPage::getUrl($query, panel: 'academic');
+            });
+    }
+
+    /**
+     * Build a Cetak dropdown link forwarding active list-kelas filter params to a Laporan filter page.
+     *
+     * @param  class-string<\Filament\Pages\Page>  $pageClass
+     */
+    private function printReportAction(string $name, string $labelKey, string $pageClass): Action
+    {
+        return Action::make($name)
+            ->label(__($labelKey))
+            ->icon(Heroicon::OutlinedDocumentText)
+            ->visible(static fn (): bool => $pageClass::canAccess())
+            ->openUrlInNewTab()
+            ->url(function () use ($pageClass): string {
+                $query = array_filter([
+                    'period_id' => $this->tableFilters['ref_academic_period_id']['value'] ?? $this->batch()->classes->resolveDefaultAcademicPeriodId(),
+                    'unit' => $this->unitKey() ?: $this->batch()->classes->resolveDefaultProdiFilterKey(),
+                    'lecture_system_id' => $this->tableFilters['lecture_system_id']['value'] ?? null,
+                    'student_class_id' => $this->tableFilters['student_class_id']['value'] ?? null,
+                ], static fn (mixed $v): bool => filled($v));
+
+                return $pageClass::getUrl($query, panel: 'academic');
             });
     }
 

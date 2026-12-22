@@ -2,6 +2,11 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Academic\Pages\Reports\AttendanceSheetReportPage;
+use App\Filament\Academic\Pages\Reports\ClassJournalReportPage;
+use App\Filament\Academic\Pages\Reports\GradeDistributionReportPage;
+use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
+use App\Filament\Academic\Pages\Reports\StudentGradesReportPage;
 use App\Filament\Academic\Pages\UniversityProfilePage;
 use App\Filament\Academic\Resources\Buildings\BuildingResource;
 use App\Filament\Academic\Resources\CampusLocations\CampusLocationResource;
@@ -119,6 +124,26 @@ class AcademicPanelProvider extends PanelProvider
                         || DepartmentResource::canViewAny()
                         || BuildingResource::canViewAny()
                         || CampusLocationResource::canViewAny()),
+                NavigationItem::make(static fn (): string => __('academic.reports.parents.perkuliahan'))
+                    ->key('academic.laporan.perkuliahan')
+                    ->group(static fn (): string => __('academic.nav_groups.laporan'))
+                    ->icon(Heroicon::OutlinedAcademicCap)
+                    ->sort(1)
+                    ->visible(static fn (): bool => ClassJournalReportPage::canAccess()),
+                NavigationItem::make(static fn (): string => __('academic.reports.parents.mahasiswa'))
+                    ->key('academic.laporan.mahasiswa')
+                    ->group(static fn (): string => __('academic.nav_groups.laporan'))
+                    ->icon(Heroicon::OutlinedUserGroup)
+                    ->sort(2)
+                    ->visible(static fn (): bool => AttendanceSheetReportPage::canAccess()),
+                NavigationItem::make(static fn (): string => __('academic.reports.parents.nilai'))
+                    ->key('academic.laporan.nilai')
+                    ->group(static fn (): string => __('academic.nav_groups.laporan'))
+                    ->icon(Heroicon::OutlinedClipboardDocumentList)
+                    ->sort(3)
+                    ->visible(static fn (): bool => LectureGradesReportPage::canAccess()
+                        || StudentGradesReportPage::canAccess()
+                        || GradeDistributionReportPage::canAccess()),
             ])
             ->discoverClusters(in: app_path('Filament/Academic/Clusters'), for: 'App\Filament\Academic\Clusters')
             ->discoverResources(in: app_path('Filament/Resources/Academic'), for: 'App\Filament\Resources\Academic')

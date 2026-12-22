@@ -77,7 +77,6 @@ use Illuminate\Validation\Rules\Unique;
  * - Tugas Kuliah
  *
  * TODO (Deferred list-kelas Actions — not yet implemented on this branch):
- * - Header "Cetak" dropdown
  * - Row prerequisite/chain icon button
  */
 class LectureClassResource extends Resource
