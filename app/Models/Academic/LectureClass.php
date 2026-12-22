@@ -60,6 +60,7 @@ class LectureClass extends Model
         'teaching_method' => self::TEACHING_METHOD_SINGLE,
         'is_biweekly_schedule' => false,
         'is_grade_locked' => false,
+        'is_grade_published' => false,
     ];
 
     /**
@@ -85,6 +86,10 @@ class LectureClass extends Model
         'teaching_method',
         'is_biweekly_schedule',
         'is_grade_locked',
+        'is_grade_published',
+        'grade_locked_at',
+        'grade_published_at',
+        'grades_recalculated_at',
     ];
 
     /**
@@ -108,6 +113,10 @@ class LectureClass extends Model
             'is_impactful_campus' => 'boolean',
             'is_biweekly_schedule' => 'boolean',
             'is_grade_locked' => 'boolean',
+            'is_grade_published' => 'boolean',
+            'grade_locked_at' => 'datetime',
+            'grade_published_at' => 'datetime',
+            'grades_recalculated_at' => 'datetime',
         ];
     }
 
@@ -193,6 +202,30 @@ class LectureClass extends Model
     public function weeklySchedules(): HasMany
     {
         return $this->hasMany(LectureClassWeeklySchedule::class, 'lecture_class_id')
+            ->orderBy('sort_order')
+            ->orderBy('id');
+    }
+
+    /**
+     * Get dated lecture sessions imported or scheduled for this class.
+     *
+     * @return HasMany<LectureClassSession, $this>
+     */
+    public function sessions(): HasMany
+    {
+        return $this->hasMany(LectureClassSession::class, 'lecture_class_id')
+            ->orderBy('session_number')
+            ->orderBy('group_number');
+    }
+
+    /**
+     * Get class-level grade composition components ordered by sort_order ascending.
+     *
+     * @return HasMany<LectureClassEvaluationComponent, $this>
+     */
+    public function evaluationComponents(): HasMany
+    {
+        return $this->hasMany(LectureClassEvaluationComponent::class, 'lecture_class_id')
             ->orderBy('sort_order')
             ->orderBy('id');
     }

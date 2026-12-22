@@ -8,9 +8,12 @@ use App\Filament\Academic\Resources\LectureClasses\Pages\ListLectureClasses;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ViewLectureClass;
 use App\Models\Academic\LectureClass;
 use App\Models\Academic\LectureClassLecturer;
+use App\Services\Academic\LectureClassBatchService;
 use App\Services\Academic\LectureClassService;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\ViewAction;
@@ -30,6 +33,7 @@ use Filament\Pages\Enums\SubNavigationPosition;
 use Filament\Resources\Pages\Page;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
@@ -47,6 +51,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\Rules\Unique;
 
@@ -71,8 +76,7 @@ use Illuminate\Validation\Rules\Unique;
  * - RPS
  * - Tugas Kuliah
  *
- * TODO (Deferred list-kelas Actions — intentionally omitted for this stage):
- * - Header "Aksi" dropdown
+ * TODO (Deferred list-kelas Actions — not yet implemented on this branch):
  * - Header "Cetak" dropdown
  * - Row prerequisite/chain icon button
  */
@@ -860,6 +864,17 @@ class LectureClassResource extends Resource
                         : __('academic.class_data.lecture_classes.grade_lock_status.unlocked'))
                     ->color(static fn (bool $state): string => $state ? 'success' : 'danger')
                     ->extraAttributes(['style' => 'white-space: nowrap;']),
+
+                TextColumn::make('is_grade_published')
+                    ->label(__('academic.class_data.lecture_classes.columns.grade_published'))
+                    ->badge()
+                    ->alignCenter()
+                    ->formatStateUsing(static fn (bool $state): string => $state
+                        ? __('academic.class_data.lecture_classes.grade_publish_status.published')
+                        : __('academic.class_data.lecture_classes.grade_publish_status.hidden'))
+                    ->color(static fn (bool $state): string => $state ? 'success' : 'gray')
+                    ->extraAttributes(['style' => 'white-space: nowrap;'])
+                    ->toggleable(),
             ])
             ->filters([
                 SelectFilter::make('ref_academic_period_id')
@@ -951,15 +966,170 @@ class LectureClassResource extends Resource
                     }),
             ])
             ->toolbarActions([
-                DeleteBulkAction::make()
-                    ->label(__('academic.class_data.lecture_classes.actions.delete'))
-                    ->color('danger')
-                    ->requiresConfirmation()
-                    ->modalHeading(__('academic.class_data.lecture_classes.modals.bulk_delete_heading'))
-                    ->modalDescription(__('academic.class_data.lecture_classes.modals.bulk_delete_description'))
-                    ->modalSubmitActionLabel(__('academic.class_data.lecture_classes.actions.delete')),
+                BulkActionGroup::make([
+                    BulkAction::make('setSelectedStudentClass')
+                        ->label(__('class_batch.set_group'))
+                        ->icon(Heroicon::OutlinedUserGroup)
+                        ->visible(static fn (): bool => self::canCreate())
+                        ->modalWidth('lg')
+                        ->modalHeading(__('class_batch.group_title'))
+                        ->modalSubmitActionLabel(__('class_batch.apply_group'))
+                        ->modalSubmitAction(static fn (Action $action): Action => $action->color('success')->icon(Heroicon::OutlinedCheck))
+                        ->modalCancelActionLabel(__('class_batch.cancel'))
+                        ->modalCancelAction(static fn (Action $action): Action => $action->color('danger'))
+                        ->schema([
+                            Select::make('student_class_id')
+                                ->label(__('academic.class_data.lecture_classes.filters.student_class'))
+                                ->options(static fn (): array => app(LectureClassService::class)->getStudentClassOptions())
+                                ->placeholder(__('academic.class_data.lecture_classes.placeholders.all_student_classes'))
+                                ->nullable(),
+                        ])
+                        ->action(static function (Collection $records, array $data): void {
+                            $count = app(LectureClassBatchService::class)->bulkSetStudentClass(
+                                $records,
+                                filled($data['student_class_id'] ?? null) ? (int) $data['student_class_id'] : null,
+                            );
+
+                            Notification::make()
+                                ->success()
+                                ->title(__('class_batch.updated', ['count' => $count]))
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+
+                    BulkAction::make('setSelectedCapacity')
+                        ->label(__('class_batch.set_capacity'))
+                        ->icon(Heroicon::OutlinedUsers)
+                        ->visible(static fn (): bool => self::canCreate())
+                        ->modalWidth('lg')
+                        ->modalHeading(__('class_batch.set_capacity'))
+                        ->modalSubmitActionLabel(__('class_batch.set_capacity'))
+                        ->modalSubmitAction(static fn (Action $action): Action => $action->color('success')->icon(Heroicon::OutlinedCheck))
+                        ->modalCancelActionLabel(__('class_batch.cancel'))
+                        ->modalCancelAction(static fn (Action $action): Action => $action->color('danger'))
+                        ->schema([
+                            TextInput::make('capacity')
+                                ->label(__('class_batch.capacity_label'))
+                                ->numeric()
+                                ->integer()
+                                ->minValue(1)
+                                ->maxValue(1000)
+                                ->default(40)
+                                ->required(),
+                        ])
+                        ->action(static function (Collection $records, array $data): void {
+                            $count = app(LectureClassBatchService::class)->bulkSetCapacity(
+                                $records,
+                                (int) $data['capacity'],
+                            );
+
+                            Notification::make()
+                                ->success()
+                                ->title(__('class_batch.capacity_updated', ['count' => $count, 'capacity' => (int) $data['capacity']]))
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+
+                    self::makeBulkConfirmAction('recalculateSelectedGrades', 'recalculate_grades', 'confirm_recalculate')
+                        ->icon(Heroicon::OutlinedCalculator)
+                        ->schema([
+                            Callout::make(new HtmlString(__('class_batch.recalculate_callout')))
+                                ->warning(),
+                        ])
+                        ->action(static function (Collection $records): void {
+                            $result = app(LectureClassBatchService::class)->recalculateGrades($records);
+
+                            Notification::make()
+                                ->color(($result['skipped_block'] > 0 || $result['skipped_locked'] > 0) ? 'warning' : 'success')
+                                ->title(__('class_batch.recalculate_result', $result))
+                                ->send();
+                        }),
+
+                    self::makeBulkConfirmAction('resetSelectedGradeComposition', 'reset_composition', 'confirm_reset_composition')
+                        ->icon(Heroicon::OutlinedArrowPath)
+                        ->action(static function (Collection $records): void {
+                            $result = app(LectureClassBatchService::class)->resetGradeComposition($records);
+
+                            Notification::make()
+                                ->color(($result['skipped_locked'] > 0 || $result['skipped_no_template'] > 0) ? 'warning' : 'success')
+                                ->title(__('class_batch.reset_composition_result', $result))
+                                ->send();
+                        }),
+
+                    self::makeBulkConfirmAction('unlockSelectedGrades', 'unlock_grades', 'confirm_unlock_grades')
+                        ->icon(Heroicon::OutlinedLockOpen)
+                        ->action(static function (Collection $records): void {
+                            $count = app(LectureClassBatchService::class)->lockGrades($records, false);
+
+                            Notification::make()
+                                ->success()
+                                ->title(__('class_batch.unlock_grades_result', ['count' => $count]))
+                                ->send();
+                        }),
+
+                    self::makeBulkConfirmAction('lockSelectedGrades', 'lock_grades', 'confirm_lock_grades')
+                        ->icon(Heroicon::OutlinedLockClosed)
+                        ->action(static function (Collection $records): void {
+                            $count = app(LectureClassBatchService::class)->lockGrades($records, true);
+
+                            Notification::make()
+                                ->success()
+                                ->title(__('class_batch.lock_grades_result', ['count' => $count]))
+                                ->send();
+                        }),
+
+                    self::makeBulkConfirmAction('publishSelectedGrades', 'publish_grades', 'confirm_publish_grades')
+                        ->icon(Heroicon::OutlinedEye)
+                        ->action(static function (Collection $records): void {
+                            $count = app(LectureClassBatchService::class)->publishGrades($records, true);
+
+                            Notification::make()
+                                ->success()
+                                ->title(__('class_batch.publish_grades_result', ['count' => $count]))
+                                ->send();
+                        }),
+
+                    self::makeBulkConfirmAction('hideSelectedGrades', 'hide_grades', 'confirm_hide_grades')
+                        ->icon(Heroicon::OutlinedEyeSlash)
+                        ->action(static function (Collection $records): void {
+                            $count = app(LectureClassBatchService::class)->publishGrades($records, false);
+
+                            Notification::make()
+                                ->success()
+                                ->title(__('class_batch.hide_grades_result', ['count' => $count]))
+                                ->send();
+                        }),
+
+                    DeleteBulkAction::make()
+                        ->label(__('academic.class_data.lecture_classes.actions.delete'))
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->modalHeading(__('academic.class_data.lecture_classes.modals.bulk_delete_heading'))
+                        ->modalDescription(__('academic.class_data.lecture_classes.modals.bulk_delete_description'))
+                        ->modalSubmitActionLabel(__('academic.class_data.lecture_classes.actions.delete')),
+                ])->label(__('class_batch.selected_actions')),
             ])
             ->emptyStateHeading(__('academic.class_data.lecture_classes.empty.table'));
+    }
+
+    /**
+     * Build a standardized confirmation BulkAction for class grade management operations.
+     */
+    private static function makeBulkConfirmAction(string $name, string $labelKey, string $descriptionKey): BulkAction
+    {
+        return BulkAction::make($name)
+            ->label(__('class_batch.'.$labelKey))
+            ->visible(static fn (): bool => self::canCreate())
+            ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedInformationCircle)
+            ->modalIconColor('warning')
+            ->modalHeading(__('class_batch.confirm_heading'))
+            ->modalDescription(__('class_batch.'.$descriptionKey))
+            ->modalCancelActionLabel(__('class_batch.confirm_cancel'))
+            ->modalCancelAction(static fn (Action $action): Action => $action->color('gray')->outlined())
+            ->modalSubmitActionLabel(__('class_batch.confirm_yes'))
+            ->modalSubmitAction(static fn (Action $action): Action => $action->color('info'))
+            ->deselectRecordsAfterCompletion();
     }
 
     public static function getPages(): array

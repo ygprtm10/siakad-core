@@ -8,8 +8,10 @@ use App\Http\Controllers\Academic\CurriculumCplExcelController;
 use App\Http\Controllers\Academic\EmployeeBiodataPrintController;
 use App\Http\Controllers\Academic\EmployeeSchedulePrintController;
 use App\Http\Controllers\Academic\GraduateProfileExcelController;
+use App\Http\Controllers\Academic\LectureClassExcelController;
 use App\Http\Controllers\Academic\LetterRequestPrintController;
 use App\Http\Controllers\Academic\LetterTemplatePreviewController;
+use App\Http\Controllers\Academic\MonitoringPerkuliahanPrintController;
 use App\Http\Controllers\Academic\OutcomeReportPrintController;
 use App\Http\Controllers\Academic\StudentReportController;
 use App\Http\Controllers\Academic\StudyProgramCurriculumPrintController;
@@ -175,6 +177,15 @@ Route::middleware(['auth'])->get('/academic/rep-persuratan/{letterRequest}', [Le
     ->name('academic.letter-requests.print');
 
 // Authenticated Template RPS.xlsx & Template Rincian RPS.xlsx downloads and printable A4 rep-rps.
+Route::middleware('auth')->prefix('academic/list-kelas')->name('academic.classes.')->group(function (): void {
+    Route::get('template-jadwal', [LectureClassExcelController::class, 'scheduleTemplate'])->name('schedule-template.download');
+    Route::get('template-kelas', [LectureClassExcelController::class, 'classTemplate'])->name('class-template.download');
+    Route::get('export-update-kelas', [LectureClassExcelController::class, 'updateClassExport'])->name('update-export.download');
+});
+
+Route::middleware(['auth'])->get('/academic/rep-monitoring-perkuliahan', [MonitoringPerkuliahanPrintController::class, 'show'])
+    ->name('academic.monitoring.lectures.print');
+
 Route::middleware(['auth'])->get('/academic/courses/rps-template', CourseRpsTemplateController::class)
     ->name('academic.courses.rps-template');
 Route::middleware(['auth'])->get('/academic/courses/learning-plans-template', CourseLearningPlanTemplateController::class)

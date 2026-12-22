@@ -15,6 +15,7 @@
         "laravel/framework": "^13.0",
         "laravel/tinker": "^3.0",
         "midtrans/midtrans-php": "^2.6",
+        "phpoffice/phpspreadsheet": "^5.13",
         "spatie/laravel-activitylog": "^5.1",
         "stechstudio/filament-impersonate": "^5.7"
     },

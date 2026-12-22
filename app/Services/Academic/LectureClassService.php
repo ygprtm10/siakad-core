@@ -162,6 +162,8 @@ class LectureClassService
         return [
             'grade_locked' => __('academic.class_data.lecture_classes.status_filters.grade_locked'),
             'grade_unlocked' => __('academic.class_data.lecture_classes.status_filters.grade_unlocked'),
+            'grade_published' => __('academic.class_data.lecture_classes.status_filters.grade_published'),
+            'grade_hidden' => __('academic.class_data.lecture_classes.status_filters.grade_hidden'),
             'no_lecturer' => __('academic.class_data.lecture_classes.status_filters.no_lecturer'),
             'no_schedule' => __('academic.class_data.lecture_classes.status_filters.no_schedule'),
         ];
@@ -925,6 +927,8 @@ class LectureClassService
         return match ($statusKey) {
             'grade_locked' => $query->where('lecture_classes.is_grade_locked', true),
             'grade_unlocked' => $query->where('lecture_classes.is_grade_locked', false),
+            'grade_published' => $query->where('lecture_classes.is_grade_published', true),
+            'grade_hidden' => $query->where('lecture_classes.is_grade_published', false),
             'no_lecturer' => $query->whereDoesntHave('lecturers'),
             'no_schedule' => $query->whereDoesntHave('weeklySchedules'),
             default => $query,
