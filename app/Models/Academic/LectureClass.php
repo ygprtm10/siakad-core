@@ -231,6 +231,30 @@ class LectureClass extends Model
     }
 
     /**
+     * Get student enrollments and final grades for this lecture class ordered by NIM.
+     *
+     * @return HasMany<LectureClassEnrollment, $this>
+     */
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(LectureClassEnrollment::class, 'lecture_class_id')
+            ->orderBy('student_nim')
+            ->orderBy('id');
+    }
+
+    /**
+     * Get grading history log entries ordered newest first.
+     *
+     * @return HasMany<LectureClassGradeLog, $this>
+     */
+    public function gradeLogs(): HasMany
+    {
+        return $this->hasMany(LectureClassGradeLog::class, 'lecture_class_id')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+    }
+
+    /**
      * Get study programs included in Sebaran Program Studi.
      *
      * @return BelongsToMany<StudyProgram, $this>

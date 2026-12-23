@@ -18,6 +18,8 @@ use App\Filament\Academic\Resources\EducationLevels\EducationLevelResource;
 use App\Filament\Academic\Resources\EvaluationTemplates\EvaluationTemplateResource;
 use App\Filament\Academic\Resources\ExternalUniversities\ExternalUniversityResource;
 use App\Filament\Academic\Resources\Faculties\FacultyResource;
+use App\Filament\Academic\Resources\GradeWhitenings\GradeWhiteningResource;
+use App\Filament\Academic\Resources\GradeWhitenings\Pages\ListGradeWhitenings;
 use App\Filament\Academic\Resources\InstitutionContacts\InstitutionContactResource;
 use App\Filament\Academic\Resources\Institutions\InstitutionResource;
 use App\Filament\Academic\Resources\LearningSystems\LearningSystemResource;
@@ -43,6 +45,7 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\View\TablesRenderHook;
 use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
 use Illuminate\Contracts\View\View;
@@ -75,6 +78,11 @@ class AcademicPanelProvider extends PanelProvider
                     'leaveUrl' => route('admin.impersonation.leave'),
                 ]),
             )
+            ->renderHook(
+                TablesRenderHook::TOOLBAR_BEFORE,
+                static fn (): View => view('filament.academic.components.grade-whitening-info-callout'),
+                scopes: ListGradeWhitenings::class,
+            )
             ->userMenuItems([
                 SwitchModuleAction::make(),
             ])
@@ -106,7 +114,8 @@ class AcademicPanelProvider extends PanelProvider
                     ->icon(Heroicon::OutlinedAcademicCap)
                     ->sort(2)
                     ->visible(static fn (): bool => LectureClassResource::canViewAny()
-                        || LectureSessionResource::canViewAny()),
+                        || LectureSessionResource::canViewAny()
+                        || GradeWhiteningResource::canViewAny()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))

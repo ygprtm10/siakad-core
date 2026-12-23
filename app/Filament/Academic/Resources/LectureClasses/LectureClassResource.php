@@ -5,6 +5,7 @@ namespace App\Filament\Academic\Resources\LectureClasses;
 use App\Filament\Academic\Resources\LectureClasses\Pages\CreateLectureClass;
 use App\Filament\Academic\Resources\LectureClasses\Pages\EditLectureClass;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ListLectureClasses;
+use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassGrades;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ViewLectureClass;
 use App\Models\Academic\LectureClass;
 use App\Models\Academic\LectureClassLecturer;
@@ -60,8 +61,9 @@ use Illuminate\Validation\Rules\Unique;
  * (SEVIMA list_kelas). Uses the locked $navigationParentItem nested sidebar pattern
  * under 'Data Kelas' (no Filament Cluster).
  *
- * Record sub-navigation (SubNavigationPosition::Start) currently exposes ONLY:
+ * Record sub-navigation (SubNavigationPosition::Start) currently exposes:
  * 1. Detail Kelas (ViewLectureClass / EditLectureClass)
+ * 2. Nilai Perkuliahan (ManageLectureClassGrades)
  *
  * TODO (Deferred Record Sub-Navigation Pages — intentionally omitted for this stage):
  * - Dosen Pengajar
@@ -71,7 +73,6 @@ use Illuminate\Validation\Rules\Unique;
  * - Presensi Kelas
  * - Kesan Perkuliahan
  * - Jadwal Ujian
- * - Nilai Perkuliahan
  * - Rekap Kuesioner
  * - RPS
  * - Tugas Kuliah
@@ -119,7 +120,7 @@ class LectureClassResource extends Resource
     }
 
     /**
-     * Register left record sub-navigation exposing only Detail Kelas for this stage.
+     * Register left record sub-navigation exposing Detail Kelas and Nilai Perkuliahan.
      *
      * @return array<int, NavigationItem>
      */
@@ -127,6 +128,7 @@ class LectureClassResource extends Resource
     {
         $items = $page->generateNavigationItems([
             ViewLectureClass::class,
+            ManageLectureClassGrades::class,
         ]);
 
         if ($page instanceof EditLectureClass && isset($items[0])) {
@@ -1138,6 +1140,7 @@ class LectureClassResource extends Resource
             'create' => CreateLectureClass::route('/create'),
             'view' => ViewLectureClass::route('/{record}'),
             'edit' => EditLectureClass::route('/{record}/edit'),
+            'grades' => ManageLectureClassGrades::route('/{record}/nilai-perkuliahan'),
         ];
     }
 
