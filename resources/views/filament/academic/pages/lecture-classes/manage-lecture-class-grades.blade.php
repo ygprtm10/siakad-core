@@ -1,58 +1,21 @@
 <!-- Logic-free Grading Matrix Page for Kelas Kuliah > Nilai Perkuliahan -->
 <x-filament-panels::page>
-    <div style="display: grid; gap: 1.25rem;">
+    <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; min-width: 0; width: 100%; max-width: 100%;">
         <!-- Top Read-Only Light-Blue Summary Strip -->
-        <x-filament::section compact style="background: rgba(14, 165, 233, 0.08); border-color: rgba(14, 165, 233, 0.30);">
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.75rem 1.75rem;">
-                <div style="display: grid; gap: 0.5rem;">
-                    <div style="display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0.5rem; font-size: 0.875rem; align-items: baseline;">
-                        <span style="font-weight: 600; opacity: 0.78;">{{ __('academic.class_data.class_grades.summary.study_program') }}</span>
-                        <span style="font-weight: 500;">{{ $this->viewData['summary']['study_program'] ?? '-' }}</span>
-                    </div>
-                    <div style="display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0.5rem; font-size: 0.875rem; align-items: baseline;">
-                        <span style="font-weight: 600; opacity: 0.78;">{{ __('academic.class_data.class_grades.summary.course') }}</span>
-                        <span style="font-weight: 600;">{{ $this->viewData['summary']['course'] ?? '-' }}</span>
-                    </div>
-                    <div style="display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0.5rem; font-size: 0.875rem; align-items: baseline;">
-                        <span style="font-weight: 600; opacity: 0.78;">{{ __('academic.class_data.class_grades.summary.curriculum') }}</span>
-                        <span style="font-weight: 500;">{{ $this->viewData['summary']['curriculum'] ?? '-' }}</span>
-                    </div>
-                    <div style="display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0.5rem; font-size: 0.875rem; align-items: baseline;">
-                        <span style="font-weight: 600; opacity: 0.78;">{{ __('academic.class_data.class_grades.summary.capacity') }}</span>
-                        <span style="font-weight: 500; font-variant-numeric: tabular-nums;">{{ $this->viewData['summary']['capacity'] ?? '0' }}</span>
-                    </div>
-                </div>
-
-                <div style="display: grid; gap: 0.5rem;">
-                    <div style="display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0.5rem; font-size: 0.875rem; align-items: baseline;">
-                        <span style="font-weight: 600; opacity: 0.78;">{{ __('academic.class_data.class_grades.summary.period') }}</span>
-                        <span style="font-weight: 500;">{{ $this->viewData['summary']['period'] ?? '-' }}</span>
-                    </div>
-                    <div style="display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0.5rem; font-size: 0.875rem; align-items: baseline;">
-                        <span style="font-weight: 600; opacity: 0.78;">{{ __('academic.class_data.class_grades.summary.class_name') }}</span>
-                        <span style="font-weight: 600;">{{ $this->viewData['summary']['class_name'] ?? '-' }}</span>
-                    </div>
-                    <div style="display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0.5rem; font-size: 0.875rem; align-items: baseline;">
-                        <span style="font-weight: 600; opacity: 0.78;">{{ __('academic.class_data.class_grades.summary.lecture_system') }}</span>
-                        <span style="font-weight: 500;">{{ $this->viewData['summary']['lecture_system'] ?? '-' }}</span>
-                    </div>
-                    <div style="display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 0.5rem; font-size: 0.875rem; align-items: baseline;">
-                        <span style="font-weight: 600; opacity: 0.78;">{{ __('academic.class_data.class_grades.summary.enrolled') }}</span>
-                        <span style="font-weight: 500; font-variant-numeric: tabular-nums;">{{ $this->viewData['summary']['enrolled_count'] ?? '0' }}</span>
-                    </div>
-                </div>
-            </div>
-        </x-filament::section>
+        @include('filament.academic.components.lecture-class-summary-strip', [
+            'summary' => $this->viewData['summary'] ?? [],
+            'showParticipantsRatio' => false,
+        ])
 
         <!-- Locked Notice Callout -->
         @if ($this->viewData['summary']['is_grade_locked'] ?? false)
-            <x-filament::section compact style="background: rgba(245, 158, 11, 0.08); border-color: rgba(245, 158, 11, 0.32);">
-                <div style="display: flex; align-items: center; gap: 0.65rem; font-size: 0.875rem;">
+            <x-filament::section compact style="background: rgba(245, 158, 11, 0.08); border-color: rgba(245, 158, 11, 0.32); min-width: 0; width: 100%; max-width: 100%;">
+                <div style="display: flex; align-items: flex-start; gap: 0.65rem; font-size: 0.875rem; min-width: 0;">
                     <x-filament::icon
                         icon="heroicon-o-lock-closed"
-                        style="width: 1.2rem; height: 1.2rem; color: #D97706; flex-shrink: 0;"
+                        style="width: 1.2rem; height: 1.2rem; color: #D97706; flex-shrink: 0; margin-top: 0.1rem;"
                     />
-                    <span>{{ __('academic.class_data.class_grades.locked_banner') }}</span>
+                    <span style="min-width: 0; white-space: normal; overflow-wrap: break-word;">{{ __('academic.class_data.class_grades.locked_banner') }}</span>
                 </div>
             </x-filament::section>
         @endif
@@ -99,7 +62,7 @@
                     </p>
                 </div>
             @else
-                <div style="width: 100%; overflow-x: auto;">
+                <div style="width: 100%; max-width: 100%; overflow-x: auto;">
                     <table class="fi-ta-table" style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
                         <thead>
                             <tr>

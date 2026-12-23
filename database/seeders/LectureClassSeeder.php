@@ -103,6 +103,27 @@ class LectureClassSeeder extends Seeder
         $endDate = ($period->lecture_end_date ?? $period->end_date)?->format('Y-m-d') ?? '2027-01-01';
         $service = app(LectureClassService::class);
 
+        $sampleContractHtml = '<h3>Ketentuan Umum Kontrak Perkuliahan</h3>'
+            .'<p>Kontrak perkuliahan ini disepakati bersama antara dosen pengampu dan mahasiswa peserta kelas pada pertemuan pertama sebagai pedoman pelaksanaan perkuliahan satu semester.</p>'
+            .'<h3>1. Ketentuan Kehadiran</h3>'
+            .'<ul>'
+            .'<li>Mahasiswa wajib menghadiri minimal <strong>75%</strong> dari total pertemuan terjadwal sebagai syarat mengikuti Ujian Akhir Semester (UAS).</li>'
+            .'<li>Toleransi keterlambatan masuk kelas maksimal 15 menit setelah perkuliahan dimulai.</li>'
+            .'<li>Izin ketidakhadiran karena sakit atau tugas resmi kampus wajib disertai surat keterangan yang sah.</li>'
+            .'</ul>'
+            .'<h3>2. Komposisi Evaluasi &amp; Penilaian</h3>'
+            .'<ol>'
+            .'<li>Kehadiran dan Partisipasi Aktif: 10%</li>'
+            .'<li>Tugas Terstruktur / Studi Kasus: 30%</li>'
+            .'<li>Ujian Tengah Semester (UTS): 25%</li>'
+            .'<li>Ujian Akhir Semester (UAS): 35%</li>'
+            .'</ol>'
+            .'<h3>3. Etika Akademik</h3>'
+            .'<ul>'
+            .'<li>Segala bentuk plagiarisme dan kecurangan akademik pada tugas maupun ujian akan dikenakan sanksi sesuai peraturan akademik perguruan tinggi.</li>'
+            .'<li>Mahasiswa diharapkan menjaga ketertiban kelas, berpakaian sopan, dan menghormati sesama peserta kelas.</li>'
+            .'</ul>';
+
         $blueprints = [
             [
                 'course_index' => 0,
@@ -117,6 +138,7 @@ class LectureClassSeeder extends Seeder
                 'is_impactful_campus' => false,
                 'is_biweekly_schedule' => false,
                 'is_grade_locked' => false,
+                'contract_content' => $sampleContractHtml,
                 'schedules' => [
                     ['day_of_week' => 3, 'start_time' => '08:40', 'end_time' => '10:20', 'learning_method' => LectureClass::LEARNING_METHOD_OFFLINE, 'room_index' => 0],
                 ],
@@ -262,6 +284,7 @@ class LectureClassSeeder extends Seeder
                     'teaching_method' => $blueprint['teaching_method'],
                     'is_biweekly_schedule' => $blueprint['is_biweekly_schedule'],
                     'is_grade_locked' => $blueprint['is_grade_locked'],
+                    'contract_content' => $blueprint['contract_content'] ?? null,
                 ],
             );
 

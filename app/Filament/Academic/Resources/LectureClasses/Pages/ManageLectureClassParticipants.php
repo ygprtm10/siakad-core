@@ -296,7 +296,8 @@ class ManageLectureClassParticipants extends Page implements HasTable
                     ->label(__('academic.class_data.class_participants.columns.student_name'))
                     ->sortable()
                     ->searchable()
-                    ->wrap(),
+                    ->wrap()
+                    ->extraAttributes(['style' => 'min-width: 9rem; max-width: 15rem; white-space: normal; overflow-wrap: break-word;']),
 
                 TextColumn::make('study_program_display')
                     ->label(__('academic.class_data.class_participants.columns.study_program'))
@@ -305,7 +306,8 @@ class ManageLectureClassParticipants extends Page implements HasTable
                         ?? $record->student?->studyProgram?->formatted_name
                         ?? '-'
                     ))
-                    ->wrap(),
+                    ->wrap()
+                    ->extraAttributes(['style' => 'min-width: 9rem; max-width: 14rem; white-space: normal; overflow-wrap: break-word;']),
 
                 TextColumn::make('entry_year')
                     ->label(__('academic.class_data.class_participants.columns.entry_year'))

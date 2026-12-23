@@ -933,4 +933,703 @@ class LectureSessionService
             return $session->refresh();
         });
     }
+
+    /**
+     * Format an employee checkbox label as "{NIDN/NUPTK/NIP} - {Full Name With Titles}".
+     */
+    public function formatLecturerIdentifierLabel(Employee $employee): string
+    {
+        $identifier = filled($employee->nidn)
+            ? (string) $employee->nidn
+            : (filled($employee->nuptk)
+                ? (string) $employee->nuptk
+                : (filled($employee->nip) ? (string) $employee->nip : '-'));
+
+        $name = (string) ($employee->full_name_with_titles ?: $employee->full_name);
+
+        return sprintf('%s - %s', $identifier, $name);
+    }
+
+    /**
+     * Build checkbox options of class lecturers (falling back to active lecturers when class has none)
+     * formatted as "{NIDN/NUPTK/NIP} - {Full Name}".
+     *
+     * @return array<int, string>
+     */
+    public function getClassLecturerCheckboxOptions(LectureClass $class): array
+    {
+        $class->loadMissing('lecturers.employee');
+
+        $options = [];
+
+        foreach ($class->lecturers as $assignment) {
+            $employee = $assignment->employee;
+
+            if ($employee instanceof Employee) {
+                $options[(int) $employee->getKey()] = $this->formatLecturerIdentifierLabel($employee);
+            }
+        }
+
+        if ($options !== []) {
+            return $options;
+        }
+
+        return Employee::query()
+            ->withoutUnitScope()
+            ->where('is_active', true)
+            ->orderBy('full_name')
+            ->get()
+            ->mapWithKeys(fn (Employee $employee): array => [
+                (int) $employee->getKey() => $this->formatLecturerIdentifierLabel($employee),
+            ])
+            ->all();
+    }
+
+    /**
+     * Generate or update 'scheduled' LectureClassSession rows (1..meeting_count) from the class's
+     * weekly schedules, syncing class lecturers (respecting LectureClassLecturer.session_numbers)
+     * and pulling default planned_topic from RPS without ever touching started/completed/rescheduled rows.
+     *
+     * @return array{created: int, updated: int, preserved: int}
+     */
+    public function generatePlanForClass(LectureClass $class): array
+    {
+        $class->loadMissing([
+            'academicPeriod',
+            'weeklySchedules',
+            'lecturers',
+            'course.learningPlans',
+            'sessions',
+        ]);
+
+        if ($class->weeklySchedules->isEmpty()) {
+            throw new InvalidArgumentException(__('academic.class_data.class_schedules.errors.no_weekly_schedule'));
+        }
+
+        $startDateRaw = $class->start_date?->toDateString()
+            ?? $class->academicPeriod?->lecture_start_date?->toDateString();
+
+        if (blank($startDateRaw)) {
+            throw new InvalidArgumentException(__('academic.class_data.class_schedules.errors.no_start_date'));
+        }
+
+        $target = max(1, (int) ($class->meeting_count ?: 16));
+        $stepDays = $class->is_biweekly_schedule ? 14 : 7;
+        $startDate = Carbon::parse($startDateRaw)->startOfDay();
+        $slotCount = max(1, $class->weeklySchedules->count());
+        $wavesNeeded = (int) ceil($target / $slotCount) + 1;
+
+        $candidates = [];
+
+        foreach ($class->weeklySchedules as $slot) {
+            $slotDay = (int) $slot->day_of_week;
+
+            if ($slotDay < 1 || $slotDay > 7) {
+                continue;
+            }
+
+            $offsetDays = ($slotDay - $startDate->dayOfWeekIso + 7) % 7;
+            $firstDate = $startDate->copy()->addDays($offsetDays);
+
+            for ($wave = 0; $wave < $wavesNeeded; $wave++) {
+                $sessionDate = $firstDate->copy()->addDays($wave * $stepDays);
+                $candidates[] = [
+                    'date' => $sessionDate->toDateString(),
+                    'start_time' => substr((string) $slot->start_time, 0, 5),
+                    'end_time' => substr((string) $slot->end_time, 0, 5),
+                    'meeting_type_id' => $slot->meeting_type_id,
+                    'learning_method' => (string) ($slot->learning_method ?: LectureClass::LEARNING_METHOD_OFFLINE),
+                    'room_id' => $slot->room_id,
+                    'sort_order' => (int) $slot->sort_order,
+                ];
+            }
+        }
+
+        if ($candidates === []) {
+            throw new InvalidArgumentException(__('academic.class_data.class_schedules.errors.no_weekly_schedule'));
+        }
+
+        usort($candidates, static fn (array $a, array $b): int => [$a['date'], $a['start_time'], $a['sort_order']]
+            <=> [$b['date'], $b['start_time'], $b['sort_order']]);
+
+        $planned = array_slice($candidates, 0, $target);
+        $rpsTopicBySession = $this->resolveRpsTopicsBySessionNumber($class);
+        $classLecturers = $class->lecturers;
+        $defaultCredits = $class->effective_credits > 0 ? round($class->effective_credits, 2) : null;
+
+        return DB::transaction(function () use ($class, $planned, $rpsTopicBySession, $classLecturers, $defaultCredits): array {
+            $existingByNumber = LectureClassSession::query()
+                ->where('lecture_class_id', $class->getKey())
+                ->where('group_number', 1)
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('session_number');
+
+            $createdCount = 0;
+            $updatedCount = 0;
+            $preservedCount = 0;
+
+            foreach ($planned as $index => $entry) {
+                $sessionNumber = $index + 1;
+                $lecturerIds = $this->resolveLecturerIdsForSessionNumber($classLecturers, $sessionNumber);
+                $rpsTopic = $rpsTopicBySession[$sessionNumber] ?? null;
+
+                /** @var LectureClassSession|null $existing */
+                $existing = $existingByNumber->get($sessionNumber);
+
+                if ($existing instanceof LectureClassSession) {
+                    if (in_array((string) $existing->status, LectureClassSession::PROTECTED_STATUSES, true)) {
+                        $preservedCount++;
+
+                        continue;
+                    }
+
+                    $updatePayload = [
+                        'session_date' => $entry['date'],
+                        'start_time' => $entry['start_time'],
+                        'end_time' => $entry['end_time'],
+                        'meeting_type_id' => $entry['meeting_type_id'],
+                        'learning_method' => $entry['learning_method'],
+                        'room_id' => $entry['room_id'],
+                    ];
+
+                    if (blank($existing->planned_topic) && filled($rpsTopic)) {
+                        $updatePayload['planned_topic'] = $rpsTopic;
+                    }
+
+                    $existing->update($updatePayload);
+
+                    if ($lecturerIds !== []) {
+                        $this->syncSessionLecturersPreservingAttendance($existing, $lecturerIds);
+                    }
+
+                    $updatedCount++;
+
+                    continue;
+                }
+
+                $created = $class->sessions()->create([
+                    'session_number' => $sessionNumber,
+                    'group_number' => 1,
+                    'session_date' => $entry['date'],
+                    'start_time' => $entry['start_time'],
+                    'end_time' => $entry['end_time'],
+                    'meeting_type_id' => $entry['meeting_type_id'],
+                    'learning_method' => $entry['learning_method'],
+                    'room_id' => $entry['room_id'],
+                    'credits' => $defaultCredits,
+                    'planned_topic' => $rpsTopic,
+                    'status' => LectureClassSession::STATUS_SCHEDULED,
+                ]);
+
+                if ($lecturerIds !== []) {
+                    $this->syncSessionLecturersPreservingAttendance($created, $lecturerIds);
+                }
+
+                $createdCount++;
+            }
+
+            return [
+                'created' => $createdCount,
+                'updated' => $updatedCount,
+                'preserved' => $preservedCount,
+            ];
+        });
+    }
+
+    /**
+     * Create a single scheduled LectureClassSession for a class inside a database transaction.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function createSessionForClass(LectureClass $class, array $data): LectureClassSession
+    {
+        $sessionNumber = max(1, (int) ($data['session_number'] ?? 1));
+        $sessionDate = trim((string) ($data['session_date'] ?? ''));
+        $startTime = substr(trim((string) ($data['start_time'] ?? '')), 0, 5);
+        $endTime = substr(trim((string) ($data['end_time'] ?? '')), 0, 5);
+
+        if ($sessionDate === '' || $startTime === '' || $endTime === '') {
+            throw new InvalidArgumentException(__('academic.class_data.class_schedules.errors.invalid_schedule_time'));
+        }
+
+        if ($endTime <= $startTime) {
+            throw new InvalidArgumentException(__('academic.class_data.class_schedules.errors.end_time_before_start'));
+        }
+
+        $learningMethod = (string) ($data['learning_method'] ?? LectureClass::LEARNING_METHOD_OFFLINE);
+        if (! array_key_exists($learningMethod, LectureClassService::learningMethodOptions())) {
+            $learningMethod = LectureClass::LEARNING_METHOD_OFFLINE;
+        }
+
+        $roomId = filled($data['room_id'] ?? null) && is_numeric($data['room_id'])
+            ? (int) $data['room_id']
+            : null;
+
+        if ($learningMethod !== LectureClass::LEARNING_METHOD_ONLINE && $roomId === null) {
+            throw new InvalidArgumentException(__('academic.class_data.class_schedules.errors.room_required_offline'));
+        }
+
+        $meetingTypeId = filled($data['meeting_type_id'] ?? null) && is_numeric($data['meeting_type_id'])
+            ? (int) $data['meeting_type_id']
+            : null;
+
+        $groupNumber = filled($data['group_number'] ?? null) && is_numeric($data['group_number'])
+            ? max(1, (int) $data['group_number'])
+            : 1;
+
+        $employeeIds = $this->normalizePositiveIntegerIds(is_array($data['employee_ids'] ?? null) ? $data['employee_ids'] : []);
+        $rpsTopic = $this->resolveRpsTopicsBySessionNumber($class)[$sessionNumber] ?? null;
+
+        return DB::transaction(function () use (
+            $class,
+            $sessionNumber,
+            $sessionDate,
+            $startTime,
+            $endTime,
+            $meetingTypeId,
+            $learningMethod,
+            $roomId,
+            $groupNumber,
+            $employeeIds,
+            $rpsTopic,
+        ): LectureClassSession {
+            $session = $class->sessions()->create([
+                'session_number' => $sessionNumber,
+                'group_number' => $groupNumber,
+                'session_date' => $sessionDate,
+                'start_time' => $startTime,
+                'end_time' => $endTime,
+                'meeting_type_id' => $meetingTypeId,
+                'learning_method' => $learningMethod,
+                'room_id' => $learningMethod === LectureClass::LEARNING_METHOD_ONLINE && $roomId === null ? null : $roomId,
+                'credits' => $class->effective_credits > 0 ? round($class->effective_credits, 2) : null,
+                'planned_topic' => $rpsTopic,
+                'status' => LectureClassSession::STATUS_SCHEDULED,
+            ]);
+
+            if ($employeeIds !== []) {
+                $this->syncSessionLecturersPreservingAttendance($session, $employeeIds);
+            }
+
+            return $session->refresh();
+        });
+    }
+
+    /**
+     * Bulk update meeting_type_id for the given lecture session IDs inside a transaction.
+     *
+     * @param  array<int, int|string>  $sessionIds
+     */
+    public function bulkUpdateMeetingType(array $sessionIds, int $meetingTypeId): int
+    {
+        $normalizedIds = $this->normalizePositiveIntegerIds($sessionIds);
+
+        if ($normalizedIds === [] || $meetingTypeId <= 0) {
+            return 0;
+        }
+
+        return DB::transaction(static fn (): int => LectureClassSession::query()
+            ->whereIn('id', $normalizedIds)
+            ->update([
+                'meeting_type_id' => $meetingTypeId,
+                'updated_at' => now(),
+            ]));
+    }
+
+    /**
+     * Bulk update learning_method and room_id for the given lecture session IDs inside a transaction.
+     *
+     * @param  array<int, int|string>  $sessionIds
+     */
+    public function bulkUpdateLearningMethod(array $sessionIds, string $learningMethod, ?int $roomId): int
+    {
+        if (! array_key_exists($learningMethod, LectureClassService::learningMethodOptions())) {
+            throw new InvalidArgumentException("Unsupported learning method [{$learningMethod}].");
+        }
+
+        $normalizedIds = $this->normalizePositiveIntegerIds($sessionIds);
+
+        if ($normalizedIds === []) {
+            return 0;
+        }
+
+        $effectiveRoomId = $learningMethod === LectureClass::LEARNING_METHOD_ONLINE && $roomId === null
+            ? null
+            : ($roomId !== null && $roomId > 0 ? $roomId : null);
+
+        if ($learningMethod !== LectureClass::LEARNING_METHOD_ONLINE && $effectiveRoomId === null) {
+            throw new InvalidArgumentException(__('academic.class_data.class_schedules.errors.room_required_offline'));
+        }
+
+        return DB::transaction(static fn (): int => LectureClassSession::query()
+            ->whereIn('id', $normalizedIds)
+            ->update([
+                'learning_method' => $learningMethod,
+                'room_id' => $effectiveRoomId,
+                'updated_at' => now(),
+            ]));
+    }
+
+    /**
+     * Bulk synchronize sessionLecturers on selected sessions inside a transaction,
+     * preserving existing attendance_status and notes for lecturers who remain assigned.
+     *
+     * @param  array<int, int|string>  $sessionIds
+     * @param  array<int, int|string>  $employeeIds
+     */
+    public function bulkUpdateSessionLecturers(array $sessionIds, array $employeeIds): int
+    {
+        $normalizedSessionIds = $this->normalizePositiveIntegerIds($sessionIds);
+        $normalizedEmployeeIds = $this->normalizePositiveIntegerIds($employeeIds);
+
+        if ($normalizedSessionIds === [] || $normalizedEmployeeIds === []) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($normalizedSessionIds, $normalizedEmployeeIds): int {
+            $sessions = LectureClassSession::query()
+                ->whereIn('id', $normalizedSessionIds)
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($sessions as $session) {
+                $this->syncSessionLecturersPreservingAttendance($session, $normalizedEmployeeIds);
+                $this->recalculateSessionAttendanceFlags($session);
+            }
+
+            return $sessions->count();
+        });
+    }
+
+    /**
+     * Save inline bulk-edited schedule rows for a LectureClass strictly on 'scheduled' sessions,
+     * rejecting or skipping any started/completed/rescheduled rows cleanly inside a transaction.
+     *
+     * @param  array<int|string, array<string, mixed>>  $rows
+     * @return array{updated: int, skipped_protected: int}
+     */
+    public function saveBulkEditedSessions(LectureClass $class, array $rows): array
+    {
+        if ($rows === []) {
+            return ['updated' => 0, 'skipped_protected' => 0];
+        }
+
+        return DB::transaction(function () use ($class, $rows): array {
+            $existingSessions = LectureClassSession::query()
+                ->where('lecture_class_id', $class->getKey())
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            $updated = 0;
+            $skippedProtected = 0;
+
+            foreach ($rows as $key => $row) {
+                if (! is_array($row)) {
+                    continue;
+                }
+
+                $sessionId = is_numeric($row['id'] ?? null)
+                    ? (int) $row['id']
+                    : (is_numeric($key) ? (int) $key : 0);
+
+                /** @var LectureClassSession|null $session */
+                $session = $existingSessions->get($sessionId);
+
+                if (! $session instanceof LectureClassSession) {
+                    continue;
+                }
+
+                if ((string) $session->status !== LectureClassSession::STATUS_SCHEDULED) {
+                    $skippedProtected++;
+
+                    continue;
+                }
+
+                $sessionDate = trim((string) ($row['session_date'] ?? ''));
+                $startTime = substr(trim((string) ($row['start_time'] ?? '')), 0, 5);
+                $endTime = substr(trim((string) ($row['end_time'] ?? '')), 0, 5);
+
+                if ($sessionDate === '' || $startTime === '' || $endTime === '') {
+                    throw new InvalidArgumentException(__('academic.class_data.class_schedules.errors.bulk_row_missing_time', [
+                        'session' => $session->session_number,
+                    ]));
+                }
+
+                if ($endTime <= $startTime) {
+                    throw new InvalidArgumentException(__('academic.class_data.class_schedules.errors.bulk_row_invalid_time', [
+                        'session' => $session->session_number,
+                    ]));
+                }
+
+                $learningMethod = (string) ($row['learning_method'] ?? LectureClass::LEARNING_METHOD_OFFLINE);
+                if (! array_key_exists($learningMethod, LectureClassService::learningMethodOptions())) {
+                    $learningMethod = LectureClass::LEARNING_METHOD_OFFLINE;
+                }
+
+                $roomId = filled($row['room_id'] ?? null) && is_numeric($row['room_id'])
+                    ? (int) $row['room_id']
+                    : null;
+
+                if ($learningMethod === LectureClass::LEARNING_METHOD_ONLINE && $roomId === null) {
+                    $roomId = null;
+                }
+
+                $meetingTypeId = filled($row['meeting_type_id'] ?? null) && is_numeric($row['meeting_type_id'])
+                    ? (int) $row['meeting_type_id']
+                    : null;
+
+                $groupNumber = filled($row['group_number'] ?? null) && is_numeric($row['group_number'])
+                    ? max(1, (int) $row['group_number'])
+                    : 1;
+
+                $employeeIds = $this->normalizePositiveIntegerIds(
+                    is_array($row['employee_ids'] ?? null) ? $row['employee_ids'] : [],
+                );
+
+                $session->update([
+                    'session_date' => $sessionDate,
+                    'start_time' => $startTime,
+                    'end_time' => $endTime,
+                    'learning_method' => $learningMethod,
+                    'room_id' => $roomId,
+                    'meeting_type_id' => $meetingTypeId,
+                    'group_number' => $groupNumber,
+                ]);
+
+                $this->syncSessionLecturersPreservingAttendance($session, $employeeIds);
+                $updated++;
+            }
+
+            return [
+                'updated' => $updated,
+                'skipped_protected' => $skippedProtected,
+            ];
+        });
+    }
+
+    /**
+     * Build logic-free payload for the Edit Massal inline bulk-edit view on ManageLectureClassSchedules.
+     *
+     * @return array{
+     *     display_rows: list<array<string, mixed>>,
+     *     editable_rows: array<int, array<string, mixed>>,
+     *     options: array<string, array<int|string, string>>
+     * }
+     */
+    public function buildBulkEditPayload(LectureClass $class): array
+    {
+        $sessions = $class->sessions()
+            ->with(['meetingType', 'room', 'sessionLecturers.employee'])
+            ->orderBy('session_number')
+            ->orderBy('group_number')
+            ->get();
+
+        $statusLabels = self::sessionStatusOptions();
+        $methodLabels = LectureClassService::learningMethodOptions();
+        $timeSlots = LectureClassService::timeSlotOptions();
+
+        foreach (['11:40', '13:40', '15:20', '17:20'] as $extra) {
+            $timeSlots[$extra] = $extra;
+        }
+
+        $displayRows = [];
+        $editableRows = [];
+        $locale = app()->getLocale();
+
+        foreach ($sessions as $session) {
+            $sessionId = (int) $session->getKey();
+            $start = substr((string) $session->start_time, 0, 5);
+            $end = substr((string) $session->end_time, 0, 5);
+
+            if ($start !== '') {
+                $timeSlots[$start] = $start;
+            }
+
+            if ($end !== '') {
+                $timeSlots[$end] = $end;
+            }
+
+            $isEditable = (string) $session->status === LectureClassSession::STATUS_SCHEDULED;
+            $lecturerNames = $session->sessionLecturers
+                ->map(static fn (LectureClassSessionLecturer $item): ?string => $item->employee?->full_name_with_titles ?: $item->employee?->full_name)
+                ->filter(static fn (?string $name): bool => filled($name))
+                ->values()
+                ->all();
+
+            $employeeIds = $session->sessionLecturers
+                ->pluck('employee_id')
+                ->map(static fn (mixed $id): string => (string) ((int) $id))
+                ->unique()
+                ->values()
+                ->all();
+
+            sort($employeeIds, SORT_NUMERIC);
+
+            $dateDisplay = $session->session_date !== null
+                ? $session->session_date->copy()->locale($locale)->translatedFormat('l, j M Y')
+                : '-';
+
+            $displayRows[] = [
+                'id' => $sessionId,
+                'session_number' => (int) $session->session_number,
+                'is_editable' => $isEditable,
+                'date_display' => $dateDisplay,
+                'time_display' => $start !== '' && $end !== ''
+                    ? __('academic.class_data.class_schedules.time_range_display', ['start' => $start, 'end' => $end])
+                    : '-',
+                'learning_method_label' => $methodLabels[(string) $session->learning_method] ?? (string) $session->learning_method,
+                'room_display' => $session->room_display_label,
+                'meeting_type_label' => (string) ($session->meetingType?->name ?? '-'),
+                'lecturer_names' => $lecturerNames,
+                'group_display' => (int) ($session->group_number ?? 1) > 1 ? (string) $session->group_number : '-',
+                'status' => (string) $session->status,
+                'status_label' => $statusLabels[(string) $session->status] ?? (string) $session->status,
+                'status_color' => self::statusBadgeColor((string) $session->status),
+            ];
+
+            if ($isEditable) {
+                $editableRows[$sessionId] = [
+                    'id' => $sessionId,
+                    'session_date' => $session->session_date?->format('Y-m-d') ?? '',
+                    'start_time' => $start,
+                    'end_time' => $end,
+                    'learning_method' => (string) ($session->learning_method ?: LectureClass::LEARNING_METHOD_OFFLINE),
+                    'room_id' => $session->room_id !== null ? (string) ((int) $session->room_id) : '',
+                    'meeting_type_id' => $session->meeting_type_id !== null ? (string) ((int) $session->meeting_type_id) : '',
+                    'group_number' => (int) ($session->group_number ?? 1) > 1 ? (string) ((int) $session->group_number) : '',
+                    'employee_ids' => $employeeIds,
+                ];
+            }
+        }
+
+        ksort($timeSlots);
+
+        $groups = [];
+        for ($i = 1; $i <= 10; $i++) {
+            $groups[(string) $i] = (string) $i;
+        }
+
+        return [
+            'display_rows' => $displayRows,
+            'editable_rows' => $editableRows,
+            'options' => [
+                'time_slots' => $timeSlots,
+                'learning_methods' => $methodLabels,
+                'rooms' => $this->classService->getRoomOptions(),
+                'meeting_types' => $this->classService->getMeetingTypeOptions(),
+                'lecturers' => $this->getClassLecturerCheckboxOptions($class),
+                'groups' => $groups,
+            ],
+        ];
+    }
+
+    /**
+     * Synchronize session_lecturers while preserving attendance_status, notes, timestamps,
+     * and substitute flag for lecturers who remain assigned to the session.
+     *
+     * @param  list<int>  $employeeIds
+     */
+    public function syncSessionLecturersPreservingAttendance(LectureClassSession $session, array $employeeIds): void
+    {
+        $existingMap = $session->sessionLecturers()->get()->keyBy('employee_id');
+
+        foreach ($employeeIds as $empId) {
+            if (! $existingMap->has($empId)) {
+                $session->sessionLecturers()->create([
+                    'employee_id' => $empId,
+                    'is_substitute' => false,
+                ]);
+            }
+        }
+
+        $query = $session->sessionLecturers();
+
+        if ($employeeIds !== []) {
+            $query->whereNotIn('employee_id', $employeeIds);
+        }
+
+        $query->delete();
+    }
+
+    /**
+     * Resolve RPS material text keyed by session_number for the class's course.
+     *
+     * @return array<int, string>
+     */
+    private function resolveRpsTopicsBySessionNumber(LectureClass $class): array
+    {
+        $course = $class->course;
+
+        if (! $course instanceof Course || ! Schema::hasTable('course_learning_plans')) {
+            return [];
+        }
+
+        $plans = $course->relationLoaded('learningPlans')
+            ? $course->learningPlans
+            : CourseLearningPlan::query()->where('course_id', $course->getKey())->get();
+
+        $map = [];
+
+        foreach ($plans as $plan) {
+            foreach ([$plan->material_id, $plan->material_en] as $candidate) {
+                $cleaned = trim(html_entity_decode(strip_tags((string) ($candidate ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+
+                if ($cleaned !== '') {
+                    $map[(int) $plan->session_number] = $cleaned;
+
+                    break;
+                }
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * Resolve class lecturer employee IDs eligible for a specific session number,
+     * honoring LectureClassLecturer.session_numbers when restricted.
+     *
+     * @param  Collection<int, LectureClassLecturer>  $classLecturers
+     * @return list<int>
+     */
+    private function resolveLecturerIdsForSessionNumber(Collection $classLecturers, int $sessionNumber): array
+    {
+        $ids = [];
+
+        foreach ($classLecturers as $assignment) {
+            $restricted = $assignment->session_numbers;
+
+            if (is_array($restricted) && $restricted !== []) {
+                $allowedNumbers = array_map('intval', $restricted);
+
+                if (! in_array($sessionNumber, $allowedNumbers, true)) {
+                    continue;
+                }
+            }
+
+            $empId = (int) $assignment->employee_id;
+
+            if ($empId > 0 && ! in_array($empId, $ids, true)) {
+                $ids[] = $empId;
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Normalize an array of raw values into unique positive integer IDs.
+     *
+     * @param  array<int|string, mixed>  $rawIds
+     * @return list<int>
+     */
+    private function normalizePositiveIntegerIds(array $rawIds): array
+    {
+        return array_values(array_unique(array_filter(
+            array_map(static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0, $rawIds),
+            static fn (int $id): bool => $id > 0,
+        )));
+    }
 }

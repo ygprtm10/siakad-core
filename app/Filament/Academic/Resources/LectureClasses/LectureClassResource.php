@@ -6,9 +6,11 @@ use App\Filament\Academic\Resources\LectureClasses\Pages\AddMultipleLectureClass
 use App\Filament\Academic\Resources\LectureClasses\Pages\CreateLectureClass;
 use App\Filament\Academic\Resources\LectureClasses\Pages\EditLectureClass;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ListLectureClasses;
+use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassContract;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassGrades;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassLecturers;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassParticipants;
+use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassSchedules;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ViewLectureClass;
 use App\Models\Academic\LectureClass;
 use App\Models\Academic\LectureClassLecturer;
@@ -68,11 +70,11 @@ use Illuminate\Validation\Rules\Unique;
  * 1. Detail Kelas (ViewLectureClass / EditLectureClass)
  * 2. Dosen Pengajar (ManageLectureClassLecturers)
  * 3. Peserta Kelas (ManageLectureClassParticipants / AddMultipleLectureClassParticipants)
- * 4. Nilai Perkuliahan (ManageLectureClassGrades)
+ * 4. Kontrak Kuliah (ManageLectureClassContract)
+ * 5. Jadwal Perkuliahan (ManageLectureClassSchedules)
+ * 6. Nilai Perkuliahan (ManageLectureClassGrades)
  *
- * TODO (Deferred Record Sub-Navigation Pages — 8 pages intentionally omitted for this stage):
- * - Kontrak Kuliah
- * - Jadwal Perkuliahan
+ * TODO (Deferred Record Sub-Navigation Pages — 6 pages intentionally omitted for this stage):
  * - Presensi Kelas
  * - Kesan Perkuliahan
  * - Jadwal Ujian
@@ -124,7 +126,7 @@ class LectureClassResource extends Resource
 
     /**
      * Register left record sub-navigation exposing Detail Kelas, Dosen Pengajar,
-     * Peserta Kelas, and Nilai Perkuliahan.
+     * Peserta Kelas, Kontrak Kuliah, Jadwal Perkuliahan, and Nilai Perkuliahan.
      *
      * @return array<int, NavigationItem>
      */
@@ -134,6 +136,8 @@ class LectureClassResource extends Resource
             ViewLectureClass::class,
             ManageLectureClassLecturers::class,
             ManageLectureClassParticipants::class,
+            ManageLectureClassContract::class,
+            ManageLectureClassSchedules::class,
             ManageLectureClassGrades::class,
         ]);
 
@@ -1153,6 +1157,8 @@ class LectureClassResource extends Resource
             'lecturers' => ManageLectureClassLecturers::route('/{record}/dosen-pengajar'),
             'participants' => ManageLectureClassParticipants::route('/{record}/peserta-kelas'),
             'add-participants' => AddMultipleLectureClassParticipants::route('/{record}/peserta-kelas/tambah-banyak'),
+            'contract' => ManageLectureClassContract::route('/{record}/kontrak-kuliah'),
+            'schedules' => ManageLectureClassSchedules::route('/{record}/jadwal-perkuliahan'),
             'grades' => ManageLectureClassGrades::route('/{record}/nilai-perkuliahan'),
         ];
     }

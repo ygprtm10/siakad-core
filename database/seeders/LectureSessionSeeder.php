@@ -62,9 +62,14 @@ class LectureSessionSeeder extends Seeder
             ->first()
             ?? RefMeetingType::query()->orderBy('id')->first();
 
+        $threeWeeksAgo = now()->subDays(21)->toDateString();
+        $twoWeeksAgo = now()->subDays(14)->toDateString();
+        $oneWeekAgo = now()->subDays(7)->toDateString();
         $yesterday = now()->subDay()->toDateString();
         $today = now()->toDateString();
         $tomorrow = now()->addDay()->toDateString();
+        $nextWeek = now()->addDays(7)->toDateString();
+        $twoWeeksAhead = now()->addDays(14)->toDateString();
         $service = app(LectureSessionService::class);
 
         $dummyStudents = [
@@ -76,13 +81,13 @@ class LectureSessionSeeder extends Seeder
         ];
 
         $blueprints = [
-            // Yesterday (3 completed historical sessions)
+            // Class 0 mixed timeline: Sessions 1-4 completed (read-only in Edit Massal)
             [
                 'class_index' => 0,
                 'session_number' => 1,
-                'session_date' => $yesterday,
-                'start_time' => '08:00',
-                'end_time' => '09:40',
+                'session_date' => $threeWeeksAgo,
+                'start_time' => '08:40',
+                'end_time' => '10:20',
                 'status' => LectureClassSession::STATUS_COMPLETED,
                 'learning_method' => LectureClass::LEARNING_METHOD_OFFLINE,
                 'room_index' => 0,
@@ -94,6 +99,58 @@ class LectureSessionSeeder extends Seeder
                 'lecturer_attendance_status' => LectureClassSessionLecturer::STATUS_PRESENT,
                 'student_statuses' => ['present', 'present', 'present', 'present', 'excused'],
             ],
+            [
+                'class_index' => 0,
+                'session_number' => 2,
+                'session_date' => $twoWeeksAgo,
+                'start_time' => '08:40',
+                'end_time' => '10:20',
+                'status' => LectureClassSession::STATUS_COMPLETED,
+                'learning_method' => LectureClass::LEARNING_METHOD_OFFLINE,
+                'room_index' => 0,
+                'location' => 'Gedung Utama Lt. 1',
+                'planned_topic' => 'Landasan Teori dan Kerangka Berpikir Ilmiah',
+                'actual_topic' => 'Diskusi mendalam mengenai landasan teori dan contoh terapan.',
+                'notes' => 'Sesi berlangsung interaktif.',
+                'seed_substitute' => false,
+                'lecturer_attendance_status' => LectureClassSessionLecturer::STATUS_PRESENT,
+                'student_statuses' => ['present', 'present', 'present', 'sick', 'present'],
+            ],
+            [
+                'class_index' => 0,
+                'session_number' => 3,
+                'session_date' => $oneWeekAgo,
+                'start_time' => '08:40',
+                'end_time' => '10:20',
+                'status' => LectureClassSession::STATUS_COMPLETED,
+                'learning_method' => LectureClass::LEARNING_METHOD_OFFLINE,
+                'room_index' => 0,
+                'location' => 'Gedung Utama Lt. 1',
+                'planned_topic' => 'Analisis Kasus Terstruktur Bagian I',
+                'actual_topic' => 'Pembahasan studi kasus lapangan secara berkelompok.',
+                'notes' => 'Seluruh kelompok memaparkan hasil identifikasi masalah.',
+                'seed_substitute' => false,
+                'lecturer_attendance_status' => LectureClassSessionLecturer::STATUS_PRESENT,
+                'student_statuses' => ['present', 'present', 'present', 'present', 'present'],
+            ],
+            [
+                'class_index' => 0,
+                'session_number' => 4,
+                'session_date' => $yesterday,
+                'start_time' => '08:40',
+                'end_time' => '10:20',
+                'status' => LectureClassSession::STATUS_COMPLETED,
+                'learning_method' => LectureClass::LEARNING_METHOD_OFFLINE,
+                'room_index' => 0,
+                'location' => 'Gedung Utama Lt. 1',
+                'planned_topic' => 'Evaluasi Pemahaman Konsep dan Latihan Analisis',
+                'actual_topic' => 'Kuis formatif dan umpan balik materi pekan 1-4.',
+                'notes' => 'Pertemuan selesai tepat waktu.',
+                'seed_substitute' => false,
+                'lecturer_attendance_status' => LectureClassSessionLecturer::STATUS_PRESENT,
+                'student_statuses' => ['present', 'present', 'present', 'present', 'excused'],
+            ],
+            // Yesterday (completed historical sessions for other classes)
             [
                 'class_index' => 1,
                 'session_number' => 1,
@@ -129,13 +186,13 @@ class LectureSessionSeeder extends Seeder
                 'student_statuses' => [],
             ],
 
-            // Today (6 varied sessions: 4 scheduled, 1 started, 1 completed with Pengisi Materi)
+            // Today (6 varied sessions: Class 0 session 5 scheduled + 3 scheduled, 1 started, 1 completed)
             [
                 'class_index' => 0,
-                'session_number' => 2,
+                'session_number' => 5,
                 'session_date' => $today,
-                'start_time' => '07:00',
-                'end_time' => '09:30',
+                'start_time' => '08:40',
+                'end_time' => '10:20',
                 'status' => LectureClassSession::STATUS_SCHEDULED,
                 'learning_method' => LectureClass::LEARNING_METHOD_OFFLINE,
                 'room_index' => 0,
@@ -233,18 +290,52 @@ class LectureSessionSeeder extends Seeder
                 'student_statuses' => ['present', 'present', 'present', 'present', 'absent'],
             ],
 
-            // Tomorrow (3 scheduled upcoming sessions)
+            // Tomorrow & upcoming scheduled sessions (Class 0 sessions 6-8 include unset rooms for Edit Massal testing)
             [
                 'class_index' => 0,
-                'session_number' => 3,
+                'session_number' => 6,
                 'session_date' => $tomorrow,
-                'start_time' => '08:00',
-                'end_time' => '09:40',
+                'start_time' => '08:40',
+                'end_time' => '10:20',
+                'status' => LectureClassSession::STATUS_SCHEDULED,
+                'learning_method' => LectureClass::LEARNING_METHOD_OFFLINE,
+                'room_index' => null,
+                'location' => null,
+                'planned_topic' => 'Pendalaman Metode Penelitian dan Latihan Terstruktur',
+                'actual_topic' => null,
+                'notes' => null,
+                'seed_substitute' => false,
+                'lecturer_attendance_status' => null,
+                'student_statuses' => [],
+            ],
+            [
+                'class_index' => 0,
+                'session_number' => 7,
+                'session_date' => $nextWeek,
+                'start_time' => '08:40',
+                'end_time' => '10:20',
+                'status' => LectureClassSession::STATUS_SCHEDULED,
+                'learning_method' => LectureClass::LEARNING_METHOD_OFFLINE,
+                'room_index' => null,
+                'location' => null,
+                'planned_topic' => 'Simulasi Pemecahan Masalah Berbasis Kasus Industri',
+                'actual_topic' => null,
+                'notes' => null,
+                'seed_substitute' => false,
+                'lecturer_attendance_status' => null,
+                'student_statuses' => [],
+            ],
+            [
+                'class_index' => 0,
+                'session_number' => 8,
+                'session_date' => $twoWeeksAhead,
+                'start_time' => '08:40',
+                'end_time' => '10:20',
                 'status' => LectureClassSession::STATUS_SCHEDULED,
                 'learning_method' => LectureClass::LEARNING_METHOD_OFFLINE,
                 'room_index' => 0,
                 'location' => 'Gedung Utama Lt. 1',
-                'planned_topic' => 'Pendalaman Metode Penelitian dan Latihan Terstruktur',
+                'planned_topic' => 'Review Pra-UTS dan Presentasi Ringkas',
                 'actual_topic' => null,
                 'notes' => null,
                 'seed_substitute' => false,

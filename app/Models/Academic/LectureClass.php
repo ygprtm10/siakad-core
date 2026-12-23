@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -90,6 +91,8 @@ class LectureClass extends Model
         'grade_locked_at',
         'grade_published_at',
         'grades_recalculated_at',
+        'contract_content',
+        'contract_document_path',
     ];
 
     /**
@@ -391,5 +394,29 @@ class LectureClass extends Model
             ->all();
 
         return $names !== [] ? implode("\n", $names) : '-';
+    }
+
+    /**
+     * Resolve the public URL for the uploaded contract PDF document if present on disk.
+     */
+    public function getContractDocumentUrlAttribute(): ?string
+    {
+        $normalized = Employee::normalizePublicStoragePath($this->contract_document_path);
+
+        if ($normalized === null || ! Storage::disk('public')->exists($normalized)) {
+            return null;
+        }
+
+        return asset('storage/'.$normalized);
+    }
+
+    /**
+     * Resolve the clean filename for the uploaded contract PDF document.
+     */
+    public function getContractDocumentFilenameAttribute(): ?string
+    {
+        $normalized = Employee::normalizePublicStoragePath($this->contract_document_path);
+
+        return $normalized !== null ? basename($normalized) : null;
     }
 }
