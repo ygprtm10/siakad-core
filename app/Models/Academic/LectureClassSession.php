@@ -4,9 +4,11 @@ namespace App\Models\Academic;
 
 use App\Models\Reference\RefClassroom;
 use App\Models\Reference\RefMeetingType;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -76,6 +78,16 @@ class LectureClassSession extends Model
         'learning_method',
         'room_id',
         'lecture_hours',
+        'credits',
+        'location',
+        'planned_topic',
+        'actual_topic',
+        'notes',
+        'topic_filled_by_employee_id',
+        'topic_filled_by_user_id',
+        'topic_filled_at',
+        'started_at',
+        'completed_at',
         'status',
         'completion_source',
         'has_attendance',
@@ -97,6 +109,12 @@ class LectureClassSession extends Model
             'meeting_type_id' => 'integer',
             'room_id' => 'integer',
             'lecture_hours' => 'integer',
+            'credits' => 'decimal:2',
+            'topic_filled_by_employee_id' => 'integer',
+            'topic_filled_by_user_id' => 'integer',
+            'topic_filled_at' => 'datetime',
+            'started_at' => 'datetime',
+            'completed_at' => 'datetime',
             'has_attendance' => 'boolean',
             'is_attendance_on_time' => 'boolean',
         ];
@@ -158,6 +176,102 @@ class LectureClassSession extends Model
             'employee_id',
         )
             ->withoutUnitScope()
+            ->withPivot([
+                'id',
+                'is_substitute',
+                'attendance_status',
+                'attendance_notes',
+                'attendance_recorded_at',
+            ])
             ->withTimestamps();
+    }
+
+    /**
+     * Get detailed session-lecturer assignment and attendance records.
+     *
+     * @return HasMany<LectureClassSessionLecturer, $this>
+     */
+    public function sessionLecturers(): HasMany
+    {
+        return $this->hasMany(LectureClassSessionLecturer::class, 'lecture_class_session_id')
+            ->orderBy('is_substitute')
+            ->orderBy('id');
+    }
+
+    /**
+     * Get the employee who first recorded actual_topic (Pengisi Materi).
+     *
+     * @return BelongsTo<Employee, $this>
+     */
+    public function topicFilledByEmployee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'topic_filled_by_employee_id')->withoutUnitScope();
+    }
+
+    /**
+     * Get the user fallback who first recorded actual_topic (Pengisi Materi).
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function topicFilledByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'topic_filled_by_user_id');
+    }
+
+    /**
+     * Get student attendance rows for this session (Presensi Mahasiswa).
+     *
+     * @return HasMany<LectureClassSessionStudentAttendance, $this>
+     */
+    public function studentAttendances(): HasMany
+    {
+        return $this->hasMany(LectureClassSessionStudentAttendance::class, 'lecture_class_session_id')
+            ->orderBy('student_nim')
+            ->orderBy('id');
+    }
+
+    /**
+     * Resolve effective session credits, falling back to the owning course credits when null.
+     */
+    public function getEffectiveCreditsAttribute(): float
+    {
+        if ($this->credits !== null) {
+            return (float) $this->credits;
+        }
+
+        return $this->lectureClass?->effective_credits ?? 0.0;
+    }
+
+    /**
+     * Format session_date in localized long date format (e.g. "22 Desember 2026").
+     */
+    public function getFormattedSessionDateAttribute(): ?string
+    {
+        return $this->session_date?->locale(app()->getLocale())->translatedFormat('j F Y');
+    }
+
+    /**
+     * Return formatted time interval "HH:MM - HH:MM".
+     */
+    public function getTimeRangeAttribute(): string
+    {
+        $start = substr((string) $this->start_time, 0, 5);
+        $end = substr((string) $this->end_time, 0, 5);
+
+        return trim(sprintf('%s - %s', $start, $end), ' -');
+    }
+
+    /**
+     * Format room label as "{code} - {name}" or null when no room is assigned.
+     */
+    public function getRoomDisplayLabelAttribute(): ?string
+    {
+        $room = $this->room;
+
+        if (! $room instanceof RefClassroom) {
+            return null;
+        }
+
+        return sprintf('%s - %s', $room->code, $room->name);
     }
 }

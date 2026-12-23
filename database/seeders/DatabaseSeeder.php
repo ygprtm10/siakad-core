@@ -57,6 +57,7 @@ class DatabaseSeeder extends Seeder
             EvaluationTemplateSeeder::class,
             OutcomeManagementSeeder::class,
             LectureClassSeeder::class,
+            LectureSessionSeeder::class,
         ]);
 
         app(WorkUnitSyncService::class)->sync();

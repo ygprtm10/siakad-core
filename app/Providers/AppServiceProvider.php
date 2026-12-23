@@ -83,7 +83,7 @@ class AppServiceProvider extends ServiceProvider
                     'id' => 'Bahasa Indonesia',
                     'en' => 'English',
                 ])
-                ->userPreferredLocale(static fn (): ?string => Auth::user()?->locale);
+                ->userPreferredLocale(static fn (): string => Auth::user()?->locale ?: (string) config('app.locale', 'id'));
         });
     }
 

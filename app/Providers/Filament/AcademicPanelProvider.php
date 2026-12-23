@@ -22,6 +22,7 @@ use App\Filament\Academic\Resources\InstitutionContacts\InstitutionContactResour
 use App\Filament\Academic\Resources\Institutions\InstitutionResource;
 use App\Filament\Academic\Resources\LearningSystems\LearningSystemResource;
 use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
+use App\Filament\Academic\Resources\LectureSessions\LectureSessionResource;
 use App\Filament\Academic\Resources\MandatoryElectiveCourseGroups\MandatoryElectiveCourseGroupResource;
 use App\Filament\Academic\Resources\OutcomeManagements\OutcomeManagementResource;
 use App\Filament\Academic\Resources\StudyConcentrations\StudyConcentrationResource;
@@ -104,7 +105,8 @@ class AcademicPanelProvider extends PanelProvider
                     ->group(static fn (): string => __('academic.nav_groups.perkuliahan'))
                     ->icon(Heroicon::OutlinedAcademicCap)
                     ->sort(2)
-                    ->visible(static fn (): bool => LectureClassResource::canViewAny()),
+                    ->visible(static fn (): bool => LectureClassResource::canViewAny()
+                        || LectureSessionResource::canViewAny()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))
