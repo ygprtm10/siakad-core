@@ -2,6 +2,7 @@
 
 namespace App\Models\Academic;
 
+use App\Models\Reference\StudyProgram;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,6 +17,10 @@ class LectureClassEnrollment extends Model
 {
     use LogsActivity;
 
+    public const KRS_STATUS_APPROVED = 'approved';
+
+    public const KRS_STATUS_PENDING = 'pending';
+
     /**
      * The table associated with the model.
      */
@@ -27,6 +32,8 @@ class LectureClassEnrollment extends Model
      * @var array<string, mixed>
      */
     protected $attributes = [
+        'krs_status' => self::KRS_STATUS_APPROVED,
+        'attended_sessions_count' => 0,
         'attendance_pct' => 0.00,
         'is_default_grade' => false,
     ];
@@ -41,6 +48,11 @@ class LectureClassEnrollment extends Model
         'student_id',
         'student_nim',
         'student_name',
+        'study_program_id',
+        'entry_year',
+        'krs_status',
+        'group_number',
+        'attended_sessions_count',
         'attendance_pct',
         'final_score',
         'grade_letter',
@@ -60,6 +72,9 @@ class LectureClassEnrollment extends Model
         return [
             'lecture_class_id' => 'integer',
             'student_id' => 'integer',
+            'study_program_id' => 'integer',
+            'group_number' => 'integer',
+            'attended_sessions_count' => 'integer',
             'attendance_pct' => 'decimal:2',
             'final_score' => 'decimal:2',
             'grade_point' => 'decimal:2',
@@ -98,6 +113,16 @@ class LectureClassEnrollment extends Model
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class, 'student_id')->withoutUnitScope();
+    }
+
+    /**
+     * Get the optional student study program reference.
+     *
+     * @return BelongsTo<StudyProgram, $this>
+     */
+    public function studyProgram(): BelongsTo
+    {
+        return $this->belongsTo(StudyProgram::class, 'study_program_id')->withoutUnitScope();
     }
 
     /**

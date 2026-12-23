@@ -57,6 +57,7 @@ class DatabaseSeeder extends Seeder
             EvaluationTemplateSeeder::class,
             OutcomeManagementSeeder::class,
             LectureClassSeeder::class,
+            StudentSeeder::class,
             LectureSessionSeeder::class,
             LectureClassEnrollmentSeeder::class,
         ]);

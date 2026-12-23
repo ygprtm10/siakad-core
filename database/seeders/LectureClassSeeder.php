@@ -209,6 +209,23 @@ class LectureClassSeeder extends Seeder
                     ['day_of_week' => 1, 'start_time' => '13:00', 'end_time' => '15:30', 'learning_method' => LectureClass::LEARNING_METHOD_OFFLINE, 'room_index' => 1],
                 ],
             ],
+            [
+                'course_index' => 0,
+                'name' => '1B',
+                'capacity' => 50,
+                'enrolled_count' => 0,
+                'class_type' => LectureClass::CLASS_TYPE_CASE_METHOD,
+                'teaching_method' => LectureClass::TEACHING_METHOD_SINGLE,
+                'primary_employee_id' => $secondLecturer->getKey(),
+                'team_lecturers' => [],
+                'student_class_index' => 1,
+                'is_impactful_campus' => false,
+                'is_biweekly_schedule' => false,
+                'is_grade_locked' => false,
+                'schedules' => [
+                    ['day_of_week' => 3, 'start_time' => '10:30', 'end_time' => '12:10', 'learning_method' => LectureClass::LEARNING_METHOD_OFFLINE, 'room_index' => 1],
+                ],
+            ],
         ];
 
         $courseCount = $courses->count();

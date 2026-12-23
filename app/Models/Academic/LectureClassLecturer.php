@@ -26,6 +26,7 @@ class LectureClassLecturer extends Model
      */
     protected $attributes = [
         'is_primary' => true,
+        'is_questionnaire_active' => true,
         'sort_order' => 1,
     ];
 
@@ -37,8 +38,12 @@ class LectureClassLecturer extends Model
     protected $fillable = [
         'lecture_class_id',
         'employee_id',
+        'reporting_substitute_employee_id',
         'is_primary',
+        'is_questionnaire_active',
         'sks_load',
+        'schedule_ids',
+        'session_numbers',
         'sort_order',
     ];
 
@@ -52,8 +57,12 @@ class LectureClassLecturer extends Model
         return [
             'lecture_class_id' => 'integer',
             'employee_id' => 'integer',
+            'reporting_substitute_employee_id' => 'integer',
             'is_primary' => 'boolean',
+            'is_questionnaire_active' => 'boolean',
             'sks_load' => 'decimal:2',
+            'schedule_ids' => 'array',
+            'session_numbers' => 'array',
             'sort_order' => 'integer',
         ];
     }
@@ -91,6 +100,16 @@ class LectureClassLecturer extends Model
     }
 
     /**
+     * Get the optional reporting substitute lecturer (Dosen Pengganti Pelaporan).
+     *
+     * @return BelongsTo<Employee, $this>
+     */
+    public function reportingSubstitute(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'reporting_substitute_employee_id')->withoutUnitScope();
+    }
+
+    /**
      * Return "{nip} - {full_name_with_titles}" display label.
      */
     public function getEmployeeDisplayLabelAttribute(): string
@@ -106,5 +125,23 @@ class LectureClassLecturer extends Model
             : (filled($employee->nidn) ? (string) $employee->nidn : '-');
 
         return sprintf('%s - %s', $identifier, $employee->full_name_with_titles);
+    }
+
+    /**
+     * Return "{nip} - {full_name_with_titles}" for the reporting substitute lecturer when set.
+     */
+    public function getReportingSubstituteDisplayLabelAttribute(): ?string
+    {
+        $substitute = $this->reportingSubstitute;
+
+        if (! $substitute instanceof Employee) {
+            return null;
+        }
+
+        $identifier = filled($substitute->nip)
+            ? (string) $substitute->nip
+            : (filled($substitute->nidn) ? (string) $substitute->nidn : '-');
+
+        return sprintf('%s - %s', $identifier, $substitute->full_name_with_titles);
     }
 }

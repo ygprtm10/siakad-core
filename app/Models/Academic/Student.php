@@ -13,7 +13,9 @@ use App\Models\Finance\Invoice;
 use App\Models\Finance\StudentScholarship;
 use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\RefAlmamaterSize;
+use App\Models\Reference\RefClassSection;
 use App\Models\Reference\RefIncomeBracket;
+use App\Models\Reference\RefLearningSystem;
 use App\Models\Reference\RefOccupation;
 use App\Models\Reference\RefSchool;
 use App\Models\Reference\Region;
@@ -51,6 +53,7 @@ class Student extends Model
         'status_code' => 'A',
         'is_biodata_valid' => false,
         'current_semester' => 1,
+        'semester_credits' => 0,
         'total_credits' => 0,
         'gpa' => 0.00,
         'citizenship' => 'Indonesia',
@@ -79,7 +82,9 @@ class Student extends Model
         'entry_period_code',
         'cohort_year',
         'curriculum_year',
+        'lecture_system_id',
         'learning_system',
+        'student_class_id',
         'class_group',
         'registration_type_id',
         'ref_registration_type_id',
@@ -93,6 +98,7 @@ class Student extends Model
         'is_biodata_valid',
         'campus_name',
         'current_semester',
+        'semester_credits',
         'total_credits',
         'gpa',
         'national_id_number',
@@ -226,7 +232,10 @@ class Student extends Model
             'status' => StudentStatus::class,
             'status_code' => StudentStatusCode::class,
             'cohort_year' => 'integer',
+            'lecture_system_id' => 'integer',
+            'student_class_id' => 'integer',
             'current_semester' => 'integer',
+            'semester_credits' => 'integer',
             'total_credits' => 'integer',
             'gpa' => 'decimal:2',
             'weight_kg' => 'decimal:2',
@@ -477,6 +486,36 @@ class Student extends Model
     public function advisorLecturer(): BelongsTo
     {
         return $this->belongsTo(Lecturer::class, 'advisor_lecturer_id')->withoutUnitScope();
+    }
+
+    /**
+     * Get the student's lecture system reference (Sistem Kuliah).
+     *
+     * @return BelongsTo<RefLearningSystem, $this>
+     */
+    public function lectureSystem(): BelongsTo
+    {
+        return $this->belongsTo(RefLearningSystem::class, 'lecture_system_id');
+    }
+
+    /**
+     * Get the student's class section reference (Kelas Mahasiswa).
+     *
+     * @return BelongsTo<RefClassSection, $this>
+     */
+    public function studentClass(): BelongsTo
+    {
+        return $this->belongsTo(RefClassSection::class, 'student_class_id');
+    }
+
+    /**
+     * Get all lecture class enrollments belonging to this student.
+     *
+     * @return HasMany<LectureClassEnrollment, $this>
+     */
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(LectureClassEnrollment::class, 'student_id');
     }
 
     /**

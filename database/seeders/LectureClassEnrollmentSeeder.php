@@ -6,6 +6,7 @@ use App\Models\Academic\CurriculumLevelGradeScale;
 use App\Models\Academic\LectureClass;
 use App\Models\Academic\LectureClassEnrollment;
 use App\Models\Academic\LectureClassStudentScore;
+use App\Models\Academic\Student;
 use App\Models\Reference\RefUniversityEducationLevel;
 use App\Services\Academic\LectureClassGradingService;
 use Illuminate\Database\Seeder;
@@ -75,18 +76,38 @@ class LectureClassEnrollmentSeeder extends Seeder
             ['nim' => '202601006', 'name' => 'Putri Wulandari', 'attendance_pct' => 0.00, 'mode' => 'empty'],
         ];
 
+        $studentsByNim = Schema::hasTable('academic_students')
+            ? Student::query()
+                ->withoutUnitScope()
+                ->whereIn('nim', array_column($dummyStudents, 'nim'))
+                ->get()
+                ->keyBy('nim')
+            : collect();
+
         foreach ($classes as $classIndex => $class) {
             $components = $gradingService->ensureClassEvaluationComponents($class);
             $scales = $gradingService->resolveClassGradeScales($class);
+            $meetingCount = max(1, (int) ($class->meeting_count ?: 16));
 
             foreach ($dummyStudents as $studentIndex => $student) {
+                /** @var Student|null $studentRecord */
+                $studentRecord = $studentsByNim->get($student['nim']);
+                $attendedCount = $student['attendance_pct'] > 0
+                    ? (int) round(($student['attendance_pct'] / 100) * $meetingCount)
+                    : 0;
+
                 $enrollment = LectureClassEnrollment::query()->updateOrCreate(
                     [
                         'lecture_class_id' => $class->getKey(),
                         'student_nim' => $student['nim'],
                     ],
                     [
-                        'student_name' => $student['name'],
+                        'student_id' => $studentRecord?->getKey(),
+                        'student_name' => $studentRecord instanceof Student ? (string) $studentRecord->full_name : $student['name'],
+                        'study_program_id' => $studentRecord?->study_program_id ?? $class->study_program_id,
+                        'entry_year' => $studentRecord instanceof Student ? (string) $studentRecord->getCohortYear() : '2026',
+                        'krs_status' => LectureClassEnrollment::KRS_STATUS_APPROVED,
+                        'attended_sessions_count' => $attendedCount,
                         'attendance_pct' => $student['attendance_pct'],
                     ],
                 );

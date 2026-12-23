@@ -2,10 +2,13 @@
 
 namespace App\Filament\Academic\Resources\LectureClasses;
 
+use App\Filament\Academic\Resources\LectureClasses\Pages\AddMultipleLectureClassParticipants;
 use App\Filament\Academic\Resources\LectureClasses\Pages\CreateLectureClass;
 use App\Filament\Academic\Resources\LectureClasses\Pages\EditLectureClass;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ListLectureClasses;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassGrades;
+use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassLecturers;
+use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassParticipants;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ViewLectureClass;
 use App\Models\Academic\LectureClass;
 use App\Models\Academic\LectureClassLecturer;
@@ -63,11 +66,11 @@ use Illuminate\Validation\Rules\Unique;
  *
  * Record sub-navigation (SubNavigationPosition::Start) currently exposes:
  * 1. Detail Kelas (ViewLectureClass / EditLectureClass)
- * 2. Nilai Perkuliahan (ManageLectureClassGrades)
+ * 2. Dosen Pengajar (ManageLectureClassLecturers)
+ * 3. Peserta Kelas (ManageLectureClassParticipants / AddMultipleLectureClassParticipants)
+ * 4. Nilai Perkuliahan (ManageLectureClassGrades)
  *
- * TODO (Deferred Record Sub-Navigation Pages — intentionally omitted for this stage):
- * - Dosen Pengajar
- * - Peserta Kelas
+ * TODO (Deferred Record Sub-Navigation Pages — 8 pages intentionally omitted for this stage):
  * - Kontrak Kuliah
  * - Jadwal Perkuliahan
  * - Presensi Kelas
@@ -120,7 +123,8 @@ class LectureClassResource extends Resource
     }
 
     /**
-     * Register left record sub-navigation exposing Detail Kelas and Nilai Perkuliahan.
+     * Register left record sub-navigation exposing Detail Kelas, Dosen Pengajar,
+     * Peserta Kelas, and Nilai Perkuliahan.
      *
      * @return array<int, NavigationItem>
      */
@@ -128,11 +132,17 @@ class LectureClassResource extends Resource
     {
         $items = $page->generateNavigationItems([
             ViewLectureClass::class,
+            ManageLectureClassLecturers::class,
+            ManageLectureClassParticipants::class,
             ManageLectureClassGrades::class,
         ]);
 
         if ($page instanceof EditLectureClass && isset($items[0])) {
             $items[0]->isActiveWhen(static fn (): bool => true);
+        }
+
+        if ($page instanceof AddMultipleLectureClassParticipants && isset($items[2])) {
+            $items[2]->isActiveWhen(static fn (): bool => true);
         }
 
         return $items;
@@ -1140,6 +1150,9 @@ class LectureClassResource extends Resource
             'create' => CreateLectureClass::route('/create'),
             'view' => ViewLectureClass::route('/{record}'),
             'edit' => EditLectureClass::route('/{record}/edit'),
+            'lecturers' => ManageLectureClassLecturers::route('/{record}/dosen-pengajar'),
+            'participants' => ManageLectureClassParticipants::route('/{record}/peserta-kelas'),
+            'add-participants' => AddMultipleLectureClassParticipants::route('/{record}/peserta-kelas/tambah-banyak'),
             'grades' => ManageLectureClassGrades::route('/{record}/nilai-perkuliahan'),
         ];
     }
