@@ -412,6 +412,35 @@ class LectureSessionSeeder extends Seeder
                     app(LectureClassExamService::class)->generateExamParticipants($class, 'nim');
                 }
             }
+
+            // Seed 1 sample today-dated practicum exam on class 2 so Monitoring Ruang displays
+            // both blue Perkuliahan and amber Ujian Kelas blocks immediately on load
+            if ($classIndex === 2 && Schema::hasTable('lecture_class_exams')) {
+                $todayExamRoom = $rooms->get(2) ?? $rooms->get(0);
+                $todaySupervisor = $assignedEmployees->get(0) ?? $fallbackEmployees->get(0);
+
+                if ($todayExamRoom instanceof RefClassroom) {
+                    $todayExam = LectureClassExam::query()->updateOrCreate(
+                        [
+                            'lecture_class_id' => $class->getKey(),
+                            'exam_type' => LectureClassExam::TYPE_PRACTICUM,
+                            'group_number' => 1,
+                        ],
+                        [
+                            'exam_date' => $today,
+                            'start_time' => '14:00',
+                            'end_time' => '15:30',
+                            'room_id' => $todayExamRoom->getKey(),
+                        ],
+                    );
+
+                    if ($todaySupervisor instanceof Employee) {
+                        $todayExam->supervisors()->sync([
+                            (int) $todaySupervisor->getKey() => ['sort_order' => 1],
+                        ]);
+                    }
+                }
+            }
         }
     }
 

@@ -6312,6 +6312,95 @@ return [
                 'printed_footer' => 'Dicetak oleh :user pada :time',
             ],
         ],
+        'academic_years' => [
+            'navigation_label' => 'Tahun Ajaran',
+            'label' => 'Tahun Ajaran',
+            'plural_label' => 'Tahun Ajaran',
+            'fields' => [
+                'year' => 'Tahun',
+                'name' => 'Nama Tahun',
+            ],
+            'columns' => [
+                'year' => 'Tahun',
+                'name' => 'Nama Tahun',
+                'actions' => 'Aksi',
+            ],
+            'placeholders' => [
+                'year' => 'Contoh: 2026',
+                'name' => 'Contoh: 2026/2027',
+            ],
+            'actions' => [
+                'create' => 'Tambah',
+                'edit' => 'Edit',
+                'delete' => 'Hapus',
+            ],
+            'modals' => [
+                'create_heading' => 'Tambah Tahun Ajaran',
+                'edit_heading' => 'Edit Tahun Ajaran',
+                'delete_heading' => 'Hapus Tahun Ajaran',
+                'delete_description' => 'Apakah Anda yakin ingin menghapus data tahun ajaran ini?',
+            ],
+            'notifications' => [
+                'created' => 'Tahun ajaran berhasil ditambahkan.',
+                'updated' => 'Tahun ajaran berhasil diperbarui.',
+                'deleted' => 'Tahun ajaran berhasil dihapus.',
+                'delete_blocked_in_use' => 'Tahun ajaran tidak dapat dihapus karena masih digunakan oleh periode akademik.',
+            ],
+        ],
+        'room_monitoring' => [
+            'navigation_label' => 'Monitoring Ruang',
+            'title' => 'Monitoring Ruang',
+            'subheading' => 'Data Penggunaan Ruangan',
+            'filters' => [
+                'unit_room' => 'Unit Ruang',
+                'lecturer' => 'Dosen',
+                'min_capacity' => 'Kapasitas Ruang ≥',
+                'room_status' => 'Status Ruang',
+                'date' => 'Tanggal',
+                'search_room' => 'Cari Ruang',
+                'activity_types' => 'Jenis Kegiatan',
+            ],
+            'placeholders' => [
+                'lecturer' => '-- Pilih Dosen --',
+                'min_capacity' => 'Kapasitas minimal...',
+                'search_room' => 'Cari Nama Ruang...',
+            ],
+            'room_statuses' => [
+                'all' => 'Semua',
+                'used' => 'Terpakai',
+                'available' => 'Tersedia',
+            ],
+            'activity_types' => [
+                'lecture' => 'Perkuliahan',
+                'class_exam' => 'Ujian Kelas',
+                'thesis_exam' => 'Ujian TA',
+                'proposal_exam' => 'Ujian Proposal TA',
+            ],
+            'actions' => [
+                'previous_day' => 'Hari Sebelumnya',
+                'next_day' => 'Hari Berikutnya',
+                'reset_search' => 'Reset Pencarian',
+            ],
+            'timeline' => [
+                'room_time_header' => 'Ruang / Jam',
+                'capacity_label' => 'Kapasitas : :capacity',
+                'summary' => ':rooms Ruang · :events Kegiatan',
+                'empty' => 'Tidak ada ruangan yang sesuai dengan filter yang dipilih.',
+            ],
+        ],
+        'room_usage_recap' => [
+            'navigation_label' => 'Rekap Penggunaan Ruang',
+            'title' => 'Penggunaan Ruang',
+            'subheading' => 'Rekap Dalam Satuan Jam',
+            'filters' => [
+                'period' => 'Periode',
+            ],
+            'columns' => [
+                'room' => 'Ruang',
+            ],
+            'unassigned_room_tooltip' => 'Belum ada ruang yang ditetapkan',
+            'empty' => 'Belum ada data penggunaan ruang pada periode ini.',
+        ],
     ],
     'monitoring' => [
         'lectures' => [

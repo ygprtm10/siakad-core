@@ -6312,6 +6312,95 @@ return [
                 'printed_footer' => 'Printed by :user on :time',
             ],
         ],
+        'academic_years' => [
+            'navigation_label' => 'Academic Years',
+            'label' => 'Academic Year',
+            'plural_label' => 'Academic Years',
+            'fields' => [
+                'year' => 'Year',
+                'name' => 'Year Name',
+            ],
+            'columns' => [
+                'year' => 'Year',
+                'name' => 'Year Name',
+                'actions' => 'Actions',
+            ],
+            'placeholders' => [
+                'year' => 'Example: 2026',
+                'name' => 'Example: 2026/2027',
+            ],
+            'actions' => [
+                'create' => 'Add',
+                'edit' => 'Edit',
+                'delete' => 'Delete',
+            ],
+            'modals' => [
+                'create_heading' => 'Add Academic Year',
+                'edit_heading' => 'Edit Academic Year',
+                'delete_heading' => 'Delete Academic Year',
+                'delete_description' => 'Are you sure you want to delete this academic year?',
+            ],
+            'notifications' => [
+                'created' => 'Academic year added successfully.',
+                'updated' => 'Academic year updated successfully.',
+                'deleted' => 'Academic year deleted successfully.',
+                'delete_blocked_in_use' => 'Academic year cannot be deleted because it is still referenced by academic periods.',
+            ],
+        ],
+        'room_monitoring' => [
+            'navigation_label' => 'Room Monitoring',
+            'title' => 'Room Monitoring',
+            'subheading' => 'Room Usage Data',
+            'filters' => [
+                'unit_room' => 'Room Unit',
+                'lecturer' => 'Lecturer',
+                'min_capacity' => 'Room Capacity ≥',
+                'room_status' => 'Room Status',
+                'date' => 'Date',
+                'search_room' => 'Search Room',
+                'activity_types' => 'Activity Types',
+            ],
+            'placeholders' => [
+                'lecturer' => '-- Select Lecturer --',
+                'min_capacity' => 'Minimum capacity...',
+                'search_room' => 'Search Room Name...',
+            ],
+            'room_statuses' => [
+                'all' => 'All',
+                'used' => 'In Use',
+                'available' => 'Available',
+            ],
+            'activity_types' => [
+                'lecture' => 'Lectures',
+                'class_exam' => 'Class Exams',
+                'thesis_exam' => 'Thesis Exams',
+                'proposal_exam' => 'Thesis Proposal Exams',
+            ],
+            'actions' => [
+                'previous_day' => 'Previous Day',
+                'next_day' => 'Next Day',
+                'reset_search' => 'Reset Search',
+            ],
+            'timeline' => [
+                'room_time_header' => 'Room / Hour',
+                'capacity_label' => 'Capacity : :capacity',
+                'summary' => ':rooms Rooms · :events Activities',
+                'empty' => 'No rooms match the selected filters.',
+            ],
+        ],
+        'room_usage_recap' => [
+            'navigation_label' => 'Room Usage Recap',
+            'title' => 'Room Usage',
+            'subheading' => 'Recap in Hours',
+            'filters' => [
+                'period' => 'Period',
+            ],
+            'columns' => [
+                'room' => 'Room',
+            ],
+            'unassigned_room_tooltip' => 'Unassigned room',
+            'empty' => 'No room usage data available for this period.',
+        ],
     ],
     'monitoring' => [
         'lectures' => [

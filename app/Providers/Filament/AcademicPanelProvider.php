@@ -7,7 +7,10 @@ use App\Filament\Academic\Pages\Reports\ClassJournalReportPage;
 use App\Filament\Academic\Pages\Reports\GradeDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
 use App\Filament\Academic\Pages\Reports\StudentGradesReportPage;
+use App\Filament\Academic\Pages\RoomMonitoringPage;
+use App\Filament\Academic\Pages\RoomUsageRecapPage;
 use App\Filament\Academic\Pages\UniversityProfilePage;
+use App\Filament\Academic\Resources\AcademicYears\AcademicYearResource;
 use App\Filament\Academic\Resources\Buildings\BuildingResource;
 use App\Filament\Academic\Resources\CampusLocations\CampusLocationResource;
 use App\Filament\Academic\Resources\Classrooms\ClassroomResource;
@@ -119,7 +122,10 @@ class AcademicPanelProvider extends PanelProvider
                     ->sort(2)
                     ->visible(static fn (): bool => LectureClassResource::canViewAny()
                         || LectureSessionResource::canViewAny()
-                        || GradeWhiteningResource::canViewAny()),
+                        || GradeWhiteningResource::canViewAny()
+                        || AcademicYearResource::canViewAny()
+                        || RoomMonitoringPage::canAccess()
+                        || RoomUsageRecapPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))
