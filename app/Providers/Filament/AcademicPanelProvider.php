@@ -6,9 +6,13 @@ use App\Filament\Academic\Pages\Reports\AttendanceSheetReportPage;
 use App\Filament\Academic\Pages\Reports\ClassJournalReportPage;
 use App\Filament\Academic\Pages\Reports\GradeDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
+use App\Filament\Academic\Pages\Reports\StudentAcademicStatusReportPage;
 use App\Filament\Academic\Pages\Reports\StudentGradesReportPage;
+use App\Filament\Academic\Pages\Reports\StudentProgramRecapReportPage;
+use App\Filament\Academic\Pages\Reports\StudentSemesterStatusReportPage;
 use App\Filament\Academic\Pages\RoomMonitoringPage;
 use App\Filament\Academic\Pages\RoomUsageRecapPage;
+use App\Filament\Academic\Pages\SemesterStatusPage;
 use App\Filament\Academic\Pages\UniversityProfilePage;
 use App\Filament\Academic\Resources\AcademicYears\AcademicYearResource;
 use App\Filament\Academic\Resources\Buildings\BuildingResource;
@@ -126,6 +130,12 @@ class AcademicPanelProvider extends PanelProvider
                         || AcademicYearResource::canViewAny()
                         || RoomMonitoringPage::canAccess()
                         || RoomUsageRecapPage::canAccess()),
+                NavigationItem::make(static fn (): string => __('academic.administrasi.parent_label'))
+                    ->key('academic.perkuliahan.administrasi')
+                    ->group(static fn (): string => __('academic.nav_groups.perkuliahan'))
+                    ->icon(Heroicon::OutlinedClipboardDocumentCheck)
+                    ->sort(3)
+                    ->visible(static fn (): bool => SemesterStatusPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))
@@ -165,6 +175,14 @@ class AcademicPanelProvider extends PanelProvider
                     ->visible(static fn (): bool => LectureGradesReportPage::canAccess()
                         || StudentGradesReportPage::canAccess()
                         || GradeDistributionReportPage::canAccess()),
+                NavigationItem::make(static fn (): string => __('academic.reports.parents.administrasi'))
+                    ->key('academic.laporan.administrasi')
+                    ->group(static fn (): string => __('academic.nav_groups.laporan'))
+                    ->icon(Heroicon::OutlinedFolderOpen)
+                    ->sort(4)
+                    ->visible(static fn (): bool => StudentSemesterStatusReportPage::canAccess()
+                        || StudentProgramRecapReportPage::canAccess()
+                        || StudentAcademicStatusReportPage::canAccess()),
             ])
             ->discoverClusters(in: app_path('Filament/Academic/Clusters'), for: 'App\Filament\Academic\Clusters')
             ->discoverResources(in: app_path('Filament/Resources/Academic'), for: 'App\Filament\Resources\Academic')

@@ -17,6 +17,28 @@ class StudentSemesterStatus extends Model
 {
     use LogsActivity;
 
+    public const STATUS_ACTIVE = 'active';
+
+    public const STATUS_INACTIVE = 'inactive';
+
+    public const STATUS_LEAVE = 'leave';
+
+    public const STATUS_DOUBLE_DEGREE = 'double_degree';
+
+    public const STATUS_IMPACTFUL_CAMPUS = 'impactful_campus';
+
+    public const STATUS_DROPOUT = 'dropout';
+
+    public const STATUS_WITHDRAWN = 'withdrawn';
+
+    public const STATUS_GRADUATED = 'graduated';
+
+    public const KRS_NOT_SUBMITTED = 'not_submitted';
+
+    public const KRS_PENDING = 'pending';
+
+    public const KRS_APPROVED = 'approved';
+
     /**
      * The table associated with the model.
      */
@@ -30,13 +52,20 @@ class StudentSemesterStatus extends Model
     protected $attributes = [
         'semester_number' => 1,
         'status_code' => 'A',
+        'status' => self::STATUS_ACTIVE,
+        'krs_status' => self::KRS_NOT_SUBMITTED,
+        'is_taking_thesis' => false,
         'semester_credits' => 0,
         'ips' => 0.00,
+        'ipk' => 0.00,
         'attempted_credits' => 0,
         'total_credits' => 0,
         'passed_credits' => 0,
+        'max_credit_limit' => 24,
         'total_ipk' => 0.00,
         'passed_ipk' => 0.00,
+        'is_akm_mismatched' => false,
+        'is_exceeding_study_limit' => false,
     ];
 
     /**
@@ -49,14 +78,21 @@ class StudentSemesterStatus extends Model
         'ref_academic_period_id',
         'semester_number',
         'status_code',
+        'status',
+        'krs_status',
+        'is_taking_thesis',
         'academic_advisor_id',
         'semester_credits',
         'ips',
+        'ipk',
         'attempted_credits',
         'total_credits',
         'passed_credits',
+        'max_credit_limit',
         'total_ipk',
         'passed_ipk',
+        'is_akm_mismatched',
+        'is_exceeding_study_limit',
         'sk_number',
         'sk_date',
         'notes',
@@ -72,19 +108,70 @@ class StudentSemesterStatus extends Model
         return [
             'semester_number' => 'integer',
             'status_code' => StudentStatusCode::class,
+            'is_taking_thesis' => 'boolean',
             'semester_credits' => 'integer',
             'ips' => 'decimal:2',
+            'ipk' => 'decimal:2',
             'attempted_credits' => 'integer',
             'total_credits' => 'integer',
             'passed_credits' => 'integer',
+            'max_credit_limit' => 'integer',
             'total_ipk' => 'decimal:2',
             'passed_ipk' => 'decimal:2',
+            'is_akm_mismatched' => 'boolean',
+            'is_exceeding_study_limit' => 'boolean',
             'sk_date' => 'date',
         ];
     }
 
     /**
-     * Default academic advisor user and advisor note automatically when creating a semester status row.
+     * Map canonical AKM status slug to its SEVIMA StudentStatusCode enum value.
+     */
+    public static function statusSlugToCode(string $status): StudentStatusCode
+    {
+        return match ($status) {
+            self::STATUS_ACTIVE => StudentStatusCode::Active,
+            self::STATUS_LEAVE => StudentStatusCode::Leave,
+            self::STATUS_DOUBLE_DEGREE => StudentStatusCode::DoubleDegree,
+            self::STATUS_IMPACTFUL_CAMPUS => StudentStatusCode::KampusMerdeka,
+            self::STATUS_DROPOUT => StudentStatusCode::DroppedOut,
+            self::STATUS_WITHDRAWN => StudentStatusCode::Withdrawn,
+            self::STATUS_GRADUATED => StudentStatusCode::Graduated,
+            default => StudentStatusCode::Inactive,
+        };
+    }
+
+    /**
+     * Map SEVIMA StudentStatusCode to its canonical AKM status slug.
+     */
+    public static function statusCodeToSlug(StudentStatusCode|string|null $statusCode): string
+    {
+        $code = $statusCode instanceof StudentStatusCode
+            ? $statusCode->value
+            : (string) $statusCode;
+
+        return match ($code) {
+            StudentStatusCode::Active->value,
+            StudentStatusCode::AwaitingCompetencyExam->value => self::STATUS_ACTIVE,
+            StudentStatusCode::Leave->value => self::STATUS_LEAVE,
+            StudentStatusCode::DoubleDegree->value => self::STATUS_DOUBLE_DEGREE,
+            StudentStatusCode::KampusMerdeka->value => self::STATUS_IMPACTFUL_CAMPUS,
+            StudentStatusCode::DroppedOut->value,
+            StudentStatusCode::Discontinued->value => self::STATUS_DROPOUT,
+            StudentStatusCode::Withdrawn->value,
+            StudentStatusCode::Missing->value,
+            StudentStatusCode::Deceased->value,
+            StudentStatusCode::InternalTransfer->value,
+            StudentStatusCode::TransferStudent->value,
+            StudentStatusCode::Transferred->value,
+            StudentStatusCode::InstitutionalTransfer->value => self::STATUS_WITHDRAWN,
+            StudentStatusCode::Graduated->value => self::STATUS_GRADUATED,
+            default => self::STATUS_INACTIVE,
+        };
+    }
+
+    /**
+     * Default academic advisor user, advisor note, and keep AKM status/IPK attributes synchronized.
      */
     protected static function booted(): void
     {
@@ -112,6 +199,24 @@ class StudentSemesterStatus extends Model
                 if (filled($advisorName)) {
                     $status->notes = (string) $advisorName;
                 }
+            }
+        });
+
+        static::saving(static function (self $record): void {
+            if ($record->isDirty('status') && filled($record->status) && ! $record->isDirty('status_code')) {
+                $record->status_code = self::statusSlugToCode((string) $record->status);
+            } elseif ($record->isDirty('status_code') && $record->status_code !== null && ! $record->isDirty('status')) {
+                $record->status = self::statusCodeToSlug($record->status_code);
+            } elseif (blank($record->status) && $record->status_code !== null) {
+                $record->status = self::statusCodeToSlug($record->status_code);
+            } elseif ($record->status_code === null && filled($record->status)) {
+                $record->status_code = self::statusSlugToCode((string) $record->status);
+            }
+
+            if ($record->isDirty('ipk') && ! $record->isDirty('total_ipk')) {
+                $record->total_ipk = $record->ipk;
+            } elseif ($record->isDirty('total_ipk') && ! $record->isDirty('ipk')) {
+                $record->ipk = $record->total_ipk;
             }
         });
     }

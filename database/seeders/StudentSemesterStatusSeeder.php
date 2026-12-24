@@ -1,0 +1,307 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Academic\Student;
+use App\Models\Academic\StudentSemesterStatus;
+use App\Models\Admission\AdmissionTrack;
+use App\Models\Admission\AdmissionWave;
+use App\Models\Reference\AcademicPeriod;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Idempotent sanitized seeder populating StudentSemesterStatus (AKM) rows across
+ * both the chronologically previous period and the active 2026 Ganjil period.
+ *
+ * Deliberately leaves 3 dummy students without an AKM row in 2026 Ganjil so
+ * "Belum Ada" > 0 and "Generate Status Semester" immediately creates real rows.
+ */
+class StudentSemesterStatusSeeder extends Seeder
+{
+    public function run(): void
+    {
+        if (! Schema::hasTable('student_semester_statuses') || ! Schema::hasTable('academic_students')) {
+            return;
+        }
+
+        $activePeriod = AcademicPeriod::query()
+            ->where('code', '20261')
+            ->orWhere('name', '2026 Ganjil')
+            ->first()
+            ?? AcademicPeriod::query()->active()->orderByDesc('code')->first()
+            ?? AcademicPeriod::query()->orderByDesc('code')->first();
+
+        if (! $activePeriod instanceof AcademicPeriod) {
+            return;
+        }
+
+        $previousPeriod = AcademicPeriod::query()
+            ->where('code', '<', (string) $activePeriod->code)
+            ->orderByDesc('code')
+            ->first();
+
+        $students = Student::query()
+            ->withoutUnitScope()
+            ->orderBy('nim')
+            ->get()
+            ->values();
+
+        if ($students->isEmpty()) {
+            return;
+        }
+
+        $firstWaveId = Schema::hasTable('admission_waves')
+            ? AdmissionWave::query()->orderBy('id')->value('id')
+            : null;
+        $firstTrackId = Schema::hasTable('admission_tracks')
+            ? AdmissionTrack::query()->orderBy('id')->value('id')
+            : null;
+
+        // Ensure synthetic dummy contact info & wave/track links exist for report filtering
+        foreach ($students as $index => $student) {
+            $updates = [];
+            if (blank($student->phone) && blank($student->mobile_phone)) {
+                $updates['phone'] = sprintf('08120000%04d', $index + 1);
+            }
+            if ($student->admission_wave_id === null && $firstWaveId !== null) {
+                $updates['admission_wave_id'] = (int) $firstWaveId;
+            }
+            if ($student->admission_track_id === null && $firstTrackId !== null) {
+                $updates['admission_track_id'] = (int) $firstTrackId;
+            }
+            if ($updates !== []) {
+                $student->update($updates);
+            }
+        }
+
+        // Seed previous-period AKM rows so KPI comparison trends against previous period are realistic
+        if ($previousPeriod instanceof AcademicPeriod) {
+            foreach ($students->take(14) as $idx => $student) {
+                $prevStatus = match ($idx) {
+                    10, 11, 12 => StudentSemesterStatus::STATUS_INACTIVE,
+                    13 => StudentSemesterStatus::STATUS_LEAVE,
+                    default => StudentSemesterStatus::STATUS_ACTIVE,
+                };
+                $prevIps = $prevStatus === StudentSemesterStatus::STATUS_ACTIVE
+                    ? round(2.90 + (($idx % 5) * 0.22), 2)
+                    : 0.00;
+                $prevCredits = $prevStatus === StudentSemesterStatus::STATUS_ACTIVE ? 20 : 0;
+
+                StudentSemesterStatus::query()->updateOrCreate(
+                    [
+                        'student_id' => $student->getKey(),
+                        'ref_academic_period_id' => $previousPeriod->getKey(),
+                    ],
+                    [
+                        'semester_number' => 1,
+                        'status' => $prevStatus,
+                        'status_code' => StudentSemesterStatus::statusSlugToCode($prevStatus),
+                        'krs_status' => $prevStatus === StudentSemesterStatus::STATUS_ACTIVE
+                            ? StudentSemesterStatus::KRS_APPROVED
+                            : StudentSemesterStatus::KRS_NOT_SUBMITTED,
+                        'is_taking_thesis' => $idx === 8,
+                        'semester_credits' => $prevCredits,
+                        'attempted_credits' => $prevCredits,
+                        'total_credits' => $prevCredits,
+                        'passed_credits' => $prevCredits,
+                        'ips' => $prevIps,
+                        'ipk' => $prevIps,
+                        'total_ipk' => $prevIps,
+                        'passed_ipk' => $prevIps,
+                        'max_credit_limit' => 24,
+                        'is_akm_mismatched' => false,
+                        'is_exceeding_study_limit' => false,
+                    ],
+                );
+            }
+        }
+
+        // Reserve the last 3 students without AKM in 2026 Ganjil so "Belum Ada" > 0
+        // and "Generate Status Semester" immediately creates real rows.
+        $leaveUnseededCount = min(3, max(1, $students->count() - 5));
+        $seededStudents = $students->slice(0, max(0, $students->count() - $leaveUnseededCount))->values();
+        $unseededStudents = $students->slice($seededStudents->count())->values();
+
+        if ($unseededStudents->isNotEmpty()) {
+            StudentSemesterStatus::query()
+                ->where('ref_academic_period_id', $activePeriod->getKey())
+                ->whereIn('student_id', $unseededStudents->pluck('id')->all())
+                ->delete();
+        }
+
+        // Seed rich varied AKM states for the remaining students in active 2026 Ganjil period
+        foreach ($seededStudents as $idx => $student) {
+            $profile = match ($idx) {
+                0, 1, 2, 3, 4, 5 => [
+                    'status' => StudentSemesterStatus::STATUS_ACTIVE,
+                    'krs_status' => StudentSemesterStatus::KRS_APPROVED,
+                    'is_taking_thesis' => false,
+                    'semester_number' => 2,
+                    'semester_credits' => 20,
+                    'total_credits' => 40,
+                    'ips' => round(3.15 + (($idx % 4) * 0.20), 2),
+                    'ipk' => round(3.20 + (($idx % 4) * 0.18), 2),
+                    'max_credit_limit' => 24,
+                    'is_akm_mismatched' => false,
+                    'is_exceeding_study_limit' => false,
+                ],
+                6, 7 => [
+                    'status' => StudentSemesterStatus::STATUS_ACTIVE,
+                    'krs_status' => StudentSemesterStatus::KRS_APPROVED,
+                    'is_taking_thesis' => true,
+                    'semester_number' => 8,
+                    'semester_credits' => 6,
+                    'total_credits' => 138,
+                    'ips' => 3.65,
+                    'ipk' => 3.58,
+                    'max_credit_limit' => 24,
+                    'is_akm_mismatched' => false,
+                    'is_exceeding_study_limit' => false,
+                ],
+                8 => [
+                    'status' => StudentSemesterStatus::STATUS_ACTIVE,
+                    'krs_status' => StudentSemesterStatus::KRS_PENDING,
+                    'is_taking_thesis' => false,
+                    'semester_number' => 4,
+                    'semester_credits' => 18,
+                    'total_credits' => 74,
+                    'ips' => 3.10,
+                    'ipk' => 3.12,
+                    'max_credit_limit' => 22,
+                    'is_akm_mismatched' => false,
+                    'is_exceeding_study_limit' => false,
+                ],
+                9 => [
+                    'status' => StudentSemesterStatus::STATUS_ACTIVE,
+                    'krs_status' => StudentSemesterStatus::KRS_NOT_SUBMITTED,
+                    'is_taking_thesis' => false,
+                    'semester_number' => 15,
+                    'semester_credits' => 0,
+                    'total_credits' => 132,
+                    'ips' => 2.75,
+                    'ipk' => 2.84,
+                    'max_credit_limit' => 20,
+                    'is_akm_mismatched' => true,
+                    'is_exceeding_study_limit' => true,
+                ],
+                10, 11 => [
+                    'status' => StudentSemesterStatus::STATUS_INACTIVE,
+                    'krs_status' => StudentSemesterStatus::KRS_NOT_SUBMITTED,
+                    'is_taking_thesis' => false,
+                    'semester_number' => 3,
+                    'semester_credits' => 0,
+                    'total_credits' => 36,
+                    'ips' => 0.00,
+                    'ipk' => 2.65,
+                    'max_credit_limit' => 20,
+                    'is_akm_mismatched' => false,
+                    'is_exceeding_study_limit' => false,
+                ],
+                12 => [
+                    'status' => StudentSemesterStatus::STATUS_LEAVE,
+                    'krs_status' => StudentSemesterStatus::KRS_NOT_SUBMITTED,
+                    'is_taking_thesis' => false,
+                    'semester_number' => 5,
+                    'semester_credits' => 0,
+                    'total_credits' => 84,
+                    'ips' => 0.00,
+                    'ipk' => 3.25,
+                    'max_credit_limit' => 22,
+                    'is_akm_mismatched' => false,
+                    'is_exceeding_study_limit' => false,
+                ],
+                13 => [
+                    'status' => StudentSemesterStatus::STATUS_DOUBLE_DEGREE,
+                    'krs_status' => StudentSemesterStatus::KRS_APPROVED,
+                    'is_taking_thesis' => false,
+                    'semester_number' => 6,
+                    'semester_credits' => 20,
+                    'total_credits' => 116,
+                    'ips' => 3.70,
+                    'ipk' => 3.68,
+                    'max_credit_limit' => 24,
+                    'is_akm_mismatched' => false,
+                    'is_exceeding_study_limit' => false,
+                ],
+                14 => [
+                    'status' => StudentSemesterStatus::STATUS_IMPACTFUL_CAMPUS,
+                    'krs_status' => StudentSemesterStatus::KRS_APPROVED,
+                    'is_taking_thesis' => false,
+                    'semester_number' => 6,
+                    'semester_credits' => 20,
+                    'total_credits' => 110,
+                    'ips' => 3.80,
+                    'ipk' => 3.62,
+                    'max_credit_limit' => 24,
+                    'is_akm_mismatched' => false,
+                    'is_exceeding_study_limit' => false,
+                ],
+                15 => [
+                    'status' => StudentSemesterStatus::STATUS_GRADUATED,
+                    'krs_status' => StudentSemesterStatus::KRS_APPROVED,
+                    'is_taking_thesis' => false,
+                    'semester_number' => 8,
+                    'semester_credits' => 6,
+                    'total_credits' => 144,
+                    'ips' => 3.85,
+                    'ipk' => 3.74,
+                    'max_credit_limit' => 24,
+                    'is_akm_mismatched' => false,
+                    'is_exceeding_study_limit' => false,
+                ],
+                16 => [
+                    'status' => StudentSemesterStatus::STATUS_WITHDRAWN,
+                    'krs_status' => StudentSemesterStatus::KRS_NOT_SUBMITTED,
+                    'is_taking_thesis' => false,
+                    'semester_number' => 4,
+                    'semester_credits' => 0,
+                    'total_credits' => 52,
+                    'ips' => 0.00,
+                    'ipk' => 2.50,
+                    'max_credit_limit' => 18,
+                    'is_akm_mismatched' => false,
+                    'is_exceeding_study_limit' => false,
+                ],
+                default => [
+                    'status' => StudentSemesterStatus::STATUS_ACTIVE,
+                    'krs_status' => StudentSemesterStatus::KRS_APPROVED,
+                    'is_taking_thesis' => false,
+                    'semester_number' => 2,
+                    'semester_credits' => 20,
+                    'total_credits' => 40,
+                    'ips' => 3.30,
+                    'ipk' => 3.30,
+                    'max_credit_limit' => 24,
+                    'is_akm_mismatched' => false,
+                    'is_exceeding_study_limit' => false,
+                ],
+            };
+
+            StudentSemesterStatus::query()->updateOrCreate(
+                [
+                    'student_id' => $student->getKey(),
+                    'ref_academic_period_id' => $activePeriod->getKey(),
+                ],
+                [
+                    'semester_number' => $profile['semester_number'],
+                    'status' => $profile['status'],
+                    'status_code' => StudentSemesterStatus::statusSlugToCode($profile['status']),
+                    'krs_status' => $profile['krs_status'],
+                    'is_taking_thesis' => $profile['is_taking_thesis'],
+                    'semester_credits' => $profile['semester_credits'],
+                    'attempted_credits' => $profile['semester_credits'],
+                    'total_credits' => $profile['total_credits'],
+                    'passed_credits' => $profile['total_credits'],
+                    'ips' => $profile['ips'],
+                    'ipk' => $profile['ipk'],
+                    'total_ipk' => $profile['ipk'],
+                    'passed_ipk' => $profile['ipk'],
+                    'max_credit_limit' => $profile['max_credit_limit'],
+                    'is_akm_mismatched' => $profile['is_akm_mismatched'],
+                    'is_exceeding_study_limit' => $profile['is_exceeding_study_limit'],
+                ],
+            );
+        }
+    }
+}
