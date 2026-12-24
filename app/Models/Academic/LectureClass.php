@@ -258,6 +258,43 @@ class LectureClass extends Model
     }
 
     /**
+     * Get scheduled exam sessions for this lecture class ordered by date and start time.
+     *
+     * @return HasMany<LectureClassExam, $this>
+     */
+    public function exams(): HasMany
+    {
+        return $this->hasMany(LectureClassExam::class, 'lecture_class_id')
+            ->orderBy('exam_date')
+            ->orderBy('start_time')
+            ->orderBy('group_number');
+    }
+
+    /**
+     * Get per-component student score change logs ordered newest first.
+     *
+     * @return HasMany<LectureClassStudentScoreLog, $this>
+     */
+    public function scoreLogs(): HasMany
+    {
+        return $this->hasMany(LectureClassStudentScoreLog::class, 'lecture_class_id')
+            ->orderByDesc('changed_at')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * Get grade composition history records ordered newest first.
+     *
+     * @return HasMany<LectureClassCompositionHistory, $this>
+     */
+    public function compositionHistories(): HasMany
+    {
+        return $this->hasMany(LectureClassCompositionHistory::class, 'lecture_class_id')
+            ->orderByDesc('recorded_at')
+            ->orderByDesc('id');
+    }
+
+    /**
      * Get study programs included in Sebaran Program Studi.
      *
      * @return BelongsToMany<StudyProgram, $this>

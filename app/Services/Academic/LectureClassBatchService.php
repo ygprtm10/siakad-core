@@ -5,6 +5,7 @@ namespace App\Services\Academic;
 use App\Models\Academic\EvaluationTemplate;
 use App\Models\Academic\LectureClass;
 use App\Models\Academic\LectureClassBatchLog;
+use App\Models\Academic\LectureClassCompositionHistory;
 use App\Models\Academic\LectureClassEvaluationComponent;
 use App\Models\Academic\LectureClassSession;
 use App\Models\Academic\StudyProgramCurriculum;
@@ -612,6 +613,14 @@ class LectureClassBatchService
                     continue;
                 }
 
+                $existingBefore = $class->evaluationComponents()->with('gradeElement')->get();
+                $oldData = $existingBefore->isNotEmpty()
+                    ? $existingBefore->values()->map(static fn (LectureClassEvaluationComponent $c): array => [
+                        'name' => mb_strtoupper(trim((string) ($c->gradeElement?->name ?? 'KOMPONEN'))),
+                        'weight' => number_format((float) $c->weight, 2, '.', ''),
+                    ])->all()
+                    : null;
+
                 LectureClassEvaluationComponent::query()
                     ->where('lecture_class_id', $class->getKey())
                     ->delete();
@@ -625,6 +634,23 @@ class LectureClassBatchService
                         'weight' => $item['weight'],
                         'is_passing_requirement' => $item['is_passing_requirement'],
                         'sort_order' => $sortOrder++,
+                    ]);
+                }
+
+                if (Schema::hasTable('lecture_class_composition_histories')) {
+                    $newAfter = $class->evaluationComponents()->with('gradeElement')->get();
+                    $newData = $newAfter->values()->map(static fn (LectureClassEvaluationComponent $c): array => [
+                        'name' => mb_strtoupper(trim((string) ($c->gradeElement?->name ?? 'KOMPONEN'))),
+                        'weight' => number_format((float) $c->weight, 2, '.', ''),
+                    ])->all();
+
+                    LectureClassCompositionHistory::query()->create([
+                        'lecture_class_id' => $class->getKey(),
+                        'action_label' => __('academic.class_data.class_grades.composition_history.actions.reset'),
+                        'user_id' => auth()->id(),
+                        'old_data' => $oldData,
+                        'new_data' => $newData,
+                        'recorded_at' => now(),
                     ]);
                 }
 

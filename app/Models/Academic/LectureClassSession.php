@@ -238,6 +238,17 @@ class LectureClassSession extends Model
     }
 
     /**
+     * Get student impression entries for this session (Kesan Perkuliahan).
+     *
+     * @return HasMany<LectureClassSessionImpression, $this>
+     */
+    public function impressions(): HasMany
+    {
+        return $this->hasMany(LectureClassSessionImpression::class, 'lecture_class_session_id')
+            ->orderBy('id');
+    }
+
+    /**
      * Resolve effective session credits, falling back to the owning course credits when null.
      */
     public function getEffectiveCreditsAttribute(): float

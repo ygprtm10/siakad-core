@@ -4,10 +4,13 @@ namespace Database\Seeders;
 
 use App\Models\Academic\CurriculumLevelGradeScale;
 use App\Models\Academic\LectureClass;
+use App\Models\Academic\LectureClassCompositionHistory;
 use App\Models\Academic\LectureClassEnrollment;
 use App\Models\Academic\LectureClassStudentScore;
+use App\Models\Academic\LectureClassStudentScoreLog;
 use App\Models\Academic\Student;
 use App\Models\Reference\RefUniversityEducationLevel;
+use App\Models\User;
 use App\Services\Academic\LectureClassGradingService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Schema;
@@ -71,10 +74,62 @@ class LectureClassEnrollmentSeeder extends Seeder
                 ->keyBy('nim')
             : collect();
 
+        $operatorUserId = Schema::hasTable('users')
+            ? User::query()->orderBy('id')->value('id')
+            : null;
+        $hasScoreLogsTable = Schema::hasTable('lecture_class_student_score_logs');
+        $hasCompHistoryTable = Schema::hasTable('lecture_class_composition_histories');
+
         foreach ($classes as $classIndex => $class) {
             $components = $gradingService->ensureClassEvaluationComponents($class);
             $scales = $gradingService->resolveClassGradeScales($class);
             $meetingCount = max(1, (int) ($class->meeting_count ?: 16));
+
+            // Ensure realistic composition history rows exist idempotently
+            if ($hasCompHistoryTable && $components->isNotEmpty()) {
+                $snapshot = $gradingService->snapshotCompositionData($components);
+                $existingHistoryCount = LectureClassCompositionHistory::query()
+                    ->where('lecture_class_id', $class->getKey())
+                    ->count();
+
+                if ($existingHistoryCount === 0) {
+                    LectureClassCompositionHistory::query()->create([
+                        'lecture_class_id' => $class->getKey(),
+                        'action_label' => 'menambahkan data proporsi nilai kelas',
+                        'user_id' => $operatorUserId,
+                        'old_data' => null,
+                        'new_data' => $snapshot,
+                        'recorded_at' => now()->subDays(14),
+                    ]);
+                } elseif ($operatorUserId !== null) {
+                    LectureClassCompositionHistory::query()
+                        ->where('lecture_class_id', $class->getKey())
+                        ->whereNull('user_id')
+                        ->update([
+                            'user_id' => $operatorUserId,
+                            'recorded_at' => now()->subDays(14),
+                        ]);
+                }
+
+                // Add a realistic second diff row on the first class to showcase old_data vs new_data
+                if ($classIndex === 0 && LectureClassCompositionHistory::query()->where('lecture_class_id', $class->getKey())->count() < 2) {
+                    $previousSnapshot = [
+                        ['name' => 'TUGAS INDIVIDU', 'weight' => '25.00'],
+                        ['name' => 'UTS', 'weight' => '25.00'],
+                        ['name' => 'UAS', 'weight' => '40.00'],
+                        ['name' => 'KEHADIRAN', 'weight' => '10.00'],
+                    ];
+
+                    LectureClassCompositionHistory::query()->create([
+                        'lecture_class_id' => $class->getKey(),
+                        'action_label' => 'mengubah data proporsi nilai kelas',
+                        'user_id' => $operatorUserId,
+                        'old_data' => $previousSnapshot,
+                        'new_data' => $snapshot,
+                        'recorded_at' => now()->subDays(5),
+                    ]);
+                }
+            }
 
             foreach ($dummyStudents as $studentIndex => $student) {
                 /** @var Student|null $studentRecord */
@@ -111,16 +166,36 @@ class LectureClassEnrollmentSeeder extends Seeder
                 if ($effectiveMode === 'partial') {
                     // Seed only first 2 components (e.g. TUGAS INDIVIDU & UTS) so partial missing note shows
                     foreach ($orderedComponents->take(2) as $compIndex => $component) {
+                        $scoreVal = $compIndex === 0 ? 78.00 : 74.00;
                         LectureClassStudentScore::query()->firstOrCreate(
                             [
                                 'lecture_class_enrollment_id' => $enrollment->getKey(),
                                 'lecture_class_evaluation_component_id' => $component->getKey(),
                             ],
                             [
-                                'score' => $compIndex === 0 ? 78.00 : 74.00,
+                                'score' => $scoreVal,
                                 'is_whitened' => false,
                             ],
                         );
+
+                        if (
+                            $hasScoreLogsTable
+                            && ! LectureClassStudentScoreLog::query()
+                                ->where('lecture_class_enrollment_id', $enrollment->getKey())
+                                ->where('lecture_class_evaluation_component_id', $component->getKey())
+                                ->exists()
+                        ) {
+                            LectureClassStudentScoreLog::query()->create([
+                                'lecture_class_id' => $class->getKey(),
+                                'lecture_class_enrollment_id' => $enrollment->getKey(),
+                                'lecture_class_evaluation_component_id' => $component->getKey(),
+                                'previous_score' => null,
+                                'new_score' => $scoreVal,
+                                'source' => LectureClassStudentScoreLog::SOURCE_SIAKAD,
+                                'changed_by' => $operatorUserId,
+                                'changed_at' => now()->subDays(2)->subHours($compIndex),
+                            ]);
+                        }
                     }
                 } elseif ($effectiveMode === 'full_high' || $effectiveMode === 'full_mid') {
                     $baseScores = $effectiveMode === 'full_high'
@@ -140,6 +215,51 @@ class LectureClassEnrollmentSeeder extends Seeder
                                 'is_whitened' => false,
                             ],
                         );
+
+                        if (
+                            $hasScoreLogsTable
+                            && ! LectureClassStudentScoreLog::query()
+                                ->where('lecture_class_enrollment_id', $enrollment->getKey())
+                                ->where('lecture_class_evaluation_component_id', $component->getKey())
+                                ->exists()
+                        ) {
+                            // Seed 2 revisions on the first component of full_high so 'Terbaru' + previous entry both appear
+                            if ($effectiveMode === 'full_high' && $compIndex === 0) {
+                                $initialScore = max(0.0, $scoreValue - 6.00);
+                                LectureClassStudentScoreLog::query()->create([
+                                    'lecture_class_id' => $class->getKey(),
+                                    'lecture_class_enrollment_id' => $enrollment->getKey(),
+                                    'lecture_class_evaluation_component_id' => $component->getKey(),
+                                    'previous_score' => null,
+                                    'new_score' => $initialScore,
+                                    'source' => LectureClassStudentScoreLog::SOURCE_SIAKAD,
+                                    'changed_by' => $operatorUserId,
+                                    'changed_at' => now()->subDays(4),
+                                ]);
+
+                                LectureClassStudentScoreLog::query()->create([
+                                    'lecture_class_id' => $class->getKey(),
+                                    'lecture_class_enrollment_id' => $enrollment->getKey(),
+                                    'lecture_class_evaluation_component_id' => $component->getKey(),
+                                    'previous_score' => $initialScore,
+                                    'new_score' => $scoreValue,
+                                    'source' => LectureClassStudentScoreLog::SOURCE_SIAKAD,
+                                    'changed_by' => $operatorUserId,
+                                    'changed_at' => now()->subDay(),
+                                ]);
+                            } else {
+                                LectureClassStudentScoreLog::query()->create([
+                                    'lecture_class_id' => $class->getKey(),
+                                    'lecture_class_enrollment_id' => $enrollment->getKey(),
+                                    'lecture_class_evaluation_component_id' => $component->getKey(),
+                                    'previous_score' => null,
+                                    'new_score' => $scoreValue,
+                                    'source' => LectureClassStudentScoreLog::SOURCE_SIAKAD,
+                                    'changed_by' => $operatorUserId,
+                                    'changed_at' => now()->subDays(1)->subHours($compIndex),
+                                ]);
+                            }
+                        }
                     }
                 }
 

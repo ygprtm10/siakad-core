@@ -4,33 +4,26 @@ namespace App\Filament\Academic\Resources\LectureClasses\Pages;
 
 use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
 use App\Models\Academic\LectureClass;
-use App\Services\Academic\CourseEvaluationService;
 use App\Services\Academic\LectureClassGradingService;
 use BackedEnum;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Checkbox;
-use Filament\Forms\Components\Repeater;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
-use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
-use Filament\Schemas\Components\Grid;
-use Filament\Schemas\Components\Utilities\Get;
+use Filament\Support\Enums\Alignment;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\View;
 use InvalidArgumentException;
 
 /**
- * 2nd Record Sub-Navigation Page inside LectureClassResource:
+ * 9th Record Sub-Navigation Page inside LectureClassResource:
  * Nilai Perkuliahan ({record}/nilai-perkuliahan).
  *
  * Displays student enrollments, attendance percentage, dynamic evaluation component
  * columns, calculated final score/grade/pass status, missing component notes, inline
- * grade entry mode (Masukkan Nilai), grade lock toggle (Kunci Nilai), history modal
- * (Riwayat Nilai), composition editor modal (Komposisi Nilai), and Panduan Penilaian.
+ * grade entry mode (Masukkan Nilai), grade lock confirmation modal (Kunci / Buka Kunci Nilai),
+ * dedicated Riwayat Nilai & Komposisi Nilai sub-pages, and Panduan Penilaian.
  */
 class ManageLectureClassGrades extends Page
 {
@@ -112,6 +105,14 @@ class ManageLectureClassGrades extends Page
     }
 
     /**
+     * Authoritative check for whether grades on the active class are currently locked.
+     */
+    public function isGradeLocked(): bool
+    {
+        return $this->record instanceof LectureClass && (bool) $this->record->is_grade_locked;
+    }
+
+    /**
      * Enter inline grade entry mode (Masukkan Nilai) when the class is unlocked.
      */
     public function startEditing(): void
@@ -121,6 +122,7 @@ class ManageLectureClassGrades extends Page
         /** @var LectureClass $class */
         $class = $this->record;
         $class->refresh();
+        $this->record = $class;
 
         if ($class->is_grade_locked) {
             Notification::make()
@@ -147,7 +149,8 @@ class ManageLectureClassGrades extends Page
     }
 
     /**
-     * Persist inline component scores transactionally, recalculate final grades, and exit edit mode.
+     * Persist inline component scores transactionally, recalculate final grades,
+     * record per-component audit logs, and exit edit mode.
      */
     public function saveGrades(): void
     {
@@ -184,7 +187,7 @@ class ManageLectureClassGrades extends Page
     }
 
     /**
-     * Header actions registered unconditionally (omitting deferred Upload Excel & Aksi dropdown).
+     * Header actions registered unconditionally.
      *
      * @return array<int, Action>
      */
@@ -226,37 +229,40 @@ class ManageLectureClassGrades extends Page
             ->icon(Heroicon::OutlinedPencilSquare)
             ->color('warning')
             ->visible(fn (): bool => ! $this->isEditing && $this->canManage())
-            ->disabled(fn (): bool => (bool) ($this->viewData['summary']['is_grade_locked'] ?? false))
-            ->tooltip(fn (): ?string => (bool) ($this->viewData['summary']['is_grade_locked'] ?? false)
+            ->disabled(fn (): bool => $this->isGradeLocked())
+            ->tooltip(fn (): ?string => $this->isGradeLocked()
                 ? __('academic.class_data.class_grades.tooltips.locked_cannot_edit')
                 : null)
             ->action(fn () => $this->startEditing());
     }
 
     /**
-     * View-mode toolbar action: Kunci Nilai / Buka Kunci Nilai.
+     * View-mode toolbar action: Kunci Nilai / Buka Kunci Nilai with native Filament 5
+     * confirmation modal ("Apakah anda yakin akan membuka kunci nilai?" / "... mengunci nilai?").
      */
     public function toggleGradeLockAction(): Action
     {
         return Action::make('toggleGradeLock')
-            ->label(fn (): string => (bool) ($this->viewData['summary']['is_grade_locked'] ?? false)
+            ->label(fn (): string => $this->isGradeLocked()
                 ? __('academic.class_data.class_grades.actions.unlock_grades')
                 : __('academic.class_data.class_grades.actions.lock_grades'))
-            ->icon(fn (): Heroicon => (bool) ($this->viewData['summary']['is_grade_locked'] ?? false)
+            ->icon(fn (): Heroicon => $this->isGradeLocked()
                 ? Heroicon::OutlinedLockOpen
                 : Heroicon::OutlinedLockClosed)
             ->color('warning')
             ->visible(fn (): bool => ! $this->isEditing && $this->canManage())
             ->requiresConfirmation()
-            ->modalHeading(fn (): string => (bool) ($this->viewData['summary']['is_grade_locked'] ?? false)
-                ? __('academic.class_data.class_grades.lock_modal.unlock_heading')
-                : __('academic.class_data.class_grades.lock_modal.lock_heading'))
-            ->modalDescription(fn (): string => (bool) ($this->viewData['summary']['is_grade_locked'] ?? false)
+            ->modalIcon(Heroicon::OutlinedInformationCircle)
+            ->modalIconColor('warning')
+            ->modalAlignment(Alignment::Center)
+            ->modalHeading(__('academic.class_data.class_grades.lock_modal.confirm_heading'))
+            ->modalDescription(fn (): string => $this->isGradeLocked()
                 ? __('academic.class_data.class_grades.lock_modal.unlock_description')
                 : __('academic.class_data.class_grades.lock_modal.lock_description'))
-            ->modalSubmitActionLabel(fn (): string => (bool) ($this->viewData['summary']['is_grade_locked'] ?? false)
-                ? __('academic.class_data.class_grades.actions.unlock_grades')
-                : __('academic.class_data.class_grades.actions.lock_grades'))
+            ->modalCancelActionLabel(__('academic.class_data.class_grades.lock_modal.cancel_label'))
+            ->modalCancelAction(static fn (Action $action): Action => $action->color('gray')->outlined())
+            ->modalSubmitActionLabel(__('academic.class_data.class_grades.lock_modal.confirm_label'))
+            ->modalSubmitAction(static fn (Action $action): Action => $action->color('info'))
             ->action(function (): void {
                 abort_unless($this->canManage(), 403);
 
@@ -271,6 +277,11 @@ class ManageLectureClassGrades extends Page
                     userId: auth()->id(),
                 );
 
+                if ($targetLocked && $this->isEditing) {
+                    $this->isEditing = false;
+                    $this->scoreMatrix = [];
+                }
+
                 $this->refreshViewData();
 
                 Notification::make()
@@ -283,7 +294,7 @@ class ManageLectureClassGrades extends Page
     }
 
     /**
-     * View-mode toolbar action: Riwayat Nilai modal listing grade audit logs newest first.
+     * View-mode toolbar action: Riwayat Nilai -> dedicated full page ({record}/nilai-perkuliahan/riwayat).
      */
     public function gradeHistoryAction(): Action
     {
@@ -292,22 +303,13 @@ class ManageLectureClassGrades extends Page
             ->icon(Heroicon::OutlinedClock)
             ->color('primary')
             ->visible(fn (): bool => ! $this->isEditing)
-            ->modalHeading(__('academic.class_data.class_grades.history_modal.heading'))
-            ->modalWidth('4xl')
-            ->modalContent(function (): View {
-                /** @var LectureClass $class */
-                $class = $this->record;
-
-                return view('filament.academic.components.lecture-class-grade-logs-modal', [
-                    'logs' => app(LectureClassGradingService::class)->buildGradeLogsViewData($class),
-                ]);
-            })
-            ->modalSubmitAction(false)
-            ->modalCancelActionLabel(__('academic.class_data.class_grades.actions.close'));
+            ->url(fn (): string => LectureClassResource::getUrl('grade-history', [
+                'record' => $this->record,
+            ]));
     }
 
     /**
-     * View-mode toolbar action: Komposisi Nilai modal editing lecture_class_evaluation_components.
+     * View-mode toolbar action: Komposisi Nilai -> dedicated full page ({record}/nilai-perkuliahan/komposisi).
      */
     public function gradeCompositionAction(): Action
     {
@@ -315,124 +317,10 @@ class ManageLectureClassGrades extends Page
             ->label(__('academic.class_data.class_grades.actions.grade_composition'))
             ->icon(Heroicon::OutlinedAdjustmentsHorizontal)
             ->color('success')
-            ->visible(fn (): bool => ! $this->isEditing && $this->canManage())
-            ->disabled(fn (): bool => (bool) ($this->viewData['summary']['is_grade_locked'] ?? false))
-            ->tooltip(fn (): ?string => (bool) ($this->viewData['summary']['is_grade_locked'] ?? false)
-                ? __('academic.class_data.class_grades.tooltips.locked_cannot_edit')
-                : null)
-            ->modalHeading(__('academic.class_data.class_grades.composition_modal.heading'))
-            ->modalWidth('3xl')
-            ->modalSubmitActionLabel(__('academic.class_data.class_grades.actions.save_composition'))
-            ->modalSubmitAction(static fn (Action $action): Action => $action->color('success')->icon(Heroicon::OutlinedCheck))
-            ->modalCancelActionLabel(__('academic.class_data.class_grades.actions.cancel'))
-            ->fillForm(function (): array {
-                /** @var LectureClass $class */
-                $class = $this->record;
-
-                return [
-                    'components' => app(LectureClassGradingService::class)->buildCompositionFormRows($class),
-                ];
-            })
-            ->schema([
-                TextEntry::make('weight_total_indicator')
-                    ->label(__('academic.class_data.class_grades.composition_modal.total_weight'))
-                    ->state(static function (Get $get): string {
-                        $rows = is_array($get('components')) ? $get('components') : [];
-                        $sum = 0.0;
-
-                        foreach ($rows as $row) {
-                            if (is_array($row)) {
-                                $sum += (float) ($row['weight'] ?? 0);
-                            }
-                        }
-
-                        return CourseEvaluationService::formatPercentage(round($sum, 2));
-                    })
-                    ->badge()
-                    ->color(static function (Get $get): string {
-                        $rows = is_array($get('components')) ? $get('components') : [];
-                        $sum = 0.0;
-
-                        foreach ($rows as $row) {
-                            if (is_array($row)) {
-                                $sum += (float) ($row['weight'] ?? 0);
-                            }
-                        }
-
-                        return abs(round($sum, 2) - 100.0) <= 0.01 ? 'success' : 'danger';
-                    }),
-
-                Repeater::make('components')
-                    ->label(__('academic.class_data.class_grades.composition_modal.components_label'))
-                    ->addActionLabel(__('academic.class_data.class_grades.composition_modal.add_component'))
-                    ->minItems(1)
-                    ->reorderable()
-                    ->live()
-                    ->schema([
-                        Grid::make(['default' => 1, 'md' => 12])
-                            ->schema([
-                                Select::make('grade_element_id')
-                                    ->label(__('academic.class_data.class_grades.composition_modal.fields.element'))
-                                    ->options(static fn (): array => app(CourseEvaluationService::class)->getGradeElementOptions())
-                                    ->searchable()
-                                    ->native(false)
-                                    ->required()
-                                    ->columnSpan(['default' => 1, 'md' => 4]),
-
-                                Select::make('evaluation_type_code')
-                                    ->label(__('academic.class_data.class_grades.composition_modal.fields.evaluation_type'))
-                                    ->options(static fn (): array => CourseEvaluationService::evaluationTypeSelectOptions())
-                                    ->placeholder('-')
-                                    ->native(false)
-                                    ->nullable()
-                                    ->columnSpan(['default' => 1, 'md' => 4]),
-
-                                TextInput::make('weight')
-                                    ->label(__('academic.class_data.class_grades.composition_modal.fields.weight'))
-                                    ->numeric()
-                                    ->minValue(0)
-                                    ->maxValue(100)
-                                    ->step('0.01')
-                                    ->suffix('%')
-                                    ->live(onBlur: true)
-                                    ->required()
-                                    ->columnSpan(['default' => 1, 'md' => 2]),
-
-                                Checkbox::make('is_passing_requirement')
-                                    ->label(__('academic.class_data.class_grades.composition_modal.fields.passing_requirement'))
-                                    ->inline(false)
-                                    ->columnSpan(['default' => 1, 'md' => 2]),
-                            ]),
-                    ]),
-            ])
-            ->action(function (array $data, Action $action): void {
-                abort_unless($this->canManage(), 403);
-
-                /** @var LectureClass $class */
-                $class = $this->record;
-
-                try {
-                    app(LectureClassGradingService::class)->updateComposition(
-                        class: $class,
-                        rows: array_values((array) ($data['components'] ?? [])),
-                        userId: auth()->id(),
-                    );
-                } catch (InvalidArgumentException $exception) {
-                    Notification::make()
-                        ->danger()
-                        ->title($exception->getMessage())
-                        ->send();
-
-                    $action->halt();
-                }
-
-                $this->refreshViewData();
-
-                Notification::make()
-                    ->success()
-                    ->title(__('academic.class_data.class_grades.notifications.composition_saved'))
-                    ->send();
-            });
+            ->visible(fn (): bool => ! $this->isEditing)
+            ->url(fn (): string => LectureClassResource::getUrl('grade-composition', [
+                'record' => $this->record,
+            ]));
     }
 
     /**

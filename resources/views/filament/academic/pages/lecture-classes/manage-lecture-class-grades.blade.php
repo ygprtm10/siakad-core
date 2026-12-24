@@ -117,14 +117,18 @@
                                     @foreach ($this->viewData['components'] ?? [] as $component)
                                         <td style="text-align: center; padding: 0.5rem 0.6rem; font-variant-numeric: tabular-nums;">
                                             @if ($this->isEditing)
-                                                <input
-                                                    type="number"
-                                                    min="0"
-                                                    max="100"
-                                                    step="0.01"
-                                                    wire:model="scoreMatrix.{{ $row['enrollment_id'] }}.{{ $component['id'] }}"
-                                                    style="width: 5.5rem; text-align: center; border-radius: 0.45rem; border: 1px solid rgba(148, 163, 184, 0.55); padding: 0.35rem 0.45rem; font-size: 0.85rem; background: transparent;"
-                                                >
+                                                <div style="width: 5.5rem; margin: 0 auto;">
+                                                    <x-filament::input.wrapper>
+                                                        <x-filament::input
+                                                            type="number"
+                                                            min="0"
+                                                            max="100"
+                                                            step="0.01"
+                                                            wire:model="scoreMatrix.{{ $row['enrollment_id'] }}.{{ $component['id'] }}"
+                                                            style="text-align: center;"
+                                                        />
+                                                    </x-filament::input.wrapper>
+                                                </div>
                                             @else
                                                 <span>{{ $row['scores_by_component'][$component['id']]['display'] ?? '' }}</span>
                                             @endif

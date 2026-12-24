@@ -4,10 +4,12 @@ namespace App\Services\Academic;
 
 use App\Enums\CourseType;
 use App\Models\Academic\LectureClass;
+use App\Models\Academic\LectureClassCompositionHistory;
 use App\Models\Academic\LectureClassEnrollment;
 use App\Models\Academic\LectureClassEvaluationComponent;
 use App\Models\Academic\LectureClassGradeLog;
 use App\Models\Academic\LectureClassStudentScore;
+use App\Models\Academic\LectureClassStudentScoreLog;
 use App\Models\Academic\StudyProgramCurriculum;
 use App\Models\Reference\RefGradeComponent;
 use Illuminate\Support\Collection;
@@ -84,7 +86,7 @@ class LectureClassGradingService
             return collect();
         }
 
-        DB::transaction(static function () use ($class, $resolved): void {
+        DB::transaction(function () use ($class, $resolved): void {
             if ($class->evaluationComponents()->exists()) {
                 return;
             }
@@ -101,6 +103,15 @@ class LectureClassGradingService
                     'sort_order' => $sortOrder++,
                 ]);
             }
+
+            $createdComponents = $class->evaluationComponents()->with('gradeElement')->get();
+            $this->recordCompositionHistory(
+                class: $class,
+                actionLabel: __('academic.class_data.class_grades.composition_history.actions.added'),
+                oldData: null,
+                newData: $this->snapshotCompositionData($createdComponents),
+                userId: auth()->id(),
+            );
         });
 
         return $class->evaluationComponents()
@@ -532,6 +543,15 @@ class LectureClassGradingService
                             ],
                         );
                     }
+
+                    $this->recordStudentScoreLog(
+                        classId: (int) $lockedClass->getKey(),
+                        enrollmentId: $enrollmentId,
+                        componentId: $componentId,
+                        previousScore: $existingScore,
+                        newScore: $normalized,
+                        userId: $userId,
+                    );
                 }
 
                 if ($enrollmentChanged) {
@@ -637,14 +657,24 @@ class LectureClassGradingService
                 );
             }
 
-            // Snapshot existing student scores keyed by [enrollment_id][grade_element_id] before replacing
-            $existingComponents = $lockedClass->evaluationComponents()->get()->keyBy('id');
+            // Snapshot existing components and student scores before updating in place
+            $existingComponentsList = $lockedClass->evaluationComponents()->with('gradeElement')->get();
+            $oldSnapshot = $existingComponentsList->isNotEmpty()
+                ? $this->snapshotCompositionData($existingComponentsList)
+                : null;
+
+            $existingByElementPool = [];
+            foreach ($existingComponentsList as $existingComp) {
+                $existingByElementPool[(int) $existingComp->grade_element_id][] = $existingComp;
+            }
+
             $enrollments = $lockedClass->enrollments()->with('scores')->lockForUpdate()->get();
             $preservedScores = [];
+            $existingComponentsById = $existingComponentsList->keyBy('id');
 
             foreach ($enrollments as $enrollment) {
                 foreach ($enrollment->scores as $scoreRow) {
-                    $comp = $existingComponents->get($scoreRow->lecture_class_evaluation_component_id);
+                    $comp = $existingComponentsById->get($scoreRow->lecture_class_evaluation_component_id);
                     if ($comp instanceof LectureClassEvaluationComponent && $scoreRow->score !== null) {
                         $preservedScores[(int) $enrollment->getKey()][(int) $comp->grade_element_id] = [
                             'score' => (float) $scoreRow->score,
@@ -654,30 +684,49 @@ class LectureClassGradingService
                 }
             }
 
-            LectureClassEvaluationComponent::query()
-                ->where('lecture_class_id', $lockedClass->getKey())
-                ->delete();
-
             $newComponents = collect();
+            $keptIds = [];
             $sortOrder = 1;
             $newByElementId = [];
 
             foreach ($normalizedRows as $item) {
-                $created = LectureClassEvaluationComponent::query()->create([
-                    'lecture_class_id' => $lockedClass->getKey(),
-                    'grade_element_id' => $item['grade_element_id'],
-                    'evaluation_type_code' => $item['evaluation_type_code'],
-                    'weight' => $item['weight'],
-                    'is_passing_requirement' => $item['is_passing_requirement'],
-                    'sort_order' => $sortOrder++,
-                ]);
+                $elementId = (int) $item['grade_element_id'];
+                $reused = ! empty($existingByElementPool[$elementId])
+                    ? array_shift($existingByElementPool[$elementId])
+                    : null;
 
-                $newComponents->push($created);
+                if ($reused instanceof LectureClassEvaluationComponent) {
+                    $reused->update([
+                        'evaluation_type_code' => $item['evaluation_type_code'],
+                        'weight' => $item['weight'],
+                        'is_passing_requirement' => $item['is_passing_requirement'],
+                        'sort_order' => $sortOrder++,
+                    ]);
+                    $savedComponent = $reused->fresh(['gradeElement']);
+                } else {
+                    $savedComponent = LectureClassEvaluationComponent::query()->create([
+                        'lecture_class_id' => $lockedClass->getKey(),
+                        'grade_element_id' => $elementId,
+                        'evaluation_type_code' => $item['evaluation_type_code'],
+                        'weight' => $item['weight'],
+                        'is_passing_requirement' => $item['is_passing_requirement'],
+                        'sort_order' => $sortOrder++,
+                    ]);
+                    $savedComponent->load('gradeElement');
+                }
 
-                if (! isset($newByElementId[$item['grade_element_id']])) {
-                    $newByElementId[$item['grade_element_id']] = (int) $created->getKey();
+                $keptIds[] = (int) $savedComponent->getKey();
+                $newComponents->push($savedComponent);
+
+                if (! isset($newByElementId[$elementId])) {
+                    $newByElementId[$elementId] = (int) $savedComponent->getKey();
                 }
             }
+
+            LectureClassEvaluationComponent::query()
+                ->where('lecture_class_id', $lockedClass->getKey())
+                ->when($keptIds !== [], static fn ($query) => $query->whereNotIn('id', $keptIds))
+                ->delete();
 
             $scales = $this->resolveClassGradeScales($lockedClass);
 
@@ -687,12 +736,16 @@ class LectureClassGradingService
 
                 foreach ($savedForEnrollment as $elementId => $scoreData) {
                     if (isset($newByElementId[$elementId])) {
-                        LectureClassStudentScore::query()->create([
-                            'lecture_class_enrollment_id' => $enrollmentId,
-                            'lecture_class_evaluation_component_id' => $newByElementId[$elementId],
-                            'score' => $scoreData['score'],
-                            'is_whitened' => $scoreData['is_whitened'],
-                        ]);
+                        LectureClassStudentScore::query()->updateOrCreate(
+                            [
+                                'lecture_class_enrollment_id' => $enrollmentId,
+                                'lecture_class_evaluation_component_id' => $newByElementId[$elementId],
+                            ],
+                            [
+                                'score' => $scoreData['score'],
+                                'is_whitened' => $scoreData['is_whitened'],
+                            ],
+                        );
                     }
                 }
 
@@ -700,6 +753,17 @@ class LectureClassGradingService
             }
 
             $lockedClass->update(['grades_recalculated_at' => now()]);
+
+            $newSnapshot = $this->snapshotCompositionData($newComponents);
+            $this->recordCompositionHistory(
+                class: $lockedClass,
+                actionLabel: $oldSnapshot === null
+                    ? __('academic.class_data.class_grades.composition_history.actions.added')
+                    : __('academic.class_data.class_grades.composition_history.actions.updated'),
+                oldData: $oldSnapshot,
+                newData: $newSnapshot,
+                userId: $userId,
+            );
 
             LectureClassGradeLog::query()->create([
                 'lecture_class_id' => $lockedClass->getKey(),
@@ -818,6 +882,433 @@ class LectureClassGradingService
                 'weight' => number_format((float) $component->weight, 2, '.', ''),
                 'is_passing_requirement' => (bool) $component->is_passing_requirement,
             ])
+            ->all();
+    }
+
+    /**
+     * Record a per-component student score audit log row safely.
+     */
+    public function recordStudentScoreLog(
+        int $classId,
+        int $enrollmentId,
+        int $componentId,
+        ?float $previousScore,
+        ?float $newScore,
+        ?int $userId,
+        string $source = LectureClassStudentScoreLog::SOURCE_SIAKAD,
+    ): void {
+        if (! Schema::hasTable('lecture_class_student_score_logs')) {
+            return;
+        }
+
+        LectureClassStudentScoreLog::query()->create([
+            'lecture_class_id' => $classId,
+            'lecture_class_enrollment_id' => $enrollmentId,
+            'lecture_class_evaluation_component_id' => $componentId,
+            'previous_score' => $previousScore,
+            'new_score' => $newScore,
+            'source' => $source,
+            'changed_by' => $userId,
+            'changed_at' => now(),
+        ]);
+    }
+
+    /**
+     * Convert a collection of LectureClassEvaluationComponent rows into a compact JSON snapshot
+     * array of ['name' => string, 'weight' => string] pairs.
+     *
+     * @param  Collection<int, LectureClassEvaluationComponent>  $components
+     * @return list<array{name: string, weight: string}>
+     */
+    public function snapshotCompositionData(Collection $components): array
+    {
+        return $components
+            ->values()
+            ->map(static fn (LectureClassEvaluationComponent $component): array => [
+                'name' => mb_strtoupper(trim((string) ($component->gradeElement?->name ?? 'KOMPONEN'))),
+                'weight' => number_format((float) $component->weight, 2, '.', ''),
+            ])
+            ->all();
+    }
+
+    /**
+     * Record a composition change history row safely.
+     *
+     * @param  list<array{name: string, weight: string}>|null  $oldData
+     * @param  list<array{name: string, weight: string}>|null  $newData
+     */
+    public function recordCompositionHistory(
+        LectureClass $class,
+        string $actionLabel,
+        ?array $oldData,
+        ?array $newData,
+        ?int $userId = null,
+    ): void {
+        if (! Schema::hasTable('lecture_class_composition_histories')) {
+            return;
+        }
+
+        LectureClassCompositionHistory::query()->create([
+            'lecture_class_id' => $class->getKey(),
+            'action_label' => $actionLabel,
+            'user_id' => $userId,
+            'old_data' => $oldData,
+            'new_data' => $newData,
+            'recorded_at' => now(),
+        ]);
+    }
+
+    /**
+     * Build per-student grade change summary rows for the dedicated Riwayat Nilai page.
+     *
+     * @return list<array{
+     *     enrollment_id: int,
+     *     nim: string,
+     *     name: string,
+     *     component_changes: list<string>,
+     *     final_grade_label: string,
+     *     changed_by_name: string,
+     *     changed_at_formatted: string,
+     *     source: string
+     * }>
+     */
+    public function buildGradeHistoryRows(LectureClass $class): array
+    {
+        $components = $this->ensureClassEvaluationComponents($class);
+        $componentOrderById = [];
+        $componentNameById = [];
+
+        foreach ($components->values() as $idx => $component) {
+            $cid = (int) $component->getKey();
+            $componentOrderById[$cid] = $idx;
+            $componentNameById[$cid] = mb_strtoupper(trim((string) ($component->gradeElement?->name ?? 'KOMPONEN')));
+        }
+
+        $hasLogsTable = Schema::hasTable('lecture_class_student_score_logs');
+        $enrollments = $class->enrollments()
+            ->with(array_filter([
+                'scores',
+                $hasLogsTable ? 'scoreLogs.changedByUser:id,name' : null,
+            ]))
+            ->get();
+
+        $rows = [];
+
+        foreach ($enrollments as $enrollment) {
+            $logs = $hasLogsTable ? $enrollment->scoreLogs : collect();
+            $latestLog = $logs->first();
+            $latestByComponent = [];
+
+            foreach ($logs as $log) {
+                $cid = (int) $log->lecture_class_evaluation_component_id;
+                if (! array_key_exists($cid, $latestByComponent) && $log->new_score !== null) {
+                    $latestByComponent[$cid] = (float) $log->new_score;
+                }
+            }
+
+            if ($latestByComponent === []) {
+                foreach ($enrollment->scores as $scoreRow) {
+                    if ($scoreRow->score !== null) {
+                        $latestByComponent[(int) $scoreRow->lecture_class_evaluation_component_id] = (float) $scoreRow->score;
+                    }
+                }
+            }
+
+            uksort(
+                $latestByComponent,
+                static fn (int $a, int $b): int => ($componentOrderById[$a] ?? 999) <=> ($componentOrderById[$b] ?? 999),
+            );
+
+            $componentChanges = [];
+            foreach ($latestByComponent as $cid => $val) {
+                $compName = $componentNameById[$cid] ?? 'KOMPONEN';
+                $componentChanges[] = sprintf('%s: %s', $compName, number_format($val, 2, ',', '.'));
+            }
+
+            $finalGradeLabel = '-';
+            if ($enrollment->final_score !== null) {
+                $formattedScore = number_format((float) $enrollment->final_score, 2, ',', '.');
+                $finalGradeLabel = filled($enrollment->grade_letter)
+                    ? sprintf('%s (%s)', $formattedScore, (string) $enrollment->grade_letter)
+                    : $formattedScore;
+            } elseif (filled($enrollment->grade_letter)) {
+                $finalGradeLabel = (string) $enrollment->grade_letter;
+            }
+
+            $rows[] = [
+                'enrollment_id' => (int) $enrollment->getKey(),
+                'nim' => (string) $enrollment->student_nim,
+                'name' => (string) $enrollment->student_name,
+                'component_changes' => $componentChanges,
+                'final_grade_label' => $finalGradeLabel,
+                'changed_by_name' => $latestLog instanceof LectureClassStudentScoreLog
+                    ? (string) ($latestLog->changedByUser?->name ?? __('academic.class_data.class_grades.labels.system_user'))
+                    : '-',
+                'changed_at_formatted' => $latestLog instanceof LectureClassStudentScoreLog && $latestLog->changed_at !== null
+                    ? $latestLog->changed_at->copy()->locale(app()->getLocale())->translatedFormat('j F Y, H:i:s')
+                    : '-',
+                'source' => $latestLog instanceof LectureClassStudentScoreLog
+                    ? (string) ($latestLog->source ?: LectureClassStudentScoreLog::SOURCE_SIAKAD)
+                    : ($componentChanges !== [] ? LectureClassStudentScoreLog::SOURCE_SIAKAD : '-'),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Build per-component score change history for a single enrolled student
+     * powering the "Riwayat Nilai per Komponen" modal on Riwayat Nilai.
+     *
+     * @return array{
+     *     student: array{
+     *         nim: string,
+     *         name: string,
+     *         class_name: string,
+     *         final_grade_label: string
+     *     },
+     *     components: list<array{
+     *         id: int,
+     *         name: string,
+     *         weight_display: string,
+     *         header_label: string,
+     *         entries: list<array{
+     *             time: string,
+     *             score_display: string,
+     *             changed_by_name: string,
+     *             source: string,
+     *             is_latest: bool
+     *         }>
+     *     }>
+     * }
+     */
+    public function buildStudentComponentHistory(LectureClass $class, LectureClassEnrollment $enrollment): array
+    {
+        $components = $this->ensureClassEvaluationComponents($class);
+        $hasLogsTable = Schema::hasTable('lecture_class_student_score_logs');
+
+        $logsByComponent = $hasLogsTable
+            ? LectureClassStudentScoreLog::query()
+                ->where('lecture_class_id', $class->getKey())
+                ->where('lecture_class_enrollment_id', $enrollment->getKey())
+                ->with('changedByUser:id,name')
+                ->orderByDesc('changed_at')
+                ->orderByDesc('id')
+                ->get()
+                ->groupBy('lecture_class_evaluation_component_id')
+            : collect();
+
+        $finalGradeLabel = '-';
+        if ($enrollment->final_score !== null) {
+            $formattedScore = number_format((float) $enrollment->final_score, 2, ',', '.');
+            $finalGradeLabel = filled($enrollment->grade_letter)
+                ? sprintf('%s (%s)', $formattedScore, (string) $enrollment->grade_letter)
+                : $formattedScore;
+        } elseif (filled($enrollment->grade_letter)) {
+            $finalGradeLabel = (string) $enrollment->grade_letter;
+        }
+
+        $componentGroups = [];
+
+        foreach ($components as $component) {
+            $cid = (int) $component->getKey();
+            $name = mb_strtoupper(trim((string) ($component->gradeElement?->name ?? 'KOMPONEN')));
+            $weightVal = round((float) $component->weight, 2);
+            $weightShort = LectureClassService::formatSksNumber($weightVal).'%';
+
+            /** @var Collection<int, LectureClassStudentScoreLog> $compLogs */
+            $compLogs = $logsByComponent->get($cid, collect())->values();
+            $entries = [];
+
+            foreach ($compLogs as $index => $log) {
+                $entries[] = [
+                    'time' => $log->changed_at?->copy()->locale(app()->getLocale())->translatedFormat('j F Y, H:i:s') ?? '-',
+                    'score_display' => $log->new_score !== null
+                        ? number_format((float) $log->new_score, 2, ',', '.')
+                        : '-',
+                    'changed_by_name' => (string) ($log->changedByUser?->name ?? __('academic.class_data.class_grades.labels.system_user')),
+                    'source' => (string) ($log->source ?: LectureClassStudentScoreLog::SOURCE_SIAKAD),
+                    'is_latest' => $index === 0,
+                ];
+            }
+
+            $componentGroups[] = [
+                'id' => $cid,
+                'name' => $name,
+                'weight_display' => $weightShort,
+                'header_label' => __('academic.class_data.class_grades.history_page.component_weight_header', [
+                    'name' => $name,
+                    'weight' => $weightShort,
+                ]),
+                'entries' => $entries,
+            ];
+        }
+
+        return [
+            'student' => [
+                'nim' => (string) $enrollment->student_nim,
+                'name' => (string) $enrollment->student_name,
+                'class_name' => (string) $class->name,
+                'final_grade_label' => $finalGradeLabel,
+            ],
+            'components' => $componentGroups,
+        ];
+    }
+
+    /**
+     * Build logic-free ViewModel payload for the dedicated Komposisi Nilai Kelas page,
+     * containing Section 1 (Komponen Evaluasi) and Section 2 (Pelaporan Metode Evaluasi
+     * grouped into the 6 PDDIKTI Neo Feeder categories).
+     *
+     * @return array{
+     *     components: list<array{
+     *         no: int,
+     *         method_name: string,
+     *         evaluation_type_label: string,
+     *         weight: float,
+     *         weight_display: string,
+     *         is_passing_requirement: bool,
+     *         passing_label: string
+     *     }>,
+     *     total_weight: float,
+     *     total_weight_display: string,
+     *     is_total_100: bool,
+     *     report_summary: list<array{
+     *         code: string,
+     *         basis_no: int,
+     *         basis_label: string,
+     *         show_basis_cell: bool,
+     *         basis_rowspan: int,
+     *         component_label: string,
+     *         weight: float,
+     *         weight_display: string
+     *     }>
+     * }
+     */
+    public function buildClassCompositionViewData(LectureClass $class): array
+    {
+        $components = $this->ensureClassEvaluationComponents($class);
+        $rows = [];
+        $totalWeight = 0.0;
+        $sumsByCode = [];
+
+        foreach (CourseEvaluationService::neoFeederEvaluationTypes() as $type) {
+            $sumsByCode[$type['code']] = 0.0;
+        }
+
+        $no = 1;
+        foreach ($components as $component) {
+            $weight = round((float) $component->weight, 2);
+            $totalWeight = round($totalWeight + $weight, 2);
+            $typeCode = (string) ($component->evaluation_type_code ?? '');
+
+            if (array_key_exists($typeCode, $sumsByCode)) {
+                $sumsByCode[$typeCode] = round($sumsByCode[$typeCode] + $weight, 2);
+            }
+
+            $rows[] = [
+                'no' => $no++,
+                'method_name' => mb_strtoupper(trim((string) ($component->gradeElement?->name ?? 'KOMPONEN'))),
+                'evaluation_type_label' => CourseEvaluationService::resolveEvaluationTypeLabel($component->evaluation_type_code),
+                'weight' => $weight,
+                'weight_display' => CourseEvaluationService::formatPercentage($weight),
+                'is_passing_requirement' => (bool) $component->is_passing_requirement,
+                'passing_label' => $component->is_passing_requirement
+                    ? __('academic.class_data.class_grades.composition_page.passing_required')
+                    : '-',
+            ];
+        }
+
+        $reportSummary = [];
+        foreach (CourseEvaluationService::neoFeederEvaluationTypes() as $type) {
+            $w = $sumsByCode[$type['code']] ?? 0.0;
+            $reportSummary[] = [
+                'code' => $type['code'],
+                'basis_no' => $type['basis_no'],
+                'basis_label' => $type['basis_label'],
+                'show_basis_cell' => $type['show_basis_cell'],
+                'basis_rowspan' => $type['basis_rowspan'],
+                'component_label' => $type['component_label'],
+                'weight' => $w,
+                'weight_display' => $w > 0 ? CourseEvaluationService::formatPercentage($w) : '-',
+            ];
+        }
+
+        return [
+            'components' => $rows,
+            'total_weight' => $totalWeight,
+            'total_weight_display' => CourseEvaluationService::formatPercentage($totalWeight),
+            'is_total_100' => abs($totalWeight - 100.0) <= 0.01,
+            'report_summary' => $reportSummary,
+        ];
+    }
+
+    /**
+     * Build logic-free rows for Histori Komposisi Nilai Kelas (latest 10 by default, or all
+     * when $showAll === true).
+     *
+     * @return list<array{
+     *     id: int,
+     *     time: string,
+     *     action_label: string,
+     *     user_name: string,
+     *     old_items: list<array{name: string, weight: string}>,
+     *     new_items: list<array{name: string, weight: string}>
+     * }>
+     */
+    public function buildCompositionHistoryRows(LectureClass $class, bool $showAll = false): array
+    {
+        if (! Schema::hasTable('lecture_class_composition_histories')) {
+            return [];
+        }
+
+        $query = $class->compositionHistories()
+            ->with('user:id,name');
+
+        if (! $showAll) {
+            $query->limit(10);
+        }
+
+        $normalizeItems = static function (mixed $raw): array {
+            if (! is_array($raw) || $raw === []) {
+                return [];
+            }
+
+            $items = [];
+            foreach ($raw as $entry) {
+                if (! is_array($entry)) {
+                    continue;
+                }
+
+                $name = trim((string) ($entry['name'] ?? ''));
+                if ($name === '') {
+                    continue;
+                }
+
+                $weight = is_numeric($entry['weight'] ?? null)
+                    ? number_format((float) $entry['weight'], 2, '.', '')
+                    : trim((string) ($entry['weight'] ?? '0.00'));
+
+                $items[] = [
+                    'name' => $name,
+                    'weight' => $weight,
+                ];
+            }
+
+            return $items;
+        };
+
+        return $query
+            ->get()
+            ->map(static fn (LectureClassCompositionHistory $history): array => [
+                'id' => (int) $history->getKey(),
+                'time' => $history->recorded_at?->copy()->locale(app()->getLocale())->translatedFormat('j F Y, H:i:s') ?? '-',
+                'action_label' => (string) $history->action_label,
+                'user_name' => (string) ($history->user?->name ?? __('academic.class_data.class_grades.labels.system_user')),
+                'old_items' => $normalizeItems($history->old_data),
+                'new_items' => $normalizeItems($history->new_data),
+            ])
+            ->values()
             ->all();
     }
 

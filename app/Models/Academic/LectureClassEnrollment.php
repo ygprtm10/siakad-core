@@ -134,4 +134,36 @@ class LectureClassEnrollment extends Model
     {
         return $this->hasMany(LectureClassStudentScore::class, 'lecture_class_enrollment_id');
     }
+
+    /**
+     * Get per-component student score audit logs ordered newest first.
+     *
+     * @return HasMany<LectureClassStudentScoreLog, $this>
+     */
+    public function scoreLogs(): HasMany
+    {
+        return $this->hasMany(LectureClassStudentScoreLog::class, 'lecture_class_enrollment_id')
+            ->orderByDesc('changed_at')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * Get student session impressions submitted under this enrollment.
+     *
+     * @return HasMany<LectureClassSessionImpression, $this>
+     */
+    public function impressions(): HasMany
+    {
+        return $this->hasMany(LectureClassSessionImpression::class, 'lecture_class_enrollment_id');
+    }
+
+    /**
+     * Get exam participant assignments for this enrollment.
+     *
+     * @return HasMany<LectureClassExamParticipant, $this>
+     */
+    public function examParticipants(): HasMany
+    {
+        return $this->hasMany(LectureClassExamParticipant::class, 'lecture_class_enrollment_id');
+    }
 }

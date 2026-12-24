@@ -4,16 +4,23 @@ namespace App\Filament\Academic\Resources\LectureClasses;
 
 use App\Filament\Academic\Resources\LectureClasses\Pages\AddMultipleLectureClassParticipants;
 use App\Filament\Academic\Resources\LectureClasses\Pages\CreateLectureClass;
+use App\Filament\Academic\Resources\LectureClasses\Pages\CreateLectureClassExam;
 use App\Filament\Academic\Resources\LectureClasses\Pages\EditLectureClass;
+use App\Filament\Academic\Resources\LectureClasses\Pages\EditLectureClassExam;
 use App\Filament\Academic\Resources\LectureClasses\Pages\EditLectureClassSchedule;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ListLectureClasses;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassAttendance;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassContract;
+use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassExams;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassGrades;
+use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassImpressions;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassLecturers;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassParticipants;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassSchedules;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ViewLectureClass;
+use App\Filament\Academic\Resources\LectureClasses\Pages\ViewLectureClassCompositionHistory;
+use App\Filament\Academic\Resources\LectureClasses\Pages\ViewLectureClassGradeComposition;
+use App\Filament\Academic\Resources\LectureClasses\Pages\ViewLectureClassGradeHistory;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ViewLectureClassSchedule;
 use App\Models\Academic\LectureClass;
 use App\Models\Academic\LectureClassLecturer;
@@ -76,11 +83,11 @@ use Illuminate\Validation\Rules\Unique;
  * 4. Kontrak Kuliah (ManageLectureClassContract)
  * 5. Jadwal Perkuliahan (ManageLectureClassSchedules / ViewLectureClassSchedule / EditLectureClassSchedule)
  * 6. Presensi Kelas (ManageLectureClassAttendance)
- * 7. Nilai Perkuliahan (ManageLectureClassGrades)
+ * 7. Kesan Perkuliahan (ManageLectureClassImpressions)
+ * 8. Jadwal Ujian (ManageLectureClassExams / CreateLectureClassExam / EditLectureClassExam)
+ * 9. Nilai Perkuliahan (ManageLectureClassGrades / ViewLectureClassGradeHistory / ViewLectureClassGradeComposition / ViewLectureClassCompositionHistory)
  *
- * TODO (Deferred Record Sub-Navigation Pages — 5 pages intentionally omitted for this stage):
- * - Kesan Perkuliahan
- * - Jadwal Ujian
+ * TODO (Deferred Record Sub-Navigation Pages — final 3 pages intentionally omitted for this stage):
  * - Rekap Kuesioner
  * - RPS
  * - Tugas Kuliah
@@ -129,7 +136,8 @@ class LectureClassResource extends Resource
 
     /**
      * Register left record sub-navigation exposing Detail Kelas, Dosen Pengajar,
-     * Peserta Kelas, Kontrak Kuliah, Jadwal Perkuliahan, Presensi Kelas, and Nilai Perkuliahan.
+     * Peserta Kelas, Kontrak Kuliah, Jadwal Perkuliahan, Presensi Kelas,
+     * Kesan Perkuliahan, Jadwal Ujian, and Nilai Perkuliahan.
      *
      * @return array<int, NavigationItem>
      */
@@ -142,6 +150,8 @@ class LectureClassResource extends Resource
             ManageLectureClassContract::class,
             ManageLectureClassSchedules::class,
             ManageLectureClassAttendance::class,
+            ManageLectureClassImpressions::class,
+            ManageLectureClassExams::class,
             ManageLectureClassGrades::class,
         ]);
 
@@ -155,6 +165,19 @@ class LectureClassResource extends Resource
 
         if (($page instanceof ViewLectureClassSchedule || $page instanceof EditLectureClassSchedule) && isset($items[4])) {
             $items[4]->isActiveWhen(static fn (): bool => true);
+        }
+
+        if (($page instanceof CreateLectureClassExam || $page instanceof EditLectureClassExam) && isset($items[7])) {
+            $items[7]->isActiveWhen(static fn (): bool => true);
+        }
+
+        if (
+            ($page instanceof ViewLectureClassGradeHistory
+                || $page instanceof ViewLectureClassGradeComposition
+                || $page instanceof ViewLectureClassCompositionHistory)
+            && isset($items[8])
+        ) {
+            $items[8]->isActiveWhen(static fn (): bool => true);
         }
 
         return $items;
@@ -1170,7 +1193,14 @@ class LectureClassResource extends Resource
             'view-schedule' => ViewLectureClassSchedule::route('/{record}/jadwal-perkuliahan/{session}'),
             'edit-schedule' => EditLectureClassSchedule::route('/{record}/jadwal-perkuliahan/{session}/edit'),
             'attendance' => ManageLectureClassAttendance::route('/{record}/presensi-kelas'),
+            'impressions' => ManageLectureClassImpressions::route('/{record}/kesan-perkuliahan'),
+            'exams' => ManageLectureClassExams::route('/{record}/jadwal-ujian'),
+            'create-exam' => CreateLectureClassExam::route('/{record}/jadwal-ujian/tambah'),
+            'edit-exam' => EditLectureClassExam::route('/{record}/jadwal-ujian/{exam}/edit'),
             'grades' => ManageLectureClassGrades::route('/{record}/nilai-perkuliahan'),
+            'grade-history' => ViewLectureClassGradeHistory::route('/{record}/nilai-perkuliahan/riwayat'),
+            'grade-composition' => ViewLectureClassGradeComposition::route('/{record}/nilai-perkuliahan/komposisi'),
+            'composition-history' => ViewLectureClassCompositionHistory::route('/{record}/nilai-perkuliahan/komposisi/histori'),
         ];
     }
 

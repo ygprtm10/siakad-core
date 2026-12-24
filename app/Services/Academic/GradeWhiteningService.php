@@ -251,6 +251,15 @@ class GradeWhiteningService
                             ],
                         );
 
+                        $this->gradingService->recordStudentScoreLog(
+                            classId: (int) $class->getKey(),
+                            enrollmentId: (int) $enrollment->getKey(),
+                            componentId: $componentId,
+                            previousScore: null,
+                            newScore: 100.00,
+                            userId: $userId,
+                        );
+
                         $affectedCellsForClass++;
                         $affectedCells++;
                     }

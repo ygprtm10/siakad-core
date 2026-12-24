@@ -776,6 +776,73 @@ class LectureClassRosterService
     }
 
     /**
+     * Build logic-free modal payload for Kesan Perkuliahan Dari Sisi Mahasiswa,
+     * merging all enrolled students of the class with any submitted session impression.
+     *
+     * @return array{
+     *     course_label: string,
+     *     schedule_label: string,
+     *     group_label: string,
+     *     rows: list<array{
+     *         no: int,
+     *         nim: string,
+     *         name: string,
+     *         impression: string,
+     *         has_impression: bool
+     *     }>
+     * }
+     */
+    public function buildSessionImpressionsModalData(LectureClass $class, LectureClassSession $session): array
+    {
+        $class->loadMissing('course');
+
+        $dateLabel = $session->session_date !== null
+            ? $session->session_date->copy()->locale(app()->getLocale())->translatedFormat('l, j F Y')
+            : '-';
+
+        $start = substr((string) $session->start_time, 0, 5);
+        $end = substr((string) $session->end_time, 0, 5);
+        $timePart = ($start !== '' && $end !== '')
+            ? __('academic.class_data.class_impressions.time_range_display', [
+                'start' => $start,
+                'end' => $end,
+            ])
+            : '';
+
+        $scheduleLabel = $timePart !== '' ? sprintf('%s, %s', $dateLabel, $timePart) : $dateLabel;
+
+        $impressionsByEnrollmentId = $session->impressions()
+            ->get()
+            ->keyBy('lecture_class_enrollment_id');
+
+        $enrollments = $class->enrollments()->get();
+        $rows = [];
+        $no = 1;
+
+        foreach ($enrollments as $enrollment) {
+            $entry = $impressionsByEnrollmentId->get((int) $enrollment->getKey());
+            $text = trim((string) ($entry?->impression ?? ''));
+
+            $rows[] = [
+                'no' => $no++,
+                'nim' => (string) $enrollment->student_nim,
+                'name' => (string) $enrollment->student_name,
+                'impression' => $text !== '' ? $text : '-',
+                'has_impression' => $text !== '',
+            ];
+        }
+
+        return [
+            'course_label' => $class->course_display_label,
+            'schedule_label' => $scheduleLabel,
+            'group_label' => (int) ($session->group_number ?? 1) > 1
+                ? (string) $session->group_number
+                : '-',
+            'rows' => $rows,
+        ];
+    }
+
+    /**
      * Build logic-free view-mode data for ManageLectureClassLecturers.
      *
      * @return array{

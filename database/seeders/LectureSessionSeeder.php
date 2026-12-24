@@ -5,14 +5,18 @@ namespace Database\Seeders;
 use App\Models\Academic\Employee;
 use App\Models\Academic\LectureClass;
 use App\Models\Academic\LectureClassEnrollment;
+use App\Models\Academic\LectureClassExam;
 use App\Models\Academic\LectureClassSession;
+use App\Models\Academic\LectureClassSessionImpression;
 use App\Models\Academic\LectureClassSessionLecturer;
 use App\Models\Academic\LectureClassSessionStudentAttendance;
 use App\Models\Reference\RefClassroom;
 use App\Models\Reference\RefMeetingType;
 use App\Services\Academic\LectureClassAttendanceService;
+use App\Services\Academic\LectureClassExamService;
 use App\Services\Academic\LectureSessionService;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Idempotent seeder for SIM Akademik Perkuliahan > Data Kelas > Jadwal & Presensi
@@ -332,6 +336,82 @@ class LectureSessionSeeder extends Seeder
 
             // Sync enrollment attended_sessions_count and attendance_pct for every class
             $attendanceService->syncClassEnrollmentAttendanceStats($class);
+
+            // Seed 3 sample student impressions on completed sessions of the first class
+            if ($classIndex === 0 && Schema::hasTable('lecture_class_session_impressions')) {
+                $classEnrollments = $class->enrollments()->orderBy('student_nim')->get()->values();
+                $completedSessions = $class->sessions()
+                    ->where('status', LectureClassSession::STATUS_COMPLETED)
+                    ->orderBy('session_number')
+                    ->take(2)
+                    ->get();
+
+                $sampleImpressions = [
+                    'Penyampaian materi sangat jelas dan disertai contoh kasus yang mudah dipahami.',
+                    'Diskusi kelas berlangsung interaktif sehingga membantu memahami konsep inti.',
+                    'Penjelasan terstruktur dengan baik, semoga ditambah latihan studi kasus pada pertemuan berikutnya.',
+                ];
+
+                foreach ($completedSessions as $sessionIdx => $completedSession) {
+                    foreach ($sampleImpressions as $idx => $impressionText) {
+                        /** @var LectureClassEnrollment|null $targetEnrollment */
+                        $targetEnrollment = $classEnrollments->get($idx);
+
+                        if (! $targetEnrollment instanceof LectureClassEnrollment) {
+                            continue;
+                        }
+
+                        LectureClassSessionImpression::query()->updateOrCreate(
+                            [
+                                'lecture_class_session_id' => $completedSession->getKey(),
+                                'lecture_class_enrollment_id' => $targetEnrollment->getKey(),
+                            ],
+                            [
+                                'impression' => $sessionIdx === 0
+                                    ? $impressionText
+                                    : 'Materi pertemuan ini mudah diikuti dan relevan dengan capaian pembelajaran.',
+                                'submitted_at' => now()->subDays(7 - $sessionIdx),
+                            ],
+                        );
+                    }
+                }
+            }
+
+            // Keep class 0 Jadwal Ujian empty (Data kosong) and seed 1 sample UTS exam with 2 supervisors on class 1
+            if ($classIndex === 1 && Schema::hasTable('lecture_class_exams')) {
+                $examRoom = $rooms->get(0);
+                $supervisor1 = $assignedEmployees->get(0) ?? $fallbackEmployees->get(0);
+                $supervisor2 = $fallbackEmployees->first(
+                    static fn (Employee $candidate): bool => (int) $candidate->getKey() !== (int) $supervisor1?->getKey(),
+                );
+
+                $exam = LectureClassExam::query()->updateOrCreate(
+                    [
+                        'lecture_class_id' => $class->getKey(),
+                        'exam_type' => LectureClassExam::TYPE_UTS,
+                        'group_number' => 1,
+                    ],
+                    [
+                        'exam_date' => now()->addDays(21)->toDateString(),
+                        'start_time' => '08:00',
+                        'end_time' => '09:40',
+                        'room_id' => $examRoom?->getKey(),
+                    ],
+                );
+
+                $supervisorSync = [];
+                $order = 1;
+                foreach (array_filter([$supervisor1, $supervisor2]) as $sup) {
+                    $supervisorSync[(int) $sup->getKey()] = ['sort_order' => $order++];
+                }
+                if ($supervisorSync !== []) {
+                    $exam->supervisors()->sync($supervisorSync);
+                }
+
+                if ($exam->participants()->count() === 0 && $class->enrollments()->exists()) {
+                    app(LectureClassExamService::class)->generateExamParticipants($class, 'nim');
+                }
+            }
         }
     }
 
