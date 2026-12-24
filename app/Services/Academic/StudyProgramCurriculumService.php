@@ -882,7 +882,7 @@ class StudyProgramCurriculumService
                     'detail_url' => StudyProgramCurriculumResource::getUrl('course-detail', [
                         'record' => $curriculum,
                         'curriculumCourse' => $item,
-                    ]),
+                    ], panel: 'academic'),
                 ];
 
                 $index++;
@@ -954,7 +954,7 @@ class StudyProgramCurriculumService
                 'detail_url' => StudyProgramCurriculumResource::getUrl('course-detail', [
                     'record' => $curriculum,
                     'curriculumCourse' => $item,
-                ]),
+                ], panel: 'academic'),
             ];
 
             $index++;

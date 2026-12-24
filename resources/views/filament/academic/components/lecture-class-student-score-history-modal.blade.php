@@ -26,10 +26,10 @@
 
     <!-- Per-Component History Tables -->
     <div style="display: grid; gap: 1rem; max-height: 26rem; overflow-y: auto; padding-right: 0.15rem;">
-        @forelse ($payload['components'] ?? [] as $component)
+        @forelse ($payload['components'] ?? [] as $evalComponent)
             <div style="display: grid; gap: 0.4rem;">
                 <div style="font-weight: 700; font-size: 0.875rem;">
-                    {{ $component['header_label'] }}
+                    {{ $evalComponent['header_label'] }}
                 </div>
                 <div style="width: 100%; overflow-x: auto; border: 1px solid rgba(128, 128, 128, 0.22); border-radius: 0.5rem;">
                     <table class="fi-ta-table" style="width: 100%; border-collapse: collapse; font-size: 0.825rem;">
@@ -50,7 +50,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @forelse ($component['entries'] ?? [] as $entry)
+                            @forelse ($evalComponent['entries'] ?? [] as $entry)
                                 <tr class="fi-ta-row" style="border-top: 1px solid rgba(128, 128, 128, 0.18);">
                                     <td style="padding: 0.5rem 0.75rem; white-space: nowrap; font-variant-numeric: tabular-nums;">
                                         <div>{{ $entry['time'] }}</div>

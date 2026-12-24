@@ -185,6 +185,10 @@ Route::middleware('auth')->prefix('academic/list-kelas')->name('academic.classes
     Route::get('export-update-kelas', [LectureClassExcelController::class, 'updateClassExport'])->name('update-export.download');
 });
 
+Route::middleware(['auth'])->get('/academic/list-kelas/{lectureClass}/template-nilai', [LectureClassExcelController::class, 'gradeTemplate'])
+    ->whereNumber('lectureClass')
+    ->name('academic.class-grades.template.download');
+
 Route::middleware(['auth'])->get('/academic/rep-monitoring-perkuliahan', [MonitoringPerkuliahanPrintController::class, 'show'])
     ->name('academic.monitoring.lectures.print');
 

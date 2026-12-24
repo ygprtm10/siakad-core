@@ -36,6 +36,7 @@ class LectureClassEnrollment extends Model
         'attended_sessions_count' => 0,
         'attendance_pct' => 0.00,
         'is_default_grade' => false,
+        'is_krs_edited' => false,
     ];
 
     /**
@@ -59,6 +60,7 @@ class LectureClassEnrollment extends Model
         'grade_point',
         'is_passed',
         'is_default_grade',
+        'is_krs_edited',
         'notes',
     ];
 
@@ -80,6 +82,7 @@ class LectureClassEnrollment extends Model
             'grade_point' => 'decimal:2',
             'is_passed' => 'boolean',
             'is_default_grade' => 'boolean',
+            'is_krs_edited' => 'boolean',
         ];
     }
 

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Academic\LectureClass;
 use App\Services\Academic\LectureClassBatchService;
 use App\Services\Academic\LectureClassExcelService;
+use App\Services\Academic\LectureClassGradeExcelService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -16,7 +17,15 @@ class LectureClassExcelController extends Controller
     public function __construct(
         private readonly LectureClassExcelService $excel,
         private readonly LectureClassBatchService $batch,
+        private readonly LectureClassGradeExcelService $gradeExcel,
     ) {}
+
+    public function gradeTemplate(LectureClass $lectureClass): StreamedResponse
+    {
+        Gate::authorize('view', $lectureClass);
+
+        return $this->gradeExcel->downloadTemplate($lectureClass);
+    }
 
     public function scheduleTemplate(Request $request): StreamedResponse
     {

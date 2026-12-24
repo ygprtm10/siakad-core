@@ -2,8 +2,10 @@
 
 namespace App\Services\Academic;
 
+use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
 use App\Models\Academic\Employee;
 use App\Models\Academic\LectureClass;
+use App\Models\Academic\LectureClassEnrollment;
 use App\Models\Academic\LectureClassLecturer;
 use App\Models\Academic\LectureClassSession;
 use App\Models\Academic\StudyProgramCurriculum;
@@ -601,29 +603,40 @@ class AcademicClassReportService
     }
 
     /**
-     * Build payload for Laporan > Nilai > Cetak Nilai Perkuliahan (rep-nilaikuliah).
+     * Build payload for Laporan > Nilai > Cetak Nilai Perkuliahan (rep-nilaikuliah)
+     * matching LAPORAN NILAI PERKULIAHAN MAHASISWA with real lecture_class_enrollments data.
      *
      * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
     public function buildLectureGradesData(array $filters): array
     {
+        $lectureClassId = is_numeric($filters['class_id'] ?? null)
+            ? (int) $filters['class_id']
+            : (is_numeric($filters['lecture_class_id'] ?? null) ? (int) $filters['lecture_class_id'] : null);
         $periodId = is_numeric($filters['period_id'] ?? null)
             ? (int) $filters['period_id']
-            : $this->classService->resolveDefaultAcademicPeriodId();
+            : ($lectureClassId !== null ? null : $this->classService->resolveDefaultAcademicPeriodId());
         $unitKey = filled($filters['unit'] ?? null)
             ? (string) $filters['unit']
-            : $this->classService->resolveDefaultProdiFilterKey();
-        $lectureClassId = is_numeric($filters['lecture_class_id'] ?? null) ? (int) $filters['lecture_class_id'] : null;
+            : ($lectureClassId !== null ? null : $this->classService->resolveDefaultProdiFilterKey());
         $studentClassId = is_numeric($filters['student_class_id'] ?? null) ? (int) $filters['student_class_id'] : null;
         $gradeStatus = (string) ($filters['grade_status'] ?? 'all');
         $passStatus = (string) ($filters['pass_status'] ?? 'all');
         $useSignature = filter_var($filters['use_signature'] ?? false, FILTER_VALIDATE_BOOLEAN);
-        $orientation = $this->normalizeOrientation($filters['orientation'] ?? 'landscape');
+        $orientation = $this->normalizeOrientation($filters['orientation'] ?? 'portrait');
         $useKop = filter_var($filters['use_kop'] ?? true, FILTER_VALIDATE_BOOLEAN);
 
         $query = $this->baseClassQuery($periodId, $unitKey)
-            ->with(['academicPeriod', 'studyProgram', 'course', 'studentClass', 'lecturers.employee', 'evaluationComponents.gradeElement']);
+            ->with([
+                'academicPeriod',
+                'studyProgram',
+                'course',
+                'studentClass',
+                'lecturers.employee',
+                'evaluationComponents.gradeElement',
+                'enrollments',
+            ]);
 
         if ($lectureClassId !== null) {
             $query->whereKey($lectureClassId);
@@ -642,45 +655,103 @@ class AcademicClassReportService
         };
 
         $classes = $query->orderBy('study_program_id')->orderBy('course_id')->orderBy('name')->get();
+        $printTimestamp = now('Asia/Jakarta')
+            ->locale(app()->getLocale())
+            ->translatedFormat('l, j F Y, H:i:s');
 
         $formattedClasses = [];
         $excelRows = [];
 
         foreach ($classes as $class) {
-            $components = $class->evaluationComponents->map(static fn ($comp): array => [
-                'name' => (string) ($comp->gradeElement?->name ?? '-'),
-                'weight' => number_format((float) $comp->weight, 2, ',', '.').'%',
-            ])->all();
+            $enrollments = $class->enrollments
+                ->sortBy(static fn (LectureClassEnrollment $e): string => (string) $e->student_nim)
+                ->values();
 
-            $lockLabel = $class->is_grade_locked
-                ? __('academic.class_data.lecture_classes.grade_lock_status.locked')
-                : __('academic.class_data.lecture_classes.grade_lock_status.unlocked');
-            $publishLabel = $class->is_grade_published
-                ? __('academic.class_data.lecture_classes.grade_publish_status.published')
-                : __('academic.class_data.lecture_classes.grade_publish_status.hidden');
+            if ($passStatus === 'passed') {
+                $enrollments = $enrollments->filter(static fn (LectureClassEnrollment $e): bool => $e->is_passed === true)->values();
+            } elseif ($passStatus === 'failed') {
+                $enrollments = $enrollments->filter(static fn (LectureClassEnrollment $e): bool => $e->is_passed === false)->values();
+            }
+
+            $studentRows = [];
+            foreach ($enrollments as $idx => $enrollment) {
+                $scoreDisplay = $enrollment->final_score !== null
+                    ? number_format((float) $enrollment->final_score, 2, '.', '')
+                    : '-';
+                $gradeDisplay = filled($enrollment->grade_letter) ? (string) $enrollment->grade_letter : '-';
+                $passedSymbol = $enrollment->is_passed === true ? '✓' : '';
+                $krsEditedLabel = (bool) ($enrollment->is_krs_edited ?? false)
+                    ? __('academic.reports.lecture_grades.yes')
+                    : '';
+
+                $infoParts = [];
+                if ($class->is_grade_locked) {
+                    $infoParts[] = __('academic.class_data.class_grades.notes.krs_grade_locked');
+                }
+                if ((bool) ($enrollment->is_krs_edited ?? false)) {
+                    $infoParts[] = __('academic.class_data.class_grades.notes.krs_edited');
+                }
+                if (filled($enrollment->notes)) {
+                    $infoParts[] = (string) $enrollment->notes;
+                }
+                $infoDisplay = implode('; ', $infoParts);
+
+                $studentRows[] = [
+                    'no' => $idx + 1,
+                    'nim' => (string) $enrollment->student_nim,
+                    'name' => (string) $enrollment->student_name,
+                    'score' => $scoreDisplay,
+                    'grade' => $gradeDisplay,
+                    'passed' => $passedSymbol,
+                    'krs_edited' => $krsEditedLabel,
+                    'info' => $infoDisplay,
+                ];
+
+                $excelRows[] = [
+                    (string) ($idx + 1),
+                    (string) ($class->course?->code ?? '-'),
+                    (string) ($class->course?->name ?? '-'),
+                    (string) $class->name,
+                    (string) $enrollment->student_nim,
+                    (string) $enrollment->student_name,
+                    $scoreDisplay,
+                    $gradeDisplay,
+                    $passedSymbol !== '' ? __('academic.reports.student_grades.passed') : '',
+                    $krsEditedLabel,
+                    $infoDisplay,
+                ];
+            }
+
+            $primaryLecturer = $class->lecturers->first()?->employee;
+            $signatureSrc = null;
+            if ($useSignature && $primaryLecturer instanceof Employee && filled($primaryLecturer->signature_path) && Storage::disk('public')->exists($primaryLecturer->signature_path)) {
+                $abs = Storage::disk('public')->path($primaryLecturer->signature_path);
+                if (is_readable($abs)) {
+                    $mime = mime_content_type($abs) ?: 'image/png';
+                    $raw = file_get_contents($abs);
+                    if (is_string($raw) && $raw !== '') {
+                        $signatureSrc = 'data:'.$mime.';base64,'.base64_encode($raw);
+                    }
+                }
+            }
+
+            $program = $class->studyProgram;
+            $programTitle = $program !== null
+                ? trim(sprintf('%s %s', (string) ($program->degree_level ?? ''), (string) ($program->name ?? '')))
+                : '-';
 
             $formattedClasses[] = [
                 'period' => (string) ($class->academicPeriod?->name ?? '-'),
-                'study_program' => (string) ($class->studyProgram?->formatted_name ?? '-'),
-                'course' => $class->course_display_label,
+                'program_title' => $programTitle,
+                'course_code' => (string) ($class->course?->code ?? '-'),
+                'course_name' => (string) ($class->course?->name ?? '-'),
                 'class_name' => (string) $class->name,
                 'student_class' => (string) ($class->studentClass?->name ?? '-'),
-                'lecturers' => str_replace("\n", ', ', $class->lecturer_names_summary),
-                'lock_label' => $lockLabel,
-                'publish_label' => $publishLabel,
-                'components' => $components,
-                'students' => [],
-            ];
-
-            $excelRows[] = [
-                (string) ($class->studyProgram?->formatted_name ?? '-'),
-                (string) ($class->course?->code ?? '-'),
-                (string) ($class->course?->name ?? '-'),
-                (string) $class->name,
-                str_replace("\n", ', ', $class->lecturer_names_summary),
-                $lockLabel,
-                $publishLabel,
-                (string) $class->enrolled_count,
+                'credits' => LectureClassService::formatSksNumber($class->effective_credits),
+                'primary_lecturer_name' => $primaryLecturer?->full_name_with_titles ?? '-',
+                'primary_lecturer_nip' => (string) ($primaryLecturer?->nip ?: $primaryLecturer?->nidn ?: '-'),
+                'signature_src' => $signatureSrc,
+                'students' => $studentRows,
             ];
         }
 
@@ -690,9 +761,13 @@ class AcademicClassReportService
             'use_kop' => $useKop,
             'kop' => $this->buildKopHeader(),
             'use_signature' => $useSignature,
+            'print_timestamp' => $printTimestamp,
+            'back_url' => $lectureClassId !== null
+                ? LectureClassResource::getUrl('grades', ['record' => $lectureClassId], panel: 'academic')
+                : LectureClassResource::getUrl('index', panel: 'academic'),
             'meta' => [
                 'period' => $this->resolvePeriodName($periodId),
-                'unit' => $this->monitoringService->resolveUnitLabel($unitKey),
+                'unit' => $unitKey !== null ? $this->monitoringService->resolveUnitLabel($unitKey) : '-',
                 'grade_status' => self::gradeStatusOptions()[$gradeStatus] ?? self::gradeStatusOptions()['all'],
                 'pass_status' => self::passStatusOptions()[$passStatus] ?? self::passStatusOptions()['all'],
                 'student_class' => $studentClassId !== null
@@ -702,14 +777,17 @@ class AcademicClassReportService
             'classes' => $formattedClasses,
             'empty_grades_notice' => __('academic.reports.common.no_student_grades_notice'),
             'excel_headers' => [
-                __('academic.reports.common.columns.study_program'),
+                __('academic.reports.lecture_grades.columns.no'),
                 __('academic.reports.common.columns.course_code'),
                 __('academic.reports.common.columns.course_name'),
                 __('academic.reports.common.columns.class'),
-                __('academic.reports.common.columns.lecturers'),
-                __('academic.class_data.lecture_classes.columns.grade_locked'),
-                __('academic.class_data.lecture_classes.columns.grade_published'),
-                __('academic.reports.common.columns.enrolled'),
+                __('academic.reports.lecture_grades.columns.nim'),
+                __('academic.reports.lecture_grades.columns.student_name'),
+                __('academic.reports.lecture_grades.columns.score'),
+                __('academic.reports.lecture_grades.columns.grade'),
+                __('academic.reports.lecture_grades.columns.passed'),
+                __('academic.reports.lecture_grades.columns.krs_edited'),
+                __('academic.reports.lecture_grades.columns.info'),
             ],
             'excel_rows' => $excelRows,
             'filename_slug' => 'nilai-perkuliahan',
@@ -717,26 +795,30 @@ class AcademicClassReportService
     }
 
     /**
-     * Build payload for Laporan > Nilai > Nilai Mahasiswa (rep-nilaimhs).
+     * Build payload for Laporan > Nilai > Nilai Mahasiswa (rep-nilaimhs)
+     * matching LAPORAN DAFTAR NILAI MAHASISWA with real lecture_class_enrollments data.
      *
      * @param  array<string, mixed>  $filters
      * @return array<string, mixed>
      */
     public function buildStudentGradesData(array $filters): array
     {
+        $lectureClassId = is_numeric($filters['class_id'] ?? null)
+            ? (int) $filters['class_id']
+            : (is_numeric($filters['lecture_class_id'] ?? null) ? (int) $filters['lecture_class_id'] : null);
         $periodId = is_numeric($filters['period_id'] ?? null)
             ? (int) $filters['period_id']
-            : $this->classService->resolveDefaultAcademicPeriodId();
+            : ($lectureClassId !== null ? null : $this->classService->resolveDefaultAcademicPeriodId());
         $unitKey = filled($filters['unit'] ?? null)
             ? (string) $filters['unit']
-            : $this->classService->resolveDefaultProdiFilterKey();
+            : ($lectureClassId !== null ? null : $this->classService->resolveDefaultProdiFilterKey());
         $lectureSystemId = is_numeric($filters['lecture_system_id'] ?? null) ? (int) $filters['lecture_system_id'] : null;
-        $lectureClassId = is_numeric($filters['lecture_class_id'] ?? null) ? (int) $filters['lecture_class_id'] : null;
         $lecturerId = is_numeric($filters['lecturer_id'] ?? null) ? (int) $filters['lecturer_id'] : null;
+        $orientation = $this->normalizeOrientation($filters['orientation'] ?? 'portrait');
         $useKop = filter_var($filters['use_kop'] ?? true, FILTER_VALIDATE_BOOLEAN);
 
         $query = $this->baseClassQuery($periodId, $unitKey)
-            ->with(['studyProgram', 'course', 'lectureSystem', 'lecturers.employee']);
+            ->with(['academicPeriod', 'studyProgram', 'course', 'lectureSystem', 'lecturers.employee', 'enrollments']);
 
         if ($lectureSystemId !== null) {
             $query->where('lecture_system_id', $lectureSystemId);
@@ -752,66 +834,107 @@ class AcademicClassReportService
 
         $classes = $query->orderBy('study_program_id')->orderBy('course_id')->orderBy('name')->get();
 
-        $rows = [];
+        $formattedClasses = [];
         $excelRows = [];
 
-        foreach ($classes as $index => $class) {
+        foreach ($classes as $class) {
             $courseCode = (string) ($class->course?->code ?? '-');
             $courseName = (string) ($class->course?->name ?? '-');
+            $courseLabel = sprintf('%s - %s', $courseCode, $courseName);
             $lecturers = str_replace("\n", ', ', $class->lecturer_names_summary);
+            $program = $class->studyProgram;
+            $programTitle = $program !== null
+                ? trim(sprintf('%s %s', (string) ($program->degree_level ?? ''), (string) ($program->name ?? '')))
+                : '-';
 
-            $rows[] = [
-                'number' => $index + 1,
-                'course_code' => $courseCode,
-                'course_name' => $courseName,
-                'class_name' => (string) $class->name,
+            $enrollments = $class->enrollments
+                ->sortBy(static fn (LectureClassEnrollment $e): string => (string) $e->student_nim)
+                ->values();
+
+            $studentRows = [];
+            foreach ($enrollments as $idx => $enrollment) {
+                $scoreDisplay = $enrollment->final_score !== null
+                    ? number_format((float) $enrollment->final_score, 2, '.', '')
+                    : '-';
+                $pointDisplay = $enrollment->grade_point !== null
+                    ? number_format((float) $enrollment->grade_point, 2, '.', '')
+                    : '-';
+                $letterDisplay = filled($enrollment->grade_letter) ? (string) $enrollment->grade_letter : '-';
+
+                $noteParts = [];
+                if ($enrollment->is_passed === true) {
+                    $noteParts[] = __('academic.reports.student_grades.passed');
+                } elseif ($enrollment->is_passed === false) {
+                    $noteParts[] = __('academic.reports.student_grades.failed');
+                }
+                if (filled($enrollment->notes)) {
+                    $noteParts[] = (string) $enrollment->notes;
+                }
+                $noteDisplay = implode('; ', $noteParts);
+
+                $studentRows[] = [
+                    'no' => $idx + 1,
+                    'nim' => (string) $enrollment->student_nim,
+                    'name' => (string) $enrollment->student_name,
+                    'score' => $scoreDisplay,
+                    'grade_point' => $pointDisplay,
+                    'grade_letter' => $letterDisplay,
+                    'notes' => $noteDisplay,
+                ];
+
+                $excelRows[] = [
+                    (string) ($idx + 1),
+                    $courseCode,
+                    $courseName,
+                    (string) $class->name,
+                    (string) $enrollment->student_nim,
+                    (string) $enrollment->student_name,
+                    $scoreDisplay,
+                    $pointDisplay,
+                    $letterDisplay,
+                    $noteDisplay,
+                ];
+            }
+
+            $formattedClasses[] = [
+                'period' => (string) ($class->academicPeriod?->name ?? '-'),
+                'program_title' => $programTitle,
+                'course_label' => $courseLabel,
                 'lecturers' => $lecturers,
-                'nim' => '-',
-                'student_name' => __('academic.reports.common.no_student_grades_short'),
-                'numeric_score' => '-',
-                'grade_letter' => '-',
-                'grade_point' => '-',
-            ];
-
-            $excelRows[] = [
-                (string) ($index + 1),
-                $courseCode,
-                $courseName,
-                (string) $class->name,
-                $lecturers,
-                '-',
-                '-',
-                '-',
-                '-',
-                '-',
+                'class_name' => (string) $class->name,
+                'lecture_system' => (string) ($class->lectureSystem?->name ?? '-'),
+                'students' => $studentRows,
             ];
         }
 
         return [
             'title' => __('academic.reports.student_grades.report_title'),
-            'orientation' => 'landscape',
+            'orientation' => $orientation,
             'use_kop' => $useKop,
             'kop' => $this->buildKopHeader(),
+            'back_url' => $lectureClassId !== null
+                ? LectureClassResource::getUrl('grades', ['record' => $lectureClassId], panel: 'academic')
+                : LectureClassResource::getUrl('index', panel: 'academic'),
             'meta' => [
                 'period' => $this->resolvePeriodName($periodId),
-                'unit' => $this->monitoringService->resolveUnitLabel($unitKey),
+                'unit' => $unitKey !== null ? $this->monitoringService->resolveUnitLabel($unitKey) : '-',
                 'lecture_system' => $lectureSystemId !== null
                     ? (string) (RefLearningSystem::query()->whereKey($lectureSystemId)->value('name') ?? '-')
                     : __('academic.monitoring.lectures.filters.all_lecture_systems'),
             ],
-            'rows' => $rows,
+            'classes' => $formattedClasses,
             'empty_grades_notice' => __('academic.reports.common.no_student_grades_notice'),
             'excel_headers' => [
-                __('class_batch.number'),
+                __('academic.reports.student_grades.columns.no'),
                 __('academic.reports.common.columns.course_code'),
                 __('academic.reports.common.columns.course_name'),
                 __('academic.reports.common.columns.class'),
-                __('academic.reports.common.columns.lecturers'),
-                __('academic.reports.common.columns.nim'),
-                __('academic.reports.common.columns.student_name'),
-                __('academic.reports.common.columns.numeric_score'),
-                __('academic.reports.common.columns.grade_letter'),
-                __('academic.reports.common.columns.grade_point'),
+                __('academic.reports.student_grades.columns.nim'),
+                __('academic.reports.student_grades.columns.name'),
+                __('academic.reports.student_grades.columns.score'),
+                __('academic.reports.student_grades.columns.grade_point'),
+                __('academic.reports.student_grades.columns.grade_letter'),
+                __('academic.reports.student_grades.columns.notes'),
             ],
             'excel_rows' => $excelRows,
             'filename_slug' => 'nilai-mahasiswa',

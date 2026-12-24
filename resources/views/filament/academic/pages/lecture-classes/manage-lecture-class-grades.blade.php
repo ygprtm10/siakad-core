@@ -7,7 +7,7 @@
             'showParticipantsRatio' => false,
         ])
 
-        <!-- Locked Notice Callout -->
+        <!-- Locked / Published Notice Callouts -->
         @if ($this->viewData['summary']['is_grade_locked'] ?? false)
             <x-filament::section compact style="background: rgba(245, 158, 11, 0.08); border-color: rgba(245, 158, 11, 0.32); min-width: 0; width: 100%; max-width: 100%;">
                 <div style="display: flex; align-items: flex-start; gap: 0.65rem; font-size: 0.875rem; min-width: 0;">
@@ -16,6 +16,18 @@
                         style="width: 1.2rem; height: 1.2rem; color: #D97706; flex-shrink: 0; margin-top: 0.1rem;"
                     />
                     <span style="min-width: 0; white-space: normal; overflow-wrap: break-word;">{{ __('academic.class_data.class_grades.locked_banner') }}</span>
+                </div>
+            </x-filament::section>
+        @endif
+
+        @if ($this->viewData['summary']['is_grade_published'] ?? false)
+            <x-filament::section compact style="background: rgba(14, 165, 233, 0.08); border-color: rgba(14, 165, 233, 0.32); min-width: 0; width: 100%; max-width: 100%;">
+                <div style="display: flex; align-items: flex-start; gap: 0.65rem; font-size: 0.875rem; min-width: 0;">
+                    <x-filament::icon
+                        icon="heroicon-o-eye"
+                        style="width: 1.2rem; height: 1.2rem; color: #0284C7; flex-shrink: 0; margin-top: 0.1rem;"
+                    />
+                    <span style="min-width: 0; white-space: normal; overflow-wrap: break-word;">{{ __('academic.class_data.class_grades.published_banner') }}</span>
                 </div>
             </x-filament::section>
         @endif
@@ -35,6 +47,16 @@
             </div>
 
             <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">
+                @if ($this->viewData['summary']['is_grade_published'] ?? false)
+                    <x-filament::badge color="info" icon="heroicon-m-eye">
+                        {{ __('academic.class_data.lecture_classes.grade_publish_status.published') }}
+                    </x-filament::badge>
+                @else
+                    <x-filament::badge color="gray" icon="heroicon-m-eye-slash">
+                        {{ __('academic.class_data.lecture_classes.grade_publish_status.hidden') }}
+                    </x-filament::badge>
+                @endif
+
                 @if ($this->viewData['summary']['is_grade_locked'] ?? false)
                     <x-filament::badge color="success" icon="heroicon-m-lock-closed">
                         {{ __('academic.class_data.lecture_classes.grade_lock_status.locked') }}
@@ -78,9 +100,9 @@
                                 <th class="fi-ta-header-cell" style="width: 5.5rem; text-align: center; padding: 0.65rem 0.6rem; font-weight: 600; white-space: nowrap;">
                                     {{ __('academic.class_data.class_grades.columns.attendance') }}
                                 </th>
-                                @foreach ($this->viewData['components'] ?? [] as $component)
+                                @foreach ($this->viewData['components'] ?? [] as $evalComponent)
                                     <th class="fi-ta-header-cell" style="min-width: 7.5rem; text-align: center; padding: 0.65rem 0.6rem; font-weight: 600;">
-                                        {{ $component['header_label'] }}
+                                        {{ $evalComponent['header_label'] }}
                                     </th>
                                 @endforeach
                                 <th class="fi-ta-header-cell" style="width: 5.5rem; text-align: center; padding: 0.65rem 0.6rem; font-weight: 600; white-space: nowrap;">
@@ -114,7 +136,7 @@
                                             {{ $row['attendance_pct_formatted'] }}
                                         </x-filament::badge>
                                     </td>
-                                    @foreach ($this->viewData['components'] ?? [] as $component)
+                                    @foreach ($this->viewData['components'] ?? [] as $evalComponent)
                                         <td style="text-align: center; padding: 0.5rem 0.6rem; font-variant-numeric: tabular-nums;">
                                             @if ($this->isEditing)
                                                 <div style="width: 5.5rem; margin: 0 auto;">
@@ -124,13 +146,13 @@
                                                             min="0"
                                                             max="100"
                                                             step="0.01"
-                                                            wire:model="scoreMatrix.{{ $row['enrollment_id'] }}.{{ $component['id'] }}"
+                                                            wire:model="scoreMatrix.{{ $row['enrollment_id'] }}.{{ $evalComponent['id'] }}"
                                                             style="text-align: center;"
                                                         />
                                                     </x-filament::input.wrapper>
                                                 </div>
                                             @else
-                                                <span>{{ $row['scores_by_component'][$component['id']]['display'] ?? '' }}</span>
+                                                <span>{{ $row['scores_by_component'][$evalComponent['id']]['display'] ?? '' }}</span>
                                             @endif
                                         </td>
                                     @endforeach
@@ -157,6 +179,18 @@
                                     </td>
                                     <td style="padding: 0.6rem; font-size: 0.8125rem; line-height: 1.45;">
                                         <div style="display: grid; gap: 0.25rem;">
+                                            @if ($this->viewData['summary']['is_grade_locked'] ?? false)
+                                                <div style="display: flex; align-items: flex-start; gap: 0.35rem; opacity: 0.85;">
+                                                    <span style="font-weight: 700;">&bull;</span>
+                                                    <span>{{ __('academic.class_data.class_grades.notes.krs_grade_locked') }}</span>
+                                                </div>
+                                            @endif
+                                            @if ($row['is_krs_edited'] ?? false)
+                                                <div style="display: flex; align-items: flex-start; gap: 0.35rem; color: #B45309;">
+                                                    <span style="font-weight: 700;">&bull;</span>
+                                                    <span>{{ __('academic.class_data.class_grades.notes.krs_edited') }}</span>
+                                                </div>
+                                            @endif
                                             @if ($row['missing_components_note'])
                                                 <div style="display: flex; align-items: flex-start; gap: 0.35rem; opacity: 0.85;">
                                                     <span style="font-weight: 700;">&bull;</span>

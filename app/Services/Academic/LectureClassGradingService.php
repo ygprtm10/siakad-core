@@ -252,6 +252,10 @@ class LectureClassGradingService
         Collection $components,
         array $scales,
     ): void {
+        if ((bool) ($enrollment->is_krs_edited ?? false)) {
+            return;
+        }
+
         $scoresByComponentId = $enrollment->scores()
             ->get()
             ->keyBy('lecture_class_evaluation_component_id');
@@ -398,6 +402,7 @@ class LectureClassGradingService
                     : '',
                 'is_passed' => $enrollment->is_passed,
                 'is_default_grade' => (bool) $enrollment->is_default_grade,
+                'is_krs_edited' => (bool) ($enrollment->is_krs_edited ?? false),
                 'missing_components_note' => $missingNote,
                 'custom_notes' => filled($enrollment->notes) ? (string) $enrollment->notes : null,
             ];
@@ -440,6 +445,7 @@ class LectureClassGradingService
                 'lecture_system' => (string) ($class->lectureSystem?->name ?? '-'),
                 'enrolled_count' => (string) $enrolledCount,
                 'is_grade_locked' => (bool) $class->is_grade_locked,
+                'is_grade_published' => (bool) $class->is_grade_published,
                 'is_thesis' => $this->isThesisCourse($class),
                 'default_grade_label' => $defaultScale !== null
                     ? sprintf(
@@ -803,6 +809,29 @@ class LectureClassGradingService
                     : __('academic.class_data.class_grades.log_descriptions.unlock'),
                 'affected_count' => $class->enrollments()->count(),
                 'metadata' => ['is_grade_locked' => $locked],
+            ]);
+        });
+    }
+
+    /**
+     * Toggle grade publish status via LectureClassBatchService and record an audit log entry.
+     */
+    public function toggleGradePublish(LectureClass $class, bool $published, ?int $userId): void
+    {
+        DB::transaction(function () use ($class, $published, $userId): void {
+            $this->batchService->publishGrades(collect([$class]), $published);
+
+            LectureClassGradeLog::query()->create([
+                'lecture_class_id' => $class->getKey(),
+                'user_id' => $userId,
+                'action_type' => $published
+                    ? LectureClassGradeLog::ACTION_PUBLISH
+                    : LectureClassGradeLog::ACTION_UNPUBLISH,
+                'description' => $published
+                    ? __('academic.class_data.class_grades.log_descriptions.publish')
+                    : __('academic.class_data.class_grades.log_descriptions.unpublish'),
+                'affected_count' => $class->enrollments()->count(),
+                'metadata' => ['is_grade_published' => $published],
             ]);
         });
     }

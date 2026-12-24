@@ -18,6 +18,12 @@ class LectureClassGradeLog extends Model
 
     public const ACTION_UNLOCK = 'unlock';
 
+    public const ACTION_PUBLISH = 'publish';
+
+    public const ACTION_UNPUBLISH = 'unpublish';
+
+    public const ACTION_EXCEL_IMPORT = 'excel_import';
+
     public const ACTION_WHITEN_FINAL = 'whiten_final';
 
     public const ACTION_WHITEN_ALL_FINAL = 'whiten_all_final';

@@ -14,6 +14,8 @@ class LectureClassStudentScoreLog extends Model
 {
     public const SOURCE_SIAKAD = 'SIAKAD';
 
+    public const SOURCE_EXCEL = 'EXCEL';
+
     /**
      * The table associated with the model.
      */

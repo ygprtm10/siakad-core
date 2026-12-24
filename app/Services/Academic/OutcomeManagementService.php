@@ -809,7 +809,7 @@ class OutcomeManagementService
                 'name' => (string) $course->name,
                 'credits' => $course->formatted_credits,
                 'is_mku' => $isMku,
-                'course_url' => CourseResource::getUrl('cpl-mapping', ['record' => $courseId]),
+                'course_url' => CourseResource::getUrl('cpl-mapping', ['record' => $courseId], panel: 'academic'),
             ];
 
             if ((bool) $item->is_active) {
