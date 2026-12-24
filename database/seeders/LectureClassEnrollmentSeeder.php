@@ -46,21 +46,8 @@ class LectureClassEnrollmentSeeder extends Seeder
         $classes = LectureClass::query()
             ->withoutUnitScope()
             ->with(['course.courseType', 'studyProgram'])
-            ->where('curriculum_year', '2026')
-            ->orderBy('is_grade_locked')
             ->orderBy('id')
-            ->take(3)
             ->get();
-
-        if ($classes->isEmpty()) {
-            $classes = LectureClass::query()
-                ->withoutUnitScope()
-                ->with(['course.courseType', 'studyProgram'])
-                ->orderBy('is_grade_locked')
-                ->orderBy('id')
-                ->take(3)
-                ->get();
-        }
 
         if ($classes->isEmpty()) {
             return;

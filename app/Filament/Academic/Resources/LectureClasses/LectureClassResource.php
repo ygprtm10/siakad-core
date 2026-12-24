@@ -5,13 +5,16 @@ namespace App\Filament\Academic\Resources\LectureClasses;
 use App\Filament\Academic\Resources\LectureClasses\Pages\AddMultipleLectureClassParticipants;
 use App\Filament\Academic\Resources\LectureClasses\Pages\CreateLectureClass;
 use App\Filament\Academic\Resources\LectureClasses\Pages\EditLectureClass;
+use App\Filament\Academic\Resources\LectureClasses\Pages\EditLectureClassSchedule;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ListLectureClasses;
+use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassAttendance;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassContract;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassGrades;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassLecturers;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassParticipants;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassSchedules;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ViewLectureClass;
+use App\Filament\Academic\Resources\LectureClasses\Pages\ViewLectureClassSchedule;
 use App\Models\Academic\LectureClass;
 use App\Models\Academic\LectureClassLecturer;
 use App\Services\Academic\LectureClassBatchService;
@@ -71,11 +74,11 @@ use Illuminate\Validation\Rules\Unique;
  * 2. Dosen Pengajar (ManageLectureClassLecturers)
  * 3. Peserta Kelas (ManageLectureClassParticipants / AddMultipleLectureClassParticipants)
  * 4. Kontrak Kuliah (ManageLectureClassContract)
- * 5. Jadwal Perkuliahan (ManageLectureClassSchedules)
- * 6. Nilai Perkuliahan (ManageLectureClassGrades)
+ * 5. Jadwal Perkuliahan (ManageLectureClassSchedules / ViewLectureClassSchedule / EditLectureClassSchedule)
+ * 6. Presensi Kelas (ManageLectureClassAttendance)
+ * 7. Nilai Perkuliahan (ManageLectureClassGrades)
  *
- * TODO (Deferred Record Sub-Navigation Pages — 6 pages intentionally omitted for this stage):
- * - Presensi Kelas
+ * TODO (Deferred Record Sub-Navigation Pages — 5 pages intentionally omitted for this stage):
  * - Kesan Perkuliahan
  * - Jadwal Ujian
  * - Rekap Kuesioner
@@ -126,7 +129,7 @@ class LectureClassResource extends Resource
 
     /**
      * Register left record sub-navigation exposing Detail Kelas, Dosen Pengajar,
-     * Peserta Kelas, Kontrak Kuliah, Jadwal Perkuliahan, and Nilai Perkuliahan.
+     * Peserta Kelas, Kontrak Kuliah, Jadwal Perkuliahan, Presensi Kelas, and Nilai Perkuliahan.
      *
      * @return array<int, NavigationItem>
      */
@@ -138,6 +141,7 @@ class LectureClassResource extends Resource
             ManageLectureClassParticipants::class,
             ManageLectureClassContract::class,
             ManageLectureClassSchedules::class,
+            ManageLectureClassAttendance::class,
             ManageLectureClassGrades::class,
         ]);
 
@@ -147,6 +151,10 @@ class LectureClassResource extends Resource
 
         if ($page instanceof AddMultipleLectureClassParticipants && isset($items[2])) {
             $items[2]->isActiveWhen(static fn (): bool => true);
+        }
+
+        if (($page instanceof ViewLectureClassSchedule || $page instanceof EditLectureClassSchedule) && isset($items[4])) {
+            $items[4]->isActiveWhen(static fn (): bool => true);
         }
 
         return $items;
@@ -1159,6 +1167,9 @@ class LectureClassResource extends Resource
             'add-participants' => AddMultipleLectureClassParticipants::route('/{record}/peserta-kelas/tambah-banyak'),
             'contract' => ManageLectureClassContract::route('/{record}/kontrak-kuliah'),
             'schedules' => ManageLectureClassSchedules::route('/{record}/jadwal-perkuliahan'),
+            'view-schedule' => ViewLectureClassSchedule::route('/{record}/jadwal-perkuliahan/{session}'),
+            'edit-schedule' => EditLectureClassSchedule::route('/{record}/jadwal-perkuliahan/{session}/edit'),
+            'attendance' => ManageLectureClassAttendance::route('/{record}/presensi-kelas'),
             'grades' => ManageLectureClassGrades::route('/{record}/nilai-perkuliahan'),
         ];
     }

@@ -9,6 +9,7 @@ use App\Http\Controllers\Academic\CurriculumCplExcelController;
 use App\Http\Controllers\Academic\EmployeeBiodataPrintController;
 use App\Http\Controllers\Academic\EmployeeSchedulePrintController;
 use App\Http\Controllers\Academic\GraduateProfileExcelController;
+use App\Http\Controllers\Academic\LectureClassAttendanceReportController;
 use App\Http\Controllers\Academic\LectureClassExcelController;
 use App\Http\Controllers\Academic\LetterRequestPrintController;
 use App\Http\Controllers\Academic\LetterTemplatePreviewController;
@@ -194,6 +195,22 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->grou
     Route::get('rep-nilaikuliah', [AcademicClassReportController::class, 'lectureGrades'])->name('lecture-grades');
     Route::get('rep-nilaimhs', [AcademicClassReportController::class, 'studentGrades'])->name('student-grades');
     Route::get('rep-distribusinilai', [AcademicClassReportController::class, 'gradeDistribution'])->name('grade-distribution');
+});
+
+// Authenticated printable A4 attendance reports for Kelas Kuliah > Presensi Kelas.
+Route::middleware(['auth'])->prefix('academic')->name('academic.class-attendance.')->group(function (): void {
+    Route::get('rep-isiabsensidosen/{lectureClass}', [LectureClassAttendanceReportController::class, 'lecturerSheet'])
+        ->whereNumber('lectureClass')
+        ->name('lecturer-sheet');
+    Route::get('rep-rekapabsendosen/{lectureClass}', [LectureClassAttendanceReportController::class, 'lecturerRecap'])
+        ->whereNumber('lectureClass')
+        ->name('lecturer-recap');
+    Route::get('rep-isiabsensi/{lectureClass}', [LectureClassAttendanceReportController::class, 'studentSheet'])
+        ->whereNumber('lectureClass')
+        ->name('student-sheet');
+    Route::get('rep-prosentaseabs/{lectureClass}', [LectureClassAttendanceReportController::class, 'studentPercentage'])
+        ->whereNumber('lectureClass')
+        ->name('student-percentage');
 });
 
 Route::middleware(['auth'])->get('/academic/courses/rps-template', CourseRpsTemplateController::class)

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -77,11 +78,16 @@ class LectureClassSession extends Model
         'meeting_type_id',
         'learning_method',
         'room_id',
+        'room_notes',
         'lecture_hours',
         'credits',
         'location',
         'planned_topic',
         'actual_topic',
+        'material_attachments',
+        'material_url',
+        'attendance_document_path',
+        'journal_document_path',
         'notes',
         'topic_filled_by_employee_id',
         'topic_filled_by_user_id',
@@ -110,6 +116,7 @@ class LectureClassSession extends Model
             'room_id' => 'integer',
             'lecture_hours' => 'integer',
             'credits' => 'decimal:2',
+            'material_attachments' => 'array',
             'topic_filled_by_employee_id' => 'integer',
             'topic_filled_by_user_id' => 'integer',
             'topic_filled_at' => 'datetime',
@@ -273,5 +280,84 @@ class LectureClassSession extends Model
         }
 
         return sprintf('%s - %s', $room->code, $room->name);
+    }
+
+    /**
+     * Resolve public URL for the uploaded attendance document (Dokumen Presensi).
+     */
+    public function getAttendanceDocumentUrlAttribute(): ?string
+    {
+        if (blank($this->attendance_document_path)) {
+            return null;
+        }
+
+        return Storage::disk('public')->url((string) $this->attendance_document_path);
+    }
+
+    /**
+     * Resolve display filename for the uploaded attendance document.
+     */
+    public function getAttendanceDocumentFilenameAttribute(): ?string
+    {
+        if (blank($this->attendance_document_path)) {
+            return null;
+        }
+
+        return basename((string) $this->attendance_document_path);
+    }
+
+    /**
+     * Resolve public URL for the uploaded journal document (Dokumen Jurnal).
+     */
+    public function getJournalDocumentUrlAttribute(): ?string
+    {
+        if (blank($this->journal_document_path)) {
+            return null;
+        }
+
+        return Storage::disk('public')->url((string) $this->journal_document_path);
+    }
+
+    /**
+     * Resolve display filename for the uploaded journal document.
+     */
+    public function getJournalDocumentFilenameAttribute(): ?string
+    {
+        if (blank($this->journal_document_path)) {
+            return null;
+        }
+
+        return basename((string) $this->journal_document_path);
+    }
+
+    /**
+     * Resolve normalized attachment metadata list for material_attachments.
+     *
+     * @return list<array{path: string, url: string, name: string}>
+     */
+    public function getMaterialAttachmentItemsAttribute(): array
+    {
+        $raw = $this->material_attachments;
+
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        $items = [];
+
+        foreach ($raw as $path) {
+            if (! is_string($path) || trim($path) === '') {
+                continue;
+            }
+
+            $trimmed = trim($path);
+            $items[] = [
+                'path' => $trimmed,
+                'url' => Storage::disk('public')->url($trimmed),
+                'name' => basename($trimmed),
+            ];
+        }
+
+        return $items;
     }
 }

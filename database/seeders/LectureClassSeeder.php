@@ -284,7 +284,7 @@ class LectureClassSeeder extends Seeder
                     'teaching_method' => $blueprint['teaching_method'],
                     'is_biweekly_schedule' => $blueprint['is_biweekly_schedule'],
                     'is_grade_locked' => $blueprint['is_grade_locked'],
-                    'contract_content' => $blueprint['contract_content'] ?? null,
+                    'contract_content' => $blueprint['contract_content'] ?? $sampleContractHtml,
                 ],
             );
 

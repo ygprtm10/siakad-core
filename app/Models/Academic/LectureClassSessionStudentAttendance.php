@@ -29,6 +29,15 @@ class LectureClassSessionStudentAttendance extends Model
     protected $table = 'lecture_class_session_student_attendances';
 
     /**
+     * Default attribute values.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'is_valid' => true,
+    ];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
@@ -40,6 +49,8 @@ class LectureClassSessionStudentAttendance extends Model
         'student_name',
         'status',
         'notes',
+        'is_valid',
+        'validated_at',
         'recorded_at',
     ];
 
@@ -53,6 +64,8 @@ class LectureClassSessionStudentAttendance extends Model
         return [
             'lecture_class_session_id' => 'integer',
             'student_id' => 'integer',
+            'is_valid' => 'boolean',
+            'validated_at' => 'datetime',
             'recorded_at' => 'datetime',
         ];
     }

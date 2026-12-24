@@ -763,7 +763,10 @@ class ManageLectureClassSchedules extends Page implements HasTable
                     ->icon(Heroicon::OutlinedEye)
                     ->color('info')
                     ->iconButton()
-                    ->url(static fn (LectureClassSession $record): string => LectureSessionResource::getUrl('view', ['record' => $record])),
+                    ->url(fn (LectureClassSession $record): string => LectureClassResource::getUrl('view-schedule', [
+                        'record' => $this->record,
+                        'session' => $record,
+                    ])),
 
                 DeleteAction::make()
                     ->iconButton()

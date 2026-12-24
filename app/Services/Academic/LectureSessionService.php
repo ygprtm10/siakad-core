@@ -796,14 +796,53 @@ class LectureSessionService
                 'learning_method' => $learningMethod,
                 'room_id' => filled($data['room_id'] ?? null) ? (int) $data['room_id'] : null,
                 'status' => $newStatus,
-                'credits' => isset($data['credits']) && $data['credits'] !== '' && is_numeric($data['credits'])
-                    ? round((float) $data['credits'], 2)
-                    : null,
-                'location' => filled($data['location'] ?? null) ? trim((string) $data['location']) : null,
                 'planned_topic' => filled($data['planned_topic'] ?? null) ? trim((string) $data['planned_topic']) : null,
                 'actual_topic' => $newActualTopic,
-                'notes' => filled($data['notes'] ?? null) ? trim((string) $data['notes']) : null,
             ];
+
+            if (array_key_exists('credits', $data)) {
+                $updates['credits'] = isset($data['credits']) && $data['credits'] !== '' && is_numeric($data['credits'])
+                    ? round((float) $data['credits'], 2)
+                    : null;
+            }
+
+            if (array_key_exists('location', $data)) {
+                $updates['location'] = filled($data['location']) ? trim((string) $data['location']) : null;
+            }
+
+            if (array_key_exists('notes', $data)) {
+                $updates['notes'] = filled($data['notes']) ? trim((string) $data['notes']) : null;
+            }
+
+            if (array_key_exists('room_notes', $data)) {
+                $updates['room_notes'] = filled($data['room_notes']) ? trim((string) $data['room_notes']) : null;
+            }
+
+            if (array_key_exists('material_attachments', $data)) {
+                $attachments = is_array($data['material_attachments'])
+                    ? array_values(array_filter(array_map(
+                        static fn (mixed $item): string => is_string($item) ? trim($item) : '',
+                        $data['material_attachments'],
+                    )))
+                    : [];
+                $updates['material_attachments'] = $attachments !== [] ? $attachments : null;
+            }
+
+            if (array_key_exists('material_url', $data)) {
+                $updates['material_url'] = filled($data['material_url']) ? trim((string) $data['material_url']) : null;
+            }
+
+            if (array_key_exists('attendance_document_path', $data)) {
+                $updates['attendance_document_path'] = filled($data['attendance_document_path'])
+                    ? trim((string) $data['attendance_document_path'])
+                    : null;
+            }
+
+            if (array_key_exists('journal_document_path', $data)) {
+                $updates['journal_document_path'] = filled($data['journal_document_path'])
+                    ? trim((string) $data['journal_document_path'])
+                    : null;
+            }
 
             if ($newStatus === LectureClassSession::STATUS_STARTED) {
                 $updates['started_at'] = $session->started_at ?? now();
@@ -815,7 +854,8 @@ class LectureSessionService
             }
 
             // Record Pengisi Materi strictly on the first non-empty Realisasi Materi fill
-            if ($wasActualTopicBlank && filled($newActualTopic) && $session->topic_filled_at === null) {
+            $hasNonEmptyActualTopic = $newActualTopic !== null && trim(strip_tags($newActualTopic)) !== '';
+            if ($wasActualTopicBlank && $hasNonEmptyActualTopic && $session->topic_filled_at === null) {
                 $actorEmployeeId = $actor?->lecturer()->value('id');
                 $updates['topic_filled_by_employee_id'] = $actorEmployeeId !== null ? (int) $actorEmployeeId : null;
                 $updates['topic_filled_by_user_id'] = $actor instanceof User ? (int) $actor->getKey() : null;

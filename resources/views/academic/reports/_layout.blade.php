@@ -45,6 +45,25 @@
             margin: 0;
         }
 
+        .toolbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .back-btn {
+            display: inline-block;
+            background: #FFFFFF;
+            color: #18181B;
+            border: 1px solid #18181B;
+            border-radius: 5px;
+            padding: 6px 12px;
+            font-size: 11.5px;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
         .print-btn {
             background: #0284C7;
             color: #FFFFFF;
@@ -219,9 +238,16 @@
     @if (! ($isPdf ?? false))
         <div class="toolbar">
             <p class="toolbar-title">{{ $report['title'] }}</p>
-            <button type="button" class="print-btn" onclick="window.print()">
-                {{ __('academic.reports.common.actions.print') }}
-            </button>
+            <div class="toolbar-actions">
+                @if (! empty($report['back_url']))
+                    <a href="{{ $report['back_url'] }}" class="back-btn">
+                        {{ __('academic.class_data.class_attendance.actions.back_to_list') }}
+                    </a>
+                @endif
+                <button type="button" class="print-btn" onclick="window.print()">
+                    {{ __('academic.reports.common.actions.print') }}
+                </button>
+            </div>
         </div>
     @endif
 
