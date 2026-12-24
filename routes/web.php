@@ -11,6 +11,7 @@ use App\Http\Controllers\Academic\EmployeeSchedulePrintController;
 use App\Http\Controllers\Academic\GraduateProfileExcelController;
 use App\Http\Controllers\Academic\LectureClassAttendanceReportController;
 use App\Http\Controllers\Academic\LectureClassExcelController;
+use App\Http\Controllers\Academic\LectureClassRpsPrintController;
 use App\Http\Controllers\Academic\LetterRequestPrintController;
 use App\Http\Controllers\Academic\LetterTemplatePreviewController;
 use App\Http\Controllers\Academic\MonitoringPerkuliahanPrintController;
@@ -221,7 +222,10 @@ Route::middleware(['auth'])->get('/academic/courses/rps-template', CourseRpsTemp
     ->name('academic.courses.rps-template');
 Route::middleware(['auth'])->get('/academic/courses/learning-plans-template', CourseLearningPlanTemplateController::class)
     ->name('academic.courses.learning-plans.template');
-Route::middleware(['auth'])->get('/academic/rep-rps/{course}', [CourseRpsPrintController::class, 'show'])
+Route::middleware(['auth'])->get('/academic/rep-rps/{lectureClass}', [LectureClassRpsPrintController::class, 'show'])
+    ->whereNumber('lectureClass')
+    ->name('academic.class-rps.print');
+Route::middleware(['auth'])->get('/academic/rep-rps/course/{course}', [CourseRpsPrintController::class, 'show'])
     ->whereNumber('course')
     ->name('academic.courses.rps.print');
 Route::middleware(['auth'])->get('/academic/rep-silabus/{curriculum}', [StudyProgramCurriculumPrintController::class, 'printRps'])

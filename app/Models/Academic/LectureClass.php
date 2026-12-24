@@ -295,6 +295,16 @@ class LectureClass extends Model
     }
 
     /**
+     * Get student questionnaire responses submitted for this lecture class.
+     *
+     * @return HasMany<LectureClassQuestionnaireAnswer, $this>
+     */
+    public function questionnaireAnswers(): HasMany
+    {
+        return $this->hasMany(LectureClassQuestionnaireAnswer::class, 'lecture_class_id');
+    }
+
+    /**
      * Get study programs included in Sebaran Program Studi.
      *
      * @return BelongsToMany<StudyProgram, $this>

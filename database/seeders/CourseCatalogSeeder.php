@@ -4,9 +4,14 @@ namespace Database\Seeders;
 
 use App\Enums\CourseType;
 use App\Models\Academic\Course;
+use App\Models\Academic\CourseCplMapping;
+use App\Models\Academic\CourseCpmk;
+use App\Models\Academic\CourseLearningPlan;
 use App\Models\Academic\CourseLecturer;
+use App\Models\Academic\CourseRps;
 use App\Models\Academic\CourseRpsDeveloper;
 use App\Models\Academic\Employee;
+use App\Models\Academic\StudyProgramCpl;
 use App\Models\Reference\RefCourseType;
 use App\Models\Reference\RefMeetingType;
 use App\Models\Reference\StudyProgram;
@@ -34,6 +39,7 @@ class CourseCatalogSeeder extends Seeder
         $this->ensureMeetingTypes();
         $this->backfillExistingCourses($kuliahType);
         $this->seedSampleCatalogCourses($kuliahType);
+        $this->seedSampleCourseRpsData();
     }
 
     /**
@@ -236,6 +242,194 @@ class CourseCatalogSeeder extends Seeder
                         ],
                         ['sort_order' => 1],
                     );
+                }
+            }
+        }
+    }
+
+    /**
+     * Seed rich sample CourseRps, CPL-PRODI mappings, CPMK, and Rencana Pembelajaran rows
+     * on the primary seeded course (AB1101, falling back to the first active 2026 course)
+     * so Kelas Kuliah > RPS and printable rep-rps immediately render complete data.
+     */
+    private function seedSampleCourseRpsData(): void
+    {
+        if (! Schema::hasTable('course_rps')) {
+            return;
+        }
+
+        $course = Course::query()
+            ->withoutUnitScope()
+            ->where('curriculum_year', '2026')
+            ->where('code', 'AB1101')
+            ->first()
+            ?? Course::query()
+                ->withoutUnitScope()
+                ->where('curriculum_year', '2026')
+                ->where('is_active', true)
+                ->orderBy('code')
+                ->first();
+
+        if (! $course instanceof Course) {
+            return;
+        }
+
+        $dummyEmployee = Employee::query()->withoutUnitScope()->where('is_active', true)->orderBy('id')->first()
+            ?? Employee::query()->withoutUnitScope()->orderBy('id')->first();
+
+        if ($course->coordinator_id === null && $dummyEmployee instanceof Employee) {
+            $course->update(['coordinator_id' => $dummyEmployee->getKey()]);
+        }
+
+        CourseRps::query()->updateOrCreate(
+            ['course_id' => $course->getKey()],
+            [
+                'compiled_date' => '2026-08-24',
+                'rps_version' => 'RPS-2026.1',
+                'description_id' => '<p>Mata kuliah ini membahas konsep fundamental ekonomi makro mencakup pendapatan nasional, pertumbuhan ekonomi, inflasi, pengangguran, kebijakan fiskal, kebijakan moneter, serta keterkaitannya dengan sektor agribisnis nasional dan global.</p>',
+                'objectives' => '<p>Mahasiswa mampu menganalisis indikator makroekonomi serta mengevaluasi dampak kebijakan fiskal dan moneter terhadap kinerja ekonomi nasional dan sektor agribisnis secara sistematis.</p>',
+                'learning_materials' => '<ul><li>Konsep Dasar Ekonomi Makro dan Pengukuran Pendapatan Nasional (PDB/PNB)</li><li>Keseimbangan Pasar Barang, Pasar Uang, dan Model IS-LM</li><li>Inflasi, Pengangguran, dan Kurva Phillips</li><li>Kebijakan Fiskal, Kebijakan Moneter, dan Stabilisasi Ekonomi</li><li>Perdagangan Internasional, Nilai Tukar, dan Neraca Pembayaran</li></ul>',
+                'primary_references' => '<ol><li>Mankiw, N. G. (2022). <em>Macroeconomics</em> (11th ed.). Worth Publishers.</li><li>Sukirno, S. (2019). <em>Makroekonomi: Teori Pengantar</em>. RajaGrafindo Persada.</li></ol>',
+                'secondary_references' => '<ol><li>Blanchard, O. (2021). <em>Macroeconomics</em> (8th ed.). Pearson.</li><li>Laporan Perekonomian Indonesia — Bank Indonesia &amp; BPS.</li></ol>',
+                'software_media' => '<p>Microsoft Excel, EViews / RStudio, LMS Kampus, dan Slide Presentasi Interaktif.</p>',
+                'hardware_media' => '<p>Laptop/PC, Proyektor LCD, dan Papan Tulis Interaktif.</p>',
+            ],
+        );
+
+        $hasCpl = false;
+
+        if (Schema::hasTable('study_program_cpls') && Schema::hasTable('course_cpl_mappings')) {
+            $cplSeeds = [
+                [
+                    'code' => 'CPL-01',
+                    'description_id' => 'Mampu menerapkan pemikiran logis, kritis, sistematis, dan inovatif dalam menganalisis fenomena ekonomi dan kebijakan pembangunan.',
+                    'description_en' => 'Able to apply logical, critical, systematic, and innovative thinking in analyzing economic phenomena and development policies.',
+                    'category' => 'general_skill',
+                    'sort_order' => 1,
+                ],
+                [
+                    'code' => 'CPL-02',
+                    'description_id' => 'Menguasai konsep teoritis ekonomi makro dan aplikasinya dalam pengambilan keputusan strategis sektor agribisnis.',
+                    'description_en' => 'Master theoretical concepts of macroeconomics and their application in strategic decision-making in the agribusiness sector.',
+                    'category' => 'knowledge',
+                    'sort_order' => 2,
+                ],
+            ];
+
+            foreach ($cplSeeds as $cplSeed) {
+                $cpl = StudyProgramCpl::query()->updateOrCreate(
+                    [
+                        'study_program_id' => $course->study_program_id,
+                        'curriculum_year' => $course->curriculum_year_label,
+                        'code' => $cplSeed['code'],
+                    ],
+                    [
+                        'description_id' => $cplSeed['description_id'],
+                        'description_en' => $cplSeed['description_en'],
+                        'category' => $cplSeed['category'],
+                        'sort_order' => $cplSeed['sort_order'],
+                    ],
+                );
+
+                CourseCplMapping::query()->firstOrCreate([
+                    'course_id' => $course->getKey(),
+                    'study_program_cpl_id' => $cpl->getKey(),
+                ]);
+
+                $hasCpl = true;
+            }
+        }
+
+        $cpmkModels = [];
+
+        if (Schema::hasTable('course_cpmks')) {
+            $cpmkSeeds = [
+                [
+                    'code' => 'CPMK-1',
+                    'description_id' => 'Mahasiswa mampu menjelaskan ruang lingkup ekonomi makro dan menghitung indikator pendapatan nasional.',
+                    'description_en' => 'Students can explain the scope of macroeconomics and compute national income indicators.',
+                    'sort_order' => 1,
+                ],
+                [
+                    'code' => 'CPMK-2',
+                    'description_id' => 'Mahasiswa mampu menganalisis dampak kebijakan fiskal dan moneter terhadap inflasi, pengangguran, dan pertumbuhan ekonomi.',
+                    'description_en' => 'Students can analyze the impact of fiscal and monetary policy on inflation, unemployment, and economic growth.',
+                    'sort_order' => 2,
+                ],
+            ];
+
+            foreach ($cpmkSeeds as $cpmkSeed) {
+                $cpmkModels[] = CourseCpmk::query()->updateOrCreate(
+                    [
+                        'course_id' => $course->getKey(),
+                        'code' => $cpmkSeed['code'],
+                    ],
+                    [
+                        'description_id' => $cpmkSeed['description_id'],
+                        'description_en' => $cpmkSeed['description_en'],
+                        'sort_order' => $cpmkSeed['sort_order'],
+                    ],
+                );
+            }
+        }
+
+        if ($hasCpl || $cpmkModels !== []) {
+            $course->update([
+                'has_cpl' => $hasCpl || (bool) $course->has_cpl,
+                'has_cpmk' => $cpmkModels !== [] || (bool) $course->has_cpmk,
+            ]);
+        }
+
+        if (Schema::hasTable('course_learning_plans') && Schema::hasTable('ref_meeting_types')) {
+            $kuliahType = RefMeetingType::query()->where('code', 'K')->first()
+                ?? RefMeetingType::query()->orderBy('id')->first();
+
+            if ($kuliahType instanceof RefMeetingType) {
+                $planSeeds = [
+                    [
+                        'session_number' => 1,
+                        'material_id' => '<p>Kontrak Perkuliahan, Ruang Lingkup Ekonomi Makro, dan Aliran Melingkar Pendapatan.</p>',
+                        'assessment_indicator' => '<p>Ketepatan menjelaskan perbedaan ekonomi mikro dan makro serta komponen aliran pendapatan nasional.</p>',
+                        'assessment_criteria' => '<p>Partisipasi diskusi kelas &amp; kuis pemahaman konsep.</p>',
+                        'offline_method' => '<p>Ceramah interaktif dan diskusi studi kasus (2x50 menit).</p>',
+                        'online_method' => '<p>Forum diskusi &amp; bahan bacaan terstruktur di LMS.</p>',
+                        'assessment_weight' => 5.00,
+                        'cpmk_index' => 0,
+                    ],
+                    [
+                        'session_number' => 2,
+                        'material_id' => '<p>Pengukuran Pendapatan Nasional: PDB Nominal, PDB Riil, Deflator PDB, dan Indeks Harga Konsumen.</p>',
+                        'assessment_indicator' => '<p>Ketepatan menghitung PDB dengan pendekatan produksi, pendapatan, dan pengeluaran.</p>',
+                        'assessment_criteria' => '<p>Rubrik penilaian latihan soal analisis data BPS.</p>',
+                        'offline_method' => '<p>Problem-Based Learning menggunakan data makroekonomi aktual (2x50 menit).</p>',
+                        'online_method' => '<p>Pengumpulan lembar kerja perhitungan di LMS.</p>',
+                        'assessment_weight' => 10.00,
+                        'cpmk_index' => 1,
+                    ],
+                ];
+
+                foreach ($planSeeds as $planSeed) {
+                    $plan = CourseLearningPlan::query()->updateOrCreate(
+                        [
+                            'course_id' => $course->getKey(),
+                            'session_number' => $planSeed['session_number'],
+                        ],
+                        [
+                            'meeting_type_id' => $kuliahType->getKey(),
+                            'material_id' => $planSeed['material_id'],
+                            'assessment_indicator' => $planSeed['assessment_indicator'],
+                            'assessment_criteria' => $planSeed['assessment_criteria'],
+                            'offline_method' => $planSeed['offline_method'],
+                            'online_method' => $planSeed['online_method'],
+                            'assessment_weight' => $planSeed['assessment_weight'],
+                        ],
+                    );
+
+                    $cpmk = $cpmkModels[$planSeed['cpmk_index']] ?? null;
+
+                    if ($cpmk instanceof CourseCpmk && Schema::hasTable('course_learning_plan_cpmks')) {
+                        $plan->cpmks()->syncWithoutDetaching([$cpmk->getKey()]);
+                    }
                 }
             }
         }

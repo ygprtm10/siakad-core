@@ -21,6 +21,8 @@ use App\Filament\Academic\Resources\LectureClasses\Pages\ViewLectureClass;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ViewLectureClassCompositionHistory;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ViewLectureClassGradeComposition;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ViewLectureClassGradeHistory;
+use App\Filament\Academic\Resources\LectureClasses\Pages\ViewLectureClassQuestionnaireRecap;
+use App\Filament\Academic\Resources\LectureClasses\Pages\ViewLectureClassRps;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ViewLectureClassSchedule;
 use App\Models\Academic\LectureClass;
 use App\Models\Academic\LectureClassLecturer;
@@ -86,10 +88,10 @@ use Illuminate\Validation\Rules\Unique;
  * 7. Kesan Perkuliahan (ManageLectureClassImpressions)
  * 8. Jadwal Ujian (ManageLectureClassExams / CreateLectureClassExam / EditLectureClassExam)
  * 9. Nilai Perkuliahan (ManageLectureClassGrades / ViewLectureClassGradeHistory / ViewLectureClassGradeComposition / ViewLectureClassCompositionHistory)
+ * 10. Rekap Kuesioner (ViewLectureClassQuestionnaireRecap)
+ * 11. RPS (ViewLectureClassRps)
  *
- * TODO (Deferred Record Sub-Navigation Pages — final 3 pages intentionally omitted for this stage):
- * - Rekap Kuesioner
- * - RPS
+ * TODO (Deferred Record Sub-Navigation Page — sole remaining page intentionally omitted for this stage):
  * - Tugas Kuliah
  *
  * TODO (Deferred list-kelas Actions — not yet implemented on this branch):
@@ -137,7 +139,7 @@ class LectureClassResource extends Resource
     /**
      * Register left record sub-navigation exposing Detail Kelas, Dosen Pengajar,
      * Peserta Kelas, Kontrak Kuliah, Jadwal Perkuliahan, Presensi Kelas,
-     * Kesan Perkuliahan, Jadwal Ujian, and Nilai Perkuliahan.
+     * Kesan Perkuliahan, Jadwal Ujian, Nilai Perkuliahan, Rekap Kuesioner, and RPS.
      *
      * @return array<int, NavigationItem>
      */
@@ -153,6 +155,8 @@ class LectureClassResource extends Resource
             ManageLectureClassImpressions::class,
             ManageLectureClassExams::class,
             ManageLectureClassGrades::class,
+            ViewLectureClassQuestionnaireRecap::class,
+            ViewLectureClassRps::class,
         ]);
 
         if ($page instanceof EditLectureClass && isset($items[0])) {
@@ -1201,6 +1205,8 @@ class LectureClassResource extends Resource
             'grade-history' => ViewLectureClassGradeHistory::route('/{record}/nilai-perkuliahan/riwayat'),
             'grade-composition' => ViewLectureClassGradeComposition::route('/{record}/nilai-perkuliahan/komposisi'),
             'composition-history' => ViewLectureClassCompositionHistory::route('/{record}/nilai-perkuliahan/komposisi/histori'),
+            'questionnaire-recap' => ViewLectureClassQuestionnaireRecap::route('/{record}/rekap-kuesioner'),
+            'rps' => ViewLectureClassRps::route('/{record}/rps'),
         ];
     }
 
