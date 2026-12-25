@@ -24,6 +24,7 @@ use App\Http\Controllers\Academic\StudentPaymentReceiptController;
 use App\Http\Controllers\Academic\StudentReportController;
 use App\Http\Controllers\Academic\StudentStudyProgressPrintController;
 use App\Http\Controllers\Academic\StudyProgramCurriculumPrintController;
+use App\Http\Controllers\Academic\ThesisProposalConsultationPrintController;
 use App\Http\Controllers\Academic\ThesisProposalReportController;
 use App\Http\Controllers\Academic\TransferStudentsReportController;
 use App\Http\Controllers\AcademicDocumentPdfController;
@@ -242,6 +243,11 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->grou
     Route::get('rep-beritaacaraajuta', [ThesisProposalReportController::class, 'minutes'])->name('thesis-proposal-minutes');
     Route::get('rep-proposalskripsi', [ThesisProposalReportController::class, 'proposalList'])->name('thesis-proposal-list');
 });
+
+// Authenticated printable A4 consultation recap for Proposal Tugas Akhir > Rekap Percakapan Bimbingan.
+Route::middleware(['auth'])->get('/academic/rep-bimbingan-proposal/{thesisProposal}', [ThesisProposalConsultationPrintController::class, 'show'])
+    ->whereNumber('thesisProposal')
+    ->name('academic.thesis-proposals.consultations.print');
 
 // Authenticated printable reports for Perkuliahan > Administrasi > Evaluasi Mahasiswa.
 Route::middleware(['auth'])->prefix('academic')->name('academic.evaluations.')->group(function (): void {

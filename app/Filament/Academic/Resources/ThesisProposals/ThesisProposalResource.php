@@ -6,9 +6,18 @@ use App\Enums\UserRole;
 use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
 use App\Filament\Academic\Resources\ThesisProposals\Pages\ApproveThesisProposal;
 use App\Filament\Academic\Resources\ThesisProposals\Pages\CreateThesisProposal;
+use App\Filament\Academic\Resources\ThesisProposals\Pages\CreateThesisProposalExam;
+use App\Filament\Academic\Resources\ThesisProposals\Pages\CreateThesisProposalSupervision;
 use App\Filament\Academic\Resources\ThesisProposals\Pages\EditThesisProposal;
+use App\Filament\Academic\Resources\ThesisProposals\Pages\EditThesisProposalExam;
+use App\Filament\Academic\Resources\ThesisProposals\Pages\EditThesisProposalSupervision;
 use App\Filament\Academic\Resources\ThesisProposals\Pages\ListThesisProposals;
+use App\Filament\Academic\Resources\ThesisProposals\Pages\ManageThesisProposalConsultations;
+use App\Filament\Academic\Resources\ThesisProposals\Pages\ManageThesisProposalExams;
+use App\Filament\Academic\Resources\ThesisProposals\Pages\ManageThesisProposalRequirements;
+use App\Filament\Academic\Resources\ThesisProposals\Pages\ManageThesisProposalSupervisions;
 use App\Filament\Academic\Resources\ThesisProposals\Pages\ViewThesisProposal;
+use App\Filament\Academic\Resources\ThesisProposals\Pages\ViewThesisProposalSupervision;
 use App\Models\Academic\Lecturer;
 use App\Models\Academic\ThesisProposal;
 use App\Models\Academic\ThesisProposalSupervisor;
@@ -26,6 +35,9 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Navigation\NavigationItem;
+use Filament\Pages\Enums\SubNavigationPosition;
+use Filament\Resources\Pages\Page;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Grid;
@@ -50,14 +62,16 @@ use Illuminate\Support\Facades\Auth;
  *
  * Uses the locked $navigationParentItem nested sidebar pattern (no Filament Cluster).
  *
- * Deferred sub-navigation tabs inside Detail Proposal (intentionally NOT built yet;
- * only clean Data Proposal View/Edit/Approve pages are active in this stage):
- * 1. Bimbingan Proposal
- * 2. Rekap Percakapan Bimbingan
- * 3. Syarat Ujian
- * 4. Jadwal Ujian
- * 5. Nilai Ujian
- * 6. Nilai Akhir
+ * Record sub-navigation (SubNavigationPosition::Start) exposes:
+ * 1. Data Proposal (ViewThesisProposal / EditThesisProposal / ApproveThesisProposal)
+ * 2. Bimbingan Proposal (ManageThesisProposalSupervisions / Create / View / Edit)
+ * 3. Rekap Percakapan Bimbingan (ManageThesisProposalConsultations)
+ * 4. Syarat Ujian (ManageThesisProposalRequirements)
+ * 5. Jadwal Ujian (ManageThesisProposalExams / Create / Edit)
+ *
+ * Deferred sub-navigation tabs (intentionally omitted here; queued for next stage):
+ * - Nilai Ujian
+ * - Nilai Akhir
  */
 class ThesisProposalResource extends Resource
 {
@@ -68,6 +82,8 @@ class ThesisProposalResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
 
     protected static ?int $navigationSort = 1;
+
+    protected static ?SubNavigationPosition $subNavigationPosition = SubNavigationPosition::Start;
 
     public static function getNavigationGroup(): ?string
     {
@@ -92,6 +108,44 @@ class ThesisProposalResource extends Resource
     public static function getPluralModelLabel(): string
     {
         return __('academic.thesis_proposals.plural_label');
+    }
+
+    /**
+     * Register left record sub-navigation ordered cleanly as:
+     * Data Proposal -> Bimbingan Proposal -> Rekap Percakapan Bimbingan -> Syarat Ujian -> Jadwal Ujian.
+     *
+     * Nilai Ujian & Nilai Akhir are deferred to the next stage (no dead links).
+     *
+     * @return array<int, NavigationItem>
+     */
+    public static function getRecordSubNavigation(Page $page): array
+    {
+        $items = $page->generateNavigationItems([
+            ViewThesisProposal::class,
+            ManageThesisProposalSupervisions::class,
+            ManageThesisProposalConsultations::class,
+            ManageThesisProposalRequirements::class,
+            ManageThesisProposalExams::class,
+        ]);
+
+        if (($page instanceof EditThesisProposal || $page instanceof ApproveThesisProposal) && isset($items[0])) {
+            $items[0]->isActiveWhen(static fn (): bool => true);
+        }
+
+        if (
+            ($page instanceof CreateThesisProposalSupervision
+                || $page instanceof ViewThesisProposalSupervision
+                || $page instanceof EditThesisProposalSupervision)
+            && isset($items[1])
+        ) {
+            $items[1]->isActiveWhen(static fn (): bool => true);
+        }
+
+        if (($page instanceof CreateThesisProposalExam || $page instanceof EditThesisProposalExam) && isset($items[4])) {
+            $items[4]->isActiveWhen(static fn (): bool => true);
+        }
+
+        return $items;
     }
 
     public static function canViewAny(): bool
@@ -557,6 +611,15 @@ class ThesisProposalResource extends Resource
             'view' => ViewThesisProposal::route('/{record}'),
             'edit' => EditThesisProposal::route('/{record}/edit'),
             'approve' => ApproveThesisProposal::route('/{record}/setujui'),
+            'supervisions' => ManageThesisProposalSupervisions::route('/{record}/bimbingan-proposal'),
+            'create-supervision' => CreateThesisProposalSupervision::route('/{record}/bimbingan-proposal/tambah'),
+            'view-supervision' => ViewThesisProposalSupervision::route('/{record}/bimbingan-proposal/{supervision}'),
+            'edit-supervision' => EditThesisProposalSupervision::route('/{record}/bimbingan-proposal/{supervision}/edit'),
+            'consultations' => ManageThesisProposalConsultations::route('/{record}/rekap-percakapan-bimbingan'),
+            'requirements' => ManageThesisProposalRequirements::route('/{record}/syarat-ujian'),
+            'exams' => ManageThesisProposalExams::route('/{record}/jadwal-ujian'),
+            'create-exam' => CreateThesisProposalExam::route('/{record}/jadwal-ujian/tambah'),
+            'edit-exam' => EditThesisProposalExam::route('/{record}/jadwal-ujian/{exam}/edit'),
         ];
     }
 }

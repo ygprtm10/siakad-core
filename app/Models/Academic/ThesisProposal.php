@@ -122,4 +122,33 @@ class ThesisProposal extends Model
             ->orderBy('sort_order')
             ->orderBy('id');
     }
+
+    /**
+     * @return HasMany<ThesisProposalSupervision, $this>
+     */
+    public function supervisions(): HasMany
+    {
+        return $this->hasMany(ThesisProposalSupervision::class, 'thesis_proposal_id')
+            ->orderBy('supervision_number')
+            ->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<ThesisProposalRequirementCheck, $this>
+     */
+    public function requirementChecks(): HasMany
+    {
+        return $this->hasMany(ThesisProposalRequirementCheck::class, 'thesis_proposal_id');
+    }
+
+    /**
+     * @return HasMany<ThesisProposalExam, $this>
+     */
+    public function exams(): HasMany
+    {
+        return $this->hasMany(ThesisProposalExam::class, 'thesis_proposal_id')
+            ->orderBy('exam_date')
+            ->orderBy('start_time')
+            ->orderBy('id');
+    }
 }

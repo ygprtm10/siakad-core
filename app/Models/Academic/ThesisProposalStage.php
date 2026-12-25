@@ -3,6 +3,7 @@
 namespace App\Models\Academic;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -48,5 +49,15 @@ class ThesisProposalStage extends Model
             ->logFillable()
             ->logOnlyDirty()
             ->dontLogEmptyChanges();
+    }
+
+    /**
+     * @return HasMany<ThesisProposalExamRequirement, $this>
+     */
+    public function examRequirements(): HasMany
+    {
+        return $this->hasMany(ThesisProposalExamRequirement::class, 'thesis_proposal_stage_id')
+            ->orderBy('sort_order')
+            ->orderBy('id');
     }
 }

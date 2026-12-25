@@ -3,6 +3,7 @@
 namespace App\Services\Academic;
 
 use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
+use App\Filament\Academic\Resources\ThesisProposals\ThesisProposalResource;
 use App\Models\Academic\AcademicUnitSetting;
 use App\Models\Academic\Course;
 use App\Models\Academic\Employee;
@@ -11,7 +12,10 @@ use App\Models\Academic\LectureClassExam;
 use App\Models\Academic\LectureClassSession;
 use App\Models\Academic\LectureClassSessionLecturer;
 use App\Models\Academic\LectureClassWeeklySchedule;
+use App\Models\Academic\Lecturer;
 use App\Models\Academic\ThesisExam;
+use App\Models\Academic\ThesisProposalExam;
+use App\Models\Academic\ThesisProposalSupervisor;
 use App\Models\Reference\RefClassroom;
 use App\Models\Reference\RefWorkUnit;
 use App\Models\Reference\StudyProgram;
@@ -52,7 +56,7 @@ class RoomMonitoringService
 
     public const COLOR_THESIS_EXAM = '#15803D';
 
-    public const COLOR_PROPOSAL_EXAM = '#9F1239';
+    public const COLOR_PROPOSAL_EXAM = '#881337';
 
     public function __construct(
         private readonly StudyProgramSettingService $studyProgramSettingService,
@@ -357,6 +361,16 @@ class RoomMonitoringService
                     employeeId: $employeeId,
                     includeThesis: $includeThesis,
                     includeProposal: $includeProposal,
+                );
+            }
+
+            if ($includeProposal) {
+                $this->collectProposalExamEvents(
+                    eventsByRoom: $eventsByRoom,
+                    date: $date,
+                    roomIds: $roomIds,
+                    programIds: $programIds,
+                    employeeId: $employeeId,
                 );
             }
         }
@@ -711,13 +725,9 @@ class RoomMonitoringService
             ->map(static fn (mixed $id): int => (int) $id)
             ->all();
 
-        if ($classIds === []) {
-            return [];
-        }
-
         $roomIds = [];
 
-        if (Schema::hasTable('lecture_class_weekly_schedules')) {
+        if ($classIds !== [] && Schema::hasTable('lecture_class_weekly_schedules')) {
             $roomIds = array_merge(
                 $roomIds,
                 LectureClassWeeklySchedule::query()
@@ -730,7 +740,7 @@ class RoomMonitoringService
             );
         }
 
-        if (Schema::hasTable('lecture_class_sessions')) {
+        if ($classIds !== [] && Schema::hasTable('lecture_class_sessions')) {
             $roomIds = array_merge(
                 $roomIds,
                 LectureClassSession::query()
@@ -743,12 +753,28 @@ class RoomMonitoringService
             );
         }
 
-        if (Schema::hasTable('lecture_class_exams')) {
+        if ($classIds !== [] && Schema::hasTable('lecture_class_exams')) {
             $roomIds = array_merge(
                 $roomIds,
                 LectureClassExam::query()
                     ->whereIn('lecture_class_id', $classIds)
                     ->whereNotNull('room_id')
+                    ->distinct()
+                    ->pluck('room_id')
+                    ->map(static fn (mixed $id): int => (int) $id)
+                    ->all(),
+            );
+        }
+
+        if (Schema::hasTable('thesis_proposal_exams')) {
+            $roomIds = array_merge(
+                $roomIds,
+                ThesisProposalExam::query()
+                    ->where('room_type', ThesisProposalExam::ROOM_TYPE_OFFLINE)
+                    ->whereNotNull('room_id')
+                    ->whereHas('proposal.student', static fn (Builder $query): Builder => $query
+                        ->withoutUnitScope()
+                        ->whereIn('study_program_id', $programIds))
                     ->distinct()
                     ->pluck('room_id')
                     ->map(static fn (mixed $id): int => (int) $id)
@@ -1058,6 +1084,114 @@ class RoomMonitoringService
                 'left_pct' => $span[0],
                 'width_pct' => $span[1],
                 'url' => null,
+            ];
+        }
+    }
+
+    /**
+     * Collect offline Ujian Proposal TA (ThesisProposalExam) timeline blocks for a given date,
+     * linking directly to ThesisProposalResource edit-exam on the academic panel.
+     *
+     * @param  array<int, list<array<string, mixed>>>  $eventsByRoom
+     * @param  list<int>  $roomIds
+     * @param  list<int>|null  $programIds
+     */
+    public function collectProposalExamEvents(
+        array &$eventsByRoom,
+        string $date,
+        array $roomIds,
+        ?array $programIds,
+        ?int $employeeId,
+    ): void {
+        if (! Schema::hasTable('thesis_proposal_exams')) {
+            return;
+        }
+
+        $exams = ThesisProposalExam::query()
+            ->with(['proposal.student', 'proposal.supervisors.lecturer', 'stage', 'examiners'])
+            ->where('room_type', ThesisProposalExam::ROOM_TYPE_OFFLINE)
+            ->whereDate('exam_date', $date)
+            ->whereNotNull('room_id')
+            ->whereIn('room_id', $roomIds)
+            ->when($programIds !== null, static function (Builder $query) use ($programIds): void {
+                $query->whereHas('proposal.student', static fn (Builder $sub): Builder => $sub
+                    ->withoutUnitScope()
+                    ->whereIn('study_program_id', $programIds));
+            })
+            ->when($employeeId !== null, static function (Builder $query) use ($employeeId): void {
+                $query->where(static function (Builder $sub) use ($employeeId): void {
+                    $sub->whereHas('examiners', static fn (Builder $q): Builder => $q->where('academic_lecturers.id', $employeeId))
+                        ->orWhereHas('proposal.supervisors', static fn (Builder $q): Builder => $q->where('employee_id', $employeeId));
+                });
+            })
+            ->orderBy('start_time')
+            ->orderBy('id')
+            ->get();
+
+        $typeLabel = __('academic.class_data.room_monitoring.activity_types.proposal_exam');
+
+        foreach ($exams as $exam) {
+            $span = $this->computeTimelineSpan((string) $exam->start_time, (string) $exam->end_time);
+
+            if ($span === null) {
+                continue;
+            }
+
+            $proposal = $exam->proposal;
+            $student = $proposal?->student;
+            $stageName = (string) ($exam->stage?->name ?? $typeLabel);
+
+            $studentLabel = trim(implode(' - ', array_filter([
+                filled($student?->nim) ? (string) $student->nim : null,
+                filled($student?->full_name) ? (string) $student->full_name : null,
+            ])));
+
+            $title = sprintf(
+                '[%s] %s',
+                $stageName,
+                $studentLabel !== '' ? $studentLabel : (string) ($proposal?->title ?? '-'),
+            );
+
+            $lecturerNames = $exam->examiners
+                ->map(static fn (Lecturer $lecturer): string => (string) ($lecturer->full_name_with_titles ?: $lecturer->full_name))
+                ->concat(
+                    ($proposal?->supervisors ?? collect())
+                        ->map(static fn (ThesisProposalSupervisor $sup): string => (string) ($sup->lecturer?->full_name_with_titles ?? '')),
+                )
+                ->filter(static fn (string $name): bool => $name !== '')
+                ->unique()
+                ->values()
+                ->all();
+
+            $lecturerLabel = implode(', ', $lecturerNames);
+            $timeLabel = $exam->time_range;
+
+            $tooltipParts = array_filter([
+                $typeLabel.': '.$title,
+                $timeLabel,
+                $lecturerLabel !== '' ? $lecturerLabel : null,
+                filled($proposal?->title) ? (string) $proposal->title : null,
+            ]);
+
+            $eventsByRoom[(int) $exam->room_id][] = [
+                'id' => 'proposal-exam-'.$exam->getKey(),
+                'type' => self::TYPE_PROPOSAL_EXAM,
+                'type_label' => $typeLabel,
+                'title' => $title,
+                'time_label' => $timeLabel,
+                'lecturer_label' => $lecturerLabel,
+                'tooltip' => implode(' | ', $tooltipParts),
+                'color' => self::COLOR_PROPOSAL_EXAM,
+                'left_pct' => $span[0],
+                'width_pct' => $span[1],
+                'url' => ThesisProposalResource::getUrl(
+                    'edit-exam',
+                    [
+                        'record' => (int) $exam->thesis_proposal_id,
+                        'exam' => (int) $exam->getKey(),
+                    ],
+                    panel: 'academic',
+                ),
             ];
         }
     }

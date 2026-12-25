@@ -5,6 +5,7 @@ namespace App\Filament\Academic\Resources\ThesisProposals\Pages;
 use App\Filament\Academic\Resources\ThesisProposals\ThesisProposalResource;
 use App\Models\Academic\ThesisProposal;
 use App\Services\Academic\ThesisProposalService;
+use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\ViewRecord;
@@ -14,13 +15,22 @@ use Illuminate\Contracts\Support\Htmlable;
 /**
  * Dedicated detail view page for ThesisProposal (/academic/list-pengajuanta/{record}).
  *
- * Deferred sub-navigation tabs (NOT built in this stage — Data Proposal only):
- * Bimbingan Proposal, Rekap Percakapan Bimbingan, Syarat Ujian,
- * Jadwal Ujian, Nilai Ujian, Nilai Akhir.
+ * Active record sub-navigation tabs (SubNavigationPosition::Start):
+ * Data Proposal -> Bimbingan Proposal -> Rekap Percakapan Bimbingan -> Syarat Ujian -> Jadwal Ujian.
+ *
+ * Deferred sub-navigation tabs (queued for next stage):
+ * Nilai Ujian, Nilai Akhir.
  */
 class ViewThesisProposal extends ViewRecord
 {
     protected static string $resource = ThesisProposalResource::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
+
+    public static function getNavigationLabel(): string
+    {
+        return __('academic.thesis_proposals.subnav.data_proposal');
+    }
 
     public function getTitle(): string|Htmlable
     {
