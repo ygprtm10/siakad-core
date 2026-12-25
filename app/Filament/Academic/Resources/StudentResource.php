@@ -10,11 +10,15 @@ use App\Filament\Academic\Resources\StudentResource\Pages\CreateStudentSemesterS
 use App\Filament\Academic\Resources\StudentResource\Pages\EditStudent;
 use App\Filament\Academic\Resources\StudentResource\Pages\EditStudentSemesterStatus;
 use App\Filament\Academic\Resources\StudentResource\Pages\ListStudents;
+use App\Filament\Academic\Resources\StudentResource\Pages\ManageStudentCourseFinalization;
 use App\Filament\Academic\Resources\StudentResource\Pages\ManageStudentSemesters;
 use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudent;
+use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudentKhs;
 use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudentKrs;
+use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudentLectureGrades;
 use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudentSemesterStatus;
 use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudentStudyProgress;
+use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudentTranscript;
 use App\Models\Academic\Curriculum;
 use App\Models\Academic\Lecturer;
 use App\Models\Academic\Student;
@@ -384,12 +388,12 @@ class StudentResource extends Resource
 
     /**
      * Render left vertical record sub-navigation on student detail pages ordered cleanly as:
-     * Biodata -> Status Semester -> Kemajuan Belajar -> Kartu Rencana Studi.
+     * Biodata -> Status Semester -> Kemajuan Belajar -> Kartu Rencana Studi ->
+     * Kartu Hasil Studi -> Transkrip -> Finalisasi MK -> Nilai Kuliah.
      *
      * Deferred sub-navigation pages intentionally omitted until their dedicated stages
-     * (zero dead links): Kartu Hasil Studi, Transkrip, Finalisasi MK, Nilai Kuliah,
-     * Kuesioner, Riwayat Keuangan, Berhenti Studi, MK Mengulang, Nilai Konversi,
-     * Kurikulum Mahasiswa, Sunting KRS, Riwayat Pendaftaran, Wisuda.
+     * (zero dead links): Kuesioner, Riwayat Keuangan, Berhenti Studi, MK Mengulang,
+     * Nilai Konversi, Kurikulum Mahasiswa, Sunting KRS, Riwayat Pendaftaran, Wisuda.
      *
      * @return array<int, \Filament\Navigation\NavigationItem>
      */
@@ -400,6 +404,10 @@ class StudentResource extends Resource
             ManageStudentSemesters::class,
             ViewStudentStudyProgress::class,
             ViewStudentKrs::class,
+            ViewStudentKhs::class,
+            ViewStudentTranscript::class,
+            ManageStudentCourseFinalization::class,
+            ViewStudentLectureGrades::class,
         ]);
 
         if ($page instanceof EditStudent && isset($items[0])) {
@@ -431,6 +439,10 @@ class StudentResource extends Resource
             'edit-semester-status' => EditStudentSemesterStatus::route('/{record}/status-semester/{semesterStatus}/edit'),
             'progress' => ViewStudentStudyProgress::route('/{record}/kemajuan-belajar'),
             'krs' => ViewStudentKrs::route('/{record}/kartu-rencana-studi'),
+            'khs' => ViewStudentKhs::route('/{record}/kartu-hasil-studi'),
+            'transcript' => ViewStudentTranscript::route('/{record}/transkrip'),
+            'finalization' => ManageStudentCourseFinalization::route('/{record}/finalisasi-mk'),
+            'lecture-grades' => ViewStudentLectureGrades::route('/{record}/nilai-kuliah'),
         ];
     }
 

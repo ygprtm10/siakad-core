@@ -18,6 +18,7 @@ use App\Http\Controllers\Academic\LetterRequestPrintController;
 use App\Http\Controllers\Academic\LetterTemplatePreviewController;
 use App\Http\Controllers\Academic\MonitoringPerkuliahanPrintController;
 use App\Http\Controllers\Academic\OutcomeReportPrintController;
+use App\Http\Controllers\Academic\StudentAcademicReportController;
 use App\Http\Controllers\Academic\StudentReportController;
 use App\Http\Controllers\Academic\StudentStudyProgressPrintController;
 use App\Http\Controllers\Academic\StudyProgramCurriculumPrintController;
@@ -131,6 +132,18 @@ Route::middleware(['auth'])->get('/academic/students/{student}/semesters/{semest
 Route::middleware(['auth'])->get('/academic/rep-kemajuan-belajar/{student}', [StudentStudyProgressPrintController::class, 'show'])
     ->whereNumber('student')
     ->name('academic.student-progress.print');
+
+Route::middleware(['auth'])->get('/academic/rep-khsmahasiswa/{student}', [StudentAcademicReportController::class, 'printKhs'])
+    ->whereNumber('student')
+    ->name('academic.student-khs.print');
+
+Route::middleware(['auth'])->get('/academic/rep-khsmhskolektif/{student}', [StudentAcademicReportController::class, 'printCollectiveKhs'])
+    ->whereNumber('student')
+    ->name('academic.student-khs.collective-print');
+
+Route::middleware(['auth'])->get('/academic/rep-transkripsmt/{student}', [StudentAcademicReportController::class, 'printTempTranscript'])
+    ->whereNumber('student')
+    ->name('academic.student-transcript.temp-print');
 
 Route::middleware(['auth'])->get('/academic/rep-biodatapegawai/{employee}', [EmployeeBiodataPrintController::class, 'show'])
     ->whereNumber('employee')

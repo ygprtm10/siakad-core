@@ -12,6 +12,7 @@ use App\Models\Academic\Student;
 use App\Models\Reference\RefUniversityEducationLevel;
 use App\Models\User;
 use App\Services\Academic\LectureClassGradingService;
+use App\Services\Academic\StudentTranscriptAndKhsService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Schema;
 
@@ -268,7 +269,31 @@ class LectureClassEnrollmentSeeder extends Seeder
 
             // Sync LectureClass.enrolled_count cleanly to actual seeded enrollment count
             $actualCount = $class->enrollments()->count();
-            $class->update(['enrolled_count' => $actualCount]);
+            $classUpdates = ['enrolled_count' => $actualCount];
+
+            // Lock and publish the 3rd seeded class (or 1st if fewer than 3 exist) so dummy
+            // student 202601001 has both locked graded rows and unlocked/ungraded rows in 2026 Ganjil
+            $lockTargetIndex = $classes->count() >= 3 ? 2 : 0;
+            if ($classIndex === $lockTargetIndex && ! $class->is_grade_locked) {
+                $classUpdates['is_grade_locked'] = true;
+                $classUpdates['grade_locked_at'] = now()->subDay();
+                $classUpdates['is_grade_published'] = true;
+                $classUpdates['grade_published_at'] = now()->subDay();
+            }
+
+            $class->update($classUpdates);
+        }
+
+        // Recalculate transcript for the primary dummy student (202601001) so Transkrip & KHS
+        // reflect real locked-course transcript data out of the box when transcript columns exist
+        if (
+            Schema::hasColumn('lecture_class_enrollments', 'is_used_in_transcript')
+            && Schema::hasColumn('lecture_class_enrollments', 'is_in_transcript')
+        ) {
+            $primaryStudent = $studentsByNim->get('202601001');
+            if ($primaryStudent instanceof Student) {
+                app(StudentTranscriptAndKhsService::class)->recalculateStudentTranscript($primaryStudent);
+            }
         }
     }
 

@@ -37,6 +37,8 @@ class LectureClassEnrollment extends Model
         'attendance_pct' => 0.00,
         'is_default_grade' => false,
         'is_krs_edited' => false,
+        'is_used_in_transcript' => true,
+        'is_in_transcript' => false,
     ];
 
     /**
@@ -61,6 +63,8 @@ class LectureClassEnrollment extends Model
         'is_passed',
         'is_default_grade',
         'is_krs_edited',
+        'is_used_in_transcript',
+        'is_in_transcript',
         'notes',
     ];
 
@@ -83,6 +87,8 @@ class LectureClassEnrollment extends Model
             'is_passed' => 'boolean',
             'is_default_grade' => 'boolean',
             'is_krs_edited' => 'boolean',
+            'is_used_in_transcript' => 'boolean',
+            'is_in_transcript' => 'boolean',
         ];
     }
 
