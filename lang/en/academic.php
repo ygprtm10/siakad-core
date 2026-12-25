@@ -9676,6 +9676,22 @@ return [
         ],
     ],
     'final_theses' => [
+        'stage_grades' => [
+            'title' => 'Stage Grades',
+            'score' => 'Stage score (0–100)',
+            'exam' => 'Exam stage',
+            'regular' => 'No exam',
+            'weight' => 'Weight',
+            'preview' => 'Provisional weighted score',
+            'weights' => 'Weights must total 100% to calculate a weighted score.',
+            'incomplete' => 'Enter a score for every weighted stage.',
+            'hint' => 'Preview based on saved scores. The official final grade remains unchanged.',
+            'save' => 'Save grades',
+            'saved' => 'Stage grades saved.',
+            'stale' => 'Stages or grades changed. Reload this page.',
+            'duplicate' => 'Stage names must be unique before saving grades.',
+            'locked' => 'Grades can only be changed for active theses.',
+        ],
         'exams' => [
             'title' => 'Exam requirements & schedule',
             'requirements' => 'Exam requirements',

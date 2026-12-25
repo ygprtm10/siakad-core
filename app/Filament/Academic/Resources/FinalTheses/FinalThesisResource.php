@@ -10,6 +10,7 @@ use App\Filament\Academic\Resources\FinalTheses\Pages\EditFinalThesisSupervision
 use App\Filament\Academic\Resources\FinalTheses\Pages\ListFinalTheses;
 use App\Filament\Academic\Resources\FinalTheses\Pages\ManageFinalThesisSupervisions;
 use App\Filament\Academic\Resources\FinalTheses\Pages\ManageFinalThesisExams;
+use App\Filament\Academic\Resources\FinalTheses\Pages\ManageFinalThesisStageGrades;
 use App\Filament\Academic\Resources\FinalTheses\Pages\ViewFinalThesis;
 use App\Filament\Academic\Resources\FinalTheses\Pages\ViewFinalThesisSupervision;
 use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
@@ -66,9 +67,9 @@ use Illuminate\Support\Str;
  * 1. Detail (ViewFinalThesis / EditFinalThesis)
  * 2. Bimbingan (ManageFinalThesisSupervisions / Create / View / Edit)
  * 3. Syarat & Jadwal Ujian (ManageFinalThesisExams)
+ * 4. Nilai per Tahap (ManageFinalThesisStageGrades)
  *
  * Deferred by design (omitted cleanly with zero dead links until next phase):
- * - Nilai per Tahap
  * - Nilai Akhir
  */
 class FinalThesisResource extends Resource
@@ -132,6 +133,7 @@ class FinalThesisResource extends Resource
             ViewFinalThesis::class,
             ManageFinalThesisSupervisions::class,
             ManageFinalThesisExams::class,
+            ManageFinalThesisStageGrades::class,
         ]);
 
         if ($page instanceof EditFinalThesis && isset($items[0])) {
@@ -708,6 +710,7 @@ class FinalThesisResource extends Resource
             'edit' => EditFinalThesis::route('/{record}/edit'),
             'supervisions' => ManageFinalThesisSupervisions::route('/{record}/bimbingan'),
             'exams' => ManageFinalThesisExams::route('/{record}/syarat-jadwal-ujian'),
+            'stage-grades' => ManageFinalThesisStageGrades::route('/{record}/nilai-per-tahap'),
             'create-supervision' => CreateFinalThesisSupervision::route('/{record}/bimbingan/tambah'),
             'view-supervision' => ViewFinalThesisSupervision::route('/{record}/bimbingan/{supervision}'),
             'edit-supervision' => EditFinalThesisSupervision::route('/{record}/bimbingan/{supervision}/edit'),

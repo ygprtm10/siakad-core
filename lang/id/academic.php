@@ -9676,6 +9676,22 @@ return [
         ],
     ],
     'final_theses' => [
+        'stage_grades' => [
+            'title' => 'Nilai per Tahap',
+            'score' => 'Nilai tahap (0–100)',
+            'exam' => 'Tahap ujian',
+            'regular' => 'Tanpa ujian',
+            'weight' => 'Bobot',
+            'preview' => 'Nilai berbobot sementara',
+            'weights' => 'Total bobot harus 100% untuk menghitung nilai berbobot.',
+            'incomplete' => 'Lengkapi nilai pada semua tahap berbobot.',
+            'hint' => 'Pratinjau berdasarkan nilai tersimpan. Nilai akhir resmi tidak berubah.',
+            'save' => 'Simpan nilai',
+            'saved' => 'Nilai tahap berhasil disimpan.',
+            'stale' => 'Tahap atau nilai telah berubah. Muat ulang halaman.',
+            'duplicate' => 'Nama tahap harus unik sebelum nilai dapat disimpan.',
+            'locked' => 'Nilai hanya dapat diubah pada tugas akhir aktif.',
+        ],
         'exams' => [
             'title' => 'Syarat & Jadwal Ujian',
             'requirements' => 'Syarat ujian',
