@@ -71,6 +71,7 @@ class FinalThesis extends Model
         'is_rule_changed',
         'final_score',
         'grade_letter',
+        'exam_requirements',
         'exam_date',
         'exam_start_time',
         'exam_end_time',
@@ -94,6 +95,7 @@ class FinalThesis extends Model
             'stage_snapshots' => 'array',
             'is_rule_changed' => 'boolean',
             'final_score' => 'decimal:2',
+            'exam_requirements' => 'array',
             'exam_date' => 'date',
             'exam_room_id' => 'integer',
         ];
