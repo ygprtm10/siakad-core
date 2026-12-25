@@ -695,9 +695,10 @@ class StudentTranscriptAndKhsService
 
             $courseId = $course?->getKey();
             $meta = $courseId !== null ? ($curriculumMeta[$courseId] ?? null) : null;
+            $courseTypeValue = $this->stringifyEnumOrScalar($course?->course_type, 'mandatory');
             $isMandatory = $meta !== null
                 ? (bool) $meta['is_mandatory']
-                : ((string) ($course?->course_type ?? 'mandatory') !== 'elective');
+                : ($courseTypeValue !== 'elective');
 
             $isLocked = (bool) ($class?->is_grade_locked ?? false);
 
@@ -1160,6 +1161,28 @@ class StudentTranscriptAndKhsService
         } catch (Throwable) {
             return '........................................';
         }
+    }
+
+    /**
+     * Safely extract a string representation from any BackedEnum, UnitEnum, or scalar value.
+     */
+    public function stringifyEnumOrScalar(mixed $value, string $default = ''): string
+    {
+        if ($value instanceof \BackedEnum) {
+            return (string) $value->value;
+        }
+
+        if ($value instanceof \UnitEnum) {
+            return $value->name;
+        }
+
+        if ($value === null) {
+            return $default;
+        }
+
+        $str = (string) $value;
+
+        return $str !== '' ? $str : $default;
     }
 
     /**

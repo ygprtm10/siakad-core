@@ -211,6 +211,8 @@ class Student extends Model
         'diploma_number',
         'nisn',
         'diploma_file_path',
+        'origin_nim',
+        'transfer_status',
         'feeder_financing_code',
         'feeder_id',
         'feeder_registration_id',
@@ -960,6 +962,63 @@ class Student extends Model
         return $this->hasMany(StudentStudyStopRequest::class, 'student_id')
             ->orderByDesc('requested_at')
             ->orderByDesc('id');
+    }
+
+    /**
+     * Get all student billing items for Riwayat Keuangan.
+     *
+     * @return HasMany<StudentBill, $this>
+     */
+    public function studentBills(): HasMany
+    {
+        return $this->hasMany(StudentBill::class, 'student_id');
+    }
+
+    /**
+     * Get all generated Virtual Account / Snap channel-locked payment sessions.
+     *
+     * @return HasMany<StudentVirtualAccount, $this>
+     */
+    public function virtualAccounts(): HasMany
+    {
+        return $this->hasMany(StudentVirtualAccount::class, 'student_id')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * Get all completed student payments for Riwayat Keuangan and Kwitansi Pembayaran.
+     *
+     * @return HasMany<StudentPayment, $this>
+     */
+    public function studentPayments(): HasMany
+    {
+        return $this->hasMany(StudentPayment::class, 'student_id')
+            ->orderByDesc('paid_at')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * Get all student study leave / withdrawal / transfer requests (Berhenti Studi).
+     *
+     * @return HasMany<StudentStudyLeave, $this>
+     */
+    public function studyLeaves(): HasMany
+    {
+        return $this->hasMany(StudentStudyLeave::class, 'student_id')
+            ->orderByDesc('requested_at')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * Get all transfer student grade conversions (Nilai Konversi).
+     *
+     * @return HasMany<StudentGradeConversion, $this>
+     */
+    public function gradeConversions(): HasMany
+    {
+        return $this->hasMany(StudentGradeConversion::class, 'student_id')
+            ->orderBy('origin_course_code')
+            ->orderBy('id');
     }
 
     /**

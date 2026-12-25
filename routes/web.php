@@ -19,6 +19,7 @@ use App\Http\Controllers\Academic\LetterTemplatePreviewController;
 use App\Http\Controllers\Academic\MonitoringPerkuliahanPrintController;
 use App\Http\Controllers\Academic\OutcomeReportPrintController;
 use App\Http\Controllers\Academic\StudentAcademicReportController;
+use App\Http\Controllers\Academic\StudentPaymentReceiptController;
 use App\Http\Controllers\Academic\StudentReportController;
 use App\Http\Controllers\Academic\StudentStudyProgressPrintController;
 use App\Http\Controllers\Academic\StudyProgramCurriculumPrintController;
@@ -144,6 +145,10 @@ Route::middleware(['auth'])->get('/academic/rep-khsmhskolektif/{student}', [Stud
 Route::middleware(['auth'])->get('/academic/rep-transkripsmt/{student}', [StudentAcademicReportController::class, 'printTempTranscript'])
     ->whereNumber('student')
     ->name('academic.student-transcript.temp-print');
+
+Route::middleware(['auth'])->get('/academic/rep-kwitansi/{payment}', [StudentPaymentReceiptController::class, 'show'])
+    ->whereNumber('payment')
+    ->name('academic.student-payments.receipt');
 
 Route::middleware(['auth'])->get('/academic/rep-biodatapegawai/{employee}', [EmployeeBiodataPrintController::class, 'show'])
     ->whereNumber('employee')

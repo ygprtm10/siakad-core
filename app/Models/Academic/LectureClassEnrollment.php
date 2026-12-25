@@ -39,6 +39,7 @@ class LectureClassEnrollment extends Model
         'is_krs_edited' => false,
         'is_used_in_transcript' => true,
         'is_in_transcript' => false,
+        'is_retake' => false,
     ];
 
     /**
@@ -65,6 +66,7 @@ class LectureClassEnrollment extends Model
         'is_krs_edited',
         'is_used_in_transcript',
         'is_in_transcript',
+        'is_retake',
         'notes',
     ];
 
@@ -89,6 +91,7 @@ class LectureClassEnrollment extends Model
             'is_krs_edited' => 'boolean',
             'is_used_in_transcript' => 'boolean',
             'is_in_transcript' => 'boolean',
+            'is_retake' => 'boolean',
         ];
     }
 

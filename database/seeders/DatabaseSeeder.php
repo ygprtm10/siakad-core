@@ -62,6 +62,7 @@ class DatabaseSeeder extends Seeder
             LectureClassEnrollmentSeeder::class,
             LectureSessionSeeder::class,
             StudentSemesterStatusSeeder::class,
+            StudentRemainingClustersSeeder::class,
         ]);
 
         app(WorkUnitSyncService::class)->sync();
