@@ -9676,6 +9676,21 @@ return [
         ],
     ],
     'final_theses' => [
+        'final_grade' => [
+            'title' => 'Nilai Akhir',
+            'current' => 'Nilai resmi saat ini',
+            'result' => 'Hasil perhitungan',
+            'stage' => 'Tahap',
+            'weight' => 'Bobot',
+            'score' => 'Nilai',
+            'review' => 'Tinjau nilai per tahap',
+            'save' => 'Tetapkan nilai akhir',
+            'confirm' => 'Tetapkan hasil perhitungan sebagai nilai resmi? Nilai lama akan diganti.',
+            'saved' => 'Nilai akhir berhasil disimpan.',
+            'stale' => 'Data penilaian berubah. Muat ulang sebelum menyimpan.',
+            'matches' => 'Nilai resmi sudah sesuai.',
+            'locked' => 'Nilai hanya dapat ditetapkan untuk tugas akhir aktif.',
+        ],
         'stage_grades' => [
             'title' => 'Nilai per Tahap',
             'score' => 'Nilai tahap (0–100)',

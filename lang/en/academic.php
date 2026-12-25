@@ -9676,6 +9676,21 @@ return [
         ],
     ],
     'final_theses' => [
+        'final_grade' => [
+            'title' => 'Final Grade',
+            'current' => 'Current official grade',
+            'result' => 'Calculated grade',
+            'stage' => 'Stage',
+            'weight' => 'Weight',
+            'score' => 'Score',
+            'review' => 'Review stage grades',
+            'save' => 'Apply final grade',
+            'confirm' => 'Replace the official grade with the calculated result?',
+            'saved' => 'Final grade saved.',
+            'stale' => 'Grading data changed. Reload before saving.',
+            'matches' => 'The official grade is up to date.',
+            'locked' => 'Grades can only be applied to active theses.',
+        ],
         'stage_grades' => [
             'title' => 'Stage Grades',
             'score' => 'Stage score (0–100)',
