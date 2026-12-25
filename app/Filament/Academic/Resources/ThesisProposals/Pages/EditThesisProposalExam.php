@@ -171,8 +171,8 @@ class EditThesisProposalExam extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.thesis_proposals.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(fn (): string => ThesisProposalResource::getUrl('exams', ['record' => $this->record], panel: 'academic')),
 
             Action::make('save')

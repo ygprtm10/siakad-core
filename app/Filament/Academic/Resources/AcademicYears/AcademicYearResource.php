@@ -125,6 +125,10 @@ class AcademicYearResource extends Resource
             ])
             ->recordActions([
                 EditAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.class_data.academic_years.actions.edit'))
                     ->label(__('academic.class_data.academic_years.actions.edit'))
                     ->icon(Heroicon::OutlinedPencilSquare)
                     ->color('warning')
@@ -133,6 +137,10 @@ class AcademicYearResource extends Resource
                     ->successNotificationTitle(__('academic.class_data.academic_years.notifications.updated')),
 
                 DeleteAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.class_data.academic_years.actions.delete'))
                     ->label(__('academic.class_data.academic_years.actions.delete'))
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')

@@ -211,6 +211,11 @@ class ApplicantScoreEntryPage extends Page implements HasTable
             ])
             ->recordActions([
                 Action::make('editScore')
+                    ->color('warning')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('spmb.selection.score_entry.actions.edit_score'))
                     ->label(__('spmb.selection.score_entry.actions.edit_score'))
                     ->icon(Heroicon::OutlinedPencilSquare)
                     ->fillForm(fn (AdmissionApplicantSelection $record): array => [

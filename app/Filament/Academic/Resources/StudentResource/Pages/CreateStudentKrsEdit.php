@@ -151,8 +151,8 @@ class CreateStudentKrsEdit extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.student_krs_edits.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(fn (): string => StudentResource::getUrl('krs-edits', array_filter([
                     'record' => $this->record,
                     'period_id' => $this->data['ref_academic_period_id'] ?? null,

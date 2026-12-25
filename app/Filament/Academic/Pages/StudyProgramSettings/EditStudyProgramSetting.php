@@ -116,8 +116,8 @@ class EditStudyProgramSetting extends Page implements HasForms
         return [
             Action::make('backToList')
                 ->label(__('academic.study_program_settings.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(fn (): string => ListStudyProgramSettings::getUrl(['period' => $this->periodId], panel: 'academic')),
             Action::make('save')
                 ->label(__('academic.study_program_settings.actions.save'))

@@ -104,6 +104,10 @@ class PaymentResource extends Resource
             ])
             ->recordActions([
                 Action::make('approve_manual')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('finance.actions.approve_manual_payment'))
                     ->label(__('finance.actions.approve_manual_payment'))
                     ->icon(Heroicon::OutlinedCheckCircle)
                     ->color('success')
@@ -136,6 +140,10 @@ class PaymentResource extends Resource
                         }
                     }),
                 Action::make('reject_manual')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('finance.actions.reject_manual_payment'))
                     ->label(__('finance.actions.reject_manual_payment'))
                     ->icon(Heroicon::OutlinedXCircle)
                     ->color('danger')

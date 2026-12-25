@@ -241,6 +241,7 @@ class CoursePackagePage extends Page implements HasForms
             ->icon(Heroicon::OutlinedTrash)
             ->color('danger')
             ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedTrash)
             ->modalHeading(static fn (array $arguments): string => __('academic.administrasi.course_package.modals.clear.heading', [
                 'semester' => (int) ($arguments['semester'] ?? 1),
             ]))

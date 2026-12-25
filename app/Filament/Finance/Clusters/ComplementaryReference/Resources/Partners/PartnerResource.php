@@ -12,6 +12,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Filament\Support\Icons\Heroicon;
 
 /**
  * Manages partners shared with finance discounts and scholarships.
@@ -86,8 +87,20 @@ class PartnerResource extends Resource
                     ->label(__('finance.complementary_references.fields.email')),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->color('warning')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::edit.single.label')),
                 DeleteAction::make()
+                    ->color('danger')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::delete.single.label'))
                     ->modalDescription(__('finance.complementary_references.partners.delete_confirmation')),
             ]);
     }

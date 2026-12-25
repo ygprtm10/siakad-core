@@ -18,6 +18,7 @@ use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Validation\Rules\Unique;
+use Filament\Support\Icons\Heroicon;
 
 class VoucherRuleResource extends Resource
 {
@@ -93,8 +94,20 @@ class VoucherRuleResource extends Resource
                     ->numeric(decimalPlaces: 2, decimalSeparator: ',', thousandsSeparator: '.'),
             ])
             ->recordActions([
-                EditAction::make()->label(__('vouchers.actions.edit')),
-                DeleteAction::make()->label(__('vouchers.actions.delete')),
+                EditAction::make()
+                    ->color('warning')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('vouchers.actions.edit'))->label(__('vouchers.actions.edit')),
+                DeleteAction::make()
+                    ->color('danger')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('vouchers.actions.delete'))->label(__('vouchers.actions.delete')),
             ]);
     }
 

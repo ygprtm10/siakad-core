@@ -22,6 +22,11 @@ use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\ColumnGroup;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 
 /**
@@ -29,9 +34,10 @@ use Illuminate\Contracts\Support\Htmlable;
  * subheading "Mahasiswa Pindahan") on StudentResource displaying transfer-tailored
  * header strip, live Periode filter, and converted grades table with add/edit/delete CRUD.
  */
-class ViewStudentGradeConversions extends Page
+class ViewStudentGradeConversions extends Page implements HasTable
 {
     use InteractsWithRecord;
+    use InteractsWithTable;
 
     protected static string $resource = StudentResource::class;
 
@@ -169,8 +175,8 @@ class ViewStudentGradeConversions extends Page
 
             Action::make('backToList')
                 ->label(__('academic.student_grade_conversions.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => StudentResource::getUrl('index', panel: 'academic')),
         ];
     }
@@ -261,6 +267,7 @@ class ViewStudentGradeConversions extends Page
             ->icon(Heroicon::OutlinedTrash)
             ->color('danger')
             ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedTrash)
             ->modalHeading(__('academic.student_grade_conversions.modals.delete_heading'))
             ->modalDescription(__('academic.student_grade_conversions.modals.delete_description'))
             ->modalSubmitActionLabel(__('academic.student_grade_conversions.actions.delete'))
@@ -309,6 +316,184 @@ class ViewStudentGradeConversions extends Page
             ]);
     }
 
+    public function table(Table $table): Table
+    {
+        return $table
+            ->records(fn (): array => $this->conversionsViewData['rows'] ?? [])
+            ->paginated(false)
+            ->recordActionsColumnLabel(__('academic.student_grade_conversions.columns.actions'))
+            ->columns([
+                TextColumn::make('no')
+                    ->label(__('academic.student_grade_conversions.columns.no'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                ColumnGroup::make(__('academic.student_grade_conversions.columns.origin_group'), [
+                    TextColumn::make('origin_course_code')
+                        ->label(__('academic.student_grade_conversions.columns.code'))
+                        ->weight('semibold')
+                        ->wrap(false)
+                        ->extraAttributes(['style' => 'white-space: nowrap;']),
+                    TextColumn::make('origin_course_name')
+                        ->label(__('academic.student_grade_conversions.columns.course_name'))
+                        ->wrap(),
+                    TextColumn::make('origin_credits')
+                        ->label(__('academic.student_grade_conversions.columns.credits'))
+                        ->alignCenter()
+                        ->wrap(false)
+                        ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                    TextColumn::make('origin_grade')
+                        ->label(__('academic.student_grade_conversions.columns.grade'))
+                        ->alignCenter()
+                        ->weight('semibold')
+                        ->wrap(false)
+                        ->extraAttributes(['style' => 'white-space: nowrap;']),
+                ])->alignCenter(),
+                ColumnGroup::make(__('academic.student_grade_conversions.columns.target_group'), [
+                    TextColumn::make('target_course_code')
+                        ->label(__('academic.student_grade_conversions.columns.code'))
+                        ->weight('semibold')
+                        ->wrap(false)
+                        ->extraAttributes(['style' => 'white-space: nowrap;']),
+                    TextColumn::make('target_course_name')
+                        ->label(__('academic.student_grade_conversions.columns.course_name'))
+                        ->wrap(),
+                    TextColumn::make('target_credits')
+                        ->label(__('academic.student_grade_conversions.columns.credits'))
+                        ->alignCenter()
+                        ->wrap(false)
+                        ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                    TextColumn::make('grade_letter')
+                        ->label(__('academic.student_grade_conversions.columns.grade'))
+                        ->alignCenter()
+                        ->weight('bold')
+                        ->wrap(false)
+                        ->extraAttributes(['style' => 'white-space: nowrap;']),
+                    TextColumn::make('is_passed')
+                        ->label(__('academic.student_grade_conversions.columns.passed'))
+                        ->alignCenter()
+                        ->badge()
+                        ->formatStateUsing(static fn (mixed $state): string => (bool) $state
+                            ? __('academic.student_grade_conversions.status.passed')
+                            : __('academic.student_grade_conversions.status.failed'))
+                        ->color(static fn (mixed $state): string => (bool) $state ? 'success' : 'danger')
+                        ->icon(static fn (mixed $state): Heroicon => (bool) $state ? Heroicon::Check : Heroicon::XMark),
+                ])->alignCenter(),
+            ])
+            ->recordActions([
+                Action::make('edit')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->label(__('academic.student_grade_conversions.actions.edit'))
+                    ->tooltip(__('academic.student_grade_conversions.actions.edit'))
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->color('warning')
+                    ->visible(fn (): bool => (bool) ($this->conversionsViewData['can_edit'] ?? false))
+                    ->modalHeading(__('academic.student_grade_conversions.modals.edit_heading'))
+                    ->modalWidth('2xl')
+                    ->modalSubmitActionLabel(__('academic.student_grade_conversions.actions.save'))
+                    ->modalCancelActionLabel(__('academic.student_grade_conversions.actions.cancel'))
+                    ->fillForm(function (array $record): array {
+                        $conversion = $this->findOwnedConversion((int) ($record['id'] ?? 0));
+
+                        if (! $conversion instanceof StudentGradeConversion) {
+                            return [];
+                        }
+
+                        return [
+                            'ref_academic_period_id' => $conversion->ref_academic_period_id,
+                            'origin_course_code' => $conversion->origin_course_code,
+                            'origin_course_name' => $conversion->origin_course_name,
+                            'origin_credits' => (int) $conversion->origin_credits,
+                            'origin_grade' => $conversion->origin_grade,
+                            'course_id' => $conversion->course_id,
+                            'target_course_code' => $conversion->target_course_code,
+                            'target_course_name' => $conversion->target_course_name,
+                            'target_credits' => (int) $conversion->target_credits,
+                            'grade_letter' => $conversion->grade_letter,
+                            'is_passed' => (bool) $conversion->is_passed,
+                        ];
+                    })
+                    ->schema(fn (): array => $this->conversionFormSchema())
+                    ->action(function (array $record, array $data): void {
+                        if (! $this->record instanceof Student) {
+                            return;
+                        }
+
+                        $conversion = $this->findOwnedConversion((int) ($record['id'] ?? 0));
+
+                        if (! $conversion instanceof StudentGradeConversion) {
+                            return;
+                        }
+
+                        $gradeLetter = strtoupper(trim((string) ($data['grade_letter'] ?? 'B')));
+                        $gradePoint = self::GRADE_POINTS[$gradeLetter] ?? 0.00;
+
+                        $conversion->update([
+                            'ref_academic_period_id' => is_numeric($data['ref_academic_period_id'] ?? null)
+                                ? (int) $data['ref_academic_period_id']
+                                : null,
+                            'origin_course_code' => trim((string) $data['origin_course_code']),
+                            'origin_course_name' => trim((string) $data['origin_course_name']),
+                            'origin_credits' => max(1, (int) ($data['origin_credits'] ?? 2)),
+                            'origin_grade' => strtoupper(trim((string) ($data['origin_grade'] ?? 'B'))),
+                            'course_id' => is_numeric($data['course_id'] ?? null) ? (int) $data['course_id'] : null,
+                            'target_course_code' => trim((string) $data['target_course_code']),
+                            'target_course_name' => trim((string) $data['target_course_name']),
+                            'target_credits' => max(1, (int) ($data['target_credits'] ?? 2)),
+                            'grade_letter' => $gradeLetter,
+                            'grade_point' => $gradePoint,
+                            'is_passed' => (bool) ($data['is_passed'] ?? true),
+                        ]);
+
+                        app(TransferStudentService::class)->syncStudentConversionCredits($this->record);
+                        $this->loadConversionsData();
+
+                        Notification::make()
+                            ->success()
+                            ->title(__('academic.student_grade_conversions.notifications.updated'))
+                            ->send();
+                    }),
+                Action::make('delete')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->label(__('academic.student_grade_conversions.actions.delete'))
+                    ->tooltip(__('academic.student_grade_conversions.actions.delete'))
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->color('danger')
+                    ->visible(fn (): bool => (bool) ($this->conversionsViewData['can_edit'] ?? false))
+                    ->requiresConfirmation()
+                    ->modalIcon(Heroicon::OutlinedTrash)
+                    ->modalHeading(__('academic.student_grade_conversions.modals.delete_heading'))
+                    ->modalDescription(__('academic.student_grade_conversions.modals.delete_description'))
+                    ->modalSubmitActionLabel(__('academic.student_grade_conversions.actions.delete'))
+                    ->modalCancelActionLabel(__('academic.student_grade_conversions.actions.cancel'))
+                    ->action(function (array $record): void {
+                        if (! $this->record instanceof Student) {
+                            return;
+                        }
+
+                        $conversion = $this->findOwnedConversion((int) ($record['id'] ?? 0));
+
+                        if (! $conversion instanceof StudentGradeConversion) {
+                            return;
+                        }
+
+                        $conversion->delete();
+                        app(TransferStudentService::class)->syncStudentConversionCredits($this->record);
+                        $this->loadConversionsData();
+
+                        Notification::make()
+                            ->success()
+                            ->title(__('academic.student_grade_conversions.notifications.deleted'))
+                            ->send();
+                    }),
+            ])
+            ->emptyStateHeading(__('academic.student_grade_conversions.empty_banner'));
+    }
+
     public function loadConversionsData(): void
     {
         if (! $this->record instanceof Student) {
@@ -318,6 +503,7 @@ class ViewStudentGradeConversions extends Page
         $this->conversionsViewData = app(StudentAcademicRecordsService::class)
             ->buildGradeConversionsData($this->record, $this->selectedPeriodId);
         $this->conversionsViewData['can_edit'] = StudentResource::canEdit($this->record);
+        $this->flushCachedTableRecords();
     }
 
     /**

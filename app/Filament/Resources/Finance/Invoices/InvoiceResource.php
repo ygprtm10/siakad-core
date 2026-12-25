@@ -182,8 +182,18 @@ class InvoiceResource extends Resource
                     ->options(InvoiceStatus::class),
             ])
             ->recordActions([
-                ViewAction::make(),
+                ViewAction::make()
+                    ->color('info')
+                    ->icon(Heroicon::OutlinedEye)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::view.single.label')),
                 Action::make('split_installments')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('finance.actions.split_installments'))
                     ->label(__('finance.actions.split_installments'))
                     ->icon(Heroicon::OutlinedScissors)
                     ->color('warning')
@@ -253,6 +263,10 @@ class InvoiceResource extends Resource
                         }
                     }),
                 Action::make('waive_invoice')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('finance.actions.waive_invoice'))
                     ->label(__('finance.actions.waive_invoice'))
                     ->icon(Heroicon::OutlinedReceiptPercent)
                     ->color('info')

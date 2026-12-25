@@ -421,11 +421,13 @@ class StudentExitResource extends Resource
             ->filtersFormColumns(['default' => 1, 'md' => 2])
             ->recordActions([
                 ViewAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.administrasi.student_exit.actions.detail'))
                     ->tooltip(__('academic.administrasi.student_exit.actions.detail'))
                     ->icon(Heroicon::OutlinedEye)
                     ->color('info')
-                    ->iconButton()
                     ->url(static fn (StudentExit $record): string => self::getUrl('view', ['record' => $record], panel: 'academic')),
             ])
             ->emptyStateHeading(__('academic.administrasi.student_exit.empty_table'));

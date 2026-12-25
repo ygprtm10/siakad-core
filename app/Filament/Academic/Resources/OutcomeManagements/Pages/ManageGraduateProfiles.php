@@ -120,8 +120,8 @@ class ManageGraduateProfiles extends Page implements HasTable
         return [
             Action::make('backToList')
                 ->label(__('academic.curriculum_management.outcome_management.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => OutcomeManagementResource::getUrl('index')),
 
             Action::make('createProfile')
@@ -365,11 +365,13 @@ class ManageGraduateProfiles extends Page implements HasTable
             ])
             ->recordActions([
                 Action::make('editProfile')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.curriculum_management.outcome_management.actions.edit'))
                     ->tooltip(__('academic.curriculum_management.outcome_management.actions.edit'))
                     ->icon(Heroicon::OutlinedPencilSquare)
                     ->color('warning')
-                    ->iconButton()
                     ->visible(static fn (): bool => OutcomeManagementResource::canManageOutcomes())
                     ->modalHeading(__('academic.curriculum_management.outcome_management.pl.modals.edit_heading'))
                     ->modalSubmitActionLabel(__('academic.curriculum_management.outcome_management.actions.save'))
@@ -399,11 +401,13 @@ class ManageGraduateProfiles extends Page implements HasTable
                     }),
 
                 DeleteAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.curriculum_management.outcome_management.actions.delete'))
                     ->tooltip(__('academic.curriculum_management.outcome_management.actions.delete'))
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')
-                    ->iconButton()
                     ->visible(static fn (): bool => OutcomeManagementResource::canManageOutcomes()),
             ])
             ->emptyStateHeading(__('academic.curriculum_management.outcome_management.pl.empty.heading'))

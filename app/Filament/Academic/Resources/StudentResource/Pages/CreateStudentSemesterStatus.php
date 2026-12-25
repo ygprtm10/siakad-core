@@ -162,8 +162,8 @@ class CreateStudentSemesterStatus extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.semester_statuses.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(fn (): string => StudentResource::getUrl('semesters', ['record' => $this->record], panel: 'academic')),
 
             Action::make('save')

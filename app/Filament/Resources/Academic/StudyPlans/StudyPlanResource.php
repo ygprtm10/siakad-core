@@ -150,8 +150,18 @@ class StudyPlanResource extends Resource
                     ->options(StudyPlanStatus::class),
             ])
             ->recordActions([
-                ViewAction::make(),
+                ViewAction::make()
+                    ->color('info')
+                    ->icon(Heroicon::OutlinedEye)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::view.single.label')),
                 Action::make('print_krs_pdf')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.actions.print_krs_pdf'))
                     ->label(__('academic.actions.print_krs_pdf'))
                     ->icon(Heroicon::OutlinedPrinter)
                     ->color('gray')
@@ -159,6 +169,10 @@ class StudyPlanResource extends Resource
                     ->url(static fn (StudyPlan $record): string => route('documents.krs.pdf', ['studyPlan' => $record->getKey()]))
                     ->openUrlInNewTab(),
                 Action::make('approve')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.actions.approve_krs'))
                     ->label(__('academic.actions.approve_krs'))
                     ->icon(Heroicon::OutlinedCheckCircle)
                     ->color('success')
@@ -182,6 +196,10 @@ class StudyPlanResource extends Resource
                         }
                     }),
                 Action::make('reject')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.actions.reject_krs'))
                     ->label(__('academic.actions.reject_krs'))
                     ->icon(Heroicon::OutlinedXCircle)
                     ->color('danger')

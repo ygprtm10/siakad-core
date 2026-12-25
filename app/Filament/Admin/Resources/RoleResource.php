@@ -19,6 +19,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Filament\Support\Icons\Heroicon;
 
 /**
  * Native Filament 5 resource for SEVIMA-aligned Role management (Pengguna > Role)
@@ -130,6 +131,12 @@ class RoleResource extends Resource
             ])
             ->recordActions([
                 EditAction::make()
+                    ->color('warning')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::edit.single.label'))
                     ->mutateDataUsing(static function (array $data, Role $record): array {
                         $code = trim((string) ($data['code'] ?? ''));
                         $displayName = trim((string) ($data['display_name'] ?? ''));
@@ -150,6 +157,12 @@ class RoleResource extends Resource
                         return $data;
                     }),
                 DeleteAction::make()
+                    ->color('danger')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::delete.single.label'))
                     ->visible(static fn (Role $record): bool => ! $record->is_system && $record->name !== 'super_admin'),
             ])
             ->toolbarActions([]);

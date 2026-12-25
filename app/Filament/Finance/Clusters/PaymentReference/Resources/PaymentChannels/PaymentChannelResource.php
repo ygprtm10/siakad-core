@@ -264,12 +264,24 @@ class PaymentChannelResource extends Resource
             ], layout: FiltersLayout::AboveContent)
             ->recordActions([
                 EditAction::make()
+                    ->color('warning')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::edit.single.label'))
                     ->after(static function (FinPaymentChannel $record): void {
                         if ($record->is_default) {
                             app(PaymentChannelService::class)->setDefaultChannel($record);
                         }
                     }),
-                DeleteAction::make(),
+                DeleteAction::make()
+                    ->color('danger')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::delete.single.label')),
             ])
             ->toolbarActions([
                 DeleteBulkAction::make()

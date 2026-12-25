@@ -293,11 +293,13 @@ class ManageThesisProposalStageRuleStages extends Page implements HasTable
             ])
             ->recordActions([
                 DeleteAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.thesis_proposals.actions.delete'))
                     ->tooltip(__('academic.thesis_proposals.actions.delete'))
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')
-                    ->iconButton()
                     ->visible(fn (): bool => $this->canManage())
                     ->requiresConfirmation()
                     ->modalHeading(__('academic.thesis_proposals.stage_rules.stages.modals.delete_heading'))
@@ -451,8 +453,8 @@ class ManageThesisProposalStageRuleStages extends Page implements HasTable
         return [
             Action::make('backToList')
                 ->label(__('academic.thesis_proposals.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => ThesisProposalStageRuleResource::getUrl('index', panel: 'academic')),
 
             Action::make('edit')

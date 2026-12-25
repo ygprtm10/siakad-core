@@ -214,6 +214,10 @@ class ThesisProposalGradeCompositionResource extends Resource
             ->filtersFormColumns(1)
             ->recordActions([
                 EditAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.thesis_proposals.grade_compositions.actions.edit'))
                     ->label(__('academic.thesis_proposals.grade_compositions.actions.edit'))
                     ->icon(Heroicon::OutlinedPencilSquare)
                     ->color('warning')
@@ -249,6 +253,10 @@ class ThesisProposalGradeCompositionResource extends Resource
                     ->successNotificationTitle(__('academic.thesis_proposals.grade_compositions.notifications.updated')),
 
                 DeleteAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.thesis_proposals.grade_compositions.actions.delete'))
                     ->label(__('academic.thesis_proposals.grade_compositions.actions.delete'))
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')

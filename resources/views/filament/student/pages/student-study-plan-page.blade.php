@@ -120,8 +120,10 @@
                                             <x-filament::button
                                                 wire:click="removeClass({{ $item['course_class_id'] }})"
                                                 color="danger"
-                                                outlined
-                                                size="xs"
+                                                size="sm"
+                                                icon="heroicon-o-trash"
+                                                :tooltip="__('academic.actions.remove_class')"
+                                                label-sr-only
                                             >
                                                 {{ __('academic.actions.remove_class') }}
                                             </x-filament::button>
@@ -173,16 +175,21 @@
                                                 <x-filament::button
                                                     wire:click="removeClass({{ $class['id'] }})"
                                                     color="danger"
-                                                    outlined
-                                                    size="xs"
+                                                    size="sm"
+                                                    icon="heroicon-o-trash"
+                                                    :tooltip="__('academic.actions.remove_class')"
+                                                    label-sr-only
                                                 >
                                                     {{ __('academic.actions.remove_class') }}
                                                 </x-filament::button>
                                             @else
                                                 <x-filament::button
                                                     wire:click="addClass({{ $class['id'] }})"
-                                                    color="primary"
-                                                    size="xs"
+                                                    color="success"
+                                                    size="sm"
+                                                    icon="heroicon-o-plus"
+                                                    :tooltip="__('academic.actions.add_class')"
+                                                    label-sr-only
                                                     :disabled="$class['is_full'] || $this->blockingStatus['blocked']"
                                                 >
                                                     {{ __('academic.actions.add_class') }}

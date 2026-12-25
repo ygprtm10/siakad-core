@@ -2853,6 +2853,7 @@ return [
     ],
 
     'actions' => [
+        'cancel' => 'Batal',
         'add_class' => 'Tambah Kelas Kuliah',
         'remove_class' => 'Hapus',
         'submit_krs' => 'Ajukan KRS ke Dosen PA',

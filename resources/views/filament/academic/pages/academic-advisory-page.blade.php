@@ -12,45 +12,48 @@
                     <label for="advising-period" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem;">
                         {{ __('academic.fields.academic_period') }}
                     </label>
-                    <select
-                        id="advising-period"
-                        wire:model.live="selectedPeriodId"
-                        style="width: 100%; border-radius: 0.5rem; border: 1px solid rgba(148, 163, 184, 0.45); padding: 0.5rem 0.75rem; font-size: 0.875rem; background: transparent;"
-                    >
-                        @foreach ($this->periodOptions as $opt)
-                            <option value="{{ $opt['id'] }}">{{ $opt['label'] }}</option>
-                        @endforeach
-                    </select>
+                    <x-filament::input.wrapper>
+                        <x-filament::input.select
+                            id="advising-period"
+                            wire:model.live="selectedPeriodId"
+                        >
+                            @foreach ($this->periodOptions as $opt)
+                                <option value="{{ $opt['id'] }}">{{ $opt['label'] }}</option>
+                            @endforeach
+                        </x-filament::input.select>
+                    </x-filament::input.wrapper>
                 </div>
 
                 <div>
                     <label for="advising-status" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem;">
                         {{ __('academic.study_plans.fields.status') }}
                     </label>
-                    <select
-                        id="advising-status"
-                        wire:model.live="statusFilter"
-                        style="width: 100%; border-radius: 0.5rem; border: 1px solid rgba(148, 163, 184, 0.45); padding: 0.5rem 0.75rem; font-size: 0.875rem; background: transparent;"
-                    >
-                        <option value="all">{{ __('academic.lecturer_portal.advising.status_all') }}</option>
-                        <option value="submitted">{{ __('academic.study_plan_statuses.submitted') }}</option>
-                        <option value="approved">{{ __('academic.study_plan_statuses.approved') }}</option>
-                        <option value="rejected">{{ __('academic.study_plan_statuses.rejected') }}</option>
-                        <option value="draft">{{ __('academic.study_plan_statuses.draft') }}</option>
-                    </select>
+                    <x-filament::input.wrapper>
+                        <x-filament::input.select
+                            id="advising-status"
+                            wire:model.live="statusFilter"
+                        >
+                            <option value="all">{{ __('academic.lecturer_portal.advising.status_all') }}</option>
+                            <option value="submitted">{{ __('academic.study_plan_statuses.submitted') }}</option>
+                            <option value="approved">{{ __('academic.study_plan_statuses.approved') }}</option>
+                            <option value="rejected">{{ __('academic.study_plan_statuses.rejected') }}</option>
+                            <option value="draft">{{ __('academic.study_plan_statuses.draft') }}</option>
+                        </x-filament::input.select>
+                    </x-filament::input.wrapper>
                 </div>
 
                 <div>
                     <label for="advising-search" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem;">
                         {{ __('academic.lecturer_portal.advising.search_label') }}
                     </label>
-                    <input
-                        id="advising-search"
-                        type="text"
-                        wire:model.live.debounce.300ms="search"
-                        placeholder="{{ __('academic.lecturer_portal.advising.search_placeholder') }}"
-                        style="width: 100%; border-radius: 0.5rem; border: 1px solid rgba(148, 163, 184, 0.45); padding: 0.5rem 0.75rem; font-size: 0.875rem; background: transparent;"
-                    >
+                    <x-filament::input.wrapper>
+                        <x-filament::input
+                            id="advising-search"
+                            type="text"
+                            wire:model.live.debounce.300ms="search"
+                            :placeholder="__('academic.lecturer_portal.advising.search_placeholder')"
+                        />
+                    </x-filament::input.wrapper>
                 </div>
             </div>
         </x-filament::section>
@@ -74,31 +77,35 @@
                     </div>
                 </x-slot>
 
-                <div style="overflow-x: auto; margin-bottom: 1rem;">
-                    <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
-                        <thead>
-                            <tr style="border-bottom: 1px solid rgba(148, 163, 184, 0.35); text-align: left;">
-                                <th style="padding: 0.5rem;">{{ __('academic.courses.fields.code') }}</th>
-                                <th style="padding: 0.5rem;">{{ __('academic.courses.fields.name') }}</th>
-                                <th style="padding: 0.5rem;">{{ __('academic.course_classes.fields.name') }}</th>
-                                <th style="padding: 0.5rem;">{{ __('academic.courses.fields.total_credits') }}</th>
-                                <th style="padding: 0.5rem;">{{ __('academic.course_classes.sections.schedule') }}</th>
-                                <th style="padding: 0.5rem;">{{ __('academic.rooms.label') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($this->reviewingDetail['courses'] as $course)
-                                <tr style="border-bottom: 1px solid rgba(148, 163, 184, 0.2);">
-                                    <td style="padding: 0.5rem; font-family: monospace; font-weight: 600;">{{ $course['code'] }}</td>
-                                    <td style="padding: 0.5rem;">{{ $course['name'] }}</td>
-                                    <td style="padding: 0.5rem;">{{ $course['class_name'] }}</td>
-                                    <td style="padding: 0.5rem;">{{ $course['credits'] }}</td>
-                                    <td style="padding: 0.5rem;">{{ $course['schedule'] }}</td>
-                                    <td style="padding: 0.5rem;">{{ $course['room'] }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                <div class="fi-ta-ctn" style="margin-bottom: 1rem;">
+                    <div class="fi-ta-main">
+                        <div class="fi-ta-content-ctn">
+                            <table class="fi-ta-table siakad-ta-table">
+                                <thead>
+                                    <tr>
+                                        <th class="fi-ta-header-cell">{{ __('academic.courses.fields.code') }}</th>
+                                        <th class="fi-ta-header-cell">{{ __('academic.courses.fields.name') }}</th>
+                                        <th class="fi-ta-header-cell">{{ __('academic.course_classes.fields.name') }}</th>
+                                        <th class="fi-ta-header-cell fi-align-center">{{ __('academic.courses.fields.total_credits') }}</th>
+                                        <th class="fi-ta-header-cell">{{ __('academic.course_classes.sections.schedule') }}</th>
+                                        <th class="fi-ta-header-cell">{{ __('academic.rooms.label') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($this->reviewingDetail['courses'] as $course)
+                                        <tr class="fi-ta-row">
+                                            <td style="font-family: monospace; font-weight: 600;">{{ $course['code'] }}</td>
+                                            <td>{{ $course['name'] }}</td>
+                                            <td>{{ $course['class_name'] }}</td>
+                                            <td style="text-align: center; font-variant-numeric: tabular-nums;">{{ $course['credits'] }}</td>
+                                            <td>{{ $course['schedule'] }}</td>
+                                            <td>{{ $course['room'] }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
 
                 @if ($this->reviewingDetail['can_decide'])
@@ -115,7 +122,7 @@
                                 style="width: 100%; border-radius: 0.5rem; border: 1px solid rgba(148, 163, 184, 0.45); padding: 0.5rem 0.75rem; font-size: 0.85rem; background: transparent;"
                             ></textarea>
                             @error('revisionNote')
-                                <div style="margin-top: 0.25rem; font-size: 0.75rem; color: rgb(225, 29, 72);">{{ $message }}</div>
+                                <div style="margin-top: 0.25rem; font-size: 0.75rem; color: var(--danger-600);">{{ $message }}</div>
                             @enderror
                         </div>
 
@@ -141,7 +148,7 @@
             </x-filament::section>
         @endif
 
-        <!-- Advisee KRS Table -->
+        <!-- Advisee KRS Table (Native Filament 5 fi-ta-*) -->
         <x-filament::section
             :heading="__('academic.lecturer_portal.advising.list_heading')"
             icon="heroicon-o-users"
@@ -151,63 +158,71 @@
                     {{ __('academic.lecturer_portal.advising.empty_advisees') }}
                 </p>
             @else
-                <div style="overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
-                        <thead>
-                            <tr style="border-bottom: 1px solid rgba(148, 163, 184, 0.35); text-align: left;">
-                                <th style="padding: 0.65rem 0.5rem;">{{ __('admission.applicants.fields.nim') }}</th>
-                                <th style="padding: 0.65rem 0.5rem;">{{ __('admission.applicants.fields.full_name') }}</th>
-                                <th style="padding: 0.65rem 0.5rem;">{{ __('academic.study_plans.fields.total_credits') }}</th>
-                                <th style="padding: 0.65rem 0.5rem;">{{ __('academic.student_portal.study_plan.financial_status') }}</th>
-                                <th style="padding: 0.65rem 0.5rem;">{{ __('academic.study_plans.fields.status') }}</th>
-                                <th style="padding: 0.65rem 0.5rem;">{{ __('academic.lecturer_portal.advising.actions_column') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($this->adviseeRows as $row)
-                                <tr wire:key="advisee-plan-{{ $row['id'] }}" style="border-bottom: 1px solid rgba(148, 163, 184, 0.2);">
-                                    <td style="padding: 0.6rem 0.5rem; font-family: monospace; font-weight: 600;">{{ $row['nim'] }}</td>
-                                    <td style="padding: 0.6rem 0.5rem; font-weight: 600;">{{ $row['student_name'] }}</td>
-                                    <td style="padding: 0.6rem 0.5rem;">{{ $row['credits_label'] }} ({{ $row['items_count'] }})</td>
-                                    <td style="padding: 0.6rem 0.5rem;">
-                                        <x-filament::badge :color="$row['is_financially_clear'] ? 'success' : 'danger'" size="sm">
-                                            {{ $row['is_financially_clear'] ? __('finance.blocking.eligible') : __('finance.blocking.blocked') }}
-                                        </x-filament::badge>
-                                    </td>
-                                    <td style="padding: 0.6rem 0.5rem;">
-                                        <x-filament::badge :color="$row['status_color']">
-                                            {{ $row['status_label'] }}
-                                        </x-filament::badge>
-                                    </td>
-                                    <td style="padding: 0.6rem 0.5rem;">
-                                        <div style="display: flex; flex-wrap: wrap; gap: 0.4rem;">
-                                            <x-filament::button
-                                                wire:click="openReview({{ $row['id'] }})"
-                                                size="xs"
-                                                color="info"
-                                                outlined
-                                            >
-                                                {{ __('academic.lecturer_portal.advising.review_krs') }}
-                                            </x-filament::button>
+                <div class="fi-ta-ctn">
+                    <div class="fi-ta-main">
+                        <div class="fi-ta-content-ctn">
+                            <table class="fi-ta-table siakad-ta-table">
+                                <thead>
+                                    <tr>
+                                        <th class="fi-ta-header-cell">{{ __('admission.applicants.fields.nim') }}</th>
+                                        <th class="fi-ta-header-cell">{{ __('admission.applicants.fields.full_name') }}</th>
+                                        <th class="fi-ta-header-cell">{{ __('academic.study_plans.fields.total_credits') }}</th>
+                                        <th class="fi-ta-header-cell">{{ __('academic.student_portal.study_plan.financial_status') }}</th>
+                                        <th class="fi-ta-header-cell">{{ __('academic.study_plans.fields.status') }}</th>
+                                        <th class="fi-ta-header-cell">{{ __('academic.lecturer_portal.advising.actions_column') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($this->adviseeRows as $row)
+                                        <tr class="fi-ta-row" wire:key="advisee-plan-{{ $row['id'] }}">
+                                            <td style="font-family: monospace; font-weight: 600;">{{ $row['nim'] }}</td>
+                                            <td style="font-weight: 600;">{{ $row['student_name'] }}</td>
+                                            <td>{{ $row['credits_label'] }} ({{ $row['items_count'] }})</td>
+                                            <td>
+                                                <x-filament::badge :color="$row['is_financially_clear'] ? 'success' : 'danger'" size="sm">
+                                                    {{ $row['is_financially_clear'] ? __('finance.blocking.eligible') : __('finance.blocking.blocked') }}
+                                                </x-filament::badge>
+                                            </td>
+                                            <td>
+                                                <x-filament::badge :color="$row['status_color']">
+                                                    {{ $row['status_label'] }}
+                                                </x-filament::badge>
+                                            </td>
+                                            <td>
+                                                <div style="display: flex; flex-wrap: wrap; gap: 0.4rem;">
+                                                    <x-filament::button
+                                                        wire:click="openReview({{ $row['id'] }})"
+                                                        size="sm"
+                                                        color="info"
+                                                        icon="heroicon-o-eye"
+                                                        :tooltip="__('academic.lecturer_portal.advising.review_krs')"
+                                                        label-sr-only
+                                                    >
+                                                        {{ __('academic.lecturer_portal.advising.review_krs') }}
+                                                    </x-filament::button>
 
-                                            @if ($row['can_decide'])
-                                                <x-filament::button
-                                                    wire:click="approveStudyPlan({{ $row['id'] }})"
-                                                    size="xs"
-                                                    color="success"
-                                                >
-                                                    {{ __('academic.actions.approve_krs') }}
-                                                </x-filament::button>
-                                            @endif
-                                        </div>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                                                    @if ($row['can_decide'])
+                                                        <x-filament::button
+                                                            wire:click="approveStudyPlan({{ $row['id'] }})"
+                                                            size="sm"
+                                                            color="success"
+                                                            icon="heroicon-o-check-circle"
+                                                            :tooltip="__('academic.actions.approve_krs')"
+                                                            label-sr-only
+                                                        >
+                                                            {{ __('academic.actions.approve_krs') }}
+                                                        </x-filament::button>
+                                                    @endif
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             @endif
         </x-filament::section>
     </div>
 </x-filament-panels::page>
-

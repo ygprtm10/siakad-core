@@ -14,6 +14,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Filament\Support\Icons\Heroicon;
 
 /**
  * Manage UKT groups and their KIP Kuliah designation.
@@ -77,8 +78,20 @@ class UktGroupResource extends Resource
                     ->sortable(),
             ])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
+                EditAction::make()
+                    ->color('warning')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::edit.single.label')),
+                DeleteAction::make()
+                    ->color('danger')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::delete.single.label')),
             ]);
     }
 

@@ -251,6 +251,10 @@ class GenerateStudentPage extends Page implements HasTable
             ->filtersFormColumns(3)
             ->recordActions([
                 Action::make('generateNimRow')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('spmb.graduation.generate_student.actions.generate_nim_full'))
                     ->label(__('spmb.graduation.generate_student.actions.generate_nim_full'))
                     ->icon(Heroicon::OutlinedIdentification)
                     ->color('primary')
@@ -273,6 +277,10 @@ class GenerateStudentPage extends Page implements HasTable
                         }
                     }),
                 Action::make('generateStudentRow')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('spmb.graduation.generate_student.actions.generate_student_full'))
                     ->label(__('spmb.graduation.generate_student.actions.generate_student_full'))
                     ->icon(Heroicon::OutlinedAcademicCap)
                     ->color('success')
@@ -296,6 +304,10 @@ class GenerateStudentPage extends Page implements HasTable
                         }
                     }),
                 Action::make('cancelNimRow')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('spmb.graduation.generate_student.actions.cancel_nim'))
                     ->label(__('spmb.graduation.generate_student.actions.cancel_nim'))
                     ->icon(Heroicon::OutlinedBackspace)
                     ->color('warning')
@@ -317,6 +329,10 @@ class GenerateStudentPage extends Page implements HasTable
                         }
                     }),
                 Action::make('cancelStudentRow')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('spmb.graduation.generate_student.actions.cancel_student'))
                     ->label(__('spmb.graduation.generate_student.actions.cancel_student'))
                     ->icon(Heroicon::OutlinedArrowUturnLeft)
                     ->color('danger')

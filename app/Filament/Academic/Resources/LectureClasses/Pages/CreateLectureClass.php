@@ -36,8 +36,8 @@ class CreateLectureClass extends CreateRecord
         return [
             Action::make('backToList')
                 ->label(__('academic.class_data.lecture_classes.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => LectureClassResource::getUrl('index')),
 
             Action::make('save')

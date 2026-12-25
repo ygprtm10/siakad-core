@@ -396,8 +396,8 @@ class ViewCurriculumCourse extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.curriculum_management.study_program_curricula.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => StudyProgramCurriculumResource::getUrl('courses', ['record' => $curriculum])),
 
             Action::make('editDetail')
@@ -413,6 +413,7 @@ class ViewCurriculumCourse extends Page
                 ->color('danger')
                 ->visible(fn (): bool => $this->canManage() && (bool) $this->curriculumCourse->is_active)
                 ->requiresConfirmation()
+                ->modalIcon(Heroicon::OutlinedXCircle)
                 ->modalHeading(__('academic.curriculum_management.study_program_curricula.course_detail.modals.deactivate.heading'))
                 ->modalDescription(__('academic.curriculum_management.study_program_curricula.course_detail.modals.deactivate.description', [
                     'course' => $courseLabel,
@@ -438,6 +439,7 @@ class ViewCurriculumCourse extends Page
                 ->color('success')
                 ->visible(fn (): bool => $this->canManage() && ! (bool) $this->curriculumCourse->is_active)
                 ->requiresConfirmation()
+                ->modalIcon(Heroicon::OutlinedCheckCircle)
                 ->modalHeading(__('academic.curriculum_management.study_program_curricula.course_detail.modals.reactivate.heading'))
                 ->modalDescription(__('academic.curriculum_management.study_program_curricula.course_detail.modals.reactivate.description', [
                     'course' => $courseLabel,
@@ -463,6 +465,7 @@ class ViewCurriculumCourse extends Page
                 ->color('danger')
                 ->visible(fn (): bool => $this->canManage())
                 ->requiresConfirmation()
+                ->modalIcon(Heroicon::OutlinedTrash)
                 ->modalHeading(__('academic.curriculum_management.study_program_curricula.modals.delete_course.heading'))
                 ->modalDescription(__('academic.curriculum_management.study_program_curricula.modals.delete_course.description', [
                     'course' => $courseLabel,

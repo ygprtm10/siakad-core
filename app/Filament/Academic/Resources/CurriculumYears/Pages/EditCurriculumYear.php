@@ -32,8 +32,8 @@ class EditCurriculumYear extends EditRecord
         return [
             Action::make('backToList')
                 ->label(__('academic.curriculum_management.curriculum_years.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => CurriculumYearResource::getUrl('index')),
 
             Action::make('save')
@@ -53,6 +53,8 @@ class EditCurriculumYear extends EditRecord
                 ->icon(Heroicon::OutlinedTrash)
                 ->color('danger')
                 ->requiresConfirmation()
+                ->modalIcon(Heroicon::OutlinedTrash)
+                ->modalCancelActionLabel(__('academic.actions.cancel'))
                 ->modalHeading(__('academic.curriculum_management.curriculum_years.modals.delete_heading'))
                 ->modalDescription(__('academic.curriculum_management.curriculum_years.modals.delete_description'))
                 ->modalSubmitActionLabel(__('academic.curriculum_management.curriculum_years.actions.delete'))

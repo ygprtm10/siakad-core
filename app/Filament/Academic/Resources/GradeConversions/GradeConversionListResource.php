@@ -300,11 +300,13 @@ class GradeConversionListResource extends Resource
             ->recordActions([
                 // 1. Cyan Eye: Open StudentResource grade-conversions in new tab
                 Action::make('manageConversions')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.administrasi.grade_conversion.actions.detail'))
                     ->tooltip(__('academic.administrasi.grade_conversion.actions.detail'))
                     ->icon(Heroicon::OutlinedEye)
                     ->color('info')
-                    ->iconButton()
                     ->url(static fn (Student $record): string => StudentResource::getUrl(
                         'grade-conversions',
                         ['record' => $record],
@@ -314,13 +316,16 @@ class GradeConversionListResource extends Resource
 
                 // 2. Green Refresh: Hitung Ulang
                 Action::make('recalculate')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.administrasi.grade_conversion.actions.recalculate'))
                     ->tooltip(__('academic.administrasi.grade_conversion.actions.recalculate'))
                     ->icon(Heroicon::OutlinedArrowPath)
                     ->color('success')
-                    ->iconButton()
                     ->visible(static fn (): bool => self::canManage())
                     ->requiresConfirmation()
+                    ->modalIcon(Heroicon::OutlinedArrowPath)
                     ->modalHeading(__('academic.administrasi.grade_conversion.modals.recalculate.heading'))
                     ->modalDescription(__('academic.administrasi.grade_conversion.modals.recalculate.description'))
                     ->modalSubmitActionLabel(__('academic.administrasi.grade_conversion.modals.recalculate.confirm_button'))

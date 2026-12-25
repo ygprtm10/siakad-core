@@ -11,76 +11,74 @@
             {{ $this->form }}
         </x-filament::section>
 
-        <!-- Blue Grade Announcement Status Banner -->
-        <div style="border-radius: 0.5rem; border: 1px solid rgba(2, 132, 199, 0.35); background: rgba(14, 165, 233, 0.10); padding: 0.75rem 1rem; font-size: 0.875rem; font-weight: 600; color: #0C4A6E; min-width: 0; width: 100%; box-sizing: border-box;">
-            {{ $this->gradesViewData['announcement_message'] ?? __('academic.student_lecture_grades.banners.announcement_closed') }}
-        </div>
+        <!-- Native Filament 5 Grade Announcement Status Callout -->
+        <x-filament::callout
+            color="info"
+            icon="heroicon-o-information-circle"
+            :description="$this->gradesViewData['announcement_message'] ?? __('academic.student_lecture_grades.banners.announcement_closed')"
+        />
 
-        <!-- Grouped-Header Lecture Grades Table with Crisp Dark Course Separators (Overflow-Safe) -->
-        <x-filament::section compact style="min-width: 0; width: 100%; max-width: 100%;">
-            <div style="width: 100%; max-width: 100%; overflow-x: auto;">
-                <table style="width: 100%; border-collapse: collapse; font-size: 0.875rem; min-width: 820px;">
-                    <thead>
-                        <tr style="background: #0E4D82; color: #FFFFFF;">
-                            <th rowspan="2" style="padding: 0.6rem 0.75rem; border: 1px solid #0C3E69; text-align: center; width: 5.5rem; font-weight: 600;">{{ __('academic.student_lecture_grades.columns.curriculum') }}</th>
-                            <th rowspan="2" style="padding: 0.6rem 0.75rem; border: 1px solid #0C3E69; text-align: left; width: 6.5rem; font-weight: 600;">{{ __('academic.student_lecture_grades.columns.course_code') }}</th>
-                            <th rowspan="2" style="padding: 0.6rem 0.75rem; border: 1px solid #0C3E69; text-align: left; font-weight: 600;">{{ __('academic.student_lecture_grades.columns.course_name') }}</th>
-                            <th rowspan="2" style="padding: 0.6rem 0.75rem; border: 1px solid #0C3E69; text-align: center; width: 6.5rem; font-weight: 600;">{{ __('academic.student_lecture_grades.columns.class_name') }}</th>
-                            <th colspan="3" style="padding: 0.5rem 0.75rem; border: 1px solid #0C3E69; text-align: center; font-weight: 600;">{{ __('academic.student_lecture_grades.columns.component_group') }}</th>
-                            <th rowspan="2" style="padding: 0.6rem 0.75rem; border: 1px solid #0C3E69; text-align: center; width: 7.5rem; font-weight: 600;">{{ __('academic.student_lecture_grades.columns.final_grade') }}</th>
-                        </tr>
-                        <tr style="background: #145B96; color: #FFFFFF;">
-                            <th style="padding: 0.45rem 0.75rem; border: 1px solid #0C3E69; text-align: left; width: 12rem; font-weight: 600;">{{ __('academic.student_lecture_grades.columns.component_name') }}</th>
-                            <th style="padding: 0.45rem 0.75rem; border: 1px solid #0C3E69; text-align: center; width: 5rem; font-weight: 600;">{{ __('academic.student_lecture_grades.columns.weight_pct') }}</th>
-                            <th style="padding: 0.45rem 0.75rem; border: 1px solid #0C3E69; text-align: center; width: 5.5rem; font-weight: 600;">{{ __('academic.student_lecture_grades.columns.score') }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($this->gradesViewData['courses'] ?? [] as $course)
-                            @foreach ($course['components'] as $component)
-                                <tr>
-                                    @if ($loop->first)
-                                        <td rowspan="{{ $course['component_count'] }}" style="padding: 0.6rem 0.75rem; border: 1px solid #D4D4D8; text-align: center; vertical-align: middle; font-variant-numeric: tabular-nums;">
-                                            {{ $course['curriculum_year'] }}
-                                        </td>
-                                        <td rowspan="{{ $course['component_count'] }}" style="padding: 0.6rem 0.75rem; border: 1px solid #D4D4D8; vertical-align: middle; font-weight: 600; white-space: nowrap;">
-                                            {{ $course['course_code'] }}
-                                        </td>
-                                        <td rowspan="{{ $course['component_count'] }}" style="padding: 0.6rem 0.75rem; border: 1px solid #D4D4D8; vertical-align: middle;">
-                                            {{ $course['course_name'] }}
-                                        </td>
-                                        <td rowspan="{{ $course['component_count'] }}" style="padding: 0.6rem 0.75rem; border: 1px solid #D4D4D8; text-align: center; vertical-align: middle; font-weight: 500;">
-                                            {{ $course['class_name'] }}
-                                        </td>
-                                    @endif
-
-                                    <td style="padding: 0.5rem 0.75rem; border: 1px solid #E4E4E7;">{{ $component['name'] }}</td>
-                                    <td style="padding: 0.5rem 0.75rem; border: 1px solid #E4E4E7; text-align: center; font-variant-numeric: tabular-nums;">{{ $component['weight_pct'] }}</td>
-                                    <td style="padding: 0.5rem 0.75rem; border: 1px solid #E4E4E7; text-align: center; font-variant-numeric: tabular-nums;">{{ $component['score_formatted'] }}</td>
-
-                                    @if ($loop->first)
-                                        <td rowspan="{{ $course['component_count'] }}" style="padding: 0.6rem 0.75rem; border: 1px solid #D4D4D8; text-align: center; vertical-align: middle; font-weight: 700; white-space: nowrap;">
-                                            {{ $course['final_grade_label'] }}
-                                        </td>
-                                    @endif
-                                </tr>
-                            @endforeach
-
-                            @if (! $loop->last)
-                                <tr style="background: #18181B; height: 4px;">
-                                    <td colspan="8" style="padding: 0; border: 1px solid #18181B; height: 4px; line-height: 4px;"></td>
-                                </tr>
-                            @endif
-                        @empty
-                            <tr>
-                                <td colspan="8" style="padding: 1.25rem 0.75rem; border: 1px solid #E4E4E7; text-align: center; opacity: 0.72;">
-                                    {{ __('academic.student_lecture_grades.empty') }}
-                                </td>
+        <!-- Grouped-Header Lecture Grades Table (Native Filament 5 fi-ta-*) -->
+        <div class="fi-ta-ctn">
+            <div class="fi-ta-main">
+                <div class="fi-ta-content-ctn">
+                    <table class="fi-ta-table siakad-ta-table" style="min-width: 820px;">
+                        <thead>
+                            <tr class="fi-ta-table-head-groups-row">
+                                <th rowspan="2" class="fi-ta-header-cell fi-align-center" style="width: 5.5rem;">{{ __('academic.student_lecture_grades.columns.curriculum') }}</th>
+                                <th rowspan="2" class="fi-ta-header-cell" style="width: 6.5rem;">{{ __('academic.student_lecture_grades.columns.course_code') }}</th>
+                                <th rowspan="2" class="fi-ta-header-cell">{{ __('academic.student_lecture_grades.columns.course_name') }}</th>
+                                <th rowspan="2" class="fi-ta-header-cell fi-align-center" style="width: 6.5rem;">{{ __('academic.student_lecture_grades.columns.class_name') }}</th>
+                                <th colspan="3" class="fi-ta-header-group-cell fi-align-center">{{ __('academic.student_lecture_grades.columns.component_group') }}</th>
+                                <th rowspan="2" class="fi-ta-header-cell fi-align-center" style="width: 7.5rem;">{{ __('academic.student_lecture_grades.columns.final_grade') }}</th>
                             </tr>
-                        @endforelse
-                    </tbody>
-                </table>
+                            <tr>
+                                <th class="fi-ta-header-cell" style="width: 12rem;">{{ __('academic.student_lecture_grades.columns.component_name') }}</th>
+                                <th class="fi-ta-header-cell fi-align-center" style="width: 5rem;">{{ __('academic.student_lecture_grades.columns.weight_pct') }}</th>
+                                <th class="fi-ta-header-cell fi-align-center" style="width: 5.5rem;">{{ __('academic.student_lecture_grades.columns.score') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($this->gradesViewData['courses'] ?? [] as $course)
+                                @foreach ($course['components'] as $component)
+                                    <tr class="fi-ta-row" style="{{ $loop->first && ! $loop->parent->first ? 'border-top: 2px solid rgba(148, 163, 184, 0.4);' : '' }}">
+                                        @if ($loop->first)
+                                            <td rowspan="{{ $course['component_count'] }}" style="text-align: center; vertical-align: middle; font-variant-numeric: tabular-nums; border-right: 1px solid rgba(148, 163, 184, 0.16);">
+                                                {{ $course['curriculum_year'] }}
+                                            </td>
+                                            <td rowspan="{{ $course['component_count'] }}" style="vertical-align: middle; font-weight: 600; white-space: nowrap; border-right: 1px solid rgba(148, 163, 184, 0.16);">
+                                                {{ $course['course_code'] }}
+                                            </td>
+                                            <td rowspan="{{ $course['component_count'] }}" style="vertical-align: middle; white-space: normal; border-right: 1px solid rgba(148, 163, 184, 0.16);">
+                                                {{ $course['course_name'] }}
+                                            </td>
+                                            <td rowspan="{{ $course['component_count'] }}" style="text-align: center; vertical-align: middle; font-weight: 500; border-right: 1px solid rgba(148, 163, 184, 0.16);">
+                                                {{ $course['class_name'] }}
+                                            </td>
+                                        @endif
+
+                                        <td>{{ $component['name'] }}</td>
+                                        <td style="text-align: center; font-variant-numeric: tabular-nums;">{{ $component['weight_pct'] }}</td>
+                                        <td style="text-align: center; font-variant-numeric: tabular-nums;">{{ $component['score_formatted'] }}</td>
+
+                                        @if ($loop->first)
+                                            <td rowspan="{{ $course['component_count'] }}" style="text-align: center; vertical-align: middle; font-weight: 700; white-space: nowrap; border-left: 1px solid rgba(148, 163, 184, 0.16);">
+                                                {{ $course['final_grade_label'] }}
+                                            </td>
+                                        @endif
+                                    </tr>
+                                @endforeach
+                            @empty
+                                <tr>
+                                    <td colspan="8" style="padding: 1.5rem 0.75rem; text-align: center; opacity: 0.72;">
+                                        {{ __('academic.student_lecture_grades.empty') }}
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
             </div>
-        </x-filament::section>
+        </div>
     </div>
 </x-filament-panels::page>

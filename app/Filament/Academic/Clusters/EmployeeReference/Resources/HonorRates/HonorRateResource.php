@@ -289,8 +289,19 @@ class HonorRateResource extends Resource
             ->filtersFormColumns(2)
             ->recordActions([
                 ViewAction::make()
+                    ->color('info')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::view.single.label'))
                     ->icon(Heroicon::OutlinedEye),
-                DeleteAction::make(),
+                DeleteAction::make()
+                    ->color('danger')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::delete.single.label')),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

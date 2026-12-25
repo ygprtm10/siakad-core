@@ -55,17 +55,11 @@
 
         <!-- Subtle Info Note on Nonaktif Tab -->
         @if ($this->activeTab === 'inactive')
-            <x-filament::section compact>
-                <div style="display: flex; align-items: center; gap: 0.75rem; border-left: 3px solid #0891B2; padding-left: 0.875rem;">
-                    <x-filament::icon
-                        icon="heroicon-o-information-circle"
-                        style="width: 1.25rem; height: 1.25rem; color: #0891B2; flex-shrink: 0;"
-                    />
-                    <span style="font-size: 0.875rem;">
-                        {{ __('academic.curriculum_management.study_program_curricula.equivalencies.inactive_note') }}
-                    </span>
-                </div>
-            </x-filament::section>
+            <x-filament::callout
+                color="info"
+                icon="heroicon-o-information-circle"
+                :description="__('academic.curriculum_management.study_program_curricula.equivalencies.inactive_note')"
+            />
         @endif
 
         <!-- 2-Group Equivalency Table (View Mode vs Edit Mode) -->
@@ -260,15 +254,17 @@
                                             </x-filament::input.wrapper>
                                         </td>
                                         <td style="vertical-align: middle; text-align: center; padding: 0.55rem 0.75rem;">
-                                            <x-filament::icon-button
+                                            <x-filament::button
                                                 type="button"
                                                 icon="heroicon-m-plus"
                                                 color="success"
                                                 size="sm"
-                                                :label="__('academic.curriculum_management.study_program_curricula.actions.add')"
                                                 :tooltip="__('academic.curriculum_management.study_program_curricula.equivalencies.actions.add_slot')"
+                                                label-sr-only
                                                 wire:click="addMappingSlot({{ $row['target_course_id'] }})"
-                                            />
+                                            >
+                                                {{ __('academic.curriculum_management.study_program_curricula.equivalencies.actions.add_slot') }}
+                                            </x-filament::button>
                                         </td>
                                     </tr>
 
@@ -295,15 +291,17 @@
                                                 </x-filament::input.wrapper>
                                             </td>
                                             <td style="vertical-align: middle; text-align: center; padding: 0.5rem 0.75rem;">
-                                                <x-filament::icon-button
+                                                <x-filament::button
                                                     type="button"
                                                     icon="heroicon-o-trash"
                                                     color="danger"
                                                     size="sm"
-                                                    :label="__('academic.curriculum_management.study_program_curricula.actions.delete')"
                                                     :tooltip="__('academic.curriculum_management.study_program_curricula.equivalencies.actions.remove_slot')"
+                                                    label-sr-only
                                                     wire:click="removeMappingSlot({{ $row['target_course_id'] }}, {{ $slot['index'] }})"
-                                                />
+                                                >
+                                                    {{ __('academic.curriculum_management.study_program_curricula.equivalencies.actions.remove_slot') }}
+                                                </x-filament::button>
                                             </td>
                                         </tr>
                                     @endforeach

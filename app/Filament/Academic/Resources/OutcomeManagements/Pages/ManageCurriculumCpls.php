@@ -537,6 +537,8 @@ class ManageCurriculumCpls extends Page
 
         return Action::make('deleteCpl')
             ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedTrash)
+            ->modalCancelActionLabel(__('academic.actions.cancel'))
             ->color('danger')
             ->modalHeading(__('academic.curriculum_management.outcome_management.cpl.modals.delete_heading'))
             ->modalDescription(__('academic.curriculum_management.outcome_management.cpl.modals.delete_description'))
@@ -655,6 +657,8 @@ class ManageCurriculumCpls extends Page
 
         return Action::make('deleteIndicator')
             ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedTrash)
+            ->modalCancelActionLabel(__('academic.actions.cancel'))
             ->color('danger')
             ->modalHeading(__('academic.curriculum_management.outcome_management.cpl.modals.delete_ik_heading'))
             ->modalDescription(__('academic.curriculum_management.outcome_management.cpl.modals.delete_ik_description'))
@@ -688,8 +692,8 @@ class ManageCurriculumCpls extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.curriculum_management.outcome_management.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => OutcomeManagementResource::getUrl('index')),
 
             Action::make('createCpl')

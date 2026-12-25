@@ -13,15 +13,16 @@
                     <label for="grading-class-select" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem;">
                         {{ __('academic.course_classes.label') }}
                     </label>
-                    <select
-                        id="grading-class-select"
-                        wire:model.live="selectedClassId"
-                        style="width: 100%; border-radius: 0.5rem; border: 1px solid rgba(148, 163, 184, 0.45); padding: 0.55rem 0.75rem; font-size: 0.875rem; background: transparent;"
-                    >
-                        @foreach ($this->classOptions as $option)
-                            <option value="{{ $option['id'] }}">{{ $option['label'] }}</option>
-                        @endforeach
-                    </select>
+                    <x-filament::input.wrapper>
+                        <x-filament::input.select
+                            id="grading-class-select"
+                            wire:model.live="selectedClassId"
+                        >
+                            @foreach ($this->classOptions as $option)
+                                <option value="{{ $option['id'] }}">{{ $option['label'] }}</option>
+                            @endforeach
+                        </x-filament::input.select>
+                    </x-filament::input.wrapper>
                 </div>
 
                 @if ($this->selectedClass)
@@ -76,90 +77,101 @@
                     {{ __('academic.lecturer_portal.grading.empty_students') }}
                 </p>
             @else
-                <div style="overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
-                        <thead>
-                            <tr style="border-bottom: 1px solid rgba(148, 163, 184, 0.35); text-align: left;">
-                                <th style="padding: 0.65rem 0.5rem;">{{ __('admission.applicants.fields.nim') }}</th>
-                                <th style="padding: 0.65rem 0.5rem;">{{ __('admission.applicants.fields.full_name') }}</th>
-                                <th style="padding: 0.65rem 0.5rem; width: 6.5rem;">{{ __('academic.grades.components.attendance') }}</th>
-                                <th style="padding: 0.65rem 0.5rem; width: 6.5rem;">{{ __('academic.grades.components.assignment') }}</th>
-                                <th style="padding: 0.65rem 0.5rem; width: 6.5rem;">{{ __('academic.grades.components.midterm') }}</th>
-                                <th style="padding: 0.65rem 0.5rem; width: 6.5rem;">{{ __('academic.grades.components.final') }}</th>
-                                <th style="padding: 0.65rem 0.5rem;">{{ __('academic.grades.fields.numeric_score') }}</th>
-                                <th style="padding: 0.65rem 0.5rem;">{{ __('academic.grades.fields.grade_letter') }}</th>
-                                <th style="padding: 0.65rem 0.5rem;">{{ __('academic.grades.fields.grade_point') }}</th>
-                                <th style="padding: 0.65rem 0.5rem;">{{ __('academic.grades.fields.is_locked') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($this->gridRows as $row)
-                                <tr wire:key="grade-row-{{ $row['item_id'] }}" style="border-bottom: 1px solid rgba(148, 163, 184, 0.2);">
-                                    <td style="padding: 0.6rem 0.5rem; font-family: monospace; font-weight: 600;">{{ $row['nim'] }}</td>
-                                    <td style="padding: 0.6rem 0.5rem; font-weight: 600;">{{ $row['student_name'] }}</td>
-                                    <td style="padding: 0.5rem;">
-                                        <input
-                                            type="number"
-                                            min="0"
-                                            max="100"
-                                            step="0.01"
-                                            wire:model.live.debounce.300ms="gradeRows.{{ $row['item_id'] }}.attendance_score"
-                                            @disabled($row['is_locked'])
-                                            style="width: 5.5rem; border-radius: 0.45rem; border: 1px solid rgba(148, 163, 184, 0.45); padding: 0.35rem 0.5rem; font-size: 0.85rem; background: transparent;"
-                                        >
-                                    </td>
-                                    <td style="padding: 0.5rem;">
-                                        <input
-                                            type="number"
-                                            min="0"
-                                            max="100"
-                                            step="0.01"
-                                            wire:model.live.debounce.300ms="gradeRows.{{ $row['item_id'] }}.assignment_score"
-                                            @disabled($row['is_locked'])
-                                            style="width: 5.5rem; border-radius: 0.45rem; border: 1px solid rgba(148, 163, 184, 0.45); padding: 0.35rem 0.5rem; font-size: 0.85rem; background: transparent;"
-                                        >
-                                    </td>
-                                    <td style="padding: 0.5rem;">
-                                        <input
-                                            type="number"
-                                            min="0"
-                                            max="100"
-                                            step="0.01"
-                                            wire:model.live.debounce.300ms="gradeRows.{{ $row['item_id'] }}.midterm_score"
-                                            @disabled($row['is_locked'])
-                                            style="width: 5.5rem; border-radius: 0.45rem; border: 1px solid rgba(148, 163, 184, 0.45); padding: 0.35rem 0.5rem; font-size: 0.85rem; background: transparent;"
-                                        >
-                                    </td>
-                                    <td style="padding: 0.5rem;">
-                                        <input
-                                            type="number"
-                                            min="0"
-                                            max="100"
-                                            step="0.01"
-                                            wire:model.live.debounce.300ms="gradeRows.{{ $row['item_id'] }}.final_score"
-                                            @disabled($row['is_locked'])
-                                            style="width: 5.5rem; border-radius: 0.45rem; border: 1px solid rgba(148, 163, 184, 0.45); padding: 0.35rem 0.5rem; font-size: 0.85rem; background: transparent;"
-                                        >
-                                    </td>
-                                    <td style="padding: 0.6rem 0.5rem; font-weight: 700;">{{ $row['preview_numeric'] }}</td>
-                                    <td style="padding: 0.6rem 0.5rem;">
-                                        <x-filament::badge :color="$row['preview_letter'] === '-' ? 'gray' : ($row['preview_passing'] ? 'success' : 'danger')">
-                                            {{ $row['preview_letter'] }}
-                                        </x-filament::badge>
-                                    </td>
-                                    <td style="padding: 0.6rem 0.5rem;">{{ $row['preview_point'] }}</td>
-                                    <td style="padding: 0.6rem 0.5rem;">
-                                        <x-filament::badge :color="$row['is_locked'] ? 'warning' : 'gray'" size="sm">
-                                            {{ $row['is_locked'] ? __('academic.lecturer_portal.grading.status_finalized') : __('academic.lecturer_portal.grading.status_draft') }}
-                                        </x-filament::badge>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                <div class="fi-ta-ctn">
+                    <div class="fi-ta-main">
+                        <div class="fi-ta-content-ctn">
+                            <table class="fi-ta-table siakad-ta-table">
+                                <thead>
+                                    <tr>
+                                        <th class="fi-ta-header-cell">{{ __('admission.applicants.fields.nim') }}</th>
+                                        <th class="fi-ta-header-cell">{{ __('admission.applicants.fields.full_name') }}</th>
+                                        <th class="fi-ta-header-cell fi-align-center" style="width: 6.5rem;">{{ __('academic.grades.components.attendance') }}</th>
+                                        <th class="fi-ta-header-cell fi-align-center" style="width: 6.5rem;">{{ __('academic.grades.components.assignment') }}</th>
+                                        <th class="fi-ta-header-cell fi-align-center" style="width: 6.5rem;">{{ __('academic.grades.components.midterm') }}</th>
+                                        <th class="fi-ta-header-cell fi-align-center" style="width: 6.5rem;">{{ __('academic.grades.components.final') }}</th>
+                                        <th class="fi-ta-header-cell fi-align-center">{{ __('academic.grades.fields.numeric_score') }}</th>
+                                        <th class="fi-ta-header-cell fi-align-center">{{ __('academic.grades.fields.grade_letter') }}</th>
+                                        <th class="fi-ta-header-cell fi-align-center">{{ __('academic.grades.fields.grade_point') }}</th>
+                                        <th class="fi-ta-header-cell fi-align-center">{{ __('academic.grades.fields.is_locked') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($this->gridRows as $row)
+                                        <tr class="fi-ta-row" wire:key="grade-row-{{ $row['item_id'] }}">
+                                            <td style="font-family: monospace; font-weight: 600;">{{ $row['nim'] }}</td>
+                                            <td style="font-weight: 600;">{{ $row['student_name'] }}</td>
+                                            <td>
+                                                <x-filament::input.wrapper style="width: 5.5rem; margin: 0 auto;">
+                                                    <x-filament::input
+                                                        type="number"
+                                                        min="0"
+                                                        max="100"
+                                                        step="0.01"
+                                                        wire:model.live.debounce.300ms="gradeRows.{{ $row['item_id'] }}.attendance_score"
+                                                        :disabled="$row['is_locked']"
+                                                        style="text-align: center;"
+                                                    />
+                                                </x-filament::input.wrapper>
+                                            </td>
+                                            <td>
+                                                <x-filament::input.wrapper style="width: 5.5rem; margin: 0 auto;">
+                                                    <x-filament::input
+                                                        type="number"
+                                                        min="0"
+                                                        max="100"
+                                                        step="0.01"
+                                                        wire:model.live.debounce.300ms="gradeRows.{{ $row['item_id'] }}.assignment_score"
+                                                        :disabled="$row['is_locked']"
+                                                        style="text-align: center;"
+                                                    />
+                                                </x-filament::input.wrapper>
+                                            </td>
+                                            <td>
+                                                <x-filament::input.wrapper style="width: 5.5rem; margin: 0 auto;">
+                                                    <x-filament::input
+                                                        type="number"
+                                                        min="0"
+                                                        max="100"
+                                                        step="0.01"
+                                                        wire:model.live.debounce.300ms="gradeRows.{{ $row['item_id'] }}.midterm_score"
+                                                        :disabled="$row['is_locked']"
+                                                        style="text-align: center;"
+                                                    />
+                                                </x-filament::input.wrapper>
+                                            </td>
+                                            <td>
+                                                <x-filament::input.wrapper style="width: 5.5rem; margin: 0 auto;">
+                                                    <x-filament::input
+                                                        type="number"
+                                                        min="0"
+                                                        max="100"
+                                                        step="0.01"
+                                                        wire:model.live.debounce.300ms="gradeRows.{{ $row['item_id'] }}.final_score"
+                                                        :disabled="$row['is_locked']"
+                                                        style="text-align: center;"
+                                                    />
+                                                </x-filament::input.wrapper>
+                                            </td>
+                                            <td style="text-align: center; font-weight: 700; font-variant-numeric: tabular-nums;">{{ $row['preview_numeric'] }}</td>
+                                            <td style="text-align: center;">
+                                                <x-filament::badge :color="$row['preview_letter'] === '-' ? 'gray' : ($row['preview_passing'] ? 'success' : 'danger')">
+                                                    {{ $row['preview_letter'] }}
+                                                </x-filament::badge>
+                                            </td>
+                                            <td style="text-align: center; font-variant-numeric: tabular-nums;">{{ $row['preview_point'] }}</td>
+                                            <td style="text-align: center;">
+                                                <x-filament::badge :color="$row['is_locked'] ? 'warning' : 'gray'" size="sm">
+                                                    {{ $row['is_locked'] ? __('academic.lecturer_portal.grading.status_finalized') : __('academic.lecturer_portal.grading.status_draft') }}
+                                                </x-filament::badge>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             @endif
         </x-filament::section>
     </div>
 </x-filament-panels::page>
-

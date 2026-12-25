@@ -361,8 +361,8 @@ class ManageLectureClassSchedules extends Page implements HasTable
         return [
             Action::make('backToList')
                 ->label(__('academic.class_data.class_schedules.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => LectureClassResource::getUrl('index')),
 
             Action::make('addSession')
@@ -751,25 +751,32 @@ class ManageLectureClassSchedules extends Page implements HasTable
                                 ->send();
                         }),
                 ])
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->icon('heroicon-m-link')
                     ->color('info')
-                    ->iconButton()
                     ->tooltip(__('academic.class_data.lecture_sessions.actions.session_actions'))
                     ->visible(fn (): bool => $this->canManage()),
 
                 Action::make('viewSession')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.class_data.lecture_sessions.actions.view'))
                     ->tooltip(__('academic.class_data.lecture_sessions.actions.view'))
                     ->icon(Heroicon::OutlinedEye)
                     ->color('info')
-                    ->iconButton()
                     ->url(fn (LectureClassSession $record): string => LectureClassResource::getUrl('view-schedule', [
                         'record' => $this->record,
                         'session' => $record,
                     ])),
 
                 DeleteAction::make()
-                    ->iconButton()
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->color('danger')
                     ->tooltip(__('academic.class_data.lecture_sessions.actions.delete'))
                     ->visible(fn (): bool => $this->canManage())

@@ -75,36 +75,42 @@
                                         @if ($this->canManage())
                                             <td style="width: 140px; padding: 0.75rem 0.75rem; text-align: right; white-space: nowrap;">
                                                 <div style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 0.35rem;">
-                                                    <x-filament::icon-button
+                                                    <x-filament::button
                                                         type="button"
                                                         icon="heroicon-o-pencil-square"
                                                         color="warning"
                                                         size="sm"
-                                                        :label="__('academic.curriculum_management.outcome_management.cpl.actions.edit_cpl')"
                                                         :tooltip="__('academic.curriculum_management.outcome_management.cpl.actions.edit_cpl')"
+                                                        label-sr-only
                                                         wire:click="mountAction('editCpl', { cpl_id: {{ $cpl['id'] }} })"
-                                                    />
+                                                    >
+                                                        {{ __('academic.curriculum_management.outcome_management.cpl.actions.edit_cpl') }}
+                                                    </x-filament::button>
 
-                                                    <x-filament::icon-button
+                                                    <x-filament::button
                                                         type="button"
                                                         icon="heroicon-o-plus"
                                                         color="success"
                                                         size="sm"
-                                                        :label="__('academic.curriculum_management.outcome_management.cpl.actions.add_ik')"
                                                         :tooltip="__('academic.curriculum_management.outcome_management.cpl.actions.add_ik')"
+                                                        label-sr-only
                                                         wire:click="startAddIndicator({{ $cpl['id'] }})"
-                                                    />
+                                                    >
+                                                        {{ __('academic.curriculum_management.outcome_management.cpl.actions.add_ik') }}
+                                                    </x-filament::button>
 
                                                     <x-filament::dropdown placement="bottom-end">
                                                         <x-slot name="trigger">
-                                                            <x-filament::icon-button
+                                                            <x-filament::button
                                                                 type="button"
                                                                 icon="heroicon-o-link"
                                                                 color="info"
                                                                 size="sm"
-                                                                :label="__('academic.curriculum_management.outcome_management.cpl.actions.more_options')"
                                                                 :tooltip="__('academic.curriculum_management.outcome_management.cpl.actions.more_options')"
-                                                            />
+                                                                label-sr-only
+                                                            >
+                                                                {{ __('academic.curriculum_management.outcome_management.cpl.actions.more_options') }}
+                                                            </x-filament::button>
                                                         </x-slot>
 
                                                         <x-filament::dropdown.list>
@@ -158,25 +164,29 @@
                                             @if ($this->canManage())
                                                 <td style="width: 140px; padding: 0.65rem 0.75rem; text-align: right; white-space: nowrap;">
                                                     <div style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 0.35rem;">
-                                                        <x-filament::icon-button
+                                                        <x-filament::button
                                                             type="button"
                                                             icon="heroicon-o-pencil-square"
                                                             color="warning"
                                                             size="sm"
-                                                            :label="__('academic.curriculum_management.outcome_management.cpl.actions.edit_ik')"
                                                             :tooltip="__('academic.curriculum_management.outcome_management.cpl.actions.edit_ik')"
+                                                            label-sr-only
                                                             wire:click="mountAction('editIndicator', { indicator_id: {{ $ik['id'] }} })"
-                                                        />
+                                                        >
+                                                            {{ __('academic.curriculum_management.outcome_management.cpl.actions.edit_ik') }}
+                                                        </x-filament::button>
 
-                                                        <x-filament::icon-button
+                                                        <x-filament::button
                                                             type="button"
                                                             icon="heroicon-o-trash"
                                                             color="danger"
                                                             size="sm"
-                                                            :label="__('academic.curriculum_management.outcome_management.cpl.actions.delete_ik')"
                                                             :tooltip="__('academic.curriculum_management.outcome_management.cpl.actions.delete_ik')"
+                                                            label-sr-only
                                                             wire:click="mountAction('deleteIndicator', { indicator_id: {{ $ik['id'] }} })"
-                                                        />
+                                                        >
+                                                            {{ __('academic.curriculum_management.outcome_management.cpl.actions.delete_ik') }}
+                                                        </x-filament::button>
                                                     </div>
                                                 </td>
                                             @endif
@@ -245,25 +255,29 @@
 
                                             <td style="width: 140px; padding: 0.75rem 0.75rem; text-align: right; white-space: nowrap;">
                                                 <div style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 0.35rem;">
-                                                    <x-filament::icon-button
+                                                    <x-filament::button
                                                         type="button"
                                                         icon="heroicon-o-check"
                                                         color="success"
                                                         size="sm"
-                                                        :label="__('academic.curriculum_management.outcome_management.actions.save')"
                                                         :tooltip="__('academic.curriculum_management.outcome_management.actions.save')"
+                                                        label-sr-only
                                                         wire:click="saveIndicator"
-                                                    />
+                                                    >
+                                                        {{ __('academic.curriculum_management.outcome_management.actions.save') }}
+                                                    </x-filament::button>
 
-                                                    <x-filament::icon-button
+                                                    <x-filament::button
                                                         type="button"
                                                         icon="heroicon-o-x-mark"
-                                                        color="warning"
+                                                        color="danger"
                                                         size="sm"
-                                                        :label="__('academic.curriculum_management.outcome_management.actions.cancel')"
                                                         :tooltip="__('academic.curriculum_management.outcome_management.actions.cancel')"
+                                                        label-sr-only
                                                         wire:click="cancelAddIndicator"
-                                                    />
+                                                    >
+                                                        {{ __('academic.curriculum_management.outcome_management.actions.cancel') }}
+                                                    </x-filament::button>
                                                 </div>
                                             </td>
                                         </tr>
@@ -307,16 +321,12 @@
                 </x-filament::section>
             @endif
 
-            <!-- Amber Warning Callout -->
-            <div style="display: flex; align-items: flex-start; gap: 0.65rem; padding: 0.75rem 0.9rem; border-radius: 0.5rem; border-left: 3px solid #D97706; background-color: rgba(245, 158, 11, 0.10); font-size: 0.875rem; line-height: 1.45;">
-                <x-filament::icon
-                    icon="heroicon-o-exclamation-triangle"
-                    style="width: 1.2rem; height: 1.2rem; color: #D97706; flex-shrink: 0; margin-top: 0.1rem;"
-                />
-                <span>
-                    {{ __('academic.curriculum_management.outcome_management.cpl.map_modal.warning_notice') }}
-                </span>
-            </div>
+            <!-- Native Filament 5 Warning Callout -->
+            <x-filament::callout
+                color="warning"
+                icon="heroicon-o-exclamation-triangle"
+                :description="__('academic.curriculum_management.outcome_management.cpl.map_modal.warning_notice')"
+            />
 
             <!-- University-Grouped CPL Umum Radio Table -->
             <x-filament::section compact>
@@ -366,11 +376,12 @@
                                     @foreach ($group['items'] as $uCpl)
                                         <tr class="fi-ta-row" wire:key="university-cpl-{{ $uCpl['id'] }}" style="border-top: 1px solid rgba(128, 128, 128, 0.18); vertical-align: top;">
                                             <td style="padding: 0.65rem 0.5rem; text-align: center;">
-                                                <input
+                                                <x-filament::input
                                                     type="radio"
                                                     name="selected_university_cpl"
                                                     value="{{ $uCpl['id'] }}"
                                                     wire:model="selectedUniversityCplId"
+                                                    class="fi-radio-input"
                                                     style="width: 1rem; height: 1rem; cursor: pointer;"
                                                 />
                                             </td>
@@ -435,11 +446,9 @@
                         <thead>
                             <tr>
                                 <th class="fi-ta-header-cell" style="width: 48px; text-align: center; padding: 0.65rem 0.5rem;">
-                                    <input
-                                        type="checkbox"
+                                    <x-filament::input.checkbox
                                         wire:model.live="selectAllUniversityCpls"
-                                        aria-label="{{ __('academic.curriculum_management.outcome_management.cpl.add_university_modal.select_all') }}"
-                                        style="width: 1rem; height: 1rem; cursor: pointer;"
+                                        :aria-label="__('academic.curriculum_management.outcome_management.cpl.add_university_modal.select_all')"
                                     />
                                 </th>
                                 <th class="fi-ta-header-cell" style="width: 110px; text-align: left; padding: 0.65rem 0.75rem; font-size: 0.8125rem; font-weight: 600;">
@@ -481,11 +490,9 @@
                                     @foreach ($group['items'] as $uCpl)
                                         <tr class="fi-ta-row" wire:key="add-university-cpl-{{ $uCpl['id'] }}" style="border-top: 1px solid rgba(128, 128, 128, 0.18); vertical-align: top;">
                                             <td style="padding: 0.65rem 0.5rem; text-align: center;">
-                                                <input
-                                                    type="checkbox"
+                                                <x-filament::input.checkbox
                                                     value="{{ $uCpl['id'] }}"
                                                     wire:model.live="selectedAddUniversityCplIds"
-                                                    style="width: 1rem; height: 1rem; cursor: pointer;"
                                                 />
                                             </td>
                                             <td style="padding: 0.65rem 0.75rem; font-size: 0.875rem; font-weight: 600; white-space: nowrap;">

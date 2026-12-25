@@ -262,8 +262,8 @@ class ManageCourseLearningPlans extends Page implements HasForms, HasTable
             return [
                 Action::make('backToLearningPlans')
                     ->label(__('academic.curriculum_management.courses.detail.actions.back_to_list'))
-                    ->icon(Heroicon::OutlinedArrowLeft)
-                    ->color('info')
+                    ->icon(Heroicon::OutlinedArrowUturnLeft)
+                    ->color('gray')
                     ->action('backToListMode'),
 
                 Action::make('saveLearningPlan')
@@ -277,8 +277,8 @@ class ManageCourseLearningPlans extends Page implements HasForms, HasTable
         return [
             Action::make('backToCourses')
                 ->label(__('academic.curriculum_management.courses.detail.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => CourseResource::getUrl('index')),
 
             Action::make('addLearningPlan')
@@ -435,20 +435,24 @@ class ManageCourseLearningPlans extends Page implements HasForms, HasTable
             ])
             ->recordActions([
                 Action::make('editPlan')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.curriculum_management.courses.detail.actions.edit'))
                     ->tooltip(__('academic.curriculum_management.courses.detail.actions.edit'))
                     ->icon(Heroicon::OutlinedPencilSquare)
                     ->color('warning')
-                    ->iconButton()
                     ->visible(static fn (): bool => CourseResource::canManageCatalog())
                     ->action(fn (CourseLearningPlan $record) => $this->startEdit((int) $record->getKey())),
 
                 DeleteAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.curriculum_management.courses.detail.actions.delete'))
                     ->tooltip(__('academic.curriculum_management.courses.detail.actions.delete'))
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')
-                    ->iconButton()
                     ->visible(static fn (): bool => CourseResource::canManageCatalog()),
             ])
             ->emptyStateHeading(__('academic.curriculum_management.courses.learning_plans.empty.heading'))

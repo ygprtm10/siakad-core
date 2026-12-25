@@ -213,9 +213,10 @@
                                                 <x-filament::button
                                                     wire:click="toggleInterestContacted({{ $row['id'] }})"
                                                     :color="$row['is_contacted'] ? 'gray' : 'success'"
-                                                    :outlined="$row['is_contacted']"
-                                                    size="xs"
-                                                    icon="heroicon-o-check-circle"
+                                                    size="sm"
+                                                    :icon="$row['is_contacted'] ? 'heroicon-o-x-circle' : 'heroicon-o-check-circle'"
+                                                    :tooltip="$row['is_contacted'] ? __('spmb.ods.actions.mark_uncontacted') : __('spmb.ods.actions.mark_contacted')"
+                                                    label-sr-only
                                                 >
                                                     {{ $row['is_contacted'] ? __('spmb.ods.actions.mark_uncontacted') : __('spmb.ods.actions.mark_contacted') }}
                                                 </x-filament::button>
@@ -278,9 +279,11 @@
                                                 @if ($row['can_verify'])
                                                     <x-filament::button
                                                         wire:click="mountAction('verifyApplicant', { applicant_id: {{ $row['id'] }} })"
-                                                        color="primary"
-                                                        size="xs"
+                                                        color="success"
+                                                        size="sm"
                                                         icon="heroicon-o-check-badge"
+                                                        :tooltip="__('spmb.ods.actions.verify_applicant')"
+                                                        label-sr-only
                                                     >
                                                         {{ __('spmb.ods.actions.verify_applicant') }}
                                                     </x-filament::button>
@@ -348,17 +351,20 @@
                                                         <x-filament::button
                                                             wire:click="quickPassApplicant({{ $row['id'] }})"
                                                             color="success"
-                                                            size="xs"
+                                                            size="sm"
                                                             icon="heroicon-o-check-circle"
+                                                            :tooltip="__('spmb.ods.actions.quick_pass')"
+                                                            label-sr-only
                                                         >
                                                             {{ __('spmb.ods.actions.quick_pass') }}
                                                         </x-filament::button>
                                                         <x-filament::button
                                                             wire:click="quickFailApplicant({{ $row['id'] }})"
                                                             color="danger"
-                                                            outlined
-                                                            size="xs"
+                                                            size="sm"
                                                             icon="heroicon-o-x-circle"
+                                                            :tooltip="__('spmb.ods.actions.quick_fail')"
+                                                            label-sr-only
                                                         >
                                                             {{ __('spmb.ods.actions.quick_fail') }}
                                                         </x-filament::button>
@@ -428,9 +434,11 @@
                                                     @if ($row['can_verify_docs'])
                                                         <x-filament::button
                                                             wire:click="mountAction('verifyReregistration', { applicant_id: {{ $row['id'] }} })"
-                                                            color="primary"
-                                                            size="xs"
+                                                            color="info"
+                                                            size="sm"
                                                             icon="heroicon-o-document-check"
+                                                            :tooltip="__('spmb.ods.actions.verify_reregistration')"
+                                                            label-sr-only
                                                         >
                                                             {{ __('spmb.ods.actions.verify_reregistration') }}
                                                         </x-filament::button>
@@ -440,9 +448,10 @@
                                                         <x-filament::button
                                                             wire:click="quickGenerateNim({{ $row['id'] }})"
                                                             color="success"
-                                                            outlined
-                                                            size="xs"
+                                                            size="sm"
                                                             icon="heroicon-o-identification"
+                                                            :tooltip="__('spmb.ods.actions.generate_nim')"
+                                                            label-sr-only
                                                         >
                                                             {{ __('spmb.ods.actions.generate_nim') }}
                                                         </x-filament::button>

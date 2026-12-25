@@ -12,19 +12,24 @@ use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 
 /**
  * Dedicated left sub-navigation page ("Kartu Rencana Studi", heading "Riwayat KRS")
  * on StudentResource displaying the shared Student Summary Strip, a native Filament 5
  * live Periode selector, KRS period/validation status banner, enrolled courses table
- * with Total SKS & Batas SKS footer rows, and Permendikbudristek No. 53/2023 callout.
+ * with Total SKS & Batas SKS summary, and Permendikbudristek No. 53/2023 callout.
  *
  * Intentionally omits Aksi dropdown and Konsultasi KRS button per locked scope.
  */
-class ViewStudentKrs extends Page
+class ViewStudentKrs extends Page implements HasTable
 {
     use InteractsWithRecord;
+    use InteractsWithTable;
 
     protected static string $resource = StudentResource::class;
 
@@ -126,10 +131,55 @@ class ViewStudentKrs extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.student_krs.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => StudentResource::getUrl('index', panel: 'academic')),
         ];
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->records(fn (): array => $this->krsViewData['rows'] ?? [])
+            ->paginated(false)
+            ->columns([
+                TextColumn::make('no')
+                    ->label(__('academic.student_krs.columns.no'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('course_code')
+                    ->label(__('academic.student_krs.columns.course_code'))
+                    ->weight('semibold')
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap;']),
+                TextColumn::make('course_name')
+                    ->label(__('academic.student_krs.columns.course_name'))
+                    ->wrap(),
+                TextColumn::make('class_name')
+                    ->label(__('academic.student_krs.columns.class_name'))
+                    ->alignCenter()
+                    ->weight('medium')
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap;']),
+                TextColumn::make('credits')
+                    ->label(__('academic.student_krs.columns.credits'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('schedule_lines')
+                    ->label(__('academic.student_krs.columns.schedule'))
+                    ->state(static fn (array $record): array => ! empty($record['schedule_lines'])
+                        ? $record['schedule_lines']
+                        : ['-'])
+                    ->listWithLineBreaks()
+                    ->wrap(),
+                TextColumn::make('notes')
+                    ->label(__('academic.student_krs.columns.notes'))
+                    ->placeholder('-')
+                    ->wrap(),
+            ])
+            ->emptyStateHeading(__('academic.student_krs.empty'));
     }
 
     /**
@@ -167,5 +217,6 @@ class ViewStudentKrs extends Page
 
         $this->krsViewData = app(StudentAcademicProgressService::class)
             ->buildStudentKrsViewData($this->record, $this->selected_period_id);
+        $this->flushCachedTableRecords();
     }
 }

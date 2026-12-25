@@ -113,8 +113,8 @@ class ManageCurriculumGeneralCpls extends Page implements HasTable
         return [
             Action::make('backToList')
                 ->label(__('academic.curriculum_management.curriculum_years.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => CurriculumYearResource::getUrl('index')),
 
             Action::make('createGeneralCpl')
@@ -206,11 +206,13 @@ class ManageCurriculumGeneralCpls extends Page implements HasTable
             ])
             ->recordActions([
                 Action::make('edit')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.curriculum_management.curriculum_years.actions.edit'))
                     ->tooltip(__('academic.curriculum_management.curriculum_years.actions.edit'))
                     ->icon(Heroicon::OutlinedPencilSquare)
                     ->color('warning')
-                    ->iconButton()
                     ->visible(static fn (): bool => CurriculumYearResource::canManageGeneralCpls())
                     ->modalHeading(__('academic.curriculum_management.curriculum_years.general_cpls.modals.edit_heading'))
                     ->modalSubmitActionLabel(__('academic.curriculum_management.curriculum_years.actions.save'))
@@ -247,9 +249,12 @@ class ManageCurriculumGeneralCpls extends Page implements HasTable
                     }),
 
                 DeleteAction::make()
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.curriculum_management.curriculum_years.actions.delete'))
                     ->tooltip(__('academic.curriculum_management.curriculum_years.actions.delete'))
-                    ->iconButton()
                     ->color('danger')
                     ->visible(static fn (): bool => CurriculumYearResource::canManageGeneralCpls())
                     ->modalHeading(__('academic.curriculum_management.curriculum_years.general_cpls.modals.delete_heading'))

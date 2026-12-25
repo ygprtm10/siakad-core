@@ -29,8 +29,8 @@ class EditLetterRequest extends EditRecord
         return [
             Action::make('backToList')
                 ->label(__('academic.letter_requests.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => LetterRequestResource::getUrl('index')),
             Action::make('save')
                 ->label(__('academic.letter_requests.actions.save'))

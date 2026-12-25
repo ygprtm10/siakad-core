@@ -16,6 +16,10 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Auth;
 use InvalidArgumentException;
@@ -25,9 +29,10 @@ use InvalidArgumentException;
  * subheading "Riwayat Berhenti Studi Mahasiswa") on StudentResource supporting
  * both the red ineligible alert banner and eligible submission + approval workflow.
  */
-class ManageStudentStudyLeaves extends Page
+class ManageStudentStudyLeaves extends Page implements HasTable
 {
     use InteractsWithRecord;
+    use InteractsWithTable;
 
     protected static string $resource = StudentResource::class;
 
@@ -131,8 +136,8 @@ class ManageStudentStudyLeaves extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.student_study_leaves.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => StudentResource::getUrl('index', panel: 'academic')),
             Action::make('createStudyLeave')
                 ->label(__('academic.student_study_leaves.actions.add'))
@@ -199,6 +204,111 @@ class ManageStudentStudyLeaves extends Page
         ];
     }
 
+    public function table(Table $table): Table
+    {
+        return $table
+            ->records(fn (): array => $this->studyLeavesViewData['rows'] ?? [])
+            ->paginated(false)
+            ->recordActionsColumnLabel(__('academic.student_study_leaves.columns.actions'))
+            ->columns([
+                TextColumn::make('no')
+                    ->label(__('academic.student_study_leaves.columns.no'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('period_name')
+                    ->label(__('academic.student_study_leaves.columns.period'))
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap;']),
+                TextColumn::make('requested_status_label')
+                    ->label(__('academic.student_study_leaves.columns.requested_status'))
+                    ->weight('semibold')
+                    ->description(static fn (array $record): ?string => filled($record['reason'] ?? null) ? (string) $record['reason'] : null)
+                    ->wrap(),
+                TextColumn::make('current_academic_status_label')
+                    ->label(__('academic.student_study_leaves.columns.academic_status'))
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap;']),
+                TextColumn::make('requested_at_display')
+                    ->label(__('academic.student_study_leaves.columns.requested_at'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('approval_status_label')
+                    ->label(__('academic.student_study_leaves.columns.status'))
+                    ->alignCenter()
+                    ->badge()
+                    ->color(static fn (array $record): string => (string) ($record['approval_status_color'] ?? 'gray')),
+                TextColumn::make('is_cancelled')
+                    ->label(__('academic.student_study_leaves.columns.cancelled'))
+                    ->alignCenter()
+                    ->badge()
+                    ->formatStateUsing(static fn (mixed $state): string => (bool) $state
+                        ? __('academic.student_study_leaves.status.yes')
+                        : __('academic.student_study_leaves.status.no'))
+                    ->color(static fn (mixed $state): string => (bool) $state ? 'danger' : 'gray'),
+            ])
+            ->recordActions([
+                Action::make('approve')
+                    ->hiddenLabel()
+                    ->tooltip(__('academic.student_study_leaves.actions.approve'))
+                    ->label(__('academic.student_study_leaves.actions.approve'))
+                    ->icon(Heroicon::OutlinedCheckCircle)
+                    ->color('success')
+                    ->size('sm')
+                    ->button()
+                    ->visible(static fn (array $record): bool => (bool) ($record['can_decide'] ?? false))
+                    ->requiresConfirmation()
+                    ->modalIcon(Heroicon::OutlinedCheckCircle)
+                    ->modalCancelActionLabel(__('academic.student_study_leaves.modal.cancel'))
+                    ->action(function (array $record): void {
+                        $this->approveLeave((int) ($record['id'] ?? 0));
+                    }),
+                Action::make('reject')
+                    ->hiddenLabel()
+                    ->tooltip(__('academic.student_study_leaves.actions.reject'))
+                    ->label(__('academic.student_study_leaves.actions.reject'))
+                    ->icon(Heroicon::OutlinedXCircle)
+                    ->color('danger')
+                    ->size('sm')
+                    ->button()
+                    ->visible(static fn (array $record): bool => (bool) ($record['can_decide'] ?? false))
+                    ->requiresConfirmation()
+                    ->modalIcon(Heroicon::OutlinedXCircle)
+                    ->modalCancelActionLabel(__('academic.student_study_leaves.modal.cancel'))
+                    ->action(function (array $record): void {
+                        $this->rejectLeave((int) ($record['id'] ?? 0));
+                    }),
+                Action::make('cancelRequest')
+                    ->hiddenLabel()
+                    ->tooltip(__('academic.student_study_leaves.actions.cancel_request'))
+                    ->label(__('academic.student_study_leaves.actions.cancel_request'))
+                    ->icon(Heroicon::OutlinedNoSymbol)
+                    ->color('gray')
+                    ->size('sm')
+                    ->button()
+                    ->visible(static fn (array $record): bool => (bool) ($record['can_decide'] ?? false))
+                    ->requiresConfirmation()
+                    ->modalIcon(Heroicon::OutlinedExclamationTriangle)
+                    ->modalCancelActionLabel(__('academic.student_study_leaves.modal.cancel'))
+                    ->action(function (array $record): void {
+                        $this->cancelLeave((int) ($record['id'] ?? 0));
+                    }),
+                Action::make('viewAttachment')
+                    ->hiddenLabel()
+                    ->tooltip(__('academic.student_study_leaves.actions.view_attachment'))
+                    ->label(__('academic.student_study_leaves.actions.view_attachment'))
+                    ->icon(Heroicon::OutlinedPaperClip)
+                    ->color('info')
+                    ->size('sm')
+                    ->button()
+                    ->visible(static fn (array $record): bool => ! (bool) ($record['can_decide'] ?? false) && ! empty($record['attachment_url']))
+                    ->url(static fn (array $record): ?string => $record['attachment_url'] ?? null)
+                    ->openUrlInNewTab(),
+            ])
+            ->emptyStateHeading(__('academic.student_study_leaves.empty'));
+    }
+
     public function loadStudyLeavesData(): void
     {
         if (! $this->record instanceof Student) {
@@ -210,6 +320,7 @@ class ManageStudentStudyLeaves extends Page
             ->buildStudentSummaryHeader($this->record);
         $this->eligibility = $recordsService->checkStudyLeaveEligibility($this->record);
         $this->studyLeavesViewData = $recordsService->buildStudyLeavesViewData($this->record);
+        $this->flushCachedTableRecords();
     }
 
     private function processLeaveDecision(int $leaveId, string $decision): void

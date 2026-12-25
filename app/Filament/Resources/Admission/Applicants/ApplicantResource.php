@@ -638,7 +638,13 @@ class ApplicantResource extends Resource
                                     ->send();
                             }
                         }),
-                ]),
+                ])
+                    ->color('gray')
+                    ->icon(Heroicon::OutlinedEllipsisVertical)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::group.trigger.label')),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

@@ -101,8 +101,8 @@ class ManageLectureClassImpressions extends Page implements HasTable
         return [
             Action::make('backToList')
                 ->label(__('academic.class_data.class_impressions.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => LectureClassResource::getUrl('index')),
         ];
     }
@@ -213,11 +213,13 @@ class ManageLectureClassImpressions extends Page implements HasTable
             ])
             ->recordActions([
                 Action::make('view_impressions')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.class_data.class_impressions.columns.impressions_action'))
                     ->tooltip(__('academic.class_data.class_impressions.actions.view_impressions'))
                     ->icon('heroicon-m-user')
                     ->color('primary')
-                    ->iconButton()
                     ->modalHeading(__('academic.class_data.class_impressions.modal.heading'))
                     ->modalWidth('3xl')
                     ->modalContent(function (LectureClassSession $record): View {

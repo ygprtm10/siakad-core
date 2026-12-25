@@ -10,6 +10,7 @@ use App\Services\Academic\ThesisProposalGradingAndRulesService;
 use App\Services\Academic\ThesisProposalService;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -21,21 +22,27 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Record Sub-Navigation Page inside ThesisProposalStageRuleResource:
  * Syarat Proposal (/academic/ms-syaratajuta/{record}/syarat-proposal).
  *
  * Dynamically renders ordered stage tabs driven by Detail Tahap ($this->record->items),
- * with View mode (overflow-safe table + Filament 5 confirmation delete modal) and
+ * with View mode (native Filament 5 Table + confirmation delete modal) and
  * Edit/Add mode (100% native Filament 5 Repeater).
  *
  * @property-read Schema $requirementsForm
  */
-class ManageThesisProposalStageRuleRequirements extends Page
+class ManageThesisProposalStageRuleRequirements extends Page implements HasTable
 {
     use InteractsWithRecord;
+    use InteractsWithTable;
 
     protected static string $resource = ThesisProposalStageRuleResource::class;
 
@@ -167,6 +174,7 @@ class ManageThesisProposalStageRuleRequirements extends Page
         $this->resetValidation();
         $this->activeStageItemId = $stageItemId;
         $this->loadActiveStageRequirements();
+        $this->resetTable();
     }
 
     /**
@@ -247,6 +255,7 @@ class ManageThesisProposalStageRuleRequirements extends Page
 
         $this->isEditing = false;
         $this->refreshStageTabsAndActiveRequirements($this->activeStageItemId);
+        $this->resetTable();
 
         Notification::make()
             ->success()
@@ -264,8 +273,10 @@ class ManageThesisProposalStageRuleRequirements extends Page
             ->icon(Heroicon::OutlinedTrash)
             ->color('danger')
             ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedTrash)
             ->modalHeading(__('academic.thesis_proposals.stage_rules.requirements_page.modals.delete_heading'))
             ->modalDescription(__('academic.thesis_proposals.stage_rules.requirements_page.modals.delete_description'))
+            ->modalCancelActionLabel(__('academic.thesis_proposals.stage_rules.stages.actions.cancel'))
             ->action(function (array $arguments): void {
                 abort_unless($this->canManage(), 403);
 
@@ -290,6 +301,7 @@ class ManageThesisProposalStageRuleRequirements extends Page
                 app(ThesisProposalGradingAndRulesService::class)->deleteStageRequirement($requirement);
 
                 $this->refreshStageTabsAndActiveRequirements($this->activeStageItemId);
+                $this->resetTable();
 
                 Notification::make()
                     ->success()
@@ -368,6 +380,72 @@ class ManageThesisProposalStageRuleRequirements extends Page
     }
 
     /**
+     * Native Filament 5 Table for View mode displaying active stage requirements.
+     */
+    public function table(Table $table): Table
+    {
+        return $table
+            ->query(fn (): Builder => ThesisProposalStageRuleRequirement::query()
+                ->where('thesis_proposal_stage_rule_item_id', $this->activeStageItemId ?? 0)
+                ->orderBy('sort_order')
+                ->orderBy('id'))
+            ->paginated(false)
+            ->recordActionsColumnLabel(__('academic.thesis_proposals.stage_rules.requirements_page.columns.actions'))
+            ->columns([
+                TextColumn::make('name')
+                    ->label(__('academic.thesis_proposals.stage_rules.requirements_page.columns.name_and_notes'))
+                    ->weight('semibold')
+                    ->description(static fn (ThesisProposalStageRuleRequirement $record): ?string => filled($record->description) ? (string) $record->description : null)
+                    ->wrap(),
+                TextColumn::make('requirement_type')
+                    ->label(__('academic.thesis_proposals.stage_rules.requirements_page.columns.requirement_type'))
+                    ->formatStateUsing(static fn (mixed $state): string => ThesisProposalGradingAndRulesService::requirementTypeLabel(is_string($state) ? $state : ''))
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap;']),
+                TextColumn::make('physical_quantity')
+                    ->label(__('academic.thesis_proposals.stage_rules.requirements_page.columns.quantity'))
+                    ->alignCenter()
+                    ->state(static fn (ThesisProposalStageRuleRequirement $record): string => ((string) $record->requirement_type === ThesisProposalStageRuleRequirement::TYPE_NO_UPLOAD && $record->physical_quantity !== null)
+                        ? (string) $record->physical_quantity
+                        : '-')
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('is_active')
+                    ->label(__('academic.thesis_proposals.stage_rules.requirements_page.columns.status'))
+                    ->alignCenter()
+                    ->badge()
+                    ->formatStateUsing(static fn (mixed $state): string => (bool) $state
+                        ? __('academic.thesis_proposals.stage_rules.requirement_statuses.active')
+                        : __('academic.thesis_proposals.stage_rules.requirement_statuses.inactive'))
+                    ->color(static fn (mixed $state): string => (bool) $state ? 'success' : 'gray'),
+            ])
+            ->recordActions([
+                DeleteAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->label(__('academic.thesis_proposals.actions.delete'))
+                    ->tooltip(__('academic.thesis_proposals.actions.delete'))
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->color('danger')
+                    ->visible(fn (): bool => $this->canManage())
+                    ->requiresConfirmation()
+                    ->modalIcon(Heroicon::OutlinedTrash)
+                    ->modalHeading(__('academic.thesis_proposals.stage_rules.requirements_page.modals.delete_heading'))
+                    ->modalDescription(__('academic.thesis_proposals.stage_rules.requirements_page.modals.delete_description'))
+                    ->modalCancelActionLabel(__('academic.thesis_proposals.stage_rules.stages.actions.cancel'))
+                    ->using(function (ThesisProposalStageRuleRequirement $record): bool {
+                        app(ThesisProposalGradingAndRulesService::class)->deleteStageRequirement($record);
+                        $this->refreshStageTabsAndActiveRequirements($this->activeStageItemId);
+
+                        return true;
+                    })
+                    ->successNotificationTitle(__('academic.thesis_proposals.stage_rules.requirements_page.notifications.deleted')),
+            ])
+            ->emptyStateHeading(__('academic.thesis_proposals.stage_rules.requirements_page.empty_requirements'));
+    }
+
+    /**
      * Register ALL smart header actions unconditionally; visibility controlled strictly via ->visible().
      *
      * @return array<int, Action>
@@ -377,8 +455,8 @@ class ManageThesisProposalStageRuleRequirements extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.thesis_proposals.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => ThesisProposalStageRuleResource::getUrl('index', panel: 'academic')),
 
             Action::make('edit')

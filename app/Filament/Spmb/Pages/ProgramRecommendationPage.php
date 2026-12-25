@@ -358,6 +358,11 @@ class ProgramRecommendationPage extends Page implements HasTable
             ->filtersFormColumns(4)
             ->recordActions([
                 Action::make('editChoice')
+                    ->color('warning')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('spmb.graduation.recommendations.actions.edit'))
                     ->label(__('spmb.graduation.recommendations.actions.edit'))
                     ->icon(Heroicon::OutlinedPencilSquare)
                     ->fillForm(static fn (AdmissionApplicantChoice $record): array => [

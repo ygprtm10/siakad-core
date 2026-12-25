@@ -114,8 +114,8 @@ class ViewStudyProgramSetting extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.study_program_settings.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(fn (): string => ListStudyProgramSettings::getUrl(['period' => $this->periodId], panel: 'academic')),
             $editAction,
         ];

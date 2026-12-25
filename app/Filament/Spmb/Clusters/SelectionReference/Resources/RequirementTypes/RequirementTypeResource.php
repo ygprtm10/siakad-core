@@ -114,7 +114,13 @@ class RequirementTypeResource extends Resource
                     ->placeholder('-'),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->color('warning')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::edit.single.label')),
             ]);
     }
 

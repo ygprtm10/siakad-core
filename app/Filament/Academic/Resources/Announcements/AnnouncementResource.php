@@ -334,10 +334,18 @@ class AnnouncementResource extends Resource
             ->filtersFormColumns(3)
             ->recordActions([
                 ViewAction::make()
-                    ->iconButton()
+                    ->icon(Heroicon::OutlinedEye)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::view.single.label'))
                     ->color('info'),
                 DeleteAction::make()
-                    ->iconButton()
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::delete.single.label'))
                     ->color('danger'),
             ])
             ->toolbarActions([

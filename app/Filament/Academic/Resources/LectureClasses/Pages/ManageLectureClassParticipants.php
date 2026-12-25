@@ -117,8 +117,8 @@ class ManageLectureClassParticipants extends Page implements HasTable
         return [
             Action::make('backToList')
                 ->label(__('academic.class_data.class_participants.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => LectureClassResource::getUrl('index')),
 
             ActionGroup::make([
@@ -353,11 +353,13 @@ class ManageLectureClassParticipants extends Page implements HasTable
             ])
             ->recordActions([
                 DeleteAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.class_data.class_participants.actions.delete'))
                     ->tooltip(__('academic.class_data.class_participants.actions.delete'))
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')
-                    ->iconButton()
                     ->visible(fn (): bool => $this->canManage())
                     ->requiresConfirmation()
                     ->modalHeading(__('academic.class_data.class_participants.delete_modal.heading'))
@@ -517,6 +519,7 @@ class ManageLectureClassParticipants extends Page implements HasTable
                         ->icon(Heroicon::OutlinedXCircle)
                         ->color('warning')
                         ->requiresConfirmation()
+                        ->modalIcon(Heroicon::OutlinedXCircle)
                         ->modalHeading(__('academic.class_data.class_participants.unset_group_modal.heading'))
                         ->modalDescription(__('academic.class_data.class_participants.unset_group_modal.description'))
                         ->modalCancelActionLabel(__('academic.class_data.class_participants.unset_group_modal.cancel'))

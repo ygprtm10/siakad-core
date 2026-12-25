@@ -380,11 +380,13 @@ class AcademicAdvisorResource extends Resource
             ->recordActions([
                 // 1. Cyan Eye: Detail -> StudentResource Kartu Rencana Studi (KRS) for the student & period in new tab
                 Action::make('detail')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.administrasi.academic_advisor.actions.detail'))
                     ->tooltip(__('academic.administrasi.academic_advisor.actions.detail'))
                     ->icon(Heroicon::OutlinedEye)
                     ->color('info')
-                    ->iconButton()
                     ->url(static fn (StudentSemesterStatus $record): string => StudentResource::getUrl(
                         'krs',
                         [
@@ -423,7 +425,9 @@ class AcademicAdvisorResource extends Resource
             ->tooltip(__('academic.administrasi.academic_advisor.actions.short_biodata'))
             ->icon(Heroicon::OutlinedUser)
             ->color(Color::Indigo)
-            ->iconButton()
+            ->button()
+            ->hiddenLabel()
+            ->size('sm')
             ->modalHeading(__('academic.administrasi.academic_advisor.modals.biodata.heading'))
             ->modalWidth('3xl')
             ->modalSubmitActionLabel(__('academic.administrasi.academic_advisor.actions.save'))
@@ -531,7 +535,9 @@ class AcademicAdvisorResource extends Resource
             ->tooltip(__('academic.administrasi.academic_advisor.actions.edit'))
             ->icon(Heroicon::OutlinedPencilSquare)
             ->color('warning')
-            ->iconButton()
+            ->button()
+            ->hiddenLabel()
+            ->size('sm')
             ->visible(static fn (): bool => self::canManage())
             ->modalHeading(__('academic.administrasi.academic_advisor.modals.edit.heading'))
             ->modalWidth('xl')
@@ -593,6 +599,7 @@ class AcademicAdvisorResource extends Resource
             ->color('info')
             ->visible(static fn (): bool => self::canManage())
             ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedCheckCircle)
             ->modalHeading(__('academic.administrasi.academic_advisor.modals.confirm.heading'))
             ->modalDescription(__('academic.administrasi.academic_advisor.modals.confirm.submit_krs'))
             ->modalCancelActionLabel(__('academic.administrasi.academic_advisor.modals.confirm.cancel_button'))
@@ -658,6 +665,7 @@ class AcademicAdvisorResource extends Resource
             ->color('success')
             ->visible(static fn (): bool => self::canManage())
             ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedCheckCircle)
             ->modalHeading(__('academic.administrasi.academic_advisor.modals.confirm.heading'))
             ->modalDescription(__('academic.administrasi.academic_advisor.modals.confirm.approve_krs'))
             ->modalCancelActionLabel(__('academic.administrasi.academic_advisor.modals.confirm.cancel_button'))

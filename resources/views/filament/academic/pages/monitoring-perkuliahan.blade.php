@@ -6,32 +6,23 @@
             {{ $this->form }}
         </div>
 
-        <!-- Flat Solid Deep-Blue Hero Banner (#0E4D82, no heavy gradients) -->
-        <div style="background-color: #0E4D82; color: #FFFFFF; border-radius: 0.75rem; padding: 1.5rem; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);">
-            <div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem; padding-bottom: 1.25rem; border-bottom: 1px solid rgba(255, 255, 255, 0.18);">
-                <div style="display: grid; gap: 0.35rem;">
-                    <div style="display: inline-flex; align-items: center; gap: 0.5rem;">
-                        <h2 style="margin: 0; font-size: 1.25rem; font-weight: 700; color: #FFFFFF; line-height: 1.3;">
-                            {{ __('academic.monitoring.lectures.title') }}
-                        </h2>
-                        <x-filament::icon
-                            icon="heroicon-o-information-circle"
-                            style="width: 1.15rem; height: 1.15rem; color: rgba(255, 255, 255, 0.8);"
-                        />
-                    </div>
-                    <p style="margin: 0; font-size: 0.875rem; color: rgba(255, 255, 255, 0.86);">
-                        {{ __('academic.monitoring.lectures.hero.subtitle', [
-                            'period' => $this->viewData['period_name'],
-                            'unit' => $this->viewData['unit_label'],
-                            'status' => $this->viewData['status_text'],
-                        ]) }}
-                    </p>
-                </div>
-
+        <!-- Native Filament 5 Hero KPI Section (Dark & Light Mode Compatible) -->
+        <x-filament::section
+            :heading="__('academic.monitoring.lectures.title')"
+            :description="__('academic.monitoring.lectures.hero.subtitle', [
+                'period' => $this->viewData['period_name'],
+                'unit' => $this->viewData['unit_label'],
+                'status' => $this->viewData['status_text'],
+            ])"
+            icon="heroicon-o-presentation-chart-bar"
+            icon-color="primary"
+        >
+            <x-slot name="afterHeader">
                 <div style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">
                     <x-filament::button
                         type="button"
                         color="gray"
+                        size="sm"
                         icon="heroicon-o-document-text"
                         wire:click="mountAction('summary')"
                     >
@@ -43,7 +34,8 @@
                         :href="$this->viewData['print_url']"
                         target="_blank"
                         rel="noopener noreferrer"
-                        color="gray"
+                        color="info"
+                        size="sm"
                         icon="heroicon-o-printer"
                     >
                         {{ __('academic.monitoring.lectures.actions.print_report') }}
@@ -52,6 +44,7 @@
                     <x-filament::button
                         type="button"
                         color="warning"
+                        size="sm"
                         icon="heroicon-o-arrow-path"
                         wire:click="refreshData"
                         wire:loading.attr="disabled"
@@ -59,62 +52,53 @@
                         {{ __('academic.monitoring.lectures.actions.refresh_data') }}
                     </x-filament::button>
                 </div>
-            </div>
+            </x-slot>
 
             <!-- 3 Bottom KPI Columns -->
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; padding-top: 1.25rem;">
-                <div style="display: flex; align-items: center; gap: 0.875rem; padding-right: 1rem; border-right: 1px solid rgba(255, 255, 255, 0.16);">
-                    <div style="display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; border-radius: 0.5rem; background-color: rgba(255, 255, 255, 0.14); flex-shrink: 0;">
-                        <x-filament::icon
-                            icon="heroicon-o-calendar-days"
-                            style="width: 1.4rem; height: 1.4rem; color: #FFFFFF;"
-                        />
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem;">
+                <x-filament::section compact style="min-width: 0;">
+                    <div style="display: flex; align-items: center; gap: 0.875rem;">
+                        <x-filament::badge color="primary" size="lg" icon="heroicon-o-calendar-days" />
+                        <div style="display: grid; gap: 0.15rem;">
+                            <span style="font-size: 1.375rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums;">
+                                {{ $this->viewData['kpis']['completed_sessions'] }}
+                            </span>
+                            <span style="font-size: 0.8125rem; opacity: 0.78;">
+                                {{ __('academic.monitoring.lectures.kpis.completed_sessions') }}
+                            </span>
+                        </div>
                     </div>
-                    <div style="display: grid; gap: 0.15rem;">
-                        <span style="font-size: 1.375rem; font-weight: 700; color: #FFFFFF; line-height: 1.2; font-variant-numeric: tabular-nums;">
-                            {{ $this->viewData['kpis']['completed_sessions'] }}
-                        </span>
-                        <span style="font-size: 0.8125rem; color: rgba(255, 255, 255, 0.85);">
-                            {{ __('academic.monitoring.lectures.kpis.completed_sessions') }}
-                        </span>
-                    </div>
-                </div>
+                </x-filament::section>
 
-                <div style="display: flex; align-items: center; gap: 0.875rem; padding-right: 1rem; border-right: 1px solid rgba(255, 255, 255, 0.16);">
-                    <div style="display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; border-radius: 0.5rem; background-color: rgba(255, 255, 255, 0.14); flex-shrink: 0;">
-                        <x-filament::icon
-                            icon="heroicon-o-document-duplicate"
-                            style="width: 1.4rem; height: 1.4rem; color: #FFFFFF;"
-                        />
+                <x-filament::section compact style="min-width: 0;">
+                    <div style="display: flex; align-items: center; gap: 0.875rem;">
+                        <x-filament::badge color="info" size="lg" icon="heroicon-o-document-duplicate" />
+                        <div style="display: grid; gap: 0.15rem;">
+                            <span style="font-size: 1.375rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums;">
+                                {{ $this->viewData['kpis']['recorded_attendance'] }}
+                            </span>
+                            <span style="font-size: 0.8125rem; opacity: 0.78;">
+                                {{ __('academic.monitoring.lectures.kpis.recorded_attendance') }}
+                            </span>
+                        </div>
                     </div>
-                    <div style="display: grid; gap: 0.15rem;">
-                        <span style="font-size: 1.375rem; font-weight: 700; color: #FFFFFF; line-height: 1.2; font-variant-numeric: tabular-nums;">
-                            {{ $this->viewData['kpis']['recorded_attendance'] }}
-                        </span>
-                        <span style="font-size: 0.8125rem; color: rgba(255, 255, 255, 0.85);">
-                            {{ __('academic.monitoring.lectures.kpis.recorded_attendance') }}
-                        </span>
-                    </div>
-                </div>
+                </x-filament::section>
 
-                <div style="display: flex; align-items: center; gap: 0.875rem;">
-                    <div style="display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; border-radius: 0.5rem; background-color: rgba(255, 255, 255, 0.14); flex-shrink: 0;">
-                        <x-filament::icon
-                            icon="heroicon-o-exclamation-triangle"
-                            style="width: 1.4rem; height: 1.4rem; color: #FCD34D;"
-                        />
+                <x-filament::section compact style="min-width: 0;">
+                    <div style="display: flex; align-items: center; gap: 0.875rem;">
+                        <x-filament::badge color="warning" size="lg" icon="heroicon-o-exclamation-triangle" />
+                        <div style="display: grid; gap: 0.15rem;">
+                            <span style="font-size: 1.375rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums;">
+                                {{ $this->viewData['kpis']['attention_programs_count'] }}
+                            </span>
+                            <span style="font-size: 0.8125rem; opacity: 0.78;">
+                                {{ __('academic.monitoring.lectures.kpis.attention_programs') }}
+                            </span>
+                        </div>
                     </div>
-                    <div style="display: grid; gap: 0.15rem;">
-                        <span style="font-size: 1.375rem; font-weight: 700; color: #FFFFFF; line-height: 1.2; font-variant-numeric: tabular-nums;">
-                            {{ $this->viewData['kpis']['attention_programs_count'] }}
-                        </span>
-                        <span style="font-size: 0.8125rem; color: rgba(255, 255, 255, 0.85);">
-                            {{ __('academic.monitoring.lectures.kpis.attention_programs') }}
-                        </span>
-                    </div>
-                </div>
+                </x-filament::section>
             </div>
-        </div>
+        </x-filament::section>
 
         <!-- 5 Native Filament 5 Monitoring Tabs -->
         <x-filament::tabs>
@@ -249,14 +233,17 @@
                                             {{ $row['attendance_on_time_label'] }}
                                         </td>
                                         <td style="text-align: center; padding: 0.65rem 0.65rem;">
-                                            <x-filament::icon-button
+                                            <x-filament::button
                                                 tag="a"
                                                 :href="$row['classes_url']"
-                                                icon="heroicon-o-eye"
+                                                size="sm"
                                                 color="info"
-                                                :label="__('academic.class_data.lecture_classes.actions.view')"
+                                                icon="heroicon-o-eye"
                                                 :tooltip="__('academic.class_data.lecture_classes.actions.view')"
-                                            />
+                                                label-sr-only
+                                            >
+                                                {{ __('academic.class_data.lecture_classes.actions.view') }}
+                                            </x-filament::button>
                                         </td>
                                     </tr>
                                 @empty

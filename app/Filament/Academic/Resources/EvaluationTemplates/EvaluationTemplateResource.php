@@ -429,18 +429,22 @@ class EvaluationTemplateResource extends Resource
             ->filtersFormColumns(2)
             ->recordActions([
                 ViewAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.curriculum_management.evaluation_templates.actions.view'))
                     ->tooltip(__('academic.curriculum_management.evaluation_templates.actions.view'))
                     ->icon(Heroicon::OutlinedEye)
-                    ->color('info')
-                    ->iconButton(),
+                    ->color('info'),
 
                 DeleteAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.curriculum_management.evaluation_templates.actions.delete'))
                     ->tooltip(__('academic.curriculum_management.evaluation_templates.actions.delete'))
                     ->icon(Heroicon::OutlinedTrash)
-                    ->color('danger')
-                    ->iconButton(),
+                    ->color('danger'),
             ])
             ->toolbarActions([
                 DeleteBulkAction::make()

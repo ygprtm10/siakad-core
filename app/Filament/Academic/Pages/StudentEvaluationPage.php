@@ -18,6 +18,10 @@ use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -28,14 +32,15 @@ use Livewire\Attributes\Computed;
  * Evaluasi Mahasiswa (slug: list-evaluasimhs).
  *
  * Uses the locked $navigationParentItem ('academic.perkuliahan.administrasi') pattern
- * with 2x2 live filters, flat solid #0E4D82 hero KPI card, Ringkasan modal,
- * Perbarui Data recalculation confirmation modal, and Cetak Laporan A4 executive report.
+ * with 2x2 live filters, native Filament 5 KPI section, Ringkasan modal,
+ * Perbarui Data recalculation confirmation modal, native Table, and Cetak Laporan A4 report.
  *
  * @property-read Schema $form
  */
-class StudentEvaluationPage extends Page implements HasForms
+class StudentEvaluationPage extends Page implements HasForms, HasTable
 {
     use InteractsWithForms;
+    use InteractsWithTable;
 
     protected static ?string $slug = 'list-evaluasimhs';
 
@@ -255,6 +260,7 @@ class StudentEvaluationPage extends Page implements HasForms
             ->icon(Heroicon::OutlinedArrowPath)
             ->color('warning')
             ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedArrowPath)
             ->modalHeading(__('academic.administrasi.student_evaluation.recompute_modal.heading'))
             ->modalDescription(__('academic.administrasi.student_evaluation.recompute_modal.description'))
             ->modalSubmitActionLabel(__('academic.administrasi.student_evaluation.recompute_modal.confirm_button'))
@@ -317,6 +323,75 @@ class StudentEvaluationPage extends Page implements HasForms
         ], static fn (mixed $v): bool => $v !== null && $v !== ''));
     }
 
+    public function table(Table $table): Table
+    {
+        return $table
+            ->records(fn (): array => $this->pageData['rows'] ?? [])
+            ->paginated(false)
+            ->recordActionsColumnLabel(__('academic.administrasi.student_evaluation.columns.action'))
+            ->columns([
+                TextColumn::make('name')
+                    ->label(__('academic.administrasi.student_evaluation.columns.student'))
+                    ->weight('semibold')
+                    ->description(static fn (array $record): string => (string) ($record['nim'] ?? ''))
+                    ->wrap(),
+                TextColumn::make('study_program_label')
+                    ->label(__('academic.administrasi.student_evaluation.columns.study_program'))
+                    ->wrap(),
+                TextColumn::make('entry_period_label')
+                    ->label(__('academic.administrasi.student_evaluation.columns.entry_period'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap;']),
+                TextColumn::make('study_duration')
+                    ->label(__('academic.administrasi.student_evaluation.columns.study_duration'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('semester')
+                    ->label(__('academic.administrasi.student_evaluation.columns.semester'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('passed_credits')
+                    ->label(__('academic.administrasi.student_evaluation.columns.passed_credits'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('ipk_formatted')
+                    ->label(__('academic.administrasi.student_evaluation.columns.ipk'))
+                    ->alignCenter()
+                    ->weight('semibold')
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('attendance_formatted')
+                    ->label(__('academic.administrasi.student_evaluation.columns.attendance'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('status_label')
+                    ->label(__('academic.administrasi.student_evaluation.columns.status'))
+                    ->alignCenter()
+                    ->badge()
+                    ->color(static fn (array $record): string => (string) ($record['status_color'] ?? 'gray')),
+            ])
+            ->recordActions([
+                Action::make('viewProgress')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->label(__('academic.administrasi.student_evaluation.actions.view_progress'))
+                    ->tooltip(__('academic.administrasi.student_evaluation.actions.view_progress'))
+                    ->icon(Heroicon::OutlinedEye)
+                    ->color('info')
+                    ->url(static fn (array $record): string => (string) ($record['detail_url'] ?? '#'))
+                    ->openUrlInNewTab(),
+            ])
+            ->emptyStateHeading(fn (): string => ! ($this->pageData['has_data'] ?? false)
+                ? __('academic.administrasi.student_evaluation.empty_table')
+                : __('academic.administrasi.student_evaluation.empty_filtered'));
+    }
+
     /**
      * Reload evaluation snapshots and KPI metrics from current filters.
      */
@@ -336,6 +411,7 @@ class StudentEvaluationPage extends Page implements HasForms
         }
 
         unset($this->reportPrintUrl, $this->summaryPrintUrl);
+        $this->flushCachedTableRecords();
     }
 
     /**

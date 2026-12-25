@@ -195,8 +195,8 @@ class ManageCourseCplMapping extends Page implements HasForms, HasTable
         return [
             Action::make('backToList')
                 ->label(__('academic.curriculum_management.courses.detail.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => CourseResource::getUrl('index')),
 
             Action::make('editMappings')

@@ -2853,6 +2853,7 @@ return [
     ],
 
     'actions' => [
+        'cancel' => 'Cancel',
         'add_class' => 'Add Course Class',
         'remove_class' => 'Remove',
         'submit_krs' => 'Submit KRS for Approval',

@@ -18,6 +18,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Filament\Support\Icons\Heroicon;
 
 /**
  * Strictly read-only hierarchical Filament resource for institutional work units (Pengguna > Unit Kerja).
@@ -138,7 +139,13 @@ class WorkUnitResource extends Resource
                     ->searchable(),
             ])
             ->recordActions([
-                ViewAction::make(),
+                ViewAction::make()
+                    ->color('info')
+                    ->icon(Heroicon::OutlinedEye)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::view.single.label')),
             ])
             ->toolbarActions([]);
     }

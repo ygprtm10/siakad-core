@@ -249,10 +249,12 @@ class ListStudyProgramSettings extends Page implements HasTable
             ->filtersFormColumns(2)
             ->recordActions([
                 Action::make('view')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.study_program_settings.actions.view_detail'))
                     ->tooltip(__('academic.study_program_settings.actions.view_detail'))
                     ->icon(Heroicon::OutlinedEye)
-                    ->iconButton()
                     ->color('info')
                     ->url(static fn (AcademicUnitSetting $record): string => ViewStudyProgramSetting::getUrl([
                         'period' => (int) $record->ref_academic_period_id,

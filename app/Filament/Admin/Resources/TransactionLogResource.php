@@ -20,6 +20,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
+use Filament\Support\Icons\Heroicon;
 
 /**
  * Read-only Filament 5 resource for SEVIMA-aligned Integration & System Transaction Logs
@@ -185,6 +186,12 @@ class TransactionLogResource extends Resource
             ->filtersFormColumns(3)
             ->recordActions([
                 ViewAction::make()
+                    ->color('info')
+                    ->icon(Heroicon::OutlinedEye)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::view.single.label'))
                     ->modalHeading(__('gate.transaction_logs.modals.detail_heading'))
                     ->modalCancelActionLabel(__('gate.transaction_logs.actions.close'))
                     ->modalWidth('3xl')

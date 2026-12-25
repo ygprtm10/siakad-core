@@ -104,8 +104,8 @@ class ViewLectureClassGradeHistory extends Page implements HasTable
         return [
             Action::make('backToGrades')
                 ->label(__('academic.class_data.class_grades.history_page.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(fn (): string => LectureClassResource::getUrl('grades', [
                     'record' => $this->record,
                 ])),
@@ -189,11 +189,13 @@ class ViewLectureClassGradeHistory extends Page implements HasTable
             ])
             ->recordActions([
                 Action::make('detail')
+                    ->hiddenLabel()
+                    ->tooltip(__('academic.class_data.class_grades.history_page.actions.detail'))
                     ->label(__('academic.class_data.class_grades.history_page.actions.detail'))
                     ->icon(Heroicon::OutlinedEye)
                     ->color('info')
                     ->button()
-                    ->size('xs')
+                    ->size('sm')
                     ->modalHeading(__('academic.class_data.class_grades.history_page.detail_modal.heading'))
                     ->modalWidth('3xl')
                     ->modalContent(function (LectureClassEnrollment $record): View {

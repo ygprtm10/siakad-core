@@ -20,6 +20,7 @@ use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Alignment;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Contracts\View\View;
@@ -203,6 +204,9 @@ class SemesterStatusPage extends Page implements HasForms
             ->label(__('academic.administrasi.semester_status.actions.generate'))
             ->icon(Heroicon::OutlinedCheckCircle)
             ->color('warning')
+            ->modalAlignment(Alignment::Center)
+            ->modalIcon(Heroicon::OutlinedExclamationTriangle)
+            ->modalIconColor('warning')
             ->modalHeading(__('academic.administrasi.semester_status.generate_modal.heading'))
             ->modalWidth('lg')
             ->modalCancelActionLabel(__('academic.administrasi.semester_status.generate_modal.cancel_button'))
@@ -259,8 +263,9 @@ class SemesterStatusPage extends Page implements HasForms
         return Action::make('recalculateGradesAndGpa')
             ->label(__('academic.administrasi.semester_status.actions.recalc_grades_gpa'))
             ->icon(Heroicon::OutlinedCalculator)
-            ->color('success')
+            ->color('warning')
             ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedArrowPath)
             ->modalHeading(__('academic.administrasi.semester_status.confirm_modal.heading'))
             ->modalDescription(__('academic.administrasi.semester_status.confirm_modal.grades_gpa_description'))
             ->modalCancelActionLabel(__('academic.administrasi.semester_status.confirm_modal.cancel_button'))
@@ -292,8 +297,9 @@ class SemesterStatusPage extends Page implements HasForms
         return Action::make('recalculateCreditLimits')
             ->label(__('academic.administrasi.semester_status.actions.recalc_credit_limits'))
             ->icon(Heroicon::OutlinedScale)
-            ->color('success')
+            ->color('warning')
             ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedArrowPath)
             ->modalHeading(__('academic.administrasi.semester_status.confirm_modal.heading'))
             ->modalDescription(__('academic.administrasi.semester_status.confirm_modal.credit_limits_description'))
             ->modalCancelActionLabel(__('academic.administrasi.semester_status.confirm_modal.cancel_button'))
@@ -325,8 +331,9 @@ class SemesterStatusPage extends Page implements HasForms
         return Action::make('recalculateSemesterCredits')
             ->label(__('academic.administrasi.semester_status.actions.recalc_semester_credits'))
             ->icon(Heroicon::OutlinedBookOpen)
-            ->color('success')
+            ->color('warning')
             ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedArrowPath)
             ->modalHeading(__('academic.administrasi.semester_status.confirm_modal.heading'))
             ->modalDescription(__('academic.administrasi.semester_status.confirm_modal.semester_credits_description'))
             ->modalCancelActionLabel(__('academic.administrasi.semester_status.confirm_modal.cancel_button'))

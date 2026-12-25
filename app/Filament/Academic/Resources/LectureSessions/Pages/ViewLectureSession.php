@@ -65,8 +65,8 @@ class ViewLectureSession extends ViewRecord
         return [
             Action::make('backToList')
                 ->label(__('academic.class_data.lecture_sessions.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => LectureSessionResource::getUrl('index')),
 
             Action::make('edit')
@@ -81,6 +81,8 @@ class ViewLectureSession extends ViewRecord
                 ->icon(Heroicon::OutlinedTrash)
                 ->color('danger')
                 ->requiresConfirmation()
+                ->modalIcon(Heroicon::OutlinedTrash)
+                ->modalCancelActionLabel(__('academic.actions.cancel'))
                 ->modalHeading(__('academic.class_data.lecture_sessions.modals.delete_heading'))
                 ->modalDescription(__('academic.class_data.lecture_sessions.modals.delete_description'))
                 ->modalSubmitActionLabel(__('academic.class_data.lecture_sessions.actions.delete'))

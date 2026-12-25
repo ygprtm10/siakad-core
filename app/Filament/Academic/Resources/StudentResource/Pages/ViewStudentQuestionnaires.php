@@ -13,6 +13,10 @@ use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 
 /**
@@ -20,9 +24,10 @@ use Illuminate\Contracts\Support\Htmlable;
  * subheading "Kuesioner Perkuliahan") on StudentResource displaying
  * per-period lecturer evaluation status for the student's enrolled classes.
  */
-class ViewStudentQuestionnaires extends Page
+class ViewStudentQuestionnaires extends Page implements HasTable
 {
     use InteractsWithRecord;
+    use InteractsWithTable;
 
     protected static string $resource = StudentResource::class;
 
@@ -109,10 +114,55 @@ class ViewStudentQuestionnaires extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.student_questionnaires.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => StudentResource::getUrl('index', panel: 'academic')),
         ];
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->heading(__('academic.student_questionnaires.section_heading'))
+            ->records(fn (): array => $this->questionnairesViewData['rows'] ?? [])
+            ->paginated(false)
+            ->columns([
+                TextColumn::make('no')
+                    ->label(__('academic.student_questionnaires.columns.no'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('course_code')
+                    ->label(__('academic.student_questionnaires.columns.course_code'))
+                    ->weight('semibold')
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap;']),
+                TextColumn::make('course_name')
+                    ->label(__('academic.student_questionnaires.columns.course_name'))
+                    ->wrap(),
+                TextColumn::make('lecturer_name')
+                    ->label(__('academic.student_questionnaires.columns.lecturer'))
+                    ->wrap(),
+                TextColumn::make('is_filled')
+                    ->label(__('academic.student_questionnaires.columns.filled'))
+                    ->alignCenter()
+                    ->badge()
+                    ->formatStateUsing(static fn (mixed $state): string => (bool) $state
+                        ? __('academic.student_questionnaires.status.yes')
+                        : __('academic.student_questionnaires.status.no'))
+                    ->color(static fn (mixed $state): string => (bool) $state ? 'success' : 'danger')
+                    ->icon(static fn (mixed $state): Heroicon => (bool) $state ? Heroicon::Check : Heroicon::XMark),
+                TextColumn::make('is_valid')
+                    ->label(__('academic.student_questionnaires.columns.valid'))
+                    ->alignCenter()
+                    ->badge()
+                    ->formatStateUsing(static fn (mixed $state): string => (bool) $state
+                        ? __('academic.student_questionnaires.status.yes')
+                        : __('academic.student_questionnaires.status.no'))
+                    ->color(static fn (mixed $state): string => (bool) $state ? 'success' : 'danger')
+                    ->icon(static fn (mixed $state): Heroicon => (bool) $state ? Heroicon::Check : Heroicon::XMark),
+            ])
+            ->emptyStateHeading(__('academic.student_questionnaires.empty'));
     }
 
     public function form(Schema $schema): Schema
@@ -144,5 +194,6 @@ class ViewStudentQuestionnaires extends Page
 
         $this->questionnairesViewData = app(StudentAcademicRecordsService::class)
             ->buildStudentQuestionnairesData($this->record, $this->selectedPeriodId);
+        $this->flushCachedTableRecords();
     }
 }

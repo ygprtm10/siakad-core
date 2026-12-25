@@ -195,6 +195,12 @@ class DistrictReferenceResource extends Resource
             ->deferFilters(false)
             ->recordActions([
                 EditAction::make()
+                    ->color('warning')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::edit.single.label'))
                     ->mutateRecordDataUsing(static function (Region $record, array $data): array {
                         $record->loadMissing('parent');
                         $data['province_id'] = $record->parent?->parent_id;
@@ -207,7 +213,13 @@ class DistrictReferenceResource extends Resource
 
                         return $data;
                     }),
-                DeleteAction::make(),
+                DeleteAction::make()
+                    ->color('danger')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::delete.single.label')),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

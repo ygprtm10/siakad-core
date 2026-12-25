@@ -161,6 +161,12 @@ class RegencyReferenceResource extends Resource
             ->deferFilters(false)
             ->recordActions([
                 EditAction::make()
+                    ->color('warning')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::edit.single.label'))
                     ->mutateDataUsing(static function (array $data): array {
                         $data['level'] = RegionLevel::Regency->value;
                         $data['country_code'] = $data['country_code'] ?? 'IDN';
@@ -168,7 +174,13 @@ class RegencyReferenceResource extends Resource
 
                         return $data;
                     }),
-                DeleteAction::make(),
+                DeleteAction::make()
+                    ->color('danger')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::delete.single.label')),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

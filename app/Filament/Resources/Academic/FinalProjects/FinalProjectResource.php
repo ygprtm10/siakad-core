@@ -220,9 +220,25 @@ class FinalProjectResource extends Resource
                     ->options(FinalProjectStatus::class),
             ])
             ->recordActions([
-                ViewAction::make(),
-                EditAction::make(),
+                ViewAction::make()
+                    ->color('info')
+                    ->icon(Heroicon::OutlinedEye)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::view.single.label')),
+                EditAction::make()
+                    ->color('warning')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::edit.single.label')),
                 Action::make('approve_and_plot')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.actions.approve_and_plot_thesis'))
                     ->label(__('academic.actions.approve_and_plot_thesis'))
                     ->icon(Heroicon::OutlinedUserGroup)
                     ->color('success')
@@ -278,6 +294,10 @@ class FinalProjectResource extends Resource
                         }
                     }),
                 Action::make('reject_proposal')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.actions.reject_thesis'))
                     ->label(__('academic.actions.reject_thesis'))
                     ->icon(Heroicon::OutlinedXCircle)
                     ->color('danger')
@@ -310,6 +330,10 @@ class FinalProjectResource extends Resource
                         }
                     }),
                 Action::make('record_defense_grade')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.actions.record_defense_grade'))
                     ->label(__('academic.actions.record_defense_grade'))
                     ->icon(Heroicon::OutlinedAcademicCap)
                     ->color('primary')

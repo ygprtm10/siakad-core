@@ -164,8 +164,8 @@ class AddMultipleLectureClassParticipants extends Page implements HasTable
         return [
             Action::make('backToParticipants')
                 ->label(__('academic.class_data.class_participants.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(fn (): string => LectureClassResource::getUrl('participants', ['record' => $this->record])),
         ];
     }

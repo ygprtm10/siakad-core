@@ -195,14 +195,15 @@ class ManageStudentCourseFinalization extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.student_finalization.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => StudentResource::getUrl('index', panel: 'academic')),
             Action::make('recalculateTranscript')
                 ->label(__('academic.student_finalization.actions.recalculate'))
                 ->icon(Heroicon::OutlinedArrowPath)
                 ->color('warning')
                 ->requiresConfirmation()
+                ->modalIcon(Heroicon::OutlinedArrowPath)
                 ->modalHeading(__('academic.student_transcript.modals.recalculate_heading'))
                 ->modalDescription(__('academic.student_transcript.modals.recalculate_description'))
                 ->modalCancelActionLabel(__('academic.student_transcript.modals.cancel'))

@@ -15,15 +15,20 @@ use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 
 /**
  * Dedicated left sub-navigation page ("Sunting KRS", heading "Mahasiswa",
  * subheading "Daftar KRS Mahasiswa") on StudentResource.
  */
-class ManageStudentKrsEdits extends Page
+class ManageStudentKrsEdits extends Page implements HasTable
 {
     use InteractsWithRecord;
+    use InteractsWithTable;
 
     protected static string $resource = StudentResource::class;
 
@@ -111,8 +116,8 @@ class ManageStudentKrsEdits extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.student_krs_edits.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => StudentResource::getUrl('index', panel: 'academic')),
 
             Action::make('addKrs')
@@ -137,32 +142,140 @@ class ManageStudentKrsEdits extends Page
             ->icon(Heroicon::OutlinedTrash)
             ->color('danger')
             ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedTrash)
             ->modalHeading(__('academic.student_krs_edits.modals.delete_heading'))
             ->modalDescription(__('academic.student_krs_edits.modals.delete_description'))
             ->modalSubmitActionLabel(__('academic.student_krs_edits.actions.delete'))
+            ->modalCancelActionLabel(__('academic.actions.cancel'))
             ->action(function (array $arguments): void {
-                abort_unless($this->canManage(), 403);
-
-                $enrollmentId = (int) ($arguments['enrollmentId'] ?? 0);
-                if ($enrollmentId <= 0 || ! $this->record instanceof Student) {
-                    return;
-                }
-
-                /** @var LectureClassEnrollment $enrollment */
-                $enrollment = app(StudentAcademicProgressService::class)
-                    ->queryStudentEnrollments($this->record)
-                    ->whereKey($enrollmentId)
-                    ->firstOrFail();
-
-                app(StudentFinalClustersService::class)->deleteStudentKrsEnrollment($enrollment);
-
-                $this->loadKrsEditData();
-
-                Notification::make()
-                    ->success()
-                    ->title(__('academic.student_krs_edits.notifications.deleted'))
-                    ->send();
+                $this->deleteEnrollmentById((int) ($arguments['enrollmentId'] ?? 0));
             });
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->records(fn (): array => $this->krsEditViewData['rows'] ?? [])
+            ->paginated(false)
+            ->recordActionsColumnLabel(__('academic.student_krs_edits.columns.actions'))
+            ->columns([
+                TextColumn::make('no')
+                    ->label(__('academic.student_krs_edits.columns.no'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('curriculum_year')
+                    ->label(__('academic.student_krs_edits.columns.curriculum'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('course_code')
+                    ->label(__('academic.student_krs_edits.columns.course_code'))
+                    ->weight('semibold')
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap;']),
+                TextColumn::make('course_name')
+                    ->label(__('academic.student_krs_edits.columns.course_name'))
+                    ->wrap(),
+                TextColumn::make('class_name')
+                    ->label(__('academic.student_krs_edits.columns.class_name'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap;']),
+                TextColumn::make('credits')
+                    ->label(__('academic.student_krs_edits.columns.credits'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('numeric_score_formatted')
+                    ->label(__('academic.student_krs_edits.columns.numeric_score'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('grade_letter')
+                    ->label(__('academic.student_krs_edits.columns.grade_letter'))
+                    ->alignCenter()
+                    ->weight('bold')
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap;']),
+                TextColumn::make('grade_point_formatted')
+                    ->label(__('academic.student_krs_edits.columns.grade_point'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('is_valid_locked')
+                    ->label(__('academic.student_krs_edits.columns.is_valid_locked'))
+                    ->alignCenter()
+                    ->badge()
+                    ->formatStateUsing(static fn (mixed $state): string => (bool) $state
+                        ? __('academic.student_krs_edits.badges.yes')
+                        : __('academic.student_krs_edits.badges.no'))
+                    ->color(static fn (mixed $state): string => (bool) $state ? 'success' : 'danger')
+                    ->icon(static fn (mixed $state): Heroicon => (bool) $state ? Heroicon::Check : Heroicon::XMark),
+                TextColumn::make('is_passed')
+                    ->label(__('academic.student_krs_edits.columns.is_passed'))
+                    ->alignCenter()
+                    ->badge()
+                    ->formatStateUsing(static fn (mixed $state): string => (bool) $state
+                        ? __('academic.student_krs_edits.badges.yes')
+                        : __('academic.student_krs_edits.badges.no'))
+                    ->color(static fn (mixed $state): string => (bool) $state ? 'success' : 'danger')
+                    ->icon(static fn (mixed $state): Heroicon => (bool) $state ? Heroicon::Check : Heroicon::XMark),
+            ])
+            ->recordActions([
+                Action::make('detail')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->label(__('academic.student_krs_edits.actions.detail'))
+                    ->tooltip(__('academic.student_krs_edits.actions.detail'))
+                    ->icon(Heroicon::OutlinedEye)
+                    ->color('info')
+                    ->url(static fn (array $record): string => (string) ($record['view_url'] ?? '#')),
+                Action::make('delete')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->label(__('academic.student_krs_edits.actions.delete'))
+                    ->tooltip(__('academic.student_krs_edits.actions.delete'))
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->color('danger')
+                    ->visible(fn (): bool => $this->canManage())
+                    ->requiresConfirmation()
+                    ->modalIcon(Heroicon::OutlinedTrash)
+                    ->modalHeading(__('academic.student_krs_edits.modals.delete_heading'))
+                    ->modalDescription(__('academic.student_krs_edits.modals.delete_description'))
+                    ->modalSubmitActionLabel(__('academic.student_krs_edits.actions.delete'))
+                    ->modalCancelActionLabel(__('academic.actions.cancel'))
+                    ->action(function (array $record): void {
+                        $this->deleteEnrollmentById((int) ($record['id'] ?? 0));
+                    }),
+            ])
+            ->emptyStateHeading(__('academic.student_krs_edits.empty'));
+    }
+
+    private function deleteEnrollmentById(int $enrollmentId): void
+    {
+        abort_unless($this->canManage(), 403);
+
+        if ($enrollmentId <= 0 || ! $this->record instanceof Student) {
+            return;
+        }
+
+        /** @var LectureClassEnrollment $enrollment */
+        $enrollment = app(StudentAcademicProgressService::class)
+            ->queryStudentEnrollments($this->record)
+            ->whereKey($enrollmentId)
+            ->firstOrFail();
+
+        app(StudentFinalClustersService::class)->deleteStudentKrsEnrollment($enrollment);
+
+        $this->loadKrsEditData();
+
+        Notification::make()
+            ->success()
+            ->title(__('academic.student_krs_edits.notifications.deleted'))
+            ->send();
     }
 
     public function form(Schema $schema): Schema
@@ -200,5 +313,7 @@ class ManageStudentKrsEdits extends Page
         if ($this->selectedPeriodId === null && isset($this->krsEditViewData['period_id'])) {
             $this->selectedPeriodId = (int) $this->krsEditViewData['period_id'];
         }
+
+        $this->flushCachedTableRecords();
     }
 }

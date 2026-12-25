@@ -199,8 +199,8 @@ class ManageLectureClassExams extends Page implements HasTable
         return [
             Action::make('backToList')
                 ->label(__('academic.class_data.class_exams.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => LectureClassResource::getUrl('index')),
 
             Action::make('createExam')
@@ -338,11 +338,13 @@ class ManageLectureClassExams extends Page implements HasTable
             ])
             ->recordActions([
                 Action::make('editExam')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.class_data.class_exams.actions.edit'))
                     ->tooltip(__('academic.class_data.class_exams.actions.edit'))
                     ->icon(Heroicon::OutlinedPencilSquare)
                     ->color('warning')
-                    ->iconButton()
                     ->visible(fn (): bool => $this->canManage())
                     ->url(fn (LectureClassExam $record): string => LectureClassResource::getUrl('edit-exam', [
                         'record' => $this->record,
@@ -350,9 +352,12 @@ class ManageLectureClassExams extends Page implements HasTable
                     ])),
 
                 DeleteAction::make()
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.class_data.class_exams.actions.delete'))
                     ->tooltip(__('academic.class_data.class_exams.actions.delete'))
-                    ->iconButton()
                     ->color('danger')
                     ->visible(fn (): bool => $this->canManage())
                     ->modalHeading(__('academic.class_data.class_exams.delete_modal.heading'))

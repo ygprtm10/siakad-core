@@ -1,15 +1,17 @@
 <x-filament-panels::page>
     <!-- Thesis proposal approval page requiring Periode Mulai*; logic-free Blade template -->
     <div style="min-width: 0; width: 100%; max-width: 100%; display: flex; flex-direction: column; gap: 1rem;">
-        <div style="background-color: #e0f2fe; border: 1px solid #7dd3fc; color: #075985; border-radius: 0.5rem; padding: 0.875rem 1rem; font-size: 0.875rem; font-weight: 500;">
-            {{ __('academic.thesis_proposals.banners.approve_period_required') }}
-        </div>
+        <x-filament::callout
+            color="info"
+            icon="heroicon-o-information-circle"
+            :description="__('academic.thesis_proposals.banners.approve_period_required')"
+        />
 
         <form wire:submit="approve" style="min-width: 0; width: 100%; max-width: 100%;">
             <x-filament::section>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem; margin-bottom: 1.25rem;">
                     <div>
-                        <div style="font-size: 0.75rem; font-weight: 600; color: #64748b; margin-bottom: 0.25rem;">
+                        <div style="font-size: 0.75rem; font-weight: 600; opacity: 0.72; margin-bottom: 0.25rem;">
                             {{ __('academic.thesis_proposals.fields.student_name') }}
                         </div>
                         <div style="font-size: 0.9375rem; font-weight: 600;">
@@ -18,7 +20,7 @@
                     </div>
 
                     <div>
-                        <div style="font-size: 0.75rem; font-weight: 600; color: #64748b; margin-bottom: 0.25rem;">
+                        <div style="font-size: 0.75rem; font-weight: 600; opacity: 0.72; margin-bottom: 0.25rem;">
                             {{ __('academic.thesis_proposals.fields.submission_date') }}
                         </div>
                         <div style="font-size: 0.9375rem;">
@@ -27,7 +29,7 @@
                     </div>
 
                     <div>
-                        <div style="font-size: 0.75rem; font-weight: 600; color: #64748b; margin-bottom: 0.25rem;">
+                        <div style="font-size: 0.75rem; font-weight: 600; opacity: 0.72; margin-bottom: 0.25rem;">
                             {{ __('academic.thesis_proposals.fields.topic_proposal') }}
                         </div>
                         <div style="font-size: 0.875rem;">
@@ -36,7 +38,7 @@
                     </div>
 
                     <div>
-                        <div style="font-size: 0.75rem; font-weight: 600; color: #64748b; margin-bottom: 0.25rem;">
+                        <div style="font-size: 0.75rem; font-weight: 600; opacity: 0.72; margin-bottom: 0.25rem;">
                             {{ __('academic.thesis_proposals.fields.topic_proposal_en') }}
                         </div>
                         <div style="font-size: 0.875rem;">
@@ -45,7 +47,7 @@
                     </div>
 
                     <div>
-                        <div style="font-size: 0.75rem; font-weight: 600; color: #64748b; margin-bottom: 0.25rem;">
+                        <div style="font-size: 0.75rem; font-weight: 600; opacity: 0.72; margin-bottom: 0.25rem;">
                             {{ __('academic.thesis_proposals.fields.title_proposal') }}
                         </div>
                         <div style="font-size: 0.875rem;">
@@ -54,7 +56,7 @@
                     </div>
 
                     <div>
-                        <div style="font-size: 0.75rem; font-weight: 600; color: #64748b; margin-bottom: 0.25rem;">
+                        <div style="font-size: 0.75rem; font-weight: 600; opacity: 0.72; margin-bottom: 0.25rem;">
                             {{ __('academic.thesis_proposals.fields.title_proposal_en') }}
                         </div>
                         <div style="font-size: 0.875rem;">
@@ -64,7 +66,7 @@
                 </div>
 
                 <div style="margin-bottom: 1.25rem;">
-                    <div style="font-size: 0.75rem; font-weight: 600; color: #64748b; margin-bottom: 0.25rem;">
+                    <div style="font-size: 0.75rem; font-weight: 600; opacity: 0.72; margin-bottom: 0.25rem;">
                         {{ __('academic.thesis_proposals.fields.abstract') }}
                     </div>
                     <div style="font-size: 0.875rem; white-space: pre-line;">
@@ -81,44 +83,50 @@
                         {{ __('academic.thesis_proposals.fields.supervisors_section') }}
                     </div>
 
-                    <div style="width: 100%; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 0.5rem;">
-                        <table style="width: 100%; border-collapse: collapse; font-size: 0.8125rem; min-width: 28rem;">
-                            <thead>
-                                <tr style="background-color: #f8fafc; border-bottom: 1px solid #e2e8f0; text-align: left;">
-                                    <th style="padding: 0.625rem 0.75rem; font-weight: 600; width: 4rem; text-align: center;">
-                                        {{ __('academic.thesis_proposals.modals.advisees.columns.no') }}
-                                    </th>
-                                    <th style="padding: 0.625rem 0.75rem; font-weight: 600; width: 14rem;">
-                                        {{ __('academic.thesis_proposals.fields.supervisor') }}
-                                    </th>
-                                    <th style="padding: 0.625rem 0.75rem; font-weight: 600;">
-                                        {{ __('academic.thesis_proposals.fields.supervisor_name') }}
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @forelse ($supervisorRows as $row)
-                                    <tr style="border-bottom: 1px solid #e2e8f0;">
-                                        <td style="padding: 0.625rem 0.75rem; text-align: center;">
-                                            {{ $row['no'] }}
-                                        </td>
-                                        <td style="padding: 0.625rem 0.75rem; font-weight: 600;">
-                                            {{ $row['role'] }}
-                                        </td>
-                                        <td style="padding: 0.625rem 0.75rem;">
-                                            {{ $row['name'] }}
-                                        </td>
-                                    </tr>
-                                @empty
-                                    <tr style="background-color: #fef3c7; color: #92400e;">
-                                        <td colspan="3" style="padding: 0.75rem; text-align: center; font-weight: 600;">
-                                            {{ __('academic.thesis_proposals.banners.no_supervisors_warning') }}
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
+                    @if (empty($supervisorRows))
+                        <x-filament::callout
+                            color="warning"
+                            icon="heroicon-o-exclamation-triangle"
+                            :description="__('academic.thesis_proposals.banners.no_supervisors_warning')"
+                        />
+                    @else
+                        <div class="fi-ta-ctn">
+                            <div class="fi-ta-main">
+                                <div class="fi-ta-content-ctn">
+                                    <table class="fi-ta-table siakad-ta-table" style="min-width: 28rem;">
+                                        <thead>
+                                            <tr>
+                                                <th class="fi-ta-header-cell fi-align-center" style="width: 4rem;">
+                                                    {{ __('academic.thesis_proposals.modals.advisees.columns.no') }}
+                                                </th>
+                                                <th class="fi-ta-header-cell" style="width: 14rem;">
+                                                    {{ __('academic.thesis_proposals.fields.supervisor') }}
+                                                </th>
+                                                <th class="fi-ta-header-cell">
+                                                    {{ __('academic.thesis_proposals.fields.supervisor_name') }}
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach ($supervisorRows as $row)
+                                                <tr class="fi-ta-row">
+                                                    <td style="text-align: center; font-variant-numeric: tabular-nums;">
+                                                        {{ $row['no'] }}
+                                                    </td>
+                                                    <td style="font-weight: 600;">
+                                                        {{ $row['role'] }}
+                                                    </td>
+                                                    <td>
+                                                        {{ $row['name'] }}
+                                                    </td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
                 </div>
 
                 <x-slot name="footer">
@@ -126,8 +134,8 @@
                         <x-filament::button
                             tag="a"
                             :href="$backUrl"
-                            color="info"
-                            icon="heroicon-o-arrow-left"
+                            color="gray"
+                            icon="heroicon-o-arrow-uturn-left"
                         >
                             {{ __('academic.thesis_proposals.actions.back') }}
                         </x-filament::button>

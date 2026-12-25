@@ -14,6 +14,10 @@ use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 
 /**
@@ -22,9 +26,10 @@ use Illuminate\Contracts\Support\Htmlable;
  * native Filament 5 live Periode selector, grade announcement status banner, KHS course table,
  * and header Cetak dropdown (KHS & KHS Kolektif).
  */
-class ViewStudentKhs extends Page
+class ViewStudentKhs extends Page implements HasTable
 {
     use InteractsWithRecord;
+    use InteractsWithTable;
 
     protected static string $resource = StudentResource::class;
 
@@ -125,8 +130,8 @@ class ViewStudentKhs extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.student_khs.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => StudentResource::getUrl('index', panel: 'academic')),
             ActionGroup::make([
                 Action::make('printKhs')
@@ -176,6 +181,74 @@ class ViewStudentKhs extends Page
             ]);
     }
 
+    public function table(Table $table): Table
+    {
+        return $table
+            ->heading(fn (): string => __('academic.student_khs.table_period_heading', [
+                'code' => $this->khsViewData['period_code'] ?? '-',
+            ]))
+            ->records(fn (): array => $this->khsViewData['rows'] ?? [])
+            ->paginated(false)
+            ->columns([
+                TextColumn::make('no')
+                    ->label(__('academic.student_khs.columns.no'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('course_code')
+                    ->label(__('academic.student_khs.columns.course_code'))
+                    ->weight('semibold')
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap;']),
+                TextColumn::make('course_name')
+                    ->label(__('academic.student_khs.columns.course_name'))
+                    ->wrap(),
+                TextColumn::make('credits')
+                    ->label(__('academic.student_khs.columns.credits'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('grade_point_formatted')
+                    ->label(__('academic.student_khs.columns.grade_point'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('bobot_formatted')
+                    ->label(__('academic.student_khs.columns.bobot'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('grade_letter')
+                    ->label(__('academic.student_khs.columns.grade_letter'))
+                    ->alignCenter()
+                    ->weight('bold')
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap;']),
+                TextColumn::make('notes')
+                    ->label(__('academic.student_khs.columns.notes'))
+                    ->alignCenter()
+                    ->badge(static fn (array $record): bool => is_bool($record['is_passed'] ?? null))
+                    ->color(static fn (array $record): string => match ($record['is_passed'] ?? null) {
+                        true => 'success',
+                        false => 'danger',
+                        default => 'gray',
+                    })
+                    ->formatStateUsing(static fn (mixed $state, array $record): string => is_bool($record['is_passed'] ?? null)
+                        ? (string) ($state ?? '-')
+                        : '-'),
+                TextColumn::make('is_in_transcript')
+                    ->label(__('academic.student_khs.columns.transcript'))
+                    ->alignCenter()
+                    ->badge()
+                    ->formatStateUsing(static fn (mixed $state): string => (bool) $state
+                        ? __('academic.student_khs.status.in_transcript')
+                        : __('academic.student_khs.status.not_in_transcript'))
+                    ->color(static fn (mixed $state): string => (bool) $state ? 'success' : 'danger')
+                    ->icon(static fn (mixed $state): Heroicon => (bool) $state ? Heroicon::Check : Heroicon::XMark),
+            ])
+            ->emptyStateHeading(__('academic.student_khs.empty'));
+    }
+
     /**
      * Refresh the logic-free KHS payload from StudentTranscriptAndKhsService.
      */
@@ -187,5 +260,6 @@ class ViewStudentKhs extends Page
 
         $this->khsViewData = app(StudentTranscriptAndKhsService::class)
             ->buildKhsViewData($this->record, $this->selectedPeriodId);
+        $this->flushCachedTableRecords();
     }
 }

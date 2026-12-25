@@ -23,6 +23,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
+use Filament\Support\Icons\Heroicon;
 
 /**
  * SEVIMA-style Pembatalan NIM page (ms_batalnim) under Kelulusan listing cancelled NIMs
@@ -201,6 +202,12 @@ class CancelledNimPage extends Page implements HasTable
             ->filtersFormColumns(3)
             ->recordActions([
                 DeleteAction::make()
+                    ->color('danger')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::delete.single.label'))
                     ->modalHeading(__('spmb.graduation.cancelled_nims.delete_confirm.heading'))
                     ->modalDescription(__('spmb.graduation.cancelled_nims.delete_confirm.description')),
             ])

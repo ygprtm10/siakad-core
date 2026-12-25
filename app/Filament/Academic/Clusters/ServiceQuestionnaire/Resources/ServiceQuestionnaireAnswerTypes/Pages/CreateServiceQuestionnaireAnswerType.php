@@ -25,8 +25,8 @@ class CreateServiceQuestionnaireAnswerType extends CreateRecord
         return [
             Action::make('backToList')
                 ->label(__('academic.service_questionnaires.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => ServiceQuestionnaireAnswerTypeResource::getUrl('index')),
             Action::make('save')
                 ->label(__('academic.service_questionnaires.actions.save'))

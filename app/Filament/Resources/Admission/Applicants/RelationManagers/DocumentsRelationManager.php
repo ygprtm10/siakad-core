@@ -74,6 +74,10 @@ class DocumentsRelationManager extends RelationManager
             ])
             ->recordActions([
                 Action::make('verify_document')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('admission.actions.verify_document'))
                     ->label(__('admission.actions.verify_document'))
                     ->icon(Heroicon::OutlinedCheckCircle)
                     ->color('success')
@@ -94,6 +98,10 @@ class DocumentsRelationManager extends RelationManager
                             ->send();
                     }),
                 Action::make('reject_document')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('admission.actions.reject_document'))
                     ->label(__('admission.actions.reject_document'))
                     ->icon(Heroicon::OutlinedXCircle)
                     ->color('danger')

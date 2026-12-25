@@ -25,19 +25,13 @@
             </x-filament::section>
         @endif
 
-        <!-- Bulk Deactivation Amber Info Callout -->
+        <!-- Bulk Deactivation Native Filament 5 Warning Callout -->
         @if ($this->isDeactivating)
-            <x-filament::section compact>
-                <div style="display: flex; align-items: center; gap: 0.75rem; border-left: 3px solid #D97706; padding-left: 0.875rem;">
-                    <x-filament::icon
-                        icon="heroicon-o-information-circle"
-                        style="width: 1.25rem; height: 1.25rem; color: #D97706; flex-shrink: 0;"
-                    />
-                    <span style="font-size: 0.875rem;">
-                        {{ __('academic.curriculum_management.study_program_curricula.deactivation.callout') }}
-                    </span>
-                </div>
-            </x-filament::section>
+            <x-filament::callout
+                color="warning"
+                icon="heroicon-o-information-circle"
+                :description="__('academic.curriculum_management.study_program_curricula.deactivation.callout')"
+            />
         @endif
 
         <!-- Aktif / Nonaktif Tabs with live count badges (normal mode only) -->
@@ -94,12 +88,10 @@
                                             <tr>
                                                 @if ($this->isDeactivating)
                                                     <th class="fi-ta-header-cell" style="width: 3rem; text-align: center; padding: 0.65rem 0.75rem;">
-                                                        <input
-                                                            type="checkbox"
-                                                            class="fi-checkbox-input"
+                                                        <x-filament::input.checkbox
                                                             wire:click="toggleSemesterSelection({{ $group['semester'] }})"
-                                                            @checked($this->isSemesterFullySelected($group['semester']))
-                                                            aria-label="{{ __('academic.curriculum_management.study_program_curricula.deactivation.select_semester', ['semester' => $group['semester']]) }}"
+                                                            :checked="$this->isSemesterFullySelected($group['semester'])"
+                                                            :aria-label="__('academic.curriculum_management.study_program_curricula.deactivation.select_semester', ['semester' => $group['semester']])"
                                                         />
                                                     </th>
                                                 @endif
@@ -139,12 +131,10 @@
                                                 <tr class="fi-ta-row" wire:key="active-course-{{ $row['id'] }}" style="border-top: 1px solid rgba(128, 128, 128, 0.18);">
                                                     @if ($this->isDeactivating)
                                                         <td style="text-align: center; padding: 0.65rem 0.75rem;">
-                                                            <input
-                                                                type="checkbox"
-                                                                class="fi-checkbox-input"
+                                                            <x-filament::input.checkbox
                                                                 wire:model.live="selectedDeactivateIds"
                                                                 value="{{ $row['id'] }}"
-                                                                aria-label="{{ $row['code'] }} - {{ $row['name'] }}"
+                                                                :aria-label="$row['code'] . ' - ' . $row['name']"
                                                             />
                                                         </td>
                                                     @endif
@@ -180,25 +170,29 @@
                                                     @if (! $this->isDeactivating)
                                                         <td style="text-align: center; padding: 0.65rem 0.75rem; white-space: nowrap;">
                                                             <div style="display: inline-flex; align-items: center; gap: 0.35rem;">
-                                                                <x-filament::icon-button
+                                                                <x-filament::button
                                                                     tag="a"
                                                                     :href="$row['detail_url']"
                                                                     icon="heroicon-o-eye"
                                                                     color="info"
                                                                     size="sm"
-                                                                    :label="__('academic.curriculum_management.study_program_curricula.actions.view')"
                                                                     :tooltip="__('academic.curriculum_management.study_program_curricula.actions.view')"
-                                                                />
+                                                                    label-sr-only
+                                                                >
+                                                                    {{ __('academic.curriculum_management.study_program_curricula.actions.view') }}
+                                                                </x-filament::button>
                                                                 @if ($this->canManage())
-                                                                    <x-filament::icon-button
+                                                                    <x-filament::button
                                                                         type="button"
                                                                         icon="heroicon-o-trash"
                                                                         color="danger"
                                                                         size="sm"
-                                                                        :label="__('academic.curriculum_management.study_program_curricula.actions.delete')"
                                                                         :tooltip="__('academic.curriculum_management.study_program_curricula.actions.delete')"
+                                                                        label-sr-only
                                                                         wire:click="mountAction('deleteCourse', { item_id: {{ $row['id'] }} })"
-                                                                    />
+                                                                    >
+                                                                        {{ __('academic.curriculum_management.study_program_curricula.actions.delete') }}
+                                                                    </x-filament::button>
                                                                 @endif
                                                             </div>
                                                         </td>
@@ -297,32 +291,38 @@
                                                     <x-filament::button
                                                         type="button"
                                                         color="success"
-                                                        size="xs"
+                                                        size="sm"
                                                         icon="heroicon-m-check-circle"
+                                                        :tooltip="__('academic.curriculum_management.study_program_curricula.actions.reactivate')"
+                                                        label-sr-only
                                                         wire:click="reactivateCourse({{ $row['id'] }})"
                                                     >
                                                         {{ __('academic.curriculum_management.study_program_curricula.actions.reactivate') }}
                                                     </x-filament::button>
                                                 @endif
-                                                <x-filament::icon-button
+                                                <x-filament::button
                                                     tag="a"
                                                     :href="$row['detail_url']"
                                                     icon="heroicon-o-eye"
                                                     color="info"
                                                     size="sm"
-                                                    :label="__('academic.curriculum_management.study_program_curricula.actions.view')"
                                                     :tooltip="__('academic.curriculum_management.study_program_curricula.actions.view')"
-                                                />
+                                                    label-sr-only
+                                                >
+                                                    {{ __('academic.curriculum_management.study_program_curricula.actions.view') }}
+                                                </x-filament::button>
                                                 @if ($this->canManage())
-                                                    <x-filament::icon-button
+                                                    <x-filament::button
                                                         type="button"
                                                         icon="heroicon-o-trash"
                                                         color="danger"
                                                         size="sm"
-                                                        :label="__('academic.curriculum_management.study_program_curricula.actions.delete')"
                                                         :tooltip="__('academic.curriculum_management.study_program_curricula.actions.delete')"
+                                                        label-sr-only
                                                         wire:click="mountAction('deleteCourse', { item_id: {{ $row['id'] }} })"
-                                                    />
+                                                    >
+                                                        {{ __('academic.curriculum_management.study_program_curricula.actions.delete') }}
+                                                    </x-filament::button>
                                                 @endif
                                             </div>
                                         </td>

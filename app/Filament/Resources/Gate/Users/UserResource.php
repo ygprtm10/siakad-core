@@ -285,8 +285,18 @@ class UserResource extends Resource
             ], layout: FiltersLayout::AboveContent)
             ->filtersFormColumns(3)
             ->recordActions([
-                ViewAction::make(),
+                ViewAction::make()
+                    ->color('info')
+                    ->icon(Heroicon::OutlinedEye)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::view.single.label')),
                 Action::make('resetPassword')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('gate.users.actions.reset_password'))
                     ->label(__('gate.users.actions.reset_password'))
                     ->icon(Heroicon::OutlinedArrowPath)
                     ->color('warning')
@@ -304,6 +314,10 @@ class UserResource extends Resource
                             ->send();
                     }),
                 Action::make('changePassword')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('gate.users.actions.change_password'))
                     ->label(__('gate.users.actions.change_password'))
                     ->icon(Heroicon::OutlinedKey)
                     ->color('info')
@@ -340,6 +354,12 @@ class UserResource extends Resource
                             ->send();
                     }),
                 DeleteAction::make()
+                    ->color('danger')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('gate.users.actions.delete'))
                     ->label(__('gate.users.actions.delete')),
             ])
             ->toolbarActions([

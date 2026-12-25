@@ -70,9 +70,11 @@
                                 <x-filament::button
                                     tag="a"
                                     :href="$row['url']"
-                                    size="xs"
-                                    color="primary"
-                                    outlined
+                                    size="sm"
+                                    color="info"
+                                    icon="heroicon-o-arrow-top-right-on-square"
+                                    :tooltip="__('bridgefeeder.dashboard.open_reporting')"
+                                    label-sr-only
                                 >
                                     {{ __('bridgefeeder.dashboard.open_reporting') }}
                                 </x-filament::button>

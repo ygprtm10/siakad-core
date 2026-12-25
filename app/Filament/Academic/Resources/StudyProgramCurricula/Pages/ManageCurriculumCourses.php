@@ -362,6 +362,7 @@ class ManageCurriculumCourses extends Page
     {
         return Action::make('deleteCourse')
             ->requiresConfirmation()
+            ->modalIcon(Heroicon::OutlinedTrash)
             ->color('danger')
             ->modalHeading(__('academic.curriculum_management.study_program_curricula.modals.delete_course.heading'))
             ->modalDescription(function (array $arguments): string {
@@ -487,8 +488,8 @@ class ManageCurriculumCourses extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.curriculum_management.study_program_curricula.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => StudyProgramCurriculumResource::getUrl('index')),
 
             ActionGroup::make([

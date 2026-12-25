@@ -7,10 +7,12 @@
         </div>
 
         @if (! ($this->matrix['has_courses'] ?? false))
-            <!-- Exact Light-Blue Empty Banner matching SEVIMA Paket Kuliah -->
-            <div style="border-radius: 0.5rem; border: 1px solid rgba(2, 132, 199, 0.35); background: rgba(14, 165, 233, 0.12); padding: 0.95rem 1.25rem; font-size: 0.875rem; font-weight: 500; color: #0C4A6E; min-width: 0; width: 100%; box-sizing: border-box;">
-                {{ __('academic.administrasi.course_package.empty_banner') }}
-            </div>
+            <!-- Native Filament 5 Empty Info Callout -->
+            <x-filament::callout
+                color="info"
+                icon="heroicon-o-information-circle"
+                :description="__('academic.administrasi.course_package.empty_banner')"
+            />
         @else
             @foreach ($this->matrix['semesters'] ?? [] as $semBlock)
                 <x-filament::section
@@ -60,49 +62,53 @@
                         </div>
                     </x-slot>
 
-                    <div style="width: 100%; max-width: 100%; overflow-x: auto;">
-                        <table style="width: 100%; border-collapse: collapse; font-size: 0.875rem; min-width: 820px;">
-                            <thead>
-                                <tr style="background: #0E4D82; color: #FFFFFF;">
-                                    <th style="padding: 0.55rem 0.65rem; border: 1px solid #0C3E69; text-align: center; width: 3rem; font-weight: 600;">{{ __('academic.administrasi.course_package.columns.no') }}</th>
-                                    <th style="padding: 0.55rem 0.65rem; border: 1px solid #0C3E69; text-align: left; font-weight: 600; white-space: nowrap;">{{ __('academic.administrasi.course_package.columns.course_code') }}</th>
-                                    <th style="padding: 0.55rem 0.65rem; border: 1px solid #0C3E69; text-align: left; font-weight: 600;">{{ __('academic.administrasi.course_package.columns.course_name') }}</th>
-                                    <th style="padding: 0.55rem 0.65rem; border: 1px solid #0C3E69; text-align: center; font-weight: 600; white-space: nowrap;">{{ __('academic.administrasi.course_package.columns.credits') }}</th>
-                                    <th style="padding: 0.55rem 0.65rem; border: 1px solid #0C3E69; text-align: center; font-weight: 600; white-space: nowrap;">{{ __('academic.administrasi.course_package.columns.mandatory') }}</th>
-                                    <th style="padding: 0.55rem 0.65rem; border: 1px solid #0C3E69; text-align: center; font-weight: 600; white-space: nowrap;">{{ __('academic.administrasi.course_package.columns.open_classes') }}</th>
-                                    <th style="padding: 0.55rem 0.65rem; border: 1px solid #0C3E69; text-align: center; font-weight: 600; white-space: nowrap;">{{ __('academic.administrasi.course_package.columns.capacity') }}</th>
-                                    <th style="padding: 0.55rem 0.65rem; border: 1px solid #0C3E69; text-align: center; font-weight: 600; white-space: nowrap;">{{ __('academic.administrasi.course_package.columns.eligible_students') }}</th>
-                                    <th style="padding: 0.55rem 0.65rem; border: 1px solid #0C3E69; text-align: center; font-weight: 600; white-space: nowrap;">{{ __('academic.administrasi.course_package.columns.packaged_students') }}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach ($semBlock['courses'] as $courseRow)
-                                    <tr wire:key="pkg-course-{{ $semBlock['semester'] }}-{{ $courseRow['course_id'] }}">
-                                        <td style="padding: 0.5rem 0.6rem; border: 1px solid #E4E4E7; text-align: center; font-variant-numeric: tabular-nums;">{{ $courseRow['no'] }}</td>
-                                        <td style="padding: 0.5rem 0.6rem; border: 1px solid #E4E4E7; font-weight: 600; white-space: nowrap;">{{ $courseRow['code'] }}</td>
-                                        <td style="padding: 0.5rem 0.6rem; border: 1px solid #E4E4E7;">{{ $courseRow['name'] }}</td>
-                                        <td style="padding: 0.5rem 0.6rem; border: 1px solid #E4E4E7; text-align: center; font-variant-numeric: tabular-nums;">{{ $courseRow['credits'] }}</td>
-                                        <td style="padding: 0.5rem 0.6rem; border: 1px solid #E4E4E7; text-align: center;">
-                                            <x-filament::badge :color="$courseRow['is_mandatory'] ? 'primary' : 'gray'">
-                                                {{ $courseRow['mandatory_label'] }}
-                                            </x-filament::badge>
-                                        </td>
-                                        <td style="padding: 0.5rem 0.6rem; border: 1px solid #E4E4E7; text-align: center; font-variant-numeric: tabular-nums;">
-                                            <x-filament::badge :color="$courseRow['open_classes_count'] > 0 ? 'success' : 'warning'">
-                                                {{ $courseRow['open_classes_count'] }}
-                                            </x-filament::badge>
-                                        </td>
-                                        <td style="padding: 0.5rem 0.6rem; border: 1px solid #E4E4E7; text-align: center; font-variant-numeric: tabular-nums;">{{ $courseRow['total_capacity'] }}</td>
-                                        <td style="padding: 0.5rem 0.6rem; border: 1px solid #E4E4E7; text-align: center; font-variant-numeric: tabular-nums;">{{ $courseRow['eligible_students_count'] }}</td>
-                                        <td style="padding: 0.5rem 0.6rem; border: 1px solid #E4E4E7; text-align: center; font-variant-numeric: tabular-nums;">
-                                            <x-filament::badge :color="$courseRow['packaged_students_count'] > 0 ? 'info' : 'gray'">
-                                                {{ $courseRow['packaged_students_count'] }}
-                                            </x-filament::badge>
-                                        </td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
+                    <div class="fi-ta-ctn">
+                        <div class="fi-ta-main">
+                            <div class="fi-ta-content-ctn">
+                                <table class="fi-ta-table siakad-ta-table" style="min-width: 820px;">
+                                    <thead>
+                                        <tr>
+                                            <th class="fi-ta-header-cell fi-align-center" style="width: 3rem;">{{ __('academic.administrasi.course_package.columns.no') }}</th>
+                                            <th class="fi-ta-header-cell">{{ __('academic.administrasi.course_package.columns.course_code') }}</th>
+                                            <th class="fi-ta-header-cell">{{ __('academic.administrasi.course_package.columns.course_name') }}</th>
+                                            <th class="fi-ta-header-cell fi-align-center">{{ __('academic.administrasi.course_package.columns.credits') }}</th>
+                                            <th class="fi-ta-header-cell fi-align-center">{{ __('academic.administrasi.course_package.columns.mandatory') }}</th>
+                                            <th class="fi-ta-header-cell fi-align-center">{{ __('academic.administrasi.course_package.columns.open_classes') }}</th>
+                                            <th class="fi-ta-header-cell fi-align-center">{{ __('academic.administrasi.course_package.columns.capacity') }}</th>
+                                            <th class="fi-ta-header-cell fi-align-center">{{ __('academic.administrasi.course_package.columns.eligible_students') }}</th>
+                                            <th class="fi-ta-header-cell fi-align-center">{{ __('academic.administrasi.course_package.columns.packaged_students') }}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($semBlock['courses'] as $courseRow)
+                                            <tr class="fi-ta-row" wire:key="pkg-course-{{ $semBlock['semester'] }}-{{ $courseRow['course_id'] }}">
+                                                <td style="text-align: center; font-variant-numeric: tabular-nums;">{{ $courseRow['no'] }}</td>
+                                                <td style="font-weight: 600; white-space: nowrap;">{{ $courseRow['code'] }}</td>
+                                                <td>{{ $courseRow['name'] }}</td>
+                                                <td style="text-align: center; font-variant-numeric: tabular-nums;">{{ $courseRow['credits'] }}</td>
+                                                <td style="text-align: center;">
+                                                    <x-filament::badge :color="$courseRow['is_mandatory'] ? 'primary' : 'gray'">
+                                                        {{ $courseRow['mandatory_label'] }}
+                                                    </x-filament::badge>
+                                                </td>
+                                                <td style="text-align: center; font-variant-numeric: tabular-nums;">
+                                                    <x-filament::badge :color="$courseRow['open_classes_count'] > 0 ? 'success' : 'warning'">
+                                                        {{ $courseRow['open_classes_count'] }}
+                                                    </x-filament::badge>
+                                                </td>
+                                                <td style="text-align: center; font-variant-numeric: tabular-nums;">{{ $courseRow['total_capacity'] }}</td>
+                                                <td style="text-align: center; font-variant-numeric: tabular-nums;">{{ $courseRow['eligible_students_count'] }}</td>
+                                                <td style="text-align: center; font-variant-numeric: tabular-nums;">
+                                                    <x-filament::badge :color="$courseRow['packaged_students_count'] > 0 ? 'info' : 'gray'">
+                                                        {{ $courseRow['packaged_students_count'] }}
+                                                    </x-filament::badge>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
                     </div>
                 </x-filament::section>
             @endforeach

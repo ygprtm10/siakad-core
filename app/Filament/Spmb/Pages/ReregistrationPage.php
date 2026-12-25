@@ -314,6 +314,12 @@ class ReregistrationPage extends Page implements HasTable
             ])
             ->recordActions([
                 Action::make('toggleCompliant')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(static fn (AdmissionApplicantRequirement $record): string => $record->verification_status === RequirementVerificationStatus::Accepted
+                        ? __('spmb.graduation.reregistration.actions.mark_pending')
+                        : __('spmb.graduation.reregistration.actions.mark_compliant'))
                     ->label(static fn (AdmissionApplicantRequirement $record): string => $record->verification_status === RequirementVerificationStatus::Accepted
                         ? __('spmb.graduation.reregistration.actions.mark_pending')
                         : __('spmb.graduation.reregistration.actions.mark_compliant'))
@@ -340,6 +346,10 @@ class ReregistrationPage extends Page implements HasTable
                             ->send();
                     }),
                 Action::make('editRequirement')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('spmb.graduation.reregistration.actions.edit_requirement'))
                     ->label(__('spmb.graduation.reregistration.actions.edit_requirement'))
                     ->icon(Heroicon::OutlinedPencilSquare)
                     ->color('gray')

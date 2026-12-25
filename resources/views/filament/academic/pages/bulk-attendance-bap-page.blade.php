@@ -12,15 +12,16 @@
                     <label for="attendance-class-select" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem;">
                         {{ __('academic.course_classes.label') }}
                     </label>
-                    <select
-                        id="attendance-class-select"
-                        wire:model.live="selectedClassId"
-                        style="width: 100%; border-radius: 0.5rem; border: 1px solid rgba(148, 163, 184, 0.45); padding: 0.55rem 0.75rem; font-size: 0.875rem; background: transparent;"
-                    >
-                        @foreach ($this->classOptions as $option)
-                            <option value="{{ $option['id'] }}">{{ $option['label'] }}</option>
-                        @endforeach
-                    </select>
+                    <x-filament::input.wrapper>
+                        <x-filament::input.select
+                            id="attendance-class-select"
+                            wire:model.live="selectedClassId"
+                        >
+                            @foreach ($this->classOptions as $option)
+                                <option value="{{ $option['id'] }}">{{ $option['label'] }}</option>
+                            @endforeach
+                        </x-filament::input.select>
+                    </x-filament::input.wrapper>
                 </div>
 
                 <x-filament::button
@@ -39,7 +40,7 @@
                         <button
                             type="button"
                             wire:click="selectMeeting({{ $meeting['id'] }})"
-                            style="border-radius: 0.65rem; padding: 0.5rem 0.75rem; text-align: left; font-size: 0.8rem; cursor: pointer; border: 1.5px solid {{ $meeting['is_selected'] ? 'rgb(37, 99, 235)' : 'rgba(148, 163, 184, 0.35)' }}; background: {{ $meeting['is_selected'] ? 'rgba(37, 99, 235, 0.08)' : 'transparent' }};"
+                            style="border-radius: 0.65rem; padding: 0.5rem 0.75rem; text-align: left; font-size: 0.8rem; cursor: pointer; border: 1.5px solid {{ $meeting['is_selected'] ? 'var(--primary-600)' : 'rgba(148, 163, 184, 0.35)' }}; background: {{ $meeting['is_selected'] ? 'rgba(59, 130, 246, 0.08)' : 'transparent' }};"
                         >
                             <div style="font-weight: 700;">#{{ $meeting['number'] }} &middot; {{ $meeting['date_label'] }}</div>
                             <div style="opacity: 0.75;">{{ \Illuminate\Support\Str::limit($meeting['topic'], 32) }} ({{ $meeting['present_summary'] }})</div>
@@ -81,14 +82,15 @@
                     <label for="bap-date" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem;">
                         {{ __('academic.attendance.fields.meeting_date') }}
                     </label>
-                    <input
-                        id="bap-date"
-                        type="date"
-                        wire:model="meetingDate"
-                        style="width: 100%; border-radius: 0.5rem; border: 1px solid rgba(148, 163, 184, 0.45); padding: 0.5rem 0.75rem; font-size: 0.875rem; background: transparent;"
-                    >
+                    <x-filament::input.wrapper :valid="! $errors->has('meetingDate')">
+                        <x-filament::input
+                            id="bap-date"
+                            type="date"
+                            wire:model="meetingDate"
+                        />
+                    </x-filament::input.wrapper>
                     @error('meetingDate')
-                        <div style="margin-top: 0.25rem; font-size: 0.75rem; color: rgb(225, 29, 72);">{{ $message }}</div>
+                        <div style="margin-top: 0.25rem; font-size: 0.75rem; color: var(--danger-600);">{{ $message }}</div>
                     @enderror
                 </div>
 
@@ -96,15 +98,16 @@
                     <label for="bap-topic" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem;">
                         {{ __('academic.attendance.fields.topic') }}
                     </label>
-                    <input
-                        id="bap-topic"
-                        type="text"
-                        wire:model="topic"
-                        placeholder="{{ __('academic.lecturer_portal.attendance.topic_placeholder') }}"
-                        style="width: 100%; border-radius: 0.5rem; border: 1px solid rgba(148, 163, 184, 0.45); padding: 0.5rem 0.75rem; font-size: 0.875rem; background: transparent;"
-                    >
+                    <x-filament::input.wrapper :valid="! $errors->has('topic')">
+                        <x-filament::input
+                            id="bap-topic"
+                            type="text"
+                            wire:model="topic"
+                            :placeholder="__('academic.lecturer_portal.attendance.topic_placeholder')"
+                        />
+                    </x-filament::input.wrapper>
                     @error('topic')
-                        <div style="margin-top: 0.25rem; font-size: 0.75rem; color: rgb(225, 29, 72);">{{ $message }}</div>
+                        <div style="margin-top: 0.25rem; font-size: 0.75rem; color: var(--danger-600);">{{ $message }}</div>
                     @enderror
                 </div>
 
@@ -112,12 +115,13 @@
                     <label for="bap-notes" style="display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.35rem;">
                         {{ __('academic.attendance.fields.notes') }}
                     </label>
-                    <input
-                        id="bap-notes"
-                        type="text"
-                        wire:model="notes"
-                        style="width: 100%; border-radius: 0.5rem; border: 1px solid rgba(148, 163, 184, 0.45); padding: 0.5rem 0.75rem; font-size: 0.875rem; background: transparent;"
-                    >
+                    <x-filament::input.wrapper>
+                        <x-filament::input
+                            id="bap-notes"
+                            type="text"
+                            wire:model="notes"
+                        />
+                    </x-filament::input.wrapper>
                 </div>
             </div>
 
@@ -126,45 +130,47 @@
                     {{ __('academic.lecturer_portal.grading.empty_students') }}
                 </p>
             @else
-                <div style="overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
-                        <thead>
-                            <tr style="border-bottom: 1px solid rgba(148, 163, 184, 0.35); text-align: left;">
-                                <th style="padding: 0.65rem 0.5rem;">{{ __('admission.applicants.fields.nim') }}</th>
-                                <th style="padding: 0.65rem 0.5rem;">{{ __('admission.applicants.fields.full_name') }}</th>
-                                <th style="padding: 0.65rem 0.5rem;">{{ __('academic.attendance.fields.status') }}</th>
-                                <th style="padding: 0.65rem 0.5rem;">{{ __('academic.attendance.fields.present_count') }}</th>
-                                <th style="padding: 0.65rem 0.5rem;">{{ __('academic.attendance.fields.percentage') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($this->studentRows as $student)
-                                <tr wire:key="att-student-{{ $student['student_id'] }}" style="border-bottom: 1px solid rgba(148, 163, 184, 0.2);">
-                                    <td style="padding: 0.6rem 0.5rem; font-family: monospace; font-weight: 600;">{{ $student['nim'] }}</td>
-                                    <td style="padding: 0.6rem 0.5rem; font-weight: 600;">{{ $student['full_name'] }}</td>
-                                    <td style="padding: 0.5rem;">
-                                        <select
-                                            wire:model="attendanceStatuses.{{ $student['student_id'] }}"
-                                            style="border-radius: 0.45rem; border: 1px solid rgba(148, 163, 184, 0.45); padding: 0.35rem 0.6rem; font-size: 0.85rem; background: transparent;"
-                                        >
-                                            @foreach ($this->statusOptions as $opt)
-                                                <option value="{{ $opt['value'] }}">{{ $opt['label'] }}</option>
-                                            @endforeach
-                                        </select>
-                                    </td>
-                                    <td style="padding: 0.6rem 0.5rem;">{{ $student['present_ratio'] }}</td>
-                                    <td style="padding: 0.6rem 0.5rem;">
-                                        <x-filament::badge :color="$student['is_eligible'] ? 'success' : 'danger'">
-                                            {{ $student['percentage_label'] }}
-                                        </x-filament::badge>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                <div class="fi-ta-ctn">
+                    <div class="fi-ta-main">
+                        <div class="fi-ta-content-ctn">
+                            <table class="fi-ta-table siakad-ta-table">
+                                <thead>
+                                    <tr>
+                                        <th class="fi-ta-header-cell">{{ __('admission.applicants.fields.nim') }}</th>
+                                        <th class="fi-ta-header-cell">{{ __('admission.applicants.fields.full_name') }}</th>
+                                        <th class="fi-ta-header-cell">{{ __('academic.attendance.fields.status') }}</th>
+                                        <th class="fi-ta-header-cell">{{ __('academic.attendance.fields.present_count') }}</th>
+                                        <th class="fi-ta-header-cell">{{ __('academic.attendance.fields.percentage') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($this->studentRows as $student)
+                                        <tr class="fi-ta-row" wire:key="att-student-{{ $student['student_id'] }}">
+                                            <td style="font-family: monospace; font-weight: 600;">{{ $student['nim'] }}</td>
+                                            <td style="font-weight: 600;">{{ $student['full_name'] }}</td>
+                                            <td>
+                                                <x-filament::input.wrapper>
+                                                    <x-filament::input.select wire:model="attendanceStatuses.{{ $student['student_id'] }}">
+                                                        @foreach ($this->statusOptions as $opt)
+                                                            <option value="{{ $opt['value'] }}">{{ $opt['label'] }}</option>
+                                                        @endforeach
+                                                    </x-filament::input.select>
+                                                </x-filament::input.wrapper>
+                                            </td>
+                                            <td style="font-variant-numeric: tabular-nums;">{{ $student['present_ratio'] }}</td>
+                                            <td>
+                                                <x-filament::badge :color="$student['is_eligible'] ? 'success' : 'danger'">
+                                                    {{ $student['percentage_label'] }}
+                                                </x-filament::badge>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             @endif
         </x-filament::section>
     </div>
 </x-filament-panels::page>
-

@@ -147,6 +147,10 @@ class ThesisSupervisionPage extends Page implements HasTable
             ])
             ->recordActions([
                 Action::make('log_supervision')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.actions.log_supervision'))
                     ->label(__('academic.actions.log_supervision'))
                     ->icon(Heroicon::OutlinedCalendarDays)
                     ->color('info')
@@ -199,6 +203,10 @@ class ThesisSupervisionPage extends Page implements HasTable
                         }
                     }),
                 Action::make('record_defense_grade')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.actions.record_defense_grade'))
                     ->label(__('academic.actions.record_defense_grade'))
                     ->icon(Heroicon::OutlinedAcademicCap)
                     ->color('success')

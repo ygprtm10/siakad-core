@@ -342,7 +342,11 @@ class LetterTemplateResource extends Resource
             ->filtersFormColumns(3)
             ->recordActions([
                 ViewAction::make()
-                    ->iconButton()
+                    ->icon(Heroicon::OutlinedEye)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::view.single.label'))
                     ->color('info'),
             ]);
     }

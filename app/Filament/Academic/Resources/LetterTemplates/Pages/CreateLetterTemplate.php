@@ -27,8 +27,8 @@ class CreateLetterTemplate extends CreateRecord
         return [
             Action::make('backToList')
                 ->label(__('academic.letter_templates.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => LetterTemplateResource::getUrl('index')),
             Action::make('cancel')
                 ->label(__('academic.letter_templates.actions.cancel'))

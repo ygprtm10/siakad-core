@@ -113,6 +113,10 @@ class StudentCourseEvaluationPage extends Page implements HasTable
             ])
             ->recordActions([
                 Action::make('submit_edom')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.actions.fill_edom'))
                     ->label(__('academic.actions.fill_edom'))
                     ->icon(Heroicon::OutlinedPencilSquare)
                     ->color('primary')

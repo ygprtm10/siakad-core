@@ -146,8 +146,8 @@ class ViewLectureClassSchedule extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.class_data.class_schedules.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(fn (): string => LectureClassResource::getUrl('schedules', ['record' => $this->record])),
 
             Action::make('addSession')
@@ -275,6 +275,8 @@ class ViewLectureClassSchedule extends Page
                 ->color('danger')
                 ->visible(fn (): bool => $this->canManage())
                 ->requiresConfirmation()
+                ->modalIcon(Heroicon::OutlinedTrash)
+                ->modalCancelActionLabel(__('academic.actions.cancel'))
                 ->modalHeading(__('academic.class_data.lecture_sessions.modals.delete_heading'))
                 ->modalDescription(__('academic.class_data.lecture_sessions.modals.delete_description'))
                 ->modalSubmitActionLabel(__('academic.class_data.class_schedules.detail.actions.delete'))

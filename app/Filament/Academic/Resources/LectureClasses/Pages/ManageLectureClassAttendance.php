@@ -159,8 +159,8 @@ class ManageLectureClassAttendance extends Page implements HasTable
         return [
             Action::make('backToList')
                 ->label(__('academic.class_data.class_attendance.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => LectureClassResource::getUrl('index')),
 
             ActionGroup::make([
@@ -339,11 +339,13 @@ class ManageLectureClassAttendance extends Page implements HasTable
             ])
             ->recordActions([
                 Action::make('fill_attendance')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.class_data.class_attendance.columns.attendance_action'))
                     ->tooltip(__('academic.class_data.class_attendance.actions.fill_attendance'))
                     ->icon('heroicon-m-user')
                     ->color('info')
-                    ->iconButton()
                     ->modalHeading(__('academic.class_data.class_attendance.modal.heading'))
                     ->modalWidth('5xl')
                     ->modalSubmitActionLabel(__('academic.class_data.class_attendance.actions.save'))

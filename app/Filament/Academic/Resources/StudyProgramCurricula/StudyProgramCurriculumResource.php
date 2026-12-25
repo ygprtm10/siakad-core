@@ -281,11 +281,13 @@ class StudyProgramCurriculumResource extends Resource
             ->filtersFormColumns(2)
             ->recordActions([
                 Action::make('view')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.curriculum_management.study_program_curricula.actions.view'))
                     ->tooltip(__('academic.curriculum_management.study_program_curricula.actions.view'))
                     ->icon(Heroicon::OutlinedEye)
                     ->color('info')
-                    ->iconButton()
                     ->url(static fn (StudyProgramCurriculum $record): string => self::getUrl('courses', ['record' => $record])),
             ])
             ->emptyStateHeading(__('academic.curriculum_management.study_program_curricula.empty.table'));

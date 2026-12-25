@@ -58,20 +58,14 @@
                 </x-filament::tabs>
             </div>
 
-            <!-- Read-Only Info Note on Nonaktif Tab -->
+            <!-- Read-Only Native Filament 5 Info Callout on Nonaktif Tab -->
             @if ($this->activeTab === 'inactive')
                 <div style="width: 100%; max-width: 100%; min-width: 0;">
-                    <x-filament::section compact>
-                        <div style="display: flex; align-items: center; gap: 0.75rem; border-left: 3px solid #0891B2; padding-left: 0.875rem;">
-                            <x-filament::icon
-                                icon="heroicon-o-information-circle"
-                                style="width: 1.25rem; height: 1.25rem; color: #0891B2; flex-shrink: 0;"
-                            />
-                            <span style="font-size: 0.875rem;">
-                                {{ __('academic.curriculum_management.outcome_management.mapping.inactive_note') }}
-                            </span>
-                        </div>
-                    </x-filament::section>
+                    <x-filament::callout
+                        color="info"
+                        icon="heroicon-o-information-circle"
+                        :description="__('academic.curriculum_management.outcome_management.mapping.inactive_note')"
+                    />
                 </div>
             @endif
 
@@ -192,12 +186,10 @@
                                                 <td style="text-align: center; padding: 0.65rem 0.5rem;">
                                                     @if ($this->isEditing)
                                                         @if (! $row['is_mku'])
-                                                            <input
-                                                                type="checkbox"
+                                                            <x-filament::input.checkbox
                                                                 wire:key="matrix-cb-{{ $row['course_id'] }}-{{ $cpl['id'] }}"
                                                                 wire:model="matrix.{{ $row['course_id'] }}.{{ $cpl['id'] }}"
-                                                                aria-label="{{ $row['code'] }} - {{ $cpl['code'] }}"
-                                                                style="width: 1rem; height: 1rem; cursor: pointer;"
+                                                                :aria-label="$row['code'] . ' - ' . $cpl['code']"
                                                             />
                                                         @else
                                                             <span

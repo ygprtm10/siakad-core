@@ -407,8 +407,8 @@ class ManageCurriculumGradeScales extends Page
 
             Action::make('backToList')
                 ->label(__('academic.curriculum_management.study_program_curricula.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->visible(fn (): bool => ! $this->isEditing)
                 ->url(static fn (): string => StudyProgramCurriculumResource::getUrl('index')),
 

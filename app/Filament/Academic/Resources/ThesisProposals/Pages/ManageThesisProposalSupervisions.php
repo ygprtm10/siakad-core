@@ -212,8 +212,8 @@ class ManageThesisProposalSupervisions extends Page implements HasTable
         return [
             Action::make('backToList')
                 ->label(__('academic.thesis_proposals.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => ThesisProposalResource::getUrl('index', panel: 'academic')),
 
             Action::make('createSupervision')
@@ -272,22 +272,26 @@ class ManageThesisProposalSupervisions extends Page implements HasTable
             ])
             ->recordActions([
                 Action::make('viewSupervision')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.thesis_proposals.actions.detail'))
                     ->tooltip(__('academic.thesis_proposals.actions.detail'))
                     ->icon(Heroicon::OutlinedEye)
                     ->color('info')
-                    ->iconButton()
                     ->url(fn (ThesisProposalSupervision $record): string => ThesisProposalResource::getUrl('view-supervision', [
                         'record' => $this->record,
                         'supervision' => $record,
                     ], panel: 'academic')),
 
                 Action::make('editSupervision')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.thesis_proposals.actions.edit'))
                     ->tooltip(__('academic.thesis_proposals.actions.edit'))
                     ->icon(Heroicon::OutlinedPencilSquare)
                     ->color('warning')
-                    ->iconButton()
                     ->visible(fn (): bool => $this->canManage())
                     ->url(fn (ThesisProposalSupervision $record): string => ThesisProposalResource::getUrl('edit-supervision', [
                         'record' => $this->record,
@@ -295,11 +299,13 @@ class ManageThesisProposalSupervisions extends Page implements HasTable
                     ], panel: 'academic')),
 
                 DeleteAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.thesis_proposals.actions.delete'))
                     ->tooltip(__('academic.thesis_proposals.actions.delete'))
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')
-                    ->iconButton()
                     ->visible(fn (): bool => $this->canManage())
                     ->requiresConfirmation()
                     ->modalHeading(__('academic.thesis_proposals.supervisions.modals.delete_heading'))

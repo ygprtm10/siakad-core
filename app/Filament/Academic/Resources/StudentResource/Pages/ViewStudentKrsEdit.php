@@ -98,8 +98,8 @@ class ViewStudentKrsEdit extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.student_krs_edits.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(fn (): string => StudentResource::getUrl('krs-edits', array_filter([
                     'record' => $this->record,
                     'period_id' => $this->detailViewData['period_id'] ?? null,
@@ -131,6 +131,8 @@ class ViewStudentKrsEdit extends Page
                 ->color('danger')
                 ->visible(fn (): bool => $this->canManage())
                 ->requiresConfirmation()
+                ->modalIcon(Heroicon::OutlinedTrash)
+                ->modalCancelActionLabel(__('academic.actions.cancel'))
                 ->modalHeading(__('academic.student_krs_edits.modals.delete_heading'))
                 ->modalDescription(__('academic.student_krs_edits.modals.delete_description'))
                 ->modalSubmitActionLabel(__('academic.student_krs_edits.actions.delete'))

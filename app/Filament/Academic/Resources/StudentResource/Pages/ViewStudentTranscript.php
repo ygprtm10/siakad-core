@@ -12,17 +12,22 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 
 /**
  * Dedicated left sub-navigation page ("Transkrip", subheading "Transkrip Mahasiswa")
  * on StudentResource displaying the shared Student Summary Strip, official transcript
- * courses table with Total & IPK footer, Hitung Ulang Transkrip confirmation modal,
+ * courses table with Total & IPK summary, Hitung Ulang Transkrip confirmation modal,
  * and Cetak Transkrip Sementara printable report link.
  */
-class ViewStudentTranscript extends Page
+class ViewStudentTranscript extends Page implements HasTable
 {
     use InteractsWithRecord;
+    use InteractsWithTable;
 
     protected static string $resource = StudentResource::class;
 
@@ -98,14 +103,15 @@ class ViewStudentTranscript extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.student_transcript.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => StudentResource::getUrl('index', panel: 'academic')),
             Action::make('recalculateTranscript')
                 ->label(__('academic.student_transcript.actions.recalculate'))
                 ->icon(Heroicon::OutlinedArrowPath)
                 ->color('warning')
                 ->requiresConfirmation()
+                ->modalIcon(Heroicon::OutlinedArrowPath)
                 ->modalHeading(__('academic.student_transcript.modals.recalculate_heading'))
                 ->modalDescription(__('academic.student_transcript.modals.recalculate_description'))
                 ->modalCancelActionLabel(__('academic.student_transcript.modals.cancel'))
@@ -142,6 +148,55 @@ class ViewStudentTranscript extends Page
         ];
     }
 
+    public function table(Table $table): Table
+    {
+        return $table
+            ->records(fn (): array => $this->transcriptViewData['rows'] ?? [])
+            ->paginated(false)
+            ->columns([
+                TextColumn::make('no')
+                    ->label(__('academic.student_transcript.columns.no'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('course_code')
+                    ->label(__('academic.student_transcript.columns.course_code'))
+                    ->weight('semibold')
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap;']),
+                TextColumn::make('course_name')
+                    ->label(__('academic.student_transcript.columns.course_name'))
+                    ->wrap(),
+                TextColumn::make('semester')
+                    ->label(__('academic.student_transcript.columns.semester'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('credits')
+                    ->label(__('academic.student_transcript.columns.credits'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('grade_letter')
+                    ->label(__('academic.student_transcript.columns.grade'))
+                    ->alignCenter()
+                    ->weight('bold')
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap;']),
+                TextColumn::make('grade_point_formatted')
+                    ->label(__('academic.student_transcript.columns.grade_point'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('bobot_formatted')
+                    ->label(__('academic.student_transcript.columns.bobot'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+            ])
+            ->emptyStateHeading(__('academic.student_transcript.empty'));
+    }
+
     /**
      * Refresh the logic-free summary strip and transcript table payload.
      */
@@ -155,5 +210,6 @@ class ViewStudentTranscript extends Page
             ->buildStudentSummaryHeader($this->record);
         $this->transcriptViewData = app(StudentTranscriptAndKhsService::class)
             ->buildTranscriptViewData($this->record);
+        $this->flushCachedTableRecords();
     }
 }

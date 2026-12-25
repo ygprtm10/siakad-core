@@ -103,8 +103,20 @@ class EmployeeActiveStatusResource extends Resource
             ])
             ->recordActions([
                 EditAction::make()
+                    ->color('warning')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::edit.single.label'))
                     ->visible(static fn (RefEmployeeActiveStatus $record): bool => ! $record->is_system),
                 DeleteAction::make()
+                    ->color('danger')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::delete.single.label'))
                     ->visible(static fn (RefEmployeeActiveStatus $record): bool => ! $record->is_system),
             ])
             ->toolbarActions([

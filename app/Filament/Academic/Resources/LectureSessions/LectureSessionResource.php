@@ -818,19 +818,27 @@ class LectureSessionResource extends Resource
                                 ->send();
                         }),
                 ])
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->icon('heroicon-m-link')
                     ->color('info')
-                    ->iconButton()
                     ->tooltip(__('academic.class_data.lecture_sessions.actions.session_actions'))
                     ->visible(static fn (LectureClassSession $record): bool => self::canEdit($record)),
 
                 ViewAction::make()
-                    ->iconButton()
+                    ->icon(Heroicon::OutlinedEye)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->color('info')
                     ->tooltip(__('academic.class_data.lecture_sessions.actions.view')),
 
                 DeleteAction::make()
-                    ->iconButton()
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->color('danger')
                     ->tooltip(__('academic.class_data.lecture_sessions.actions.delete'))
                     ->modalHeading(__('academic.class_data.lecture_sessions.modals.delete_heading'))

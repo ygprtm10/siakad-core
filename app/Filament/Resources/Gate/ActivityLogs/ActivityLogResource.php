@@ -200,7 +200,13 @@ class ActivityLogResource extends Resource
                         ->when($data['until'] ?? null, static fn (Builder $q, string $date): Builder => $q->whereDate('created_at', '<=', $date))),
             ])
             ->recordActions([
-                ViewAction::make(),
+                ViewAction::make()
+                    ->color('info')
+                    ->icon(Heroicon::OutlinedEye)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::view.single.label')),
             ]);
     }
 

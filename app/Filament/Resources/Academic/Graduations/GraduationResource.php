@@ -211,9 +211,25 @@ class GraduationResource extends Resource
                     ->options(GraduationStatus::class),
             ])
             ->recordActions([
-                ViewAction::make(),
-                EditAction::make(),
+                ViewAction::make()
+                    ->color('info')
+                    ->icon(Heroicon::OutlinedEye)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::view.single.label')),
+                EditAction::make()
+                    ->color('warning')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::edit.single.label')),
                 Action::make('update_clearance')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.actions.verify_clearance'))
                     ->label(__('academic.actions.verify_clearance'))
                     ->icon(Heroicon::OutlinedClipboardDocumentCheck)
                     ->color('info')
@@ -247,6 +263,10 @@ class GraduationResource extends Resource
                         }
                     }),
                 Action::make('approve_finalize')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.actions.approve_judicium'))
                     ->label(__('academic.actions.approve_judicium'))
                     ->icon(Heroicon::OutlinedCheckBadge)
                     ->color('success')
@@ -311,6 +331,10 @@ class GraduationResource extends Resource
                         }
                     }),
                 Action::make('reject_judicium')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.actions.reject_judicium'))
                     ->label(__('academic.actions.reject_judicium'))
                     ->icon(Heroicon::OutlinedXCircle)
                     ->color('danger')

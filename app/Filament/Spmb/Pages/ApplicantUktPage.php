@@ -215,6 +215,11 @@ class ApplicantUktPage extends Page implements HasTable
             ->filtersFormColumns(3)
             ->recordActions([
                 Action::make('editUkt')
+                    ->color('warning')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('spmb.selection.ukt.actions.edit'))
                     ->label(__('spmb.selection.ukt.actions.edit'))
                     ->icon(Heroicon::OutlinedPencilSquare)
                     ->fillForm(static fn (Applicant $record): array => [

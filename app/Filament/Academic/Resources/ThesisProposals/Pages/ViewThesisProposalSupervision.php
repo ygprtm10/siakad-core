@@ -115,8 +115,8 @@ class ViewThesisProposalSupervision extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.thesis_proposals.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(fn (): string => ThesisProposalResource::getUrl('supervisions', ['record' => $this->record], panel: 'academic')),
 
             Action::make('editSupervision')
@@ -135,6 +135,8 @@ class ViewThesisProposalSupervision extends Page
                 ->color('danger')
                 ->visible(fn (): bool => $this->record instanceof ThesisProposal && ThesisProposalResource::canEdit($this->record))
                 ->requiresConfirmation()
+                ->modalIcon(Heroicon::OutlinedTrash)
+                ->modalCancelActionLabel(__('academic.actions.cancel'))
                 ->modalHeading(__('academic.thesis_proposals.supervisions.modals.delete_heading'))
                 ->modalDescription(__('academic.thesis_proposals.supervisions.modals.delete_description'))
                 ->action(function (): void {

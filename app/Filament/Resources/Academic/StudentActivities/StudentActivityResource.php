@@ -107,6 +107,10 @@ class StudentActivityResource extends Resource
             ])
             ->recordActions([
                 Action::make('recalculate')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.actions.recalculate_akm'))
                     ->label(__('academic.actions.recalculate_akm'))
                     ->icon(Heroicon::OutlinedArrowPath)
                     ->color('primary')

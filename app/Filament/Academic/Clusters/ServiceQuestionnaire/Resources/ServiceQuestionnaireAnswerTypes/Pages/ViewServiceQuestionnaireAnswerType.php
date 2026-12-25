@@ -26,8 +26,8 @@ class ViewServiceQuestionnaireAnswerType extends ViewRecord
         return [
             Action::make('backToList')
                 ->label(__('academic.service_questionnaires.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => ServiceQuestionnaireAnswerTypeResource::getUrl('index')),
             Action::make('createNew')
                 ->label(__('academic.service_questionnaires.actions.add_new'))
@@ -46,6 +46,8 @@ class ViewServiceQuestionnaireAnswerType extends ViewRecord
                 ->icon(Heroicon::OutlinedTrash)
                 ->color('danger')
                 ->requiresConfirmation()
+                ->modalIcon(Heroicon::OutlinedTrash)
+                ->modalCancelActionLabel(__('academic.actions.cancel'))
                 ->visible(fn (): bool => ServiceQuestionnaireAnswerTypeResource::canDelete($this->record))
                 ->action(function (): void {
                     /** @var ServiceQuestionnaireAnswerType $record */

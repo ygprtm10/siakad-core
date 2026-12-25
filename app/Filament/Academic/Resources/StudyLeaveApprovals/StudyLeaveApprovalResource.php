@@ -211,11 +211,13 @@ class StudyLeaveApprovalResource extends Resource
             ->recordActions([
                 // 1. Cyan Eye: Detail read-only modal
                 Action::make('detail')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.administrasi.study_leave_approval.actions.detail'))
                     ->tooltip(__('academic.administrasi.study_leave_approval.actions.detail'))
                     ->icon(Heroicon::OutlinedEye)
                     ->color('info')
-                    ->iconButton()
                     ->modalHeading(__('academic.administrasi.study_leave_approval.modals.detail.heading'))
                     ->modalWidth('xl')
                     ->modalSubmitAction(false)
@@ -299,15 +301,18 @@ class StudyLeaveApprovalResource extends Resource
 
                 // 2. Green Check: Setujui
                 Action::make('approve')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.administrasi.study_leave_approval.actions.approve'))
                     ->tooltip(__('academic.administrasi.study_leave_approval.actions.approve'))
                     ->icon(Heroicon::OutlinedCheck)
                     ->color('success')
-                    ->iconButton()
                     ->visible(static fn (StudentStudyLeave $record): bool => self::canManage()
                         && (string) $record->approval_status === StudentStudyLeave::APPROVAL_PENDING
                         && ! $record->is_cancelled)
                     ->requiresConfirmation()
+                    ->modalIcon(Heroicon::OutlinedCheckCircle)
                     ->modalHeading(__('academic.administrasi.study_leave_approval.modals.approve.heading'))
                     ->modalDescription(__('academic.administrasi.study_leave_approval.modals.approve.description'))
                     ->modalSubmitActionLabel(__('academic.administrasi.study_leave_approval.actions.approve'))
@@ -327,15 +332,18 @@ class StudyLeaveApprovalResource extends Resource
 
                 // 3. Red X: Tolak
                 Action::make('reject')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.administrasi.study_leave_approval.actions.reject'))
                     ->tooltip(__('academic.administrasi.study_leave_approval.actions.reject'))
                     ->icon(Heroicon::OutlinedXMark)
                     ->color('danger')
-                    ->iconButton()
                     ->visible(static fn (StudentStudyLeave $record): bool => self::canManage()
                         && (string) $record->approval_status === StudentStudyLeave::APPROVAL_PENDING
                         && ! $record->is_cancelled)
                     ->requiresConfirmation()
+                    ->modalIcon(Heroicon::OutlinedXCircle)
                     ->modalHeading(__('academic.administrasi.study_leave_approval.modals.reject.heading'))
                     ->modalDescription(__('academic.administrasi.study_leave_approval.modals.reject.description'))
                     ->modalSubmitActionLabel(__('academic.administrasi.study_leave_approval.actions.reject'))
@@ -355,15 +363,18 @@ class StudyLeaveApprovalResource extends Resource
 
                 // 4. Gray Undo: Batalkan
                 Action::make('cancel')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.administrasi.study_leave_approval.actions.cancel'))
                     ->tooltip(__('academic.administrasi.study_leave_approval.actions.cancel'))
                     ->icon(Heroicon::OutlinedArrowUturnLeft)
                     ->color('gray')
-                    ->iconButton()
                     ->visible(static fn (StudentStudyLeave $record): bool => self::canManage()
                         && (string) $record->approval_status === StudentStudyLeave::APPROVAL_PENDING
                         && ! $record->is_cancelled)
                     ->requiresConfirmation()
+                    ->modalIcon(Heroicon::OutlinedXCircle)
                     ->modalHeading(__('academic.administrasi.study_leave_approval.modals.cancel.heading'))
                     ->modalDescription(__('academic.administrasi.study_leave_approval.modals.cancel.description'))
                     ->modalSubmitActionLabel(__('academic.administrasi.study_leave_approval.actions.cancel'))

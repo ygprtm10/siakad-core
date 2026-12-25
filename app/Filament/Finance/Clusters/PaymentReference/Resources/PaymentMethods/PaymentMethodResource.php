@@ -184,6 +184,10 @@ class PaymentMethodResource extends Resource
             ])
             ->recordActions([
                 Action::make('addChannel')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('finance.payment_references.actions.add_channel'))
                     ->label(__('finance.payment_references.actions.add_channel'))
                     ->icon(Heroicon::OutlinedPlusCircle)
                     ->color('success')
@@ -258,18 +262,34 @@ class PaymentMethodResource extends Resource
                             ->send();
                     }),
                 Action::make('manageChannels')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('finance.payment_references.actions.manage_midtrans_channels'))
                     ->label(__('finance.payment_references.actions.manage_midtrans_channels'))
                     ->icon(Heroicon::OutlinedSquares2x2)
                     ->color('info')
                     ->visible(static fn (FinPaymentMethod $record): bool => $record->provider === FinPaymentMethod::PROVIDER_MIDTRANS)
                     ->url(static fn (): string => PaymentChannelResource::getUrl('index')),
                 EditAction::make()
+                    ->color('warning')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::edit.single.label'))
                     ->after(static function (FinPaymentMethod $record): void {
                         if ($record->is_default) {
                             app(PaymentChannelService::class)->setDefaultMethod($record);
                         }
                     }),
                 DeleteAction::make()
+                    ->color('danger')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::delete.single.label'))
                     ->hidden(static fn (FinPaymentMethod $record): bool => (bool) $record->is_system),
             ])
             ->toolbarActions([

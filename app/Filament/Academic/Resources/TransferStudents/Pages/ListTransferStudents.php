@@ -54,6 +54,7 @@ class ListTransferStudents extends ListRecords
                 ->color('success')
                 ->visible(static fn (): bool => TransferStudentResource::canManage())
                 ->requiresConfirmation()
+                ->modalIcon(Heroicon::OutlinedArrowPath)
                 ->modalHeading(__('academic.administrasi.transfer_student.modals.recalculate.heading'))
                 ->modalDescription(__('academic.administrasi.transfer_student.modals.recalculate.description'))
                 ->modalSubmitActionLabel(__('academic.administrasi.transfer_student.modals.recalculate.confirm_button'))

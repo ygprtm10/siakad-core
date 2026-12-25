@@ -994,18 +994,22 @@ class LectureClassResource extends Resource
             ->recordActions([
                 // TODO (Deferred): Chain/link icon row action intentionally omitted for this stage.
                 ViewAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.class_data.lecture_classes.actions.view'))
                     ->tooltip(__('academic.class_data.lecture_classes.actions.view'))
                     ->icon(Heroicon::OutlinedEye)
-                    ->color('info')
-                    ->iconButton(),
+                    ->color('info'),
 
                 DeleteAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.class_data.lecture_classes.actions.delete'))
                     ->tooltip(__('academic.class_data.lecture_classes.actions.delete'))
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')
-                    ->iconButton()
                     ->requiresConfirmation()
                     ->modalHeading(__('academic.class_data.lecture_classes.modals.delete_heading'))
                     ->modalDescription(__('academic.class_data.lecture_classes.modals.delete_description'))

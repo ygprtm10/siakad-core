@@ -129,10 +129,18 @@ class BroadcastResource extends Resource
             ->recordActions([
                 // TODO (Deferred View Page): Add ViewAction linking to ViewBroadcast in the next prompt.
                 EditAction::make()
-                    ->iconButton()
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::edit.single.label'))
                     ->color('warning'),
                 DeleteAction::make()
-                    ->iconButton()
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::delete.single.label'))
                     ->color('danger'),
             ])
             ->toolbarActions([

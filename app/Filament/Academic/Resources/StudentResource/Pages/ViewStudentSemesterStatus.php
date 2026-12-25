@@ -105,8 +105,8 @@ class ViewStudentSemesterStatus extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.semester_statuses.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(fn (): string => StudentResource::getUrl('semesters', ['record' => $this->record], panel: 'academic')),
 
             Action::make('addNew')
@@ -132,6 +132,8 @@ class ViewStudentSemesterStatus extends Page
                 ->color('danger')
                 ->visible(fn (): bool => $this->canManage())
                 ->requiresConfirmation()
+                ->modalIcon(Heroicon::OutlinedTrash)
+                ->modalCancelActionLabel(__('academic.actions.cancel'))
                 ->modalHeading(__('academic.semester_statuses.modals.delete_heading'))
                 ->modalDescription(__('academic.semester_statuses.modals.delete_description'))
                 ->modalSubmitActionLabel(__('academic.semester_statuses.actions.delete'))

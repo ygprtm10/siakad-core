@@ -79,12 +79,13 @@
                 </table>
             </div>
 
-            <div style="margin-top: 1rem; display: flex; align-items: flex-start; gap: 0.75rem; border-left: 3px solid #2563EB; padding: 0.65rem 0.875rem; background: rgba(37, 99, 235, 0.06); border-radius: 0.375rem;">
-                <x-filament::icon icon="heroicon-o-information-circle" style="width: 1.25rem; height: 1.25rem; color: #2563EB; flex-shrink: 0; margin-top: 0.1rem;" />
-                <div style="font-size: 0.8125rem;">
-                    <strong>{{ __('academic.curriculum_management.evaluation_templates.notes.label') }}</strong>
-                    {{ __('academic.curriculum_management.evaluation_templates.notes.passing_requirement') }}
-                </div>
+            <div style="margin-top: 1rem;">
+                <x-filament::callout
+                    color="info"
+                    icon="heroicon-o-information-circle"
+                    :heading="__('academic.curriculum_management.evaluation_templates.notes.label')"
+                    :description="__('academic.curriculum_management.evaluation_templates.notes.passing_requirement')"
+                />
             </div>
         </x-filament::section>
 
@@ -135,12 +136,13 @@
                 </table>
             </div>
 
-            <div style="margin-top: 1rem; display: flex; align-items: flex-start; gap: 0.75rem; border-left: 3px solid #2563EB; padding: 0.65rem 0.875rem; background: rgba(37, 99, 235, 0.06); border-radius: 0.375rem;">
-                <x-filament::icon icon="heroicon-o-information-circle" style="width: 1.25rem; height: 1.25rem; color: #2563EB; flex-shrink: 0; margin-top: 0.1rem;" />
-                <div style="font-size: 0.8125rem;">
-                    <strong>{{ __('academic.curriculum_management.evaluation_templates.notes.label') }}</strong>
-                    {{ __('academic.curriculum_management.evaluation_templates.notes.report_weight_source') }}
-                </div>
+            <div style="margin-top: 1rem;">
+                <x-filament::callout
+                    color="info"
+                    icon="heroicon-o-information-circle"
+                    :heading="__('academic.curriculum_management.evaluation_templates.notes.label')"
+                    :description="__('academic.curriculum_management.evaluation_templates.notes.report_weight_source')"
+                />
             </div>
         </x-filament::section>
     </div>

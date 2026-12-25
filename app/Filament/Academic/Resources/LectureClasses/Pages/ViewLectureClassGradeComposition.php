@@ -114,8 +114,8 @@ class ViewLectureClassGradeComposition extends Page
         return [
             Action::make('backToGrades')
                 ->label(__('academic.class_data.class_grades.composition_page.back_to_grades'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(fn (): string => LectureClassResource::getUrl('grades', [
                     'record' => $this->record,
                 ])),

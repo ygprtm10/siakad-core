@@ -165,6 +165,10 @@ class FeederDataPage extends Page implements HasTable
             ], layout: FiltersLayout::AboveContent)
             ->recordActions([
                 Action::make('refreshRecord')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('bridgefeeder.actions.refresh_feeder'))
                     ->label(__('bridgefeeder.actions.refresh_feeder'))
                     ->icon(Heroicon::OutlinedArrowPath)
                     ->color('primary')
@@ -179,6 +183,10 @@ class FeederDataPage extends Page implements HasTable
                             ->send();
                     }),
                 Action::make('deleteRecord')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('bridgefeeder.actions.delete'))
                     ->label(__('bridgefeeder.actions.delete'))
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')

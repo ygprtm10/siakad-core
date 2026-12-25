@@ -423,9 +423,11 @@ class LetterRequestResource extends Resource
             ->recordActions([
                 // TODO (Deferred View Page): Add ViewAction eye icon button linking to ViewLetterRequest in the next prompt.
                 Action::make('validateAndGenerate')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.letter_requests.actions.validate_generate'))
                     ->icon(Heroicon::OutlinedCheckCircle)
-                    ->iconButton()
                     ->color('success')
                     ->tooltip(__('academic.letter_requests.actions.validate_generate'))
                     ->visible(static fn (LetterRequest $record): bool => $record->status === LetterRequest::STATUS_PROCESSING && blank($record->letter_number))
@@ -478,9 +480,11 @@ class LetterRequestResource extends Resource
                     }),
 
                 Action::make('reject')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.letter_requests.actions.reject'))
                     ->icon(Heroicon::OutlinedXMark)
-                    ->iconButton()
                     ->color('danger')
                     ->tooltip(__('academic.letter_requests.actions.reject'))
                     ->visible(static fn (LetterRequest $record): bool => $record->status === LetterRequest::STATUS_PROCESSING && blank($record->letter_number))
@@ -510,9 +514,11 @@ class LetterRequestResource extends Resource
                     }),
 
                 Action::make('markCompleted')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.letter_requests.actions.mark_completed'))
                     ->icon(Heroicon::OutlinedFlag)
-                    ->iconButton()
                     ->color('success')
                     ->tooltip(__('academic.letter_requests.actions.mark_completed'))
                     ->visible(static fn (LetterRequest $record): bool => $record->status === LetterRequest::STATUS_PROCESSING && filled($record->letter_number))
@@ -533,9 +539,11 @@ class LetterRequestResource extends Resource
                     }),
 
                 Action::make('print')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.letter_requests.actions.print'))
                     ->icon(Heroicon::OutlinedPrinter)
-                    ->iconButton()
                     ->color('warning')
                     ->tooltip(__('academic.letter_requests.actions.print'))
                     ->visible(static fn (LetterRequest $record): bool => filled($record->letter_number)

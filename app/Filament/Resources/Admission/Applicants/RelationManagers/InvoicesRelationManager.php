@@ -61,6 +61,10 @@ class InvoicesRelationManager extends RelationManager
             ])
             ->recordActions([
                 Action::make('approve_manual_payment')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('admission.actions.approve_manual_payment'))
                     ->label(__('admission.actions.approve_manual_payment'))
                     ->icon(Heroicon::OutlinedCheckCircle)
                     ->color('success')
@@ -95,6 +99,10 @@ class InvoicesRelationManager extends RelationManager
                         }
                     }),
                 Action::make('reject_manual_payment')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('admission.actions.reject_manual_payment'))
                     ->label(__('admission.actions.reject_manual_payment'))
                     ->icon(Heroicon::OutlinedXCircle)
                     ->color('danger')
@@ -134,6 +142,10 @@ class InvoicesRelationManager extends RelationManager
                         }
                     }),
                 Action::make('waive_fee')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('admission.actions.waive_fee'))
                     ->label(__('admission.actions.waive_fee'))
                     ->icon(Heroicon::OutlinedReceiptPercent)
                     ->color('info')

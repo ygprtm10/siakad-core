@@ -220,11 +220,17 @@ class EmployeeResource extends Resource
             ->filtersFormColumns(4)
             ->recordActions([
                 ViewAction::make()
-                    ->iconButton()
+                    ->icon(Heroicon::OutlinedEye)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->color('info')
                     ->tooltip(__('academic.employees.actions.view_detail')),
                 DeleteAction::make()
-                    ->iconButton()
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->color('danger')
                     ->tooltip(__('academic.employees.actions.delete'))
                     ->before(static function (DeleteAction $action, Employee $record): void {
@@ -913,6 +919,8 @@ class EmployeeResource extends Resource
                                                 ->icon(Heroicon::OutlinedTrash)
                                                 ->color('danger')
                                                 ->requiresConfirmation()
+                                                ->modalIcon(Heroicon::OutlinedTrash)
+                                                ->modalCancelActionLabel(__('academic.actions.cancel'))
                                                 ->modalHeading(__('academic.employees.modals.delete_signature_heading'))
                                                 ->modalDescription(__('academic.employees.modals.delete_signature_description'))
                                                 ->modalSubmitActionLabel(__('academic.employees.actions.delete_file'))

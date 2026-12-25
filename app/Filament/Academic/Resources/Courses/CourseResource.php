@@ -602,17 +602,21 @@ class CourseResource extends Resource
             ->recordActions([
                 // TODO (Deferred): Prerequisite chain icon ("rantai") row action intentionally omitted for this stage.
                 ViewAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.curriculum_management.courses.actions.view'))
                     ->tooltip(__('academic.curriculum_management.courses.actions.view'))
                     ->icon(Heroicon::OutlinedEye)
-                    ->color('info')
-                    ->iconButton(),
+                    ->color('info'),
                 DeleteAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.curriculum_management.courses.actions.delete'))
                     ->tooltip(__('academic.curriculum_management.courses.actions.delete'))
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')
-                    ->iconButton()
                     ->action(static function (Course $record): void {
                         $result = app(CourseCatalogService::class)->deleteCourseSafely($record);
 

@@ -27,7 +27,7 @@ class EditHonorRate extends EditRecord
         return [
             Action::make('backToList')
                 ->label(__('academic.employee_references.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
                 ->color('gray')
                 ->url(static fn (): string => HonorRateResource::getUrl('index')),
             ViewAction::make(),

@@ -6,47 +6,49 @@
             {{ $this->form }}
         </div>
 
-        <!-- 8-Column Weekly Room Usage Recap Table -->
-        <x-filament::section compact style="min-width: 0; width: 100%; max-width: 100%;">
-            <div style="width: 100%; max-width: 100%; overflow-x: auto; border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 0.5rem;">
-                <table style="width: 100%; min-width: 680px; border-collapse: collapse; font-size: 0.875rem;">
-                    <thead>
-                        <tr style="background-color: #0E4D82; color: #FFFFFF;">
-                            <th style="padding: 0.7rem 0.9rem; text-align: left; font-weight: 700; white-space: nowrap; border-bottom: 1px solid rgba(255, 255, 255, 0.18);">
-                                {{ __('academic.class_data.room_usage_recap.columns.room') }}
-                            </th>
-                            @foreach ($this->recap['days'] ?? [] as $dayLabel)
-                                <th style="padding: 0.7rem 0.9rem; text-align: right; font-weight: 700; white-space: nowrap; border-left: 1px solid rgba(255, 255, 255, 0.14); border-bottom: 1px solid rgba(255, 255, 255, 0.18);">
-                                    {{ $dayLabel }}
+        <!-- 8-Column Weekly Room Usage Recap Table (Native Filament 5 fi-ta-*) -->
+        <div class="fi-ta-ctn">
+            <div class="fi-ta-main">
+                <div class="fi-ta-content-ctn">
+                    <table class="fi-ta-table siakad-ta-table" style="min-width: 680px;">
+                        <thead>
+                            <tr>
+                                <th class="fi-ta-header-cell">
+                                    {{ __('academic.class_data.room_usage_recap.columns.room') }}
                                 </th>
-                            @endforeach
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($this->recap['rows'] ?? [] as $row)
-                            <tr style="border-top: 1px solid rgba(148, 163, 184, 0.22);">
-                                <td
-                                    title="{{ $row['room_title'] }}"
-                                    style="padding: 0.65rem 0.9rem; text-align: left; font-weight: 600; white-space: nowrap;"
-                                >
-                                    {{ $row['room_label'] }}
-                                </td>
-                                @foreach ($row['days'] as $hoursDisplay)
-                                    <td style="padding: 0.65rem 0.9rem; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; border-left: 1px solid rgba(148, 163, 184, 0.16);">
-                                        {{ $hoursDisplay }}
-                                    </td>
+                                @foreach ($this->recap['days'] ?? [] as $dayLabel)
+                                    <th class="fi-ta-header-cell fi-align-end">
+                                        {{ $dayLabel }}
+                                    </th>
                                 @endforeach
                             </tr>
-                        @empty
-                            <tr>
-                                <td colspan="8" style="padding: 1.5rem 1rem; text-align: center; opacity: 0.75;">
-                                    {{ __('academic.class_data.room_usage_recap.empty') }}
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody>
+                            @forelse ($this->recap['rows'] ?? [] as $row)
+                                <tr class="fi-ta-row">
+                                    <td
+                                        title="{{ $row['room_title'] }}"
+                                        style="text-align: left; font-weight: 600; white-space: nowrap;"
+                                    >
+                                        {{ $row['room_label'] }}
+                                    </td>
+                                    @foreach ($row['days'] as $hoursDisplay)
+                                        <td style="text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap;">
+                                            {{ $hoursDisplay }}
+                                        </td>
+                                    @endforeach
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="8" style="padding: 1.75rem 1rem; text-align: center; opacity: 0.75;">
+                                        {{ __('academic.class_data.room_usage_recap.empty') }}
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
             </div>
-        </x-filament::section>
+        </div>
     </div>
 </x-filament-panels::page>

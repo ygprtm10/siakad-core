@@ -400,8 +400,8 @@ class ManageThesisProposalExams extends Page implements HasTable
         return [
             Action::make('backToList')
                 ->label(__('academic.thesis_proposals.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => ThesisProposalResource::getUrl('index', panel: 'academic')),
 
             Action::make('createExam')
@@ -492,11 +492,13 @@ class ManageThesisProposalExams extends Page implements HasTable
             ])
             ->recordActions([
                 Action::make('editExam')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.thesis_proposals.actions.edit'))
                     ->tooltip(__('academic.thesis_proposals.actions.edit'))
                     ->icon(Heroicon::OutlinedPencilSquare)
                     ->color('warning')
-                    ->iconButton()
                     ->visible(fn (): bool => $this->canManage())
                     ->url(fn (ThesisProposalExam $record): string => ThesisProposalResource::getUrl('edit-exam', [
                         'record' => $this->record,
@@ -504,11 +506,13 @@ class ManageThesisProposalExams extends Page implements HasTable
                     ], panel: 'academic')),
 
                 DeleteAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.thesis_proposals.actions.delete'))
                     ->tooltip(__('academic.thesis_proposals.actions.delete'))
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')
-                    ->iconButton()
                     ->visible(fn (): bool => $this->canManage())
                     ->requiresConfirmation()
                     ->modalHeading(__('academic.thesis_proposals.exams.modals.delete_heading'))

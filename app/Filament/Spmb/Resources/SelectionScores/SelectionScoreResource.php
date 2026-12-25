@@ -26,6 +26,7 @@ use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Storage;
+use Filament\Support\Icons\Heroicon;
 
 /**
  * SEVIMA-style Nilai Seleksi resource (list_nilaiseleksi) under Seleksi navigation group
@@ -222,6 +223,12 @@ class SelectionScoreResource extends Resource
             ->filtersFormColumns(4)
             ->recordActions([
                 EditAction::make()
+                    ->color('warning')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('spmb.selection.scores.actions.edit'))
                     ->label(__('spmb.selection.scores.actions.edit'))
                     ->after(static function (AdmissionApplicantSelection $record): void {
                         if ($record->applicant !== null) {

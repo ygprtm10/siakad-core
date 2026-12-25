@@ -6,10 +6,11 @@
         ])
 
         @if (! $this->hasSupervisions)
-            <div style="background: rgba(14, 165, 233, 0.12); border: 1px solid rgba(14, 165, 233, 0.35); color: #0369A1; border-radius: 0.5rem; padding: 1rem 1.25rem; font-size: 0.9rem; font-weight: 500; display: flex; align-items: center; gap: 0.65rem;">
-                <x-filament::icon icon="heroicon-o-information-circle" style="width: 1.25rem; height: 1.25rem; flex-shrink: 0;" />
-                <span>{{ __('academic.thesis_proposals.consultations.empty_banner') }}</span>
-            </div>
+            <x-filament::callout
+                color="info"
+                icon="heroicon-o-information-circle"
+                :description="__('academic.thesis_proposals.consultations.empty_banner')"
+            />
         @else
             <x-filament::section compact>
                 {{ $this->sessionForm }}

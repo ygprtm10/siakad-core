@@ -18,6 +18,7 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
+use Filament\Support\Icons\Heroicon;
 
 /**
  * Pengaturan > Program Studi resource mapping local SIAKAD study programs to Neo Feeder Prodi IDs.
@@ -124,6 +125,12 @@ class ProgramMappingResource extends Resource
             ], layout: FiltersLayout::AboveContent)
             ->recordActions([
                 EditAction::make()
+                    ->color('warning')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::edit.single.label'))
                     ->mutateDataUsing(static function (array $data): array {
                         $data['last_synced_at'] = now();
                         if (blank($data['feeder_prodi_id'] ?? null)) {

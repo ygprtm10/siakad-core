@@ -119,7 +119,7 @@ class ManageStudentSemesters extends ManageRelatedRecords
         return [
             Action::make('backToList')
                 ->label(__('academic.students.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
                 ->color('gray')
                 ->url(static fn (): string => StudentResource::getUrl('index', panel: 'academic')),
             Action::make('editStudent')
@@ -240,6 +240,8 @@ class ManageStudentSemesters extends ManageRelatedRecords
                     ->icon(Heroicon::OutlinedArrowPath)
                     ->color('warning')
                     ->requiresConfirmation()
+                    ->modalIcon(Heroicon::OutlinedArrowPath)
+                    ->modalCancelActionLabel(__('academic.actions.cancel'))
                     ->modalHeading(__('academic.semester_statuses.modals.recalculate_heading'))
                     ->modalDescription(__('academic.semester_statuses.modals.recalculate_description'))
                     ->visible(fn (): bool => $this->canCreate())
@@ -267,6 +269,10 @@ class ManageStudentSemesters extends ManageRelatedRecords
             ])
             ->recordActions([
                 Action::make('printActiveCertificate')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.semester_statuses.actions.print_active_certificate'))
                     ->label(__('academic.semester_statuses.actions.print_active_certificate'))
                     ->icon(Heroicon::OutlinedPrinter)
                     ->color('info')
@@ -276,6 +282,10 @@ class ManageStudentSemesters extends ManageRelatedRecords
                     ]))
                     ->openUrlInNewTab(),
                 Action::make('viewStopRequests')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.semester_statuses.actions.stop_requests'))
                     ->label(__('academic.semester_statuses.actions.stop_requests'))
                     ->icon(Heroicon::OutlinedClipboardDocumentList)
                     ->color('warning')
@@ -306,6 +316,10 @@ class ManageStudentSemesters extends ManageRelatedRecords
                             ]),
                     ]),
                 Action::make('view')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.semester_statuses.actions.detail'))
                     ->label(__('academic.semester_statuses.actions.detail'))
                     ->icon(Heroicon::OutlinedEye)
                     ->color('info')
@@ -314,6 +328,10 @@ class ManageStudentSemesters extends ManageRelatedRecords
                         'semesterStatus' => $record,
                     ], panel: 'academic')),
                 Action::make('edit')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.semester_statuses.actions.edit'))
                     ->label(__('academic.semester_statuses.actions.edit'))
                     ->icon(Heroicon::OutlinedPencilSquare)
                     ->color('warning')
@@ -323,6 +341,12 @@ class ManageStudentSemesters extends ManageRelatedRecords
                         'semesterStatus' => $record,
                     ], panel: 'academic')),
                 DeleteAction::make('delete')
+                    ->color('danger')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.semester_statuses.actions.delete'))
                     ->label(__('academic.semester_statuses.actions.delete'))
                     ->after(function (): void {
                         $this->refreshOwnerStudent();

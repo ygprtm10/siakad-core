@@ -10,19 +10,13 @@
                 {{ $this->periodFilterForm }}
             </x-filament::section>
 
-            <!-- Conditional Fallback / Inheritance Info Callout -->
+            <!-- Conditional Fallback / Inheritance Native Filament 5 Info Callout -->
             @if ($this->scaleViewData['banner_message'])
-                <x-filament::section compact>
-                    <div style="display: flex; align-items: center; gap: 0.75rem; border-left: 3px solid #0891B2; padding-left: 0.875rem;">
-                        <x-filament::icon
-                            icon="heroicon-o-information-circle"
-                            style="width: 1.25rem; height: 1.25rem; color: #0891B2; flex-shrink: 0;"
-                        />
-                        <span style="font-size: 0.875rem;">
-                            {{ $this->scaleViewData['banner_message'] }}
-                        </span>
-                    </div>
-                </x-filament::section>
+                <x-filament::callout
+                    color="info"
+                    icon="heroicon-o-information-circle"
+                    :description="$this->scaleViewData['banner_message']"
+                />
             @endif
 
             <!-- View Mode: 6-Column Read-Only Grade Scale Table -->
@@ -104,16 +98,12 @@
             </form>
         @endif
 
-        <!-- Bottom Notes Callout (Visible in both View Mode and Edit Mode) -->
-        <x-filament::section compact>
-            <div style="display: grid; gap: 0.35rem; border-left: 3px solid #0891B2; padding-left: 0.875rem;">
-                <span style="font-size: 0.8125rem; font-weight: 700;">
-                    {{ __('academic.curriculum_management.study_program_curricula.grade_scales.footer_note.heading') }}
-                </span>
-                <p style="margin: 0; font-size: 0.875rem; line-height: 1.5; opacity: 0.88;">
-                    {{ __('academic.curriculum_management.study_program_curricula.grade_scales.footer_note.body') }}
-                </p>
-            </div>
-        </x-filament::section>
+        <!-- Bottom Native Filament 5 Notes Callout (Visible in both View Mode and Edit Mode) -->
+        <x-filament::callout
+            color="info"
+            icon="heroicon-o-information-circle"
+            :heading="__('academic.curriculum_management.study_program_curricula.grade_scales.footer_note.heading')"
+            :description="__('academic.curriculum_management.study_program_curricula.grade_scales.footer_note.body')"
+        />
     </div>
 </x-filament-panels::page>

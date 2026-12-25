@@ -59,6 +59,10 @@ class PaymentsRelationManager extends RelationManager
             ])
             ->recordActions([
                 Action::make('approve_manual')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('finance.actions.approve_manual_payment'))
                     ->label(__('finance.actions.approve_manual_payment'))
                     ->icon(Heroicon::OutlinedCheckCircle)
                     ->color('success')
@@ -83,6 +87,10 @@ class PaymentsRelationManager extends RelationManager
                         }
                     }),
                 Action::make('reject_manual')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('finance.actions.reject_manual_payment'))
                     ->label(__('finance.actions.reject_manual_payment'))
                     ->icon(Heroicon::OutlinedXCircle)
                     ->color('danger')

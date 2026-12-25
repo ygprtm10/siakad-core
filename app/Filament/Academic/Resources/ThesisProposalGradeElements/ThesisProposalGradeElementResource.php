@@ -148,6 +148,10 @@ class ThesisProposalGradeElementResource extends Resource
             ])
             ->recordActions([
                 EditAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.thesis_proposals.grade_elements.actions.edit'))
                     ->label(__('academic.thesis_proposals.grade_elements.actions.edit'))
                     ->icon(Heroicon::OutlinedPencilSquare)
                     ->color('warning')
@@ -159,6 +163,10 @@ class ThesisProposalGradeElementResource extends Resource
                     ->successNotificationTitle(__('academic.thesis_proposals.grade_elements.notifications.updated')),
 
                 DeleteAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.thesis_proposals.grade_elements.actions.delete'))
                     ->label(__('academic.thesis_proposals.grade_elements.actions.delete'))
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')

@@ -81,8 +81,20 @@ class ServiceQuestionnaireCategoryResource extends Resource
                     ->sortable(),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->color('warning')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::edit.single.label')),
                 DeleteAction::make()
+                    ->color('danger')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::delete.single.label'))
                     ->action(static function (ServiceQuestionnaireCategory $record): void {
                         static::handleSingleDelete($record);
                     }),
@@ -94,6 +106,8 @@ class ServiceQuestionnaireCategoryResource extends Resource
                         ->icon(Heroicon::OutlinedTrash)
                         ->color('danger')
                         ->requiresConfirmation()
+                        ->modalIcon(Heroicon::OutlinedTrash)
+                        ->modalCancelActionLabel(__('academic.actions.cancel'))
                         ->deselectRecordsAfterCompletion()
                         ->visible(static fn (): bool => static::canDeleteAny())
                         ->action(static function (Collection $records): void {

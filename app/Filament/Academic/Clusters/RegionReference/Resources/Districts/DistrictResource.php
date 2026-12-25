@@ -194,6 +194,12 @@ class DistrictResource extends Resource
             ->deferFilters(false)
             ->recordActions([
                 EditAction::make()
+                    ->color('warning')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.region_references.actions.edit'))
                     ->label(__('academic.region_references.actions.edit'))
                     ->mutateRecordDataUsing(static function (RefDistrict $record, array $data): array {
                         $record->loadMissing('city');
@@ -202,6 +208,12 @@ class DistrictResource extends Resource
                         return $data;
                     }),
                 DeleteAction::make()
+                    ->color('danger')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.region_references.actions.delete'))
                     ->label(__('academic.region_references.actions.delete')),
             ])
             ->toolbarActions([

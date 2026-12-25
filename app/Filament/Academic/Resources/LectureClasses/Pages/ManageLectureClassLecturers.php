@@ -217,8 +217,8 @@ class ManageLectureClassLecturers extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.class_data.class_lecturers.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => LectureClassResource::getUrl('index')),
 
             Action::make('editLecturers')
@@ -511,7 +511,9 @@ class ManageLectureClassLecturers extends Page
                                         ->tooltip(__('academic.class_data.class_lecturers.actions.view_teaching'))
                                         ->icon(Heroicon::OutlinedMagnifyingGlass)
                                         ->color('info')
-                                        ->iconButton()
+                                        ->button()
+                                        ->hiddenLabel()
+                                        ->size('sm')
                                         ->disabled(static fn (Get $get): bool => ! is_numeric($get('employee_id')) || (int) $get('employee_id') <= 0)
                                         ->modalHeading(function (Get $get): string {
                                             $summary = $this->resolveTeachingSummary(
@@ -563,7 +565,9 @@ class ManageLectureClassLecturers extends Page
             ->tooltip(__('academic.class_data.class_lecturers.actions.view_teaching'))
             ->icon(Heroicon::OutlinedMagnifyingGlass)
             ->color('info')
-            ->iconButton()
+            ->button()
+            ->hiddenLabel()
+            ->size('sm')
             ->modalHeading(function (array $arguments): string {
                 $summary = $this->resolveTeachingSummary(
                     (int) ($arguments['employee_id'] ?? 0),

@@ -12,6 +12,10 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 
 /**
@@ -19,9 +23,10 @@ use Illuminate\Contracts\Support\Htmlable;
  * subheading "Mata Kuliah Mengulang Mahasiswa") on StudentResource with
  * Hitung Ulang MK Mengulang confirmation modal.
  */
-class ViewStudentRepeatedCourses extends Page
+class ViewStudentRepeatedCourses extends Page implements HasTable
 {
     use InteractsWithRecord;
+    use InteractsWithTable;
 
     protected static string $resource = StudentResource::class;
 
@@ -89,14 +94,15 @@ class ViewStudentRepeatedCourses extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.student_repeated_courses.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => StudentResource::getUrl('index', panel: 'academic')),
             Action::make('recalculateRepeatedCourses')
                 ->label(__('academic.student_repeated_courses.actions.recalculate'))
                 ->icon(Heroicon::OutlinedArrowPath)
                 ->color('warning')
                 ->requiresConfirmation()
+                ->modalIcon(Heroicon::OutlinedArrowPath)
                 ->modalHeading(__('academic.student_repeated_courses.modal.heading'))
                 ->modalDescription(__('academic.student_repeated_courses.modal.description'))
                 ->modalCancelActionLabel(__('academic.student_repeated_courses.modal.cancel'))
@@ -123,6 +129,49 @@ class ViewStudentRepeatedCourses extends Page
         ];
     }
 
+    public function table(Table $table): Table
+    {
+        return $table
+            ->records(fn (): array => $this->repeatedCoursesViewData['rows'] ?? [])
+            ->paginated(false)
+            ->columns([
+                TextColumn::make('no')
+                    ->label(__('academic.student_repeated_courses.columns.no'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('course_code')
+                    ->label(__('academic.student_repeated_courses.columns.course_code'))
+                    ->weight('semibold')
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap;']),
+                TextColumn::make('course_name')
+                    ->label(__('academic.student_repeated_courses.columns.course_name'))
+                    ->wrap(),
+                TextColumn::make('period_label')
+                    ->label(__('academic.student_repeated_courses.columns.period'))
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap;']),
+                TextColumn::make('credits')
+                    ->label(__('academic.student_repeated_courses.columns.credits'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('semester')
+                    ->label(__('academic.student_repeated_courses.columns.semester'))
+                    ->alignCenter()
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('grade_letter')
+                    ->label(__('academic.student_repeated_courses.columns.grade'))
+                    ->alignCenter()
+                    ->weight('bold')
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap;']),
+            ])
+            ->emptyStateHeading(__('academic.student_repeated_courses.empty'));
+    }
+
     public function loadRepeatedCoursesData(): void
     {
         if (! $this->record instanceof Student) {
@@ -133,5 +182,6 @@ class ViewStudentRepeatedCourses extends Page
             ->buildStudentSummaryHeader($this->record);
         $this->repeatedCoursesViewData = app(StudentAcademicRecordsService::class)
             ->buildRepeatedCoursesData($this->record);
+        $this->flushCachedTableRecords();
     }
 }

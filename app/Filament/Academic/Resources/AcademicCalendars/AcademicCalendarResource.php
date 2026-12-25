@@ -216,8 +216,18 @@ class AcademicCalendarResource extends Resource
             ->filtersFormColumns(4)
             ->recordActions([
                 EditAction::make()
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::edit.single.label'))
                     ->color('warning'),
                 DeleteAction::make()
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::delete.single.label'))
                     ->color('danger'),
             ])
             ->toolbarActions([

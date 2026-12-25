@@ -132,6 +132,10 @@ class ThesisProposalStageResource extends Resource
             ])
             ->recordActions([
                 EditAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.thesis_proposals.stages.actions.edit'))
                     ->label(__('academic.thesis_proposals.stages.actions.edit'))
                     ->icon(Heroicon::OutlinedPencilSquare)
                     ->color('warning')
@@ -140,6 +144,10 @@ class ThesisProposalStageResource extends Resource
                     ->successNotificationTitle(__('academic.thesis_proposals.stages.notifications.updated')),
 
                 DeleteAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.thesis_proposals.stages.actions.delete'))
                     ->label(__('academic.thesis_proposals.stages.actions.delete'))
                     ->icon(Heroicon::OutlinedTrash)
                     ->color('danger')

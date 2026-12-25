@@ -133,8 +133,8 @@ class ManageStudentFinanceHistory extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.student_finance.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => StudentResource::getUrl('index', panel: 'academic')),
             Action::make('generateVirtualAccount')
                 ->label(__('academic.student_finance.actions.generate_va'))

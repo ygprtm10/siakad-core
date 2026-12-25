@@ -248,11 +248,13 @@ class TransferStudentResource extends Resource
             ->recordActions([
                 // 1. Cyan Eye: Open student's Nilai Konversi page in a new tab
                 Action::make('gradeConversions')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.administrasi.transfer_student.actions.grade_conversions'))
                     ->tooltip(__('academic.administrasi.transfer_student.actions.grade_conversions'))
                     ->icon(Heroicon::OutlinedEye)
                     ->color('info')
-                    ->iconButton()
                     ->url(static fn (Student $record): string => StudentResource::getUrl(
                         'grade-conversions',
                         ['record' => $record],
@@ -262,11 +264,13 @@ class TransferStudentResource extends Resource
 
                 // 2. Amber Edit: Edit transfer details modal
                 Action::make('editTransferDetails')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.administrasi.transfer_student.actions.edit_transfer'))
                     ->tooltip(__('academic.administrasi.transfer_student.actions.edit_transfer'))
                     ->icon(Heroicon::OutlinedPencilSquare)
                     ->color('warning')
-                    ->iconButton()
                     ->visible(static fn (): bool => self::canManage())
                     ->modalHeading(__('academic.administrasi.transfer_student.modals.edit.heading'))
                     ->modalWidth('xl')

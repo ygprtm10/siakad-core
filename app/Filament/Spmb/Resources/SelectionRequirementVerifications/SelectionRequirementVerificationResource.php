@@ -25,6 +25,7 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Filament\Support\Icons\Heroicon;
 
 /**
  * SEVIMA-style Syarat Seleksi verification resource (list_syaratseleksi) under Seleksi
@@ -213,6 +214,12 @@ class SelectionRequirementVerificationResource extends Resource
             ->filtersFormColumns(4)
             ->recordActions([
                 EditAction::make()
+                    ->color('warning')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('spmb.selection.requirements.actions.edit'))
                     ->label(__('spmb.selection.requirements.actions.edit'))
                     ->mutateDataUsing(static function (array $data): array {
                         $data['verified_by'] = Auth::id();

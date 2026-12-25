@@ -54,8 +54,8 @@ class CourseReportPage extends Page
         return [
             Action::make('backToCourses')
                 ->label(__('academic.curriculum_management.course_report.back_to_courses'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => CourseResource::getUrl('index', panel: 'academic')),
         ];
     }

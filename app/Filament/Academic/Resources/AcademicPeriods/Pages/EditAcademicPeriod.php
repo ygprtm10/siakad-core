@@ -47,8 +47,8 @@ class EditAcademicPeriod extends EditRecord
         return [
             Action::make('backToList')
                 ->label(__('academic.academic_periods.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => AcademicPeriodResource::getUrl('index')),
             Action::make('save')
                 ->label(__('academic.academic_periods.actions.save'))
@@ -65,6 +65,8 @@ class EditAcademicPeriod extends EditRecord
                 ->icon(Heroicon::OutlinedTrash)
                 ->color('danger')
                 ->requiresConfirmation()
+                ->modalIcon(Heroicon::OutlinedTrash)
+                ->modalCancelActionLabel(__('academic.actions.cancel'))
                 ->visible(fn (): bool => AcademicPeriodResource::canDelete($this->record))
                 ->action(function (): void {
                     /** @var AcademicPeriod $record */

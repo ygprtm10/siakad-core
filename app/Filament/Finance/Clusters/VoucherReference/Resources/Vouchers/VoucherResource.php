@@ -71,9 +71,19 @@ class VoucherResource extends Resource
             ])
             ->recordActions([
                 ViewAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::view.single.label'))
                     ->icon(Heroicon::OutlinedEye)
                     ->color('info'),
-                DeleteAction::make()->label(__('vouchers.actions.delete')),
+                DeleteAction::make()
+                    ->color('danger')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('vouchers.actions.delete'))->label(__('vouchers.actions.delete')),
             ])
             ->toolbarActions([
                 DeleteBulkAction::make()->label(__('vouchers.actions.delete')),

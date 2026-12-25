@@ -228,6 +228,10 @@ class ApplicantRequirementChecklistPage extends Page implements HasTable
             ])
             ->recordActions([
                 Action::make('accept')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('spmb.selection.checklist.actions.accept'))
                     ->label(__('spmb.selection.checklist.actions.accept'))
                     ->icon(Heroicon::OutlinedCheckCircle)
                     ->color('success')
@@ -235,6 +239,10 @@ class ApplicantRequirementChecklistPage extends Page implements HasTable
                         $this->applyQuickStatus($record, RequirementVerificationStatus::Accepted);
                     }),
                 Action::make('revision')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('spmb.selection.checklist.actions.revision'))
                     ->label(__('spmb.selection.checklist.actions.revision'))
                     ->icon(Heroicon::OutlinedExclamationTriangle)
                     ->color('warning')
@@ -242,6 +250,10 @@ class ApplicantRequirementChecklistPage extends Page implements HasTable
                         $this->applyQuickStatus($record, RequirementVerificationStatus::Revision);
                     }),
                 Action::make('reject')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('spmb.selection.checklist.actions.reject'))
                     ->label(__('spmb.selection.checklist.actions.reject'))
                     ->icon(Heroicon::OutlinedXCircle)
                     ->color('danger')
@@ -249,6 +261,10 @@ class ApplicantRequirementChecklistPage extends Page implements HasTable
                         $this->applyQuickStatus($record, RequirementVerificationStatus::Rejected);
                     }),
                 Action::make('editPoints')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('spmb.selection.checklist.actions.edit_points'))
                     ->label(__('spmb.selection.checklist.actions.edit_points'))
                     ->icon(Heroicon::OutlinedPencilSquare)
                     ->color('gray')

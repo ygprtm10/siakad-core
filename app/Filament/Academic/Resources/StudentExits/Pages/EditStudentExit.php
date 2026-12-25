@@ -34,8 +34,8 @@ class EditStudentExit extends EditRecord
         return [
             Action::make('backToList')
                 ->label(__('academic.administrasi.student_exit.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => StudentExitResource::getUrl('index', panel: 'academic')),
 
             Action::make('save')
@@ -56,6 +56,7 @@ class EditStudentExit extends EditRecord
                 ->color('danger')
                 ->visible(fn (): bool => StudentExitResource::canDelete($this->record))
                 ->requiresConfirmation()
+                ->modalIcon(Heroicon::OutlinedXCircle)
                 ->modalHeading(__('academic.administrasi.student_exit.modals.cancel_exit.heading'))
                 ->modalDescription(__('academic.administrasi.student_exit.modals.cancel_exit.description'))
                 ->modalSubmitActionLabel(__('academic.administrasi.student_exit.modals.cancel_exit.confirm_button'))

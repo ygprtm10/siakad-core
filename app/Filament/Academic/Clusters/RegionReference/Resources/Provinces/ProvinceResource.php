@@ -85,8 +85,20 @@ class ProvinceResource extends Resource
             ])
             ->recordActions([
                 EditAction::make()
+                    ->color('warning')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.region_references.actions.edit'))
                     ->label(__('academic.region_references.actions.edit')),
                 DeleteAction::make()
+                    ->color('danger')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('academic.region_references.actions.delete'))
                     ->label(__('academic.region_references.actions.delete')),
             ])
             ->toolbarActions([

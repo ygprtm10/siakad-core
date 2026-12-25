@@ -46,9 +46,10 @@
                                     <x-filament::button
                                         wire:click="removeRecipient({{ $recipient['id'] }})"
                                         color="danger"
-                                        outlined
-                                        size="xs"
+                                        size="sm"
                                         icon="heroicon-o-trash"
+                                        :tooltip="__('spmb.broadcasts.actions.remove')"
+                                        label-sr-only
                                     >
                                         {{ __('spmb.broadcasts.actions.remove') }}
                                     </x-filament::button>

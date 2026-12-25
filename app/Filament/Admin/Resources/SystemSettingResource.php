@@ -16,6 +16,7 @@ use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Filament\Support\Icons\Heroicon;
 
 /**
  * Native Filament 5 resource for SEVIMA-aligned Application Settings (Pengaturan > Aplikasi — ms-setting)
@@ -98,6 +99,12 @@ class SystemSettingResource extends Resource
             ])
             ->recordActions([
                 EditAction::make()
+                    ->color('warning')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::edit.single.label'))
                     ->modalHeading(static fn (SystemSetting $record): string => __('gate.system_settings.modals.edit_heading', ['name' => $record->name]))
                     ->modalWidth(static fn (SystemSetting $record): string => $record->input_type === SystemSetting::INPUT_RICH_TEXT ? '4xl' : 'xl')
                     ->schema(static fn (SystemSetting $record): array => self::buildEditModalSchema($record))

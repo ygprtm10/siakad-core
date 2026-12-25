@@ -1,29 +1,23 @@
 <!-- Modal content for Lihat Pengajaran displaying same-period SKS load and taught classes, logic-free Blade template -->
 <div style="display: grid; gap: 1rem;">
-    <!-- SKS Summary Banner -->
-    <div
-        style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.75rem 1rem; border-radius: 0.5rem; border: 1px solid {{ $summary['is_over_limit'] ? 'rgba(217, 119, 6, 0.45)' : 'rgba(14, 165, 233, 0.35)' }}; background: {{ $summary['is_over_limit'] ? 'rgba(217, 119, 6, 0.10)' : 'rgba(14, 165, 233, 0.08)' }};"
+    <!-- SKS Summary Callout -->
+    <x-filament::callout
+        :color="$summary['is_over_limit'] ? 'warning' : 'info'"
+        :icon="$summary['is_over_limit'] ? 'heroicon-o-exclamation-triangle' : 'heroicon-o-information-circle'"
+        :description="__('academic.class_data.lecture_classes.teaching_modal.summary', [
+            'taught' => $summary['taught_sks_display'],
+            'after' => $summary['after_this_class_sks_display'],
+            'max' => $summary['max_sks_display'],
+        ])"
     >
-        <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; font-weight: 500;">
-            <x-filament::icon
-                :icon="$summary['is_over_limit'] ? 'heroicon-o-exclamation-triangle' : 'heroicon-o-information-circle'"
-                style="width: 1.15rem; height: 1.15rem; flex-shrink: 0; color: {{ $summary['is_over_limit'] ? '#D97706' : '#0284C7' }};"
-            />
-            <span>
-                {{ __('academic.class_data.lecture_classes.teaching_modal.summary', [
-                    'taught' => $summary['taught_sks_display'],
-                    'after' => $summary['after_this_class_sks_display'],
-                    'max' => $summary['max_sks_display'],
-                ]) }}
-            </span>
-        </div>
-
         @if ($summary['is_over_limit'])
-            <x-filament::badge color="warning" size="sm" style="white-space: nowrap; min-width: max-content;">
-                {{ __('academic.class_data.lecture_classes.sks_banner.over_limit_badge') }}
-            </x-filament::badge>
+            <x-slot name="controls">
+                <x-filament::badge color="warning" size="sm" style="white-space: nowrap; min-width: max-content;">
+                    {{ __('academic.class_data.lecture_classes.sks_banner.over_limit_badge') }}
+                </x-filament::badge>
+            </x-slot>
         @endif
-    </div>
+    </x-filament::callout>
 
     <!-- 4-Column Taught Classes Table -->
     <x-filament::section compact>

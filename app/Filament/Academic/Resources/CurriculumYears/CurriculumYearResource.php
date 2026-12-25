@@ -338,16 +338,21 @@ class CurriculumYearResource extends Resource
             ])
             ->recordActions([
                 ViewAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.curriculum_management.curriculum_years.actions.view'))
                     ->tooltip(__('academic.curriculum_management.curriculum_years.actions.view'))
                     ->icon(Heroicon::OutlinedEye)
-                    ->color('info')
-                    ->iconButton(),
+                    ->color('info'),
 
                 DeleteAction::make()
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.curriculum_management.curriculum_years.actions.delete'))
                     ->tooltip(__('academic.curriculum_management.curriculum_years.actions.delete'))
-                    ->iconButton()
                     ->color('danger')
                     ->requiresConfirmation()
                     ->modalHeading(__('academic.curriculum_management.curriculum_years.modals.delete_heading'))

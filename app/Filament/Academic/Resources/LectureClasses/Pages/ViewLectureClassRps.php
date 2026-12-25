@@ -118,8 +118,8 @@ class ViewLectureClassRps extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.class_data.class_rps.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => LectureClassResource::getUrl('index', panel: 'academic')),
 
             Action::make('printRps')

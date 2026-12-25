@@ -73,19 +73,13 @@
                     </div>
                 </x-filament::section>
 
-                <!-- Conditional Fallback / Inheritance Info Banner -->
+                <!-- Conditional Fallback / Inheritance Native Filament 5 Info Callout -->
                 @if ($this->gradeScaleViewData['banner_message'] ?? null)
-                    <x-filament::section compact>
-                        <div style="display: flex; align-items: center; gap: 0.75rem; border-left: 3px solid #0891B2; padding-left: 0.875rem;">
-                            <x-filament::icon
-                                icon="heroicon-o-information-circle"
-                                style="width: 1.25rem; height: 1.25rem; color: #0891B2; flex-shrink: 0;"
-                            />
-                            <span style="font-size: 0.875rem;">
-                                {{ $this->gradeScaleViewData['banner_message'] }}
-                            </span>
-                        </div>
-                    </x-filament::section>
+                    <x-filament::callout
+                        color="info"
+                        icon="heroicon-o-information-circle"
+                        :description="$this->gradeScaleViewData['banner_message']"
+                    />
                 @endif
 
                 <!-- 6-Column Read-Only Grade Scale Table -->
@@ -189,17 +183,13 @@
                 </form>
             @endif
 
-            <!-- Blue Keterangan Box (Visible in both View and Edit Modes) -->
-            <x-filament::section compact>
-                <div style="display: grid; gap: 0.35rem; border-left: 3px solid #0891B2; padding-left: 0.875rem;">
-                    <span style="font-size: 0.8125rem; font-weight: 700;">
-                        {{ __('academic.curriculum_management.study_program_curricula.grade_scales.footer_note.heading') }}
-                    </span>
-                    <p style="margin: 0; font-size: 0.875rem; line-height: 1.5; opacity: 0.88;">
-                        {{ __('academic.curriculum_management.study_program_curricula.grade_scales.footer_note.body') }}
-                    </p>
-                </div>
-            </x-filament::section>
+            <!-- Native Filament 5 Keterangan Callout (Visible in both View and Edit Modes) -->
+            <x-filament::callout
+                color="info"
+                icon="heroicon-o-information-circle"
+                :heading="__('academic.curriculum_management.study_program_curricula.grade_scales.footer_note.heading')"
+                :description="__('academic.curriculum_management.study_program_curricula.grade_scales.footer_note.body')"
+            />
 
         <!-- TAB 2: BATAS SKS -->
         @elseif ($this->activeTab === 'credit_limits')
@@ -310,30 +300,20 @@
                 </form>
             @endif
 
-            <!-- Amber Regulatory Notice (Permendikbudristek No. 53 Tahun 2023) -->
-            <x-filament::section compact>
-                <div style="display: flex; align-items: flex-start; gap: 0.75rem; border-left: 3px solid #D97706; padding-left: 0.875rem;">
-                    <x-filament::icon
-                        icon="heroicon-o-exclamation-triangle"
-                        style="width: 1.25rem; height: 1.25rem; color: #D97706; flex-shrink: 0; margin-top: 0.1rem;"
-                    />
-                    <p style="margin: 0; font-size: 0.875rem; line-height: 1.5; opacity: 0.9;">
-                        {{ __('academic.curriculum_management.curriculum_years.academic_provisions.credit_limits.regulatory_notice') }}
-                    </p>
-                </div>
-            </x-filament::section>
+            <!-- Native Filament 5 Regulatory Callout (Permendikbudristek No. 53 Tahun 2023) -->
+            <x-filament::callout
+                color="warning"
+                icon="heroicon-o-exclamation-triangle"
+                :description="__('academic.curriculum_management.curriculum_years.academic_provisions.credit_limits.regulatory_notice')"
+            />
 
-            <!-- Blue Keterangan Box -->
-            <x-filament::section compact>
-                <div style="display: grid; gap: 0.35rem; border-left: 3px solid #0891B2; padding-left: 0.875rem;">
-                    <span style="font-size: 0.8125rem; font-weight: 700;">
-                        {{ __('academic.curriculum_management.curriculum_years.academic_provisions.credit_limits.footer_note.heading') }}
-                    </span>
-                    <p style="margin: 0; font-size: 0.875rem; line-height: 1.5; opacity: 0.88;">
-                        {{ __('academic.curriculum_management.curriculum_years.academic_provisions.credit_limits.footer_note.body') }}
-                    </p>
-                </div>
-            </x-filament::section>
+            <!-- Native Filament 5 Keterangan Callout -->
+            <x-filament::callout
+                color="info"
+                icon="heroicon-o-information-circle"
+                :heading="__('academic.curriculum_management.curriculum_years.academic_provisions.credit_limits.footer_note.heading')"
+                :description="__('academic.curriculum_management.curriculum_years.academic_provisions.credit_limits.footer_note.body')"
+            />
 
         <!-- TAB 3: PREDIKAT KELULUSAN -->
         @elseif ($this->activeTab === 'graduation_predicates')
@@ -469,18 +449,12 @@
                     </div>
                 </x-filament::section>
 
-                <!-- Blue Info Banner for Ordering Rule -->
-                <x-filament::section compact>
-                    <div style="display: flex; align-items: center; gap: 0.75rem; border-left: 3px solid #0891B2; padding-left: 0.875rem;">
-                        <x-filament::icon
-                            icon="heroicon-o-information-circle"
-                            style="width: 1.25rem; height: 1.25rem; color: #0891B2; flex-shrink: 0;"
-                        />
-                        <span style="font-size: 0.875rem;">
-                            {{ __('academic.curriculum_management.study_program_curricula.graduation_predicates.edit_notice.body') }}
-                        </span>
-                    </div>
-                </x-filament::section>
+                <!-- Native Filament 5 Info Callout for Ordering Rule -->
+                <x-filament::callout
+                    color="info"
+                    icon="heroicon-o-information-circle"
+                    :description="__('academic.curriculum_management.study_program_curricula.graduation_predicates.edit_notice.body')"
+                />
 
                 <!-- Edit Mode Repeater Form -->
                 <form wire:submit="saveGraduationPredicates" style="display: grid; gap: 1.25rem;">

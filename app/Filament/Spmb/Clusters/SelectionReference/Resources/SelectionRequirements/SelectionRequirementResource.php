@@ -267,11 +267,29 @@ class SelectionRequirementResource extends Resource
             ->filtersFormColumns(2)
             ->recordActions([
                 ViewAction::make()
+                    ->color('info')
+                    ->icon(Heroicon::OutlinedEye)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::view.single.label'))
                     ->mutateRecordDataUsing(static fn (RefSelectionRequirement $record, array $data): array => self::hydrateStageMappings($record, $data)),
                 EditAction::make()
+                    ->color('warning')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::edit.single.label'))
                     ->mutateRecordDataUsing(static fn (RefSelectionRequirement $record, array $data): array => self::hydrateStageMappings($record, $data))
                     ->using(static fn (RefSelectionRequirement $record, array $data): RefSelectionRequirement => self::updateWithStageMappings($record, $data)),
-                DeleteAction::make(),
+                DeleteAction::make()
+                    ->color('danger')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::delete.single.label')),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([

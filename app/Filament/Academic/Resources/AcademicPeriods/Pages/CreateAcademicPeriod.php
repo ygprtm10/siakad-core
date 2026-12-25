@@ -25,8 +25,8 @@ class CreateAcademicPeriod extends CreateRecord
         return [
             Action::make('backToList')
                 ->label(__('academic.academic_periods.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => AcademicPeriodResource::getUrl('index')),
             Action::make('save')
                 ->label(__('academic.academic_periods.actions.save'))

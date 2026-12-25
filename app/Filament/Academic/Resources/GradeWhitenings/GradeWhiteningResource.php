@@ -208,11 +208,13 @@ class GradeWhiteningResource extends Resource
             ->filtersFormColumns(3)
             ->recordActions([
                 Action::make('viewGrades')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.class_data.grade_whitening.actions.detail'))
                     ->tooltip(__('academic.class_data.grade_whitening.actions.detail'))
                     ->icon(Heroicon::OutlinedEye)
                     ->color('info')
-                    ->iconButton()
                     ->url(static fn (LectureClass $record): string => LectureClassResource::getUrl('grades', ['record' => $record]))
                     ->openUrlInNewTab(),
             ])

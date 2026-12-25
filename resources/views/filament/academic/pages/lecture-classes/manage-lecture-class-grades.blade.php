@@ -9,27 +9,19 @@
 
         <!-- Locked / Published Notice Callouts -->
         @if ($this->viewData['summary']['is_grade_locked'] ?? false)
-            <x-filament::section compact style="background: rgba(245, 158, 11, 0.08); border-color: rgba(245, 158, 11, 0.32); min-width: 0; width: 100%; max-width: 100%;">
-                <div style="display: flex; align-items: flex-start; gap: 0.65rem; font-size: 0.875rem; min-width: 0;">
-                    <x-filament::icon
-                        icon="heroicon-o-lock-closed"
-                        style="width: 1.2rem; height: 1.2rem; color: #D97706; flex-shrink: 0; margin-top: 0.1rem;"
-                    />
-                    <span style="min-width: 0; white-space: normal; overflow-wrap: break-word;">{{ __('academic.class_data.class_grades.locked_banner') }}</span>
-                </div>
-            </x-filament::section>
+            <x-filament::callout
+                color="warning"
+                icon="heroicon-o-lock-closed"
+                :description="__('academic.class_data.class_grades.locked_banner')"
+            />
         @endif
 
         @if ($this->viewData['summary']['is_grade_published'] ?? false)
-            <x-filament::section compact style="background: rgba(14, 165, 233, 0.08); border-color: rgba(14, 165, 233, 0.32); min-width: 0; width: 100%; max-width: 100%;">
-                <div style="display: flex; align-items: flex-start; gap: 0.65rem; font-size: 0.875rem; min-width: 0;">
-                    <x-filament::icon
-                        icon="heroicon-o-eye"
-                        style="width: 1.2rem; height: 1.2rem; color: #0284C7; flex-shrink: 0; margin-top: 0.1rem;"
-                    />
-                    <span style="min-width: 0; white-space: normal; overflow-wrap: break-word;">{{ __('academic.class_data.class_grades.published_banner') }}</span>
-                </div>
-            </x-filament::section>
+            <x-filament::callout
+                color="info"
+                icon="heroicon-o-eye"
+                :description="__('academic.class_data.class_grades.published_banner')"
+            />
         @endif
 
         <!-- Action Bar Above Grading Matrix -->

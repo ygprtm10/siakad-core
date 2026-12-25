@@ -7,11 +7,12 @@
         ])
 
         @if (! ($this->graduationData['is_scheduled'] ?? false))
-            <!-- Unscheduled Graduation Pink/Red Alert Box -->
-            <div style="display: flex; align-items: center; gap: 0.75rem; background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C; border-radius: 0.75rem; padding: 1rem 1.25rem; font-size: 0.9375rem; font-weight: 600; min-width: 0; width: 100%; box-sizing: border-box;">
-                <x-filament::icon icon="heroicon-o-exclamation-circle" class="h-5 w-5 shrink-0" />
-                <span>{{ $this->graduationData['unscheduled_message'] ?? '' }}</span>
-            </div>
+            <!-- Native Filament 5 Unscheduled Graduation Danger Callout -->
+            <x-filament::callout
+                color="danger"
+                icon="heroicon-o-exclamation-circle"
+                :description="$this->graduationData['unscheduled_message'] ?? ''"
+            />
         @else
             <!-- Scheduled Graduation 2-Column Detail Peserta Wisuda Card -->
             <x-filament::section

@@ -281,9 +281,9 @@ class ManageCourseEvaluationPlan extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.curriculum_management.courses.detail.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
-                ->url(static fn (): string => CourseResource::getUrl('index')),
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
+                ->url(static fn (): string => CourseResource::getUrl('index', panel: 'academic')),
 
             ActionGroup::make([
                 Action::make('resetData')
@@ -291,6 +291,7 @@ class ManageCourseEvaluationPlan extends Page
                     ->icon(Heroicon::OutlinedArrowPath)
                     ->color('warning')
                     ->visible(static fn (): bool => CourseResource::canManageCatalog())
+                    ->requiresConfirmation()
                     ->modalIcon(Heroicon::OutlinedExclamationTriangle)
                     ->modalIconColor('warning')
                     ->modalAlignment(Alignment::Center)

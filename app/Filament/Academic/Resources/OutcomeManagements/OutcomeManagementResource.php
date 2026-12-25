@@ -305,11 +305,13 @@ class OutcomeManagementResource extends Resource
             ->filtersFormColumns(2)
             ->recordActions([
                 Action::make('view')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.curriculum_management.outcome_management.actions.view'))
                     ->tooltip(__('academic.curriculum_management.outcome_management.actions.view'))
                     ->icon(Heroicon::OutlinedEye)
                     ->color('info')
-                    ->iconButton()
                     ->url(static fn (StudyProgramCurriculum $record): string => self::getUrl('graduate-profiles', ['record' => $record])),
             ])
             ->toolbarActions([

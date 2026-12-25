@@ -204,9 +204,12 @@ class MandatoryElectiveCourseGroupResource extends Resource
             ->filtersFormColumns(2)
             ->recordActions([
                 EditAction::make()
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.curriculum_management.mandatory_elective_groups.actions.edit'))
                     ->tooltip(__('academic.curriculum_management.mandatory_elective_groups.actions.edit'))
-                    ->iconButton()
                     ->color('warning')
                     ->modalHeading(__('academic.curriculum_management.mandatory_elective_groups.modals.edit_heading'))
                     ->modalSubmitActionLabel(__('academic.curriculum_management.mandatory_elective_groups.actions.save'))
@@ -237,9 +240,12 @@ class MandatoryElectiveCourseGroupResource extends Resource
                     ->successNotificationTitle(__('academic.curriculum_management.mandatory_elective_groups.notifications.updated')),
 
                 DeleteAction::make()
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
                     ->label(__('academic.curriculum_management.mandatory_elective_groups.actions.delete'))
                     ->tooltip(__('academic.curriculum_management.mandatory_elective_groups.actions.delete'))
-                    ->iconButton()
                     ->color('danger')
                     ->modalHeading(__('academic.curriculum_management.mandatory_elective_groups.modals.delete_heading'))
                     ->modalDescription(__('academic.curriculum_management.mandatory_elective_groups.modals.delete_description'))

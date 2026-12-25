@@ -10,15 +10,20 @@ use Filament\Actions\Action;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 
 /**
  * Dedicated Histori Komposisi Nilai Kelas page ({record}/nilai-perkuliahan/komposisi/histori)
  * inside LectureClassResource, keeping Nilai Perkuliahan highlighted in the left sub-navigation.
  */
-class ViewLectureClassCompositionHistory extends Page
+class ViewLectureClassCompositionHistory extends Page implements HasTable
 {
     use InteractsWithRecord;
+    use InteractsWithTable;
 
     protected static string $resource = LectureClassResource::class;
 
@@ -100,12 +105,65 @@ class ViewLectureClassCompositionHistory extends Page
         return [
             Action::make('backToComposition')
                 ->label(__('academic.class_data.class_grades.composition_history.back_to_composition'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(fn (): string => LectureClassResource::getUrl('grade-composition', [
                     'record' => $this->record,
-                ])),
+                ], panel: 'academic')),
         ];
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->records(fn (): array => $this->historyRows)
+            ->paginated(false)
+            ->columns([
+                TextColumn::make('time')
+                    ->label(__('academic.class_data.class_grades.composition_history.columns.time'))
+                    ->wrap(false)
+                    ->extraAttributes(['style' => 'white-space: nowrap; font-variant-numeric: tabular-nums;']),
+                TextColumn::make('action_label')
+                    ->label(__('academic.class_data.class_grades.composition_history.columns.action'))
+                    ->wrap(),
+                TextColumn::make('user_name')
+                    ->label(__('academic.class_data.class_grades.composition_history.columns.user'))
+                    ->weight('medium')
+                    ->wrap(),
+                TextColumn::make('old_items')
+                    ->label(__('academic.class_data.class_grades.composition_history.columns.old_data'))
+                    ->state(static function (array $record): array {
+                        $items = $record['old_items'] ?? [];
+
+                        if ($items === []) {
+                            return ['-'];
+                        }
+
+                        return array_map(
+                            static fn (array $item): string => ($item['name'] ?? '').': '.($item['weight'] ?? ''),
+                            $items,
+                        );
+                    })
+                    ->listWithLineBreaks()
+                    ->wrap(),
+                TextColumn::make('new_items')
+                    ->label(__('academic.class_data.class_grades.composition_history.columns.new_data'))
+                    ->state(static function (array $record): array {
+                        $items = $record['new_items'] ?? [];
+
+                        if ($items === []) {
+                            return ['-'];
+                        }
+
+                        return array_map(
+                            static fn (array $item): string => ($item['name'] ?? '').': '.($item['weight'] ?? ''),
+                            $items,
+                        );
+                    })
+                    ->listWithLineBreaks()
+                    ->wrap(),
+            ])
+            ->emptyStateHeading(__('academic.class_data.class_grades.composition_history.empty'));
     }
 
     /**
@@ -116,5 +174,6 @@ class ViewLectureClassCompositionHistory extends Page
         /** @var LectureClass $class */
         $class = $this->record;
         $this->historyRows = app(LectureClassGradingService::class)->buildCompositionHistoryRows($class, $this->showAll);
+        $this->flushCachedTableRecords();
     }
 }

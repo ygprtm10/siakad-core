@@ -20,6 +20,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
+use Filament\Support\Icons\Heroicon;
 
 /**
  * Pengaturan > Pemetaan Sumber resource mapping SIAKAD reference codes to Neo Feeder dictionaries.
@@ -133,6 +134,12 @@ class SourceMappingResource extends Resource
             ->filtersFormColumns(2)
             ->recordActions([
                 EditAction::make()
+                    ->color('warning')
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->tooltip(__('filament-actions::edit.single.label'))
                     ->mutateDataUsing(static function (array $data): array {
                         if (filled($data['feeder_code'] ?? null) && ! array_key_exists('is_mapped', $data)) {
                             $data['is_mapped'] = true;

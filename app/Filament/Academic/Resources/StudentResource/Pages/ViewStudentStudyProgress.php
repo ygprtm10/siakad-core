@@ -95,8 +95,8 @@ class ViewStudentStudyProgress extends Page
         return [
             Action::make('backToList')
                 ->label(__('academic.study_progress.actions.back_to_list'))
-                ->icon(Heroicon::OutlinedArrowLeft)
-                ->color('info')
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->color('gray')
                 ->url(static fn (): string => StudentResource::getUrl('index', panel: 'academic')),
 
             Action::make('printChart')
