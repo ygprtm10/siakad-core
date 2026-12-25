@@ -64,6 +64,7 @@ class DatabaseSeeder extends Seeder
             StudentSemesterStatusSeeder::class,
             StudentRemainingClustersSeeder::class,
             StudentFinalClustersSeeder::class,
+            AdminFinalSubmenusSeeder::class,
         ]);
 
         app(WorkUnitSyncService::class)->sync();

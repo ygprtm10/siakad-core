@@ -69,6 +69,10 @@ class StudentSemesterStatus extends Model
         'passed_ipk' => 0.00,
         'is_akm_mismatched' => false,
         'is_exceeding_study_limit' => false,
+        'is_held_academic' => false,
+        'is_held_finance' => false,
+        'is_held_library' => false,
+        'is_held_student_affairs' => false,
     ];
 
     /**
@@ -103,6 +107,10 @@ class StudentSemesterStatus extends Model
         'passed_ipk',
         'is_akm_mismatched',
         'is_exceeding_study_limit',
+        'is_held_academic',
+        'is_held_finance',
+        'is_held_library',
+        'is_held_student_affairs',
         'sk_number',
         'sk_date',
         'notes',
@@ -135,6 +143,10 @@ class StudentSemesterStatus extends Model
             'passed_ipk' => 'decimal:2',
             'is_akm_mismatched' => 'boolean',
             'is_exceeding_study_limit' => 'boolean',
+            'is_held_academic' => 'boolean',
+            'is_held_finance' => 'boolean',
+            'is_held_library' => 'boolean',
+            'is_held_student_affairs' => 'boolean',
             'sk_date' => 'date',
         ];
     }

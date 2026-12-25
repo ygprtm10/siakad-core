@@ -1064,6 +1064,16 @@ class Student extends Model
     }
 
     /**
+     * Get the active exit record (Mahasiswa Keluar) for this student, if any.
+     *
+     * @return HasOne<StudentExit, $this>
+     */
+    public function exitRecord(): HasOne
+    {
+        return $this->hasOne(StudentExit::class, 'student_id');
+    }
+
+    /**
      * Get all persisted evaluation snapshots computed for this student.
      *
      * @return HasMany<StudentEvaluationSnapshot, $this>

@@ -32,6 +32,7 @@ use App\Filament\Academic\Resources\EducationLevels\EducationLevelResource;
 use App\Filament\Academic\Resources\EvaluationTemplates\EvaluationTemplateResource;
 use App\Filament\Academic\Resources\ExternalUniversities\ExternalUniversityResource;
 use App\Filament\Academic\Resources\Faculties\FacultyResource;
+use App\Filament\Academic\Resources\GradeConversions\GradeConversionListResource;
 use App\Filament\Academic\Resources\GradeWhitenings\GradeWhiteningResource;
 use App\Filament\Academic\Resources\GradeWhitenings\Pages\ListGradeWhitenings;
 use App\Filament\Academic\Resources\InstitutionContacts\InstitutionContactResource;
@@ -41,7 +42,10 @@ use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
 use App\Filament\Academic\Resources\LectureSessions\LectureSessionResource;
 use App\Filament\Academic\Resources\MandatoryElectiveCourseGroups\MandatoryElectiveCourseGroupResource;
 use App\Filament\Academic\Resources\OutcomeManagements\OutcomeManagementResource;
+use App\Filament\Academic\Resources\StudentExits\StudentExitResource;
+use App\Filament\Academic\Resources\StudentHolds\StudentHoldResource;
 use App\Filament\Academic\Resources\StudyConcentrations\StudyConcentrationResource;
+use App\Filament\Academic\Resources\StudyLeaveApprovals\StudyLeaveApprovalResource;
 use App\Filament\Academic\Resources\StudyProgramCurricula\StudyProgramCurriculumResource;
 use App\Filament\Academic\Resources\StudyPrograms\StudyProgramResource;
 use App\Filament\Academic\Resources\TransferStudents\TransferStudentResource;
@@ -152,7 +156,11 @@ class AcademicPanelProvider extends PanelProvider
                         || AcademicAdvisorResource::canViewAny()
                         || CoursePackagePage::canAccess()
                         || StudentEvaluationPage::canAccess()
-                        || TransferStudentResource::canViewAny()),
+                        || TransferStudentResource::canViewAny()
+                        || StudentHoldResource::canViewAny()
+                        || StudyLeaveApprovalResource::canViewAny()
+                        || GradeConversionListResource::canViewAny()
+                        || StudentExitResource::canViewAny()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))
