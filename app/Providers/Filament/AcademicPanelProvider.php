@@ -7,6 +7,12 @@ use App\Filament\Academic\Pages\Reports\AdvisorDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\AdvisorStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceSheetReportPage;
 use App\Filament\Academic\Pages\Reports\ClassJournalReportPage;
+use App\Filament\Academic\Pages\Reports\FinalThesisExamGradesReportPage;
+use App\Filament\Academic\Pages\Reports\FinalThesisExamScheduleReportPage;
+use App\Filament\Academic\Pages\Reports\FinalThesisListReportPage;
+use App\Filament\Academic\Pages\Reports\FinalThesisMinutesReportPage;
+use App\Filament\Academic\Pages\Reports\FinalThesisStudentRecapReportPage;
+use App\Filament\Academic\Pages\Reports\FinalThesisSupervisionReportPage;
 use App\Filament\Academic\Pages\Reports\GradeDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
 use App\Filament\Academic\Pages\Reports\StudentAcademicStatusReportPage;
@@ -34,6 +40,7 @@ use App\Filament\Academic\Resources\EducationLevels\EducationLevelResource;
 use App\Filament\Academic\Resources\EvaluationTemplates\EvaluationTemplateResource;
 use App\Filament\Academic\Resources\ExternalUniversities\ExternalUniversityResource;
 use App\Filament\Academic\Resources\Faculties\FacultyResource;
+use App\Filament\Academic\Resources\FinalTheses\FinalThesisResource;
 use App\Filament\Academic\Resources\GradeConversions\GradeConversionListResource;
 use App\Filament\Academic\Resources\GradeWhitenings\GradeWhiteningResource;
 use App\Filament\Academic\Resources\GradeWhitenings\Pages\ListGradeWhitenings;
@@ -184,6 +191,12 @@ class AcademicPanelProvider extends PanelProvider
                         || ThesisProposalStageRuleResource::canViewAny()
                         || ThesisProposalGradeElementResource::canViewAny()
                         || ThesisProposalGradeCompositionResource::canViewAny()),
+                NavigationItem::make(static fn (): string => __('academic.final_theses.parent_label'))
+                    ->key('academic.perkuliahan.data_tugas_akhir')
+                    ->group(static fn (): string => __('academic.nav_groups.perkuliahan'))
+                    ->icon(Heroicon::OutlinedBookmarkSquare)
+                    ->sort(5)
+                    ->visible(static fn (): bool => FinalThesisResource::canViewAny()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))
@@ -245,7 +258,13 @@ class AcademicPanelProvider extends PanelProvider
                     ->icon(Heroicon::OutlinedDocumentCheck)
                     ->sort(6)
                     ->visible(static fn (): bool => ThesisProposalMinutesReportPage::canAccess()
-                        || ThesisProposalListReportPage::canAccess()),
+                        || ThesisProposalListReportPage::canAccess()
+                        || FinalThesisListReportPage::canAccess()
+                        || FinalThesisSupervisionReportPage::canAccess()
+                        || FinalThesisExamScheduleReportPage::canAccess()
+                        || FinalThesisStudentRecapReportPage::canAccess()
+                        || FinalThesisMinutesReportPage::canAccess()
+                        || FinalThesisExamGradesReportPage::canAccess()),
             ])
             ->discoverClusters(in: app_path('Filament/Academic/Clusters'), for: 'App\Filament\Academic\Clusters')
             ->discoverResources(in: app_path('Filament/Resources/Academic'), for: 'App\Filament\Resources\Academic')

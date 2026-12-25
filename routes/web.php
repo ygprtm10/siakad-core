@@ -10,6 +10,7 @@ use App\Http\Controllers\Academic\CourseRpsTemplateController;
 use App\Http\Controllers\Academic\CurriculumCplExcelController;
 use App\Http\Controllers\Academic\EmployeeBiodataPrintController;
 use App\Http\Controllers\Academic\EmployeeSchedulePrintController;
+use App\Http\Controllers\Academic\FinalThesisReportController;
 use App\Http\Controllers\Academic\GraduateProfileExcelController;
 use App\Http\Controllers\Academic\LectureClassAttendanceReportController;
 use App\Http\Controllers\Academic\LectureClassExcelController;
@@ -242,6 +243,12 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->grou
     Route::get('rep-daftarmhstransfer', [TransferStudentsReportController::class, 'show'])->name('transfer-students');
     Route::get('rep-beritaacaraajuta', [ThesisProposalReportController::class, 'minutes'])->name('thesis-proposal-minutes');
     Route::get('rep-proposalskripsi', [ThesisProposalReportController::class, 'proposalList'])->name('thesis-proposal-list');
+    Route::get('rep-skripsi', [FinalThesisReportController::class, 'finalThesisList'])->name('final-thesis-list');
+    Route::get('rep-bimbinganta', [FinalThesisReportController::class, 'supervisions'])->name('final-thesis-supervisions');
+    Route::get('rep-jadwalujita', [FinalThesisReportController::class, 'examSchedules'])->name('final-thesis-exam-schedules');
+    Route::get('rep-mhsskripsi', [FinalThesisReportController::class, 'studentRecap'])->name('final-thesis-student-recap');
+    Route::get('rep-beritaacarata', [FinalThesisReportController::class, 'minutes'])->name('final-thesis-minutes');
+    Route::get('rep-nilaiujiskripsi', [FinalThesisReportController::class, 'examGrades'])->name('final-thesis-exam-grades');
 });
 
 // Authenticated printable A4 consultation recap for Proposal Tugas Akhir > Rekap Percakapan Bimbingan.
