@@ -19,6 +19,7 @@ use App\Http\Controllers\Academic\LetterTemplatePreviewController;
 use App\Http\Controllers\Academic\MonitoringPerkuliahanPrintController;
 use App\Http\Controllers\Academic\OutcomeReportPrintController;
 use App\Http\Controllers\Academic\StudentReportController;
+use App\Http\Controllers\Academic\StudentStudyProgressPrintController;
 use App\Http\Controllers\Academic\StudyProgramCurriculumPrintController;
 use App\Http\Controllers\AcademicDocumentPdfController;
 use App\Http\Controllers\Admin\AdminImpersonationController;
@@ -126,6 +127,10 @@ Route::middleware(['auth'])->get('/academic/reports/students/{reportType}', [Stu
 
 Route::middleware(['auth'])->get('/academic/students/{student}/semesters/{semester}/active-certificate', [ActiveStudentCertificateController::class, 'show'])
     ->name('academic.students.semesters.active-certificate');
+
+Route::middleware(['auth'])->get('/academic/rep-kemajuan-belajar/{student}', [StudentStudyProgressPrintController::class, 'show'])
+    ->whereNumber('student')
+    ->name('academic.student-progress.print');
 
 Route::middleware(['auth'])->get('/academic/rep-biodatapegawai/{employee}', [EmployeeBiodataPrintController::class, 'show'])
     ->whereNumber('employee')

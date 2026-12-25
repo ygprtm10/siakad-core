@@ -970,11 +970,12 @@ class Student extends Model
         if ($this->relationLoaded('semesterStatuses')) {
             /** @var StudentSemesterStatus|null $latest */
             $latest = $this->semesterStatuses
-                ->sortBy([
-                    static fn (StudentSemesterStatus $row): string => (string) ($row->academicPeriod?->code ?? ''),
-                    static fn (StudentSemesterStatus $row): int => (int) $row->semester_number,
-                    static fn (StudentSemesterStatus $row): int => (int) $row->getKey(),
-                ])
+                ->sortBy(static fn (StudentSemesterStatus $row): string => sprintf(
+                    '%s-%03d-%010d',
+                    (string) ($row->academicPeriod?->code ?? ''),
+                    (int) $row->semester_number,
+                    (int) $row->getKey(),
+                ))
                 ->last();
 
             return $latest;

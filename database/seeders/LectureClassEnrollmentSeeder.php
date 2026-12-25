@@ -58,7 +58,7 @@ class LectureClassEnrollmentSeeder extends Seeder
 
         // Sanitized generic Indonesian dummy students (never copied from real screenshots)
         $dummyStudents = [
-            ['nim' => '202601001', 'name' => 'Ahmad Fauzi', 'attendance_pct' => 0.00, 'mode' => 'empty'],
+            ['nim' => '202601001', 'name' => 'Ahmad Fauzi', 'attendance_pct' => 93.75, 'mode' => 'full_high'],
             ['nim' => '202601002', 'name' => 'Siti Rahmawati', 'attendance_pct' => 0.00, 'mode' => 'empty'],
             ['nim' => '202601003', 'name' => 'Budi Santoso', 'attendance_pct' => 87.50, 'mode' => 'partial'],
             ['nim' => '202601004', 'name' => 'Dewi Kartika', 'attendance_pct' => 93.75, 'mode' => 'full_high'],

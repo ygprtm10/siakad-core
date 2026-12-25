@@ -378,7 +378,7 @@ class AcademicAdvisorResource extends Resource
             ], layout: FiltersLayout::AboveContent)
             ->filtersFormColumns(['default' => 1, 'md' => 2, 'xl' => 4])
             ->recordActions([
-                // 1. Cyan Eye: Detail -> existing Portal > Mahasiswa detail/view route in new tab
+                // 1. Cyan Eye: Detail -> StudentResource Kartu Rencana Studi (KRS) for the student & period in new tab
                 Action::make('detail')
                     ->label(__('academic.administrasi.academic_advisor.actions.detail'))
                     ->tooltip(__('academic.administrasi.academic_advisor.actions.detail'))
@@ -386,8 +386,11 @@ class AcademicAdvisorResource extends Resource
                     ->color('info')
                     ->iconButton()
                     ->url(static fn (StudentSemesterStatus $record): string => StudentResource::getUrl(
-                        'view',
-                        ['record' => $record->student_id],
+                        'krs',
+                        [
+                            'record' => $record->student_id,
+                            'period_id' => $record->ref_academic_period_id,
+                        ],
                         panel: 'academic',
                     ))
                     ->openUrlInNewTab(),

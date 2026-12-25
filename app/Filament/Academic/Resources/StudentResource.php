@@ -6,10 +6,15 @@ use App\Enums\Gender;
 use App\Enums\RegionLevel;
 use App\Enums\StudentStatusCode;
 use App\Filament\Academic\Resources\StudentResource\Pages\CreateStudent;
+use App\Filament\Academic\Resources\StudentResource\Pages\CreateStudentSemesterStatus;
 use App\Filament\Academic\Resources\StudentResource\Pages\EditStudent;
+use App\Filament\Academic\Resources\StudentResource\Pages\EditStudentSemesterStatus;
 use App\Filament\Academic\Resources\StudentResource\Pages\ListStudents;
 use App\Filament\Academic\Resources\StudentResource\Pages\ManageStudentSemesters;
 use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudent;
+use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudentKrs;
+use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudentSemesterStatus;
+use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudentStudyProgress;
 use App\Models\Academic\Curriculum;
 use App\Models\Academic\Lecturer;
 use App\Models\Academic\Student;
@@ -378,7 +383,13 @@ class StudentResource extends Resource
     }
 
     /**
-     * Render two-level SEVIMA left vertical sub-navigation on student detail pages (Biodata & Status Semester).
+     * Render left vertical record sub-navigation on student detail pages ordered cleanly as:
+     * Biodata -> Status Semester -> Kemajuan Belajar -> Kartu Rencana Studi.
+     *
+     * Deferred sub-navigation pages intentionally omitted until their dedicated stages
+     * (zero dead links): Kartu Hasil Studi, Transkrip, Finalisasi MK, Nilai Kuliah,
+     * Kuesioner, Riwayat Keuangan, Berhenti Studi, MK Mengulang, Nilai Konversi,
+     * Kurikulum Mahasiswa, Sunting KRS, Riwayat Pendaftaran, Wisuda.
      *
      * @return array<int, \Filament\Navigation\NavigationItem>
      */
@@ -387,10 +398,21 @@ class StudentResource extends Resource
         $items = $page->generateNavigationItems([
             ViewStudent::class,
             ManageStudentSemesters::class,
+            ViewStudentStudyProgress::class,
+            ViewStudentKrs::class,
         ]);
 
         if ($page instanceof EditStudent && isset($items[0])) {
             $items[0]->isActiveWhen(static fn (): bool => true);
+        }
+
+        if (
+            ($page instanceof ViewStudentSemesterStatus
+                || $page instanceof EditStudentSemesterStatus
+                || $page instanceof CreateStudentSemesterStatus)
+            && isset($items[1])
+        ) {
+            $items[1]->isActiveWhen(static fn (): bool => true);
         }
 
         return $items;
@@ -404,6 +426,11 @@ class StudentResource extends Resource
             'view' => ViewStudent::route('/{record}'),
             'edit' => EditStudent::route('/{record}/edit'),
             'semesters' => ManageStudentSemesters::route('/{record}/semesters'),
+            'create-semester-status' => CreateStudentSemesterStatus::route('/{record}/status-semester/tambah'),
+            'view-semester-status' => ViewStudentSemesterStatus::route('/{record}/status-semester/{semesterStatus}'),
+            'edit-semester-status' => EditStudentSemesterStatus::route('/{record}/status-semester/{semesterStatus}/edit'),
+            'progress' => ViewStudentStudyProgress::route('/{record}/kemajuan-belajar'),
+            'krs' => ViewStudentKrs::route('/{record}/kartu-rencana-studi'),
         ];
     }
 

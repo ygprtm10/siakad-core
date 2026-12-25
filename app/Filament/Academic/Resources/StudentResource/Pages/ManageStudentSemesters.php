@@ -121,13 +121,13 @@ class ManageStudentSemesters extends ManageRelatedRecords
                 ->label(__('academic.students.actions.back_to_list'))
                 ->icon(Heroicon::OutlinedArrowLeft)
                 ->color('gray')
-                ->url(static fn (): string => StudentResource::getUrl('index')),
+                ->url(static fn (): string => StudentResource::getUrl('index', panel: 'academic')),
             Action::make('editStudent')
                 ->label(__('academic.students.edit_title'))
                 ->icon(Heroicon::OutlinedPencilSquare)
                 ->color('primary')
                 ->visible(fn (): bool => $this->canCreate())
-                ->url(fn (): string => StudentResource::getUrl('edit', ['record' => $this->getOwnerRecord()])),
+                ->url(fn (): string => StudentResource::getUrl('edit', ['record' => $this->getOwnerRecord()], panel: 'academic')),
         ];
     }
 
@@ -256,15 +256,14 @@ class ManageStudentSemesters extends ManageRelatedRecords
                             ->title(__('academic.semester_statuses.notifications.recalculated'))
                             ->send();
                     }),
-                CreateAction::make('create')
+                Action::make('create')
                     ->label(__('academic.semester_statuses.actions.create'))
                     ->icon(Heroicon::OutlinedPlus)
-                    ->modalHeading(__('academic.semester_statuses.modals.create_heading'))
-                    ->slideOver()
-                    ->schema($this->semesterStatusFormComponents())
-                    ->after(function (): void {
-                        $this->refreshOwnerStudent();
-                    }),
+                    ->color('success')
+                    ->visible(fn (): bool => $this->canCreate())
+                    ->url(fn (): string => StudentResource::getUrl('create-semester-status', [
+                        'record' => $this->getOwnerRecord(),
+                    ], panel: 'academic')),
             ])
             ->recordActions([
                 Action::make('printActiveCertificate')
@@ -306,33 +305,23 @@ class ManageStudentSemesters extends ManageRelatedRecords
                                     ->boolean(),
                             ]),
                     ]),
-                ViewAction::make('view')
+                Action::make('view')
                     ->label(__('academic.semester_statuses.actions.detail'))
-                    ->modalHeading(__('academic.semester_statuses.modals.detail_heading'))
-                    ->schema($this->semesterStatusInfolistComponents())
-                    ->extraModalFooterActions(fn (Action $action): array => $action->getRecord() instanceof StudentSemesterStatus
-                        ? [
-                            EditAction::make('edit')
-                                ->label(__('academic.semester_statuses.actions.edit'))
-                                ->record($action->getRecord())
-                                ->modalHeading(__('academic.semester_statuses.modals.edit_heading'))
-                                ->slideOver()
-                                ->schema($this->semesterStatusFormComponents())
-                                ->visible(fn (): bool => $this->canEdit($action->getRecord()))
-                                ->cancelParentActions()
-                                ->after(function (): void {
-                                    $this->refreshOwnerStudent();
-                                }),
-                            DeleteAction::make('delete')
-                                ->label(__('academic.semester_statuses.actions.delete'))
-                                ->record($action->getRecord())
-                                ->visible(fn (): bool => $this->canDelete($action->getRecord()))
-                                ->cancelParentActions()
-                                ->after(function (): void {
-                                    $this->refreshOwnerStudent();
-                                }),
-                        ]
-                        : []),
+                    ->icon(Heroicon::OutlinedEye)
+                    ->color('info')
+                    ->url(fn (StudentSemesterStatus $record): string => StudentResource::getUrl('view-semester-status', [
+                        'record' => $this->getOwnerRecord(),
+                        'semesterStatus' => $record,
+                    ], panel: 'academic')),
+                Action::make('edit')
+                    ->label(__('academic.semester_statuses.actions.edit'))
+                    ->icon(Heroicon::OutlinedPencilSquare)
+                    ->color('warning')
+                    ->visible(fn (StudentSemesterStatus $record): bool => $this->canEdit($record))
+                    ->url(fn (StudentSemesterStatus $record): string => StudentResource::getUrl('edit-semester-status', [
+                        'record' => $this->getOwnerRecord(),
+                        'semesterStatus' => $record,
+                    ], panel: 'academic')),
                 DeleteAction::make('delete')
                     ->label(__('academic.semester_statuses.actions.delete'))
                     ->after(function (): void {

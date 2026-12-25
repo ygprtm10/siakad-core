@@ -80,6 +80,7 @@ class StudentSemesterStatus extends Model
         'student_id',
         'ref_academic_period_id',
         'semester_number',
+        'semester_package',
         'status_code',
         'status',
         'krs_status',
@@ -116,6 +117,7 @@ class StudentSemesterStatus extends Model
     {
         return [
             'semester_number' => 'integer',
+            'semester_package' => 'integer',
             'status_code' => StudentStatusCode::class,
             'is_krs_submitted' => 'boolean',
             'is_krs_approved' => 'boolean',
@@ -238,6 +240,34 @@ class StudentSemesterStatus extends Model
                 $record->total_ipk = $record->ipk;
             } elseif ($record->isDirty('total_ipk') && ! $record->isDirty('ipk')) {
                 $record->ipk = $record->total_ipk;
+            }
+
+            // Keep advisor_sk_number <-> sk_number and advisor_sk_date <-> sk_date synchronized
+            if ($record->isDirty('advisor_sk_number') && ! $record->isDirty('sk_number')) {
+                $record->sk_number = $record->advisor_sk_number;
+            } elseif ($record->isDirty('sk_number') && ! $record->isDirty('advisor_sk_number')) {
+                $record->advisor_sk_number = $record->sk_number;
+            } elseif (blank($record->advisor_sk_number) && filled($record->sk_number)) {
+                $record->advisor_sk_number = $record->sk_number;
+            } elseif (blank($record->sk_number) && filled($record->advisor_sk_number)) {
+                $record->sk_number = $record->advisor_sk_number;
+            }
+
+            if ($record->isDirty('advisor_sk_date') && ! $record->isDirty('sk_date')) {
+                $record->sk_date = $record->advisor_sk_date;
+            } elseif ($record->isDirty('sk_date') && ! $record->isDirty('advisor_sk_date')) {
+                $record->advisor_sk_date = $record->sk_date;
+            } elseif ($record->advisor_sk_date === null && $record->sk_date !== null) {
+                $record->advisor_sk_date = $record->sk_date;
+            } elseif ($record->sk_date === null && $record->advisor_sk_date !== null) {
+                $record->sk_date = $record->advisor_sk_date;
+            }
+
+            // Keep semester_package aligned with semester_number when omitted
+            if ($record->semester_package === null && $record->semester_number !== null) {
+                $record->semester_package = (int) $record->semester_number;
+            } elseif ($record->semester_number === null && $record->semester_package !== null) {
+                $record->semester_number = (int) $record->semester_package;
             }
 
             // Keep advisor_employee_id -> academic_advisor_id (users FK) synchronized

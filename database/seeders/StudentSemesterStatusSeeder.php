@@ -119,35 +119,41 @@ class StudentSemesterStatusSeeder extends Seeder
                     default => StudentSemesterStatus::STATUS_ACTIVE,
                 };
                 $prevIps = $prevStatus === StudentSemesterStatus::STATUS_ACTIVE
-                    ? round(2.90 + (($idx % 5) * 0.22), 2)
+                    ? ($idx === 0 ? 3.50 : round(2.90 + (($idx % 5) * 0.22), 2))
                     : 0.00;
                 $prevCredits = $prevStatus === StudentSemesterStatus::STATUS_ACTIVE ? 20 : 0;
+
+                $prevPayload = [
+                    'semester_number' => 1,
+                    'status' => $prevStatus,
+                    'status_code' => StudentSemesterStatus::statusSlugToCode($prevStatus),
+                    'krs_status' => $prevStatus === StudentSemesterStatus::STATUS_ACTIVE
+                        ? StudentSemesterStatus::KRS_APPROVED
+                        : StudentSemesterStatus::KRS_NOT_SUBMITTED,
+                    'is_taking_thesis' => $idx === 8,
+                    'semester_credits' => $prevCredits,
+                    'attempted_credits' => $prevCredits,
+                    'total_credits' => $prevCredits,
+                    'passed_credits' => $prevCredits,
+                    'ips' => $prevIps,
+                    'ipk' => $prevIps,
+                    'total_ipk' => $prevIps,
+                    'passed_ipk' => $prevIps,
+                    'max_credit_limit' => 24,
+                    'is_akm_mismatched' => false,
+                    'is_exceeding_study_limit' => false,
+                ];
+
+                if (Schema::hasColumn('student_semester_statuses', 'semester_package')) {
+                    $prevPayload['semester_package'] = 1;
+                }
 
                 StudentSemesterStatus::query()->updateOrCreate(
                     [
                         'student_id' => $student->getKey(),
                         'ref_academic_period_id' => $previousPeriod->getKey(),
                     ],
-                    [
-                        'semester_number' => 1,
-                        'status' => $prevStatus,
-                        'status_code' => StudentSemesterStatus::statusSlugToCode($prevStatus),
-                        'krs_status' => $prevStatus === StudentSemesterStatus::STATUS_ACTIVE
-                            ? StudentSemesterStatus::KRS_APPROVED
-                            : StudentSemesterStatus::KRS_NOT_SUBMITTED,
-                        'is_taking_thesis' => $idx === 8,
-                        'semester_credits' => $prevCredits,
-                        'attempted_credits' => $prevCredits,
-                        'total_credits' => $prevCredits,
-                        'passed_credits' => $prevCredits,
-                        'ips' => $prevIps,
-                        'ipk' => $prevIps,
-                        'total_ipk' => $prevIps,
-                        'passed_ipk' => $prevIps,
-                        'max_credit_limit' => 24,
-                        'is_akm_mismatched' => false,
-                        'is_exceeding_study_limit' => false,
-                    ],
+                    $prevPayload,
                 );
             }
         }
@@ -340,6 +346,10 @@ class StudentSemesterStatusSeeder extends Seeder
                 'is_akm_mismatched' => $profile['is_akm_mismatched'],
                 'is_exceeding_study_limit' => $profile['is_exceeding_study_limit'],
             ];
+
+            if (Schema::hasColumn('student_semester_statuses', 'semester_package')) {
+                $payload['semester_package'] = $profile['semester_number'];
+            }
 
             if (Schema::hasColumn('student_semester_statuses', 'advisor_employee_id')) {
                 $payload['advisor_employee_id'] = $advisor?->getKey();
