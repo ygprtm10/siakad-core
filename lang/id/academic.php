@@ -8901,6 +8901,7 @@ return [
             'subnav' => [
                 'detail_setting' => 'Detail Setting',
                 'detail_stages' => 'Detail Tahap',
+                'requirements' => 'Syarat Proposal',
             ],
             'stage_types' => [
                 'without_exam' => 'Tanpa Ujian',
@@ -8976,7 +8977,113 @@ return [
                     'saved' => 'Daftar syarat tahapan berhasil disimpan.',
                 ],
             ],
+            'requirements_page' => [
+                'title' => 'Data Syarat Proposal',
+                'subheading' => 'Detail Syarat Proposal',
+                'empty_stages' => 'Belum ada tahapan pada aturan ini.',
+                'empty_requirements' => 'Data kosong',
+                'columns' => [
+                    'name_and_notes' => 'Nama Syarat & Keterangan',
+                    'requirement_type' => 'Tipe Syarat',
+                    'quantity' => 'Jumlah',
+                    'status' => 'Status',
+                    'actions' => 'Aksi',
+                ],
+                'placeholders' => [
+                    'select_name' => '-- Pilih Nama Syarat --',
+                    'description' => 'Keterangan',
+                ],
+                'info_prefix' => 'Keterangan: Tahapan yang muncul di sini mengikuti data pada menu Daftar Tahapan. Jika tahapan yang kamu cari belum tersedia, silakan tambahkan terlebih dahulu di menu',
+                'info_link' => 'Daftar Tahapan',
+                'modals' => [
+                    'delete_heading' => 'Hapus Syarat Proposal',
+                    'delete_description' => 'Apakah Anda yakin ingin menghapus syarat proposal ini?',
+                ],
+                'notifications' => [
+                    'saved' => 'Data syarat proposal berhasil disimpan.',
+                    'deleted' => 'Syarat proposal berhasil dihapus.',
+                ],
+            ],
             'stage_count_description' => 'Terdapat :count tahap',
+        ],
+        'grade_elements' => [
+            'nav_label' => 'Unsur Nilai',
+            'label' => 'Unsur Nilai Proposal',
+            'plural_label' => 'Unsur Nilai Proposal',
+            'title' => 'Unsur Nilai Proposal',
+            'search_placeholder' => 'Cari Unsur Nilai Proposal',
+            'empty_table' => 'Belum ada data unsur nilai proposal.',
+            'columns' => [
+                'code' => 'Kode',
+                'name' => 'Nama Unsur',
+                'actions' => 'Aksi',
+            ],
+            'fields' => [
+                'code' => 'Kode',
+                'name' => 'Nama Unsur',
+            ],
+            'actions' => [
+                'add' => 'Tambah',
+                'edit' => 'Edit',
+                'delete' => 'Hapus',
+            ],
+            'modals' => [
+                'create_heading' => 'Tambah Unsur Nilai Proposal',
+                'edit_heading' => 'Edit Unsur Nilai Proposal',
+                'delete_heading' => 'Hapus Unsur Nilai Proposal',
+                'delete_description' => 'Apakah Anda yakin ingin menghapus unsur nilai proposal ini?',
+            ],
+            'notifications' => [
+                'created' => 'Unsur nilai proposal berhasil ditambahkan.',
+                'updated' => 'Unsur nilai proposal berhasil diperbarui.',
+                'deleted' => 'Unsur nilai proposal berhasil dihapus.',
+                'delete_blocked_in_use' => 'Unsur nilai tidak dapat dihapus karena masih digunakan pada Komposisi Nilai atau nilai proposal.',
+            ],
+        ],
+        'grade_compositions' => [
+            'nav_label' => 'Komposisi Nilai',
+            'label' => 'Komposisi Nilai Proposal',
+            'plural_label' => 'Komposisi Nilai Proposal',
+            'title' => 'Komposisi Nilai Proposal',
+            'search_placeholder' => 'Cari Unsur Nilai',
+            'empty_table' => 'Belum ada data komposisi nilai untuk jenjang ini.',
+            'notice_banner' => 'Setiap pengubahan komposisi nilai akan menghitung ulang nilai proposal',
+            'filters' => [
+                'education_level' => 'Jenjang',
+            ],
+            'columns' => [
+                'element' => 'Unsur Nilai',
+                'weight' => 'Persentase',
+                'total' => 'Total',
+                'actions' => 'Aksi',
+            ],
+            'fields' => [
+                'element' => 'Unsur Nilai',
+                'weight' => 'Persentase',
+            ],
+            'placeholders' => [
+                'select_element' => '-- Pilih Unsur Nilai --',
+            ],
+            'actions' => [
+                'add' => 'Tambah',
+                'edit' => 'Edit',
+                'delete' => 'Hapus',
+            ],
+            'modals' => [
+                'create_heading' => 'Tambah Komposisi Nilai Proposal',
+                'edit_heading' => 'Edit Komposisi Nilai Proposal',
+                'delete_heading' => 'Hapus Komposisi Nilai Proposal',
+                'delete_description' => 'Apakah Anda yakin ingin menghapus unsur ini dari komposisi nilai proposal?',
+            ],
+            'validation' => [
+                'max_total_exceeded' => 'Total persentase untuk jenjang ini akan menjadi :total dan tidak boleh melebihi 100,00 %. Sisa kuota bobot tersedia: :remaining.',
+                'education_level_required' => 'Pilih Jenjang terlebih dahulu sebelum menambahkan komposisi nilai.',
+            ],
+            'notifications' => [
+                'created' => 'Komposisi nilai proposal berhasil ditambahkan dan nilai proposal telah dihitung ulang.',
+                'updated' => 'Komposisi nilai proposal berhasil diperbarui dan nilai proposal telah dihitung ulang.',
+                'deleted' => 'Komposisi nilai proposal berhasil dihapus dan nilai proposal telah dihitung ulang.',
+            ],
         ],
         'subnav' => [
             'data_proposal' => 'Data Proposal',

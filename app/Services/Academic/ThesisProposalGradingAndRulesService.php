@@ -8,12 +8,15 @@ use App\Models\Academic\ThesisProposalExam;
 use App\Models\Academic\ThesisProposalExamExaminer;
 use App\Models\Academic\ThesisProposalExamRequirement;
 use App\Models\Academic\ThesisProposalGradeComponent;
+use App\Models\Academic\ThesisProposalGradeElement;
 use App\Models\Academic\ThesisProposalScore;
 use App\Models\Academic\ThesisProposalStage;
 use App\Models\Academic\ThesisProposalStageRule;
 use App\Models\Academic\ThesisProposalStageRuleItem;
 use App\Models\Academic\ThesisProposalStageRuleRequirement;
 use App\Models\Academic\ThesisProposalSupervisor;
+use App\Models\Reference\RefEducationLevel;
+use App\Models\Reference\StudyProgram;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -155,13 +158,26 @@ class ThesisProposalGradingAndRulesService
     }
 
     /**
-     * Return active ThesisProposalGradeComponent rows for the given thesis type,
-     * falling back to 'skripsi' defaults when none are defined for that specific type.
+     * Return active ThesisProposalGradeComponent rows for the given education level first,
+     * falling back to thesis_type and then 'skripsi' defaults when none are defined for that scope.
      *
      * @return Collection<int, ThesisProposalGradeComponent>
      */
-    public function getActiveGradeComponents(string $thesisType): Collection
+    public function getActiveGradeComponents(string $thesisType, ?int $educationLevelId = null): Collection
     {
+        if ($educationLevelId !== null && $educationLevelId > 0) {
+            $levelComponents = ThesisProposalGradeComponent::query()
+                ->where('education_level_id', $educationLevelId)
+                ->where('is_active', true)
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get();
+
+            if ($levelComponents->isNotEmpty()) {
+                return $levelComponents;
+            }
+        }
+
         $normalized = trim($thesisType) !== '' ? trim($thesisType) : ThesisProposal::TYPE_SKRIPSI;
 
         $components = ThesisProposalGradeComponent::query()
@@ -181,6 +197,269 @@ class ThesisProposalGradingAndRulesService
         }
 
         return $components;
+    }
+
+    /**
+     * Resolve RefEducationLevel options for Komposisi Nilai Proposal Jenjang filter ("{code} - {name}").
+     *
+     * @return array<int, string>
+     */
+    public function getEducationLevelOptions(): array
+    {
+        $levels = RefEducationLevel::query()
+            ->where('is_higher_education', true)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        if ($levels->isEmpty()) {
+            $levels = RefEducationLevel::query()
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get();
+        }
+
+        $options = [];
+        foreach ($levels as $level) {
+            /** @var RefEducationLevel $level */
+            $options[(int) $level->getKey()] = sprintf('%s - %s', (string) $level->code, (string) $level->name);
+        }
+
+        return $options;
+    }
+
+    /**
+     * Resolve default Jenjang ID (preferring S1 - Strata 1, then first higher-education level).
+     */
+    public function resolveDefaultEducationLevelId(): ?int
+    {
+        $s1Id = RefEducationLevel::query()
+            ->whereRaw('LOWER(code) = ?', ['s1'])
+            ->value('id');
+
+        if (is_numeric($s1Id)) {
+            return (int) $s1Id;
+        }
+
+        $firstHigherId = RefEducationLevel::query()
+            ->where('is_higher_education', true)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->value('id');
+
+        if (is_numeric($firstHigherId)) {
+            return (int) $firstHigherId;
+        }
+
+        $anyId = RefEducationLevel::query()
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->value('id');
+
+        return is_numeric($anyId) ? (int) $anyId : null;
+    }
+
+    /**
+     * Resolve the RefEducationLevel ID corresponding to a ThesisProposal student's StudyProgram.
+     */
+    public function resolveEducationLevelIdForProposal(ThesisProposal $proposal): ?int
+    {
+        $proposal->loadMissing('student');
+        $student = $proposal->student;
+
+        if ($student === null || ! is_numeric($student->study_program_id)) {
+            return null;
+        }
+
+        /** @var StudyProgram|null $program */
+        $program = StudyProgram::query()
+            ->withoutUnitScope()
+            ->find((int) $student->study_program_id);
+
+        if (! $program instanceof StudyProgram) {
+            return null;
+        }
+
+        $explicitId = $program->getAttribute('education_level_id');
+        if (is_numeric($explicitId) && (int) $explicitId > 0) {
+            return (int) $explicitId;
+        }
+
+        $degreeLevel = trim((string) ($program->degree_level ?? ''));
+        if ($degreeLevel === '') {
+            return null;
+        }
+
+        $matchedId = RefEducationLevel::query()
+            ->whereRaw('LOWER(code) = ?', [strtolower($degreeLevel)])
+            ->value('id');
+
+        return is_numeric($matchedId) ? (int) $matchedId : null;
+    }
+
+    /**
+     * Format weight percentage using Indonesian decimal comma & trailing space-percent (e.g. "20,00 %", "100,00 %").
+     */
+    public function formatPercentIndonesian(float $weight): string
+    {
+        return number_format(round($weight, 2), 2, ',', '.').' %';
+    }
+
+    /**
+     * Return selectable ThesisProposalGradeElement options not yet assigned to the given Jenjang
+     * (keeping $includeElementId selectable during edit).
+     *
+     * @return array<int, string>
+     */
+    public function getAvailableGradeElementOptions(?int $educationLevelId, ?int $includeElementId = null): array
+    {
+        $usedElementIds = [];
+
+        if ($educationLevelId !== null && $educationLevelId > 0) {
+            $usedElementIds = ThesisProposalGradeComponent::query()
+                ->where('education_level_id', $educationLevelId)
+                ->whereNotNull('thesis_proposal_grade_element_id')
+                ->pluck('thesis_proposal_grade_element_id')
+                ->map(static fn (mixed $id): int => (int) $id)
+                ->all();
+        }
+
+        $query = ThesisProposalGradeElement::query()
+            ->orderBy('sort_order')
+            ->orderBy('id');
+
+        if ($usedElementIds !== []) {
+            $filtered = array_values(array_filter(
+                $usedElementIds,
+                static fn (int $id): bool => $includeElementId === null || $id !== $includeElementId,
+            ));
+
+            if ($filtered !== []) {
+                $query->whereNotIn('id', $filtered);
+            }
+        }
+
+        return $query
+            ->get()
+            ->mapWithKeys(static fn (ThesisProposalGradeElement $element): array => [
+                (int) $element->getKey() => sprintf('%s — %s', (string) $element->code, (string) $element->name),
+            ])
+            ->all();
+    }
+
+    /**
+     * Determine whether a ThesisProposalGradeElement is referenced by any Komposisi Nilai or score row.
+     */
+    public function isGradeElementInUse(ThesisProposalGradeElement $element): bool
+    {
+        $componentIds = $element->compositions()
+            ->pluck('id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->all();
+
+        if ($componentIds !== []) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Propagate code & name updates on a ThesisProposalGradeElement to all linked
+     * ThesisProposalGradeComponent rows so Nilai Ujian & Nilai Akhir headers stay consistent.
+     */
+    public function syncElementRenameToComponents(ThesisProposalGradeElement $element): void
+    {
+        DB::transaction(static function () use ($element): void {
+            ThesisProposalGradeComponent::query()
+                ->where('thesis_proposal_grade_element_id', (int) $element->getKey())
+                ->update([
+                    'code' => (string) $element->code,
+                    'name' => (string) $element->name,
+                    'updated_at' => now(),
+                ]);
+        });
+    }
+
+    /**
+     * Sum active component weights for the given RefEducationLevel ID (excluding optional component ID)
+     * to validate that total composition weight never exceeds 100.00%.
+     */
+    public function resolveEducationLevelWeightTotal(int $educationLevelId, ?int $ignoreComponentId = null): float
+    {
+        $query = ThesisProposalGradeComponent::query()
+            ->where('education_level_id', $educationLevelId)
+            ->where('is_active', true);
+
+        if ($ignoreComponentId !== null && $ignoreComponentId > 0) {
+            $query->whereKeyNot($ignoreComponentId);
+        }
+
+        return round((float) $query->sum('weight'), 2);
+    }
+
+    /**
+     * Recalculate proposal score summaries for proposals whose study program matches $educationLevelId
+     * whenever Komposisi Nilai rows are added, updated, or deleted.
+     */
+    public function recalculateProposalScoresForEducationLevel(?int $educationLevelId = null): int
+    {
+        return DB::transaction(function () use ($educationLevelId): int {
+            $levelCode = null;
+            if ($educationLevelId !== null && $educationLevelId > 0) {
+                $rawCode = RefEducationLevel::query()->whereKey($educationLevelId)->value('code');
+                $levelCode = is_string($rawCode) && trim($rawCode) !== '' ? strtolower(trim($rawCode)) : null;
+
+                // Normalize sequential sort_order on active components for this education level
+                $ordered = ThesisProposalGradeComponent::query()
+                    ->where('education_level_id', $educationLevelId)
+                    ->orderBy('sort_order')
+                    ->orderBy('id')
+                    ->get();
+
+                $order = 1;
+                foreach ($ordered as $component) {
+                    /** @var ThesisProposalGradeComponent $component */
+                    if ((int) $component->sort_order !== $order) {
+                        $component->update(['sort_order' => $order]);
+                    }
+                    $order++;
+                }
+            }
+
+            $programIds = null;
+            if ($levelCode !== null) {
+                $programIds = StudyProgram::query()
+                    ->withoutUnitScope()
+                    ->whereRaw('LOWER(degree_level) = ?', [$levelCode])
+                    ->pluck('id')
+                    ->map(static fn (mixed $id): int => (int) $id)
+                    ->all();
+
+                if ($programIds === []) {
+                    return 0;
+                }
+            }
+
+            $proposalsQuery = ThesisProposal::query()->with(['student']);
+            if ($programIds !== null) {
+                $proposalsQuery->whereHas('student', static function ($query) use ($programIds): void {
+                    $query->withoutUnitScope()->whereIn('study_program_id', $programIds);
+                });
+            }
+
+            $proposals = $proposalsQuery->get();
+            $recalculated = 0;
+
+            foreach ($proposals as $proposal) {
+                /** @var ThesisProposal $proposal */
+                $this->buildExamScoresMatrix($proposal);
+                $this->buildFinalScoresMatrix($proposal);
+                $recalculated++;
+            }
+
+            return $recalculated;
+        });
     }
 
     /**
@@ -267,7 +546,8 @@ class ThesisProposalGradingAndRulesService
      */
     public function buildExamScoresMatrix(ThesisProposal $proposal): array
     {
-        $componentsCollection = $this->getActiveGradeComponents((string) $proposal->thesis_type);
+        $educationLevelId = $this->resolveEducationLevelIdForProposal($proposal);
+        $componentsCollection = $this->getActiveGradeComponents((string) $proposal->thesis_type, $educationLevelId);
         $components = $this->formatComponentsPayload($componentsCollection);
 
         $exams = $proposal->exams()
@@ -468,7 +748,8 @@ class ThesisProposalGradingAndRulesService
      */
     public function buildFinalScoresMatrix(ThesisProposal $proposal): array
     {
-        $componentsCollection = $this->getActiveGradeComponents((string) $proposal->thesis_type);
+        $educationLevelId = $this->resolveEducationLevelIdForProposal($proposal);
+        $componentsCollection = $this->getActiveGradeComponents((string) $proposal->thesis_type, $educationLevelId);
         $components = $this->formatComponentsPayload($componentsCollection);
 
         $supervisors = $proposal->supervisors()
@@ -821,6 +1102,32 @@ class ThesisProposalGradingAndRulesService
             }
 
             return count($normalized);
+        });
+    }
+
+    /**
+     * Delete a single stage requirement row transactionally and re-sequence remaining sort_order 1..N.
+     */
+    public function deleteStageRequirement(ThesisProposalStageRuleRequirement $requirement): void
+    {
+        DB::transaction(static function () use ($requirement): void {
+            $itemId = (int) $requirement->thesis_proposal_stage_rule_item_id;
+            $requirement->delete();
+
+            $remaining = ThesisProposalStageRuleRequirement::query()
+                ->where('thesis_proposal_stage_rule_item_id', $itemId)
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get();
+
+            $order = 1;
+            foreach ($remaining as $row) {
+                /** @var ThesisProposalStageRuleRequirement $row */
+                if ((int) $row->sort_order !== $order) {
+                    $row->update(['sort_order' => $order]);
+                }
+                $order++;
+            }
         });
     }
 

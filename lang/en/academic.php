@@ -8901,6 +8901,7 @@ return [
             'subnav' => [
                 'detail_setting' => 'Setting Detail',
                 'detail_stages' => 'Stage Detail',
+                'requirements' => 'Proposal Requirements',
             ],
             'stage_types' => [
                 'without_exam' => 'Without Exam',
@@ -8976,7 +8977,113 @@ return [
                     'saved' => 'Stage requirements saved successfully.',
                 ],
             ],
+            'requirements_page' => [
+                'title' => 'Proposal Requirement Settings',
+                'subheading' => 'Proposal Requirement Details',
+                'empty_stages' => 'No stages have been added to this rule yet.',
+                'empty_requirements' => 'No data',
+                'columns' => [
+                    'name_and_notes' => 'Requirement Name & Notes',
+                    'requirement_type' => 'Requirement Type',
+                    'quantity' => 'Quantity',
+                    'status' => 'Status',
+                    'actions' => 'Actions',
+                ],
+                'placeholders' => [
+                    'select_name' => '-- Select Requirement Name --',
+                    'description' => 'Notes',
+                ],
+                'info_prefix' => 'Note: The stages displayed here follow the records in the Stage List menu. If the stage you are looking for is not available yet, please add it first in the',
+                'info_link' => 'Stage List',
+                'modals' => [
+                    'delete_heading' => 'Delete Proposal Requirement',
+                    'delete_description' => 'Are you sure you want to delete this proposal requirement?',
+                ],
+                'notifications' => [
+                    'saved' => 'Proposal requirements saved successfully.',
+                    'deleted' => 'Proposal requirement deleted successfully.',
+                ],
+            ],
             'stage_count_description' => 'Contains :count stage(s)',
+        ],
+        'grade_elements' => [
+            'nav_label' => 'Grade Elements',
+            'label' => 'Proposal Grade Element',
+            'plural_label' => 'Proposal Grade Elements',
+            'title' => 'Proposal Grade Elements',
+            'search_placeholder' => 'Search Proposal Grade Elements',
+            'empty_table' => 'No proposal grade elements found.',
+            'columns' => [
+                'code' => 'Code',
+                'name' => 'Element Name',
+                'actions' => 'Actions',
+            ],
+            'fields' => [
+                'code' => 'Code',
+                'name' => 'Element Name',
+            ],
+            'actions' => [
+                'add' => 'Add',
+                'edit' => 'Edit',
+                'delete' => 'Delete',
+            ],
+            'modals' => [
+                'create_heading' => 'Add Proposal Grade Element',
+                'edit_heading' => 'Edit Proposal Grade Element',
+                'delete_heading' => 'Delete Proposal Grade Element',
+                'delete_description' => 'Are you sure you want to delete this proposal grade element?',
+            ],
+            'notifications' => [
+                'created' => 'Proposal grade element added successfully.',
+                'updated' => 'Proposal grade element updated successfully.',
+                'deleted' => 'Proposal grade element deleted successfully.',
+                'delete_blocked_in_use' => 'This grade element cannot be deleted because it is still referenced by Grade Composition or proposal scores.',
+            ],
+        ],
+        'grade_compositions' => [
+            'nav_label' => 'Grade Composition',
+            'label' => 'Proposal Grade Composition',
+            'plural_label' => 'Proposal Grade Composition',
+            'title' => 'Proposal Grade Composition',
+            'search_placeholder' => 'Search Grade Element',
+            'empty_table' => 'No grade composition records found for this education level.',
+            'notice_banner' => 'Every change to grade composition will recalculate proposal scores',
+            'filters' => [
+                'education_level' => 'Education Level',
+            ],
+            'columns' => [
+                'element' => 'Grade Element',
+                'weight' => 'Percentage',
+                'total' => 'Total',
+                'actions' => 'Actions',
+            ],
+            'fields' => [
+                'element' => 'Grade Element',
+                'weight' => 'Percentage',
+            ],
+            'placeholders' => [
+                'select_element' => '-- Select Grade Element --',
+            ],
+            'actions' => [
+                'add' => 'Add',
+                'edit' => 'Edit',
+                'delete' => 'Delete',
+            ],
+            'modals' => [
+                'create_heading' => 'Add Proposal Grade Composition',
+                'edit_heading' => 'Edit Proposal Grade Composition',
+                'delete_heading' => 'Delete Proposal Grade Composition',
+                'delete_description' => 'Are you sure you want to remove this element from the proposal grade composition?',
+            ],
+            'validation' => [
+                'max_total_exceeded' => 'Total percentage for this education level would reach :total and cannot exceed 100,00 %. Remaining weight quota: :remaining.',
+                'education_level_required' => 'Please select an Education Level before adding a grade composition.',
+            ],
+            'notifications' => [
+                'created' => 'Proposal grade composition added and proposal scores recalculated.',
+                'updated' => 'Proposal grade composition updated and proposal scores recalculated.',
+                'deleted' => 'Proposal grade composition deleted and proposal scores recalculated.',
+            ],
         ],
         'subnav' => [
             'data_proposal' => 'Proposal Data',

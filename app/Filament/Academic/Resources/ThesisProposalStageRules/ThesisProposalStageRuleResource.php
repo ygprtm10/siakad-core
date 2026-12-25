@@ -7,6 +7,7 @@ use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
 use App\Filament\Academic\Resources\ThesisProposalStageRules\Pages\CreateThesisProposalStageRule;
 use App\Filament\Academic\Resources\ThesisProposalStageRules\Pages\EditThesisProposalStageRule;
 use App\Filament\Academic\Resources\ThesisProposalStageRules\Pages\ListThesisProposalStageRules;
+use App\Filament\Academic\Resources\ThesisProposalStageRules\Pages\ManageThesisProposalStageRuleRequirements;
 use App\Filament\Academic\Resources\ThesisProposalStageRules\Pages\ManageThesisProposalStageRuleStages;
 use App\Filament\Academic\Resources\ThesisProposalStageRules\Pages\ViewThesisProposalStageRule;
 use App\Models\Academic\ThesisProposal;
@@ -43,12 +44,10 @@ use Illuminate\Validation\Rules\Unique;
  * Perkuliahan > Proposal Tugas Akhir > Aturan Tahap dan Syarat Ujian Proposal
  * (slug: ms-syaratajuta, heading: Pengaturan Tahap dan Syarat Ujian Proposal).
  *
- * Record sub-navigation (SubNavigationPosition::Start) exposes:
+ * Record sub-navigation (SubNavigationPosition::Start) exposes all 3 tabs:
  * 1. Detail Setting (ViewThesisProposalStageRule / EditThesisProposalStageRule)
  * 2. Detail Tahap (ManageThesisProposalStageRuleStages)
- *
- * Deferred sub-navigation tab (intentionally omitted here; queued for next prompt):
- * - Syarat Proposal
+ * 3. Syarat Proposal (ManageThesisProposalStageRuleRequirements)
  */
 class ThesisProposalStageRuleResource extends Resource
 {
@@ -89,9 +88,7 @@ class ThesisProposalStageRuleResource extends Resource
 
     /**
      * Register left record sub-navigation:
-     * Detail Setting -> Detail Tahap.
-     *
-     * Syarat Proposal is intentionally deferred to the next stage (no dead links).
+     * Detail Setting -> Detail Tahap -> Syarat Proposal.
      *
      * @return array<int, NavigationItem>
      */
@@ -100,6 +97,7 @@ class ThesisProposalStageRuleResource extends Resource
         $items = $page->generateNavigationItems([
             ViewThesisProposalStageRule::class,
             ManageThesisProposalStageRuleStages::class,
+            ManageThesisProposalStageRuleRequirements::class,
         ]);
 
         if ($page instanceof EditThesisProposalStageRule && isset($items[0])) {
@@ -306,6 +304,7 @@ class ThesisProposalStageRuleResource extends Resource
             'view' => ViewThesisProposalStageRule::route('/{record}'),
             'edit' => EditThesisProposalStageRule::route('/{record}/edit'),
             'stages' => ManageThesisProposalStageRuleStages::route('/{record}/detail-tahap'),
+            'requirements' => ManageThesisProposalStageRuleRequirements::route('/{record}/syarat-proposal'),
         ];
     }
 }

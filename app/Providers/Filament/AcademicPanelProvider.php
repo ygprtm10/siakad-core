@@ -50,6 +50,9 @@ use App\Filament\Academic\Resources\StudyConcentrations\StudyConcentrationResour
 use App\Filament\Academic\Resources\StudyLeaveApprovals\StudyLeaveApprovalResource;
 use App\Filament\Academic\Resources\StudyProgramCurricula\StudyProgramCurriculumResource;
 use App\Filament\Academic\Resources\StudyPrograms\StudyProgramResource;
+use App\Filament\Academic\Resources\ThesisProposalGradeCompositions\Pages\ListThesisProposalGradeCompositions;
+use App\Filament\Academic\Resources\ThesisProposalGradeCompositions\ThesisProposalGradeCompositionResource;
+use App\Filament\Academic\Resources\ThesisProposalGradeElements\ThesisProposalGradeElementResource;
 use App\Filament\Academic\Resources\ThesisProposals\ThesisProposalResource;
 use App\Filament\Academic\Resources\ThesisProposalStageRules\ThesisProposalStageRuleResource;
 use App\Filament\Academic\Resources\ThesisProposalStages\ThesisProposalStageResource;
@@ -110,6 +113,11 @@ class AcademicPanelProvider extends PanelProvider
                 TablesRenderHook::TOOLBAR_BEFORE,
                 static fn (): View => view('filament.academic.components.grade-whitening-info-callout'),
                 scopes: ListGradeWhitenings::class,
+            )
+            ->renderHook(
+                TablesRenderHook::TOOLBAR_BEFORE,
+                static fn (): View => view('filament.academic.components.thesis-proposal-grade-composition-notice'),
+                scopes: ListThesisProposalGradeCompositions::class,
             )
             ->renderHook(
                 PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_AFTER,
@@ -173,7 +181,9 @@ class AcademicPanelProvider extends PanelProvider
                     ->sort(4)
                     ->visible(static fn (): bool => ThesisProposalResource::canViewAny()
                         || ThesisProposalStageResource::canViewAny()
-                        || ThesisProposalStageRuleResource::canViewAny()),
+                        || ThesisProposalStageRuleResource::canViewAny()
+                        || ThesisProposalGradeElementResource::canViewAny()
+                        || ThesisProposalGradeCompositionResource::canViewAny()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))
