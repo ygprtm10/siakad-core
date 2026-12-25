@@ -53,12 +53,15 @@
         @else
             <x-filament::section compact style="min-width: 0; width: 100%; max-width: 100%;">
                 <div style="width: 100%; max-width: 100%; overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse; font-size: 0.875rem; min-width: 960px;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 0.875rem; min-width: 1020px;">
                         <thead>
                             <tr style="background: #0E4D82; color: #FFFFFF;">
                                 <th rowspan="2" style="padding: 0.55rem 0.65rem; border: 1px solid #0C3E69; text-align: center; width: 3rem; font-weight: 600;">{{ __('academic.student_grade_conversions.columns.no') }}</th>
                                 <th colspan="4" style="padding: 0.55rem 0.65rem; border: 1px solid #0C3E69; text-align: center; font-weight: 600;">{{ __('academic.student_grade_conversions.columns.origin_group') }}</th>
                                 <th colspan="5" style="padding: 0.55rem 0.65rem; border: 1px solid #0C3E69; text-align: center; font-weight: 600;">{{ __('academic.student_grade_conversions.columns.target_group') }}</th>
+                                @if ($this->conversionsViewData['can_edit'] ?? false)
+                                    <th rowspan="2" style="padding: 0.55rem 0.65rem; border: 1px solid #0C3E69; text-align: center; width: 5.5rem; font-weight: 600;">{{ __('academic.student_grade_conversions.columns.actions') }}</th>
+                                @endif
                             </tr>
                             <tr style="background: #135B96; color: #FFFFFF;">
                                 <th style="padding: 0.5rem 0.6rem; border: 1px solid #0C3E69; text-align: left; font-weight: 600;">{{ __('academic.student_grade_conversions.columns.code') }}</th>
@@ -91,6 +94,28 @@
                                             <x-filament::badge color="danger" icon="heroicon-m-x-mark">{{ __('academic.student_grade_conversions.status.failed') }}</x-filament::badge>
                                         @endif
                                     </td>
+                                    @if ($this->conversionsViewData['can_edit'] ?? false)
+                                        <td style="padding: 0.55rem 0.5rem; border: 1px solid #E4E4E7; text-align: center; white-space: nowrap;">
+                                            <div style="display: inline-flex; align-items: center; gap: 0.25rem;">
+                                                <x-filament::icon-button
+                                                    type="button"
+                                                    icon="heroicon-o-pencil-square"
+                                                    color="warning"
+                                                    size="sm"
+                                                    :label="__('academic.student_grade_conversions.actions.edit')"
+                                                    wire:click="mountAction('editConversion', { id: {{ $row['id'] }} })"
+                                                />
+                                                <x-filament::icon-button
+                                                    type="button"
+                                                    icon="heroicon-o-trash"
+                                                    color="danger"
+                                                    size="sm"
+                                                    :label="__('academic.student_grade_conversions.actions.delete')"
+                                                    wire:click="mountAction('deleteConversion', { id: {{ $row['id'] }} })"
+                                                />
+                                            </div>
+                                        </td>
+                                    @endif
                                 </tr>
                             @endforeach
                         </tbody>
@@ -100,7 +125,7 @@
                                 <td style="padding: 0.6rem 0.6rem; border: 1px solid #D4D4D8; text-align: center; font-variant-numeric: tabular-nums;">{{ $this->conversionsViewData['total_origin_credits'] ?? 0 }}</td>
                                 <td colspan="3" style="padding: 0.6rem 0.6rem; border: 1px solid #D4D4D8;"></td>
                                 <td style="padding: 0.6rem 0.6rem; border: 1px solid #D4D4D8; text-align: center; font-variant-numeric: tabular-nums;">{{ $this->conversionsViewData['total_target_credits'] ?? 0 }}</td>
-                                <td colspan="2" style="padding: 0.6rem 0.6rem; border: 1px solid #D4D4D8;"></td>
+                                <td colspan="{{ ($this->conversionsViewData['can_edit'] ?? false) ? '3' : '2' }}" style="padding: 0.6rem 0.6rem; border: 1px solid #D4D4D8;"></td>
                             </tr>
                         </tfoot>
                     </table>

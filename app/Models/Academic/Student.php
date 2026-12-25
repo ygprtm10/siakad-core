@@ -56,6 +56,7 @@ class Student extends Model
         'semester_credits' => 0,
         'total_credits' => 0,
         'gpa' => 0.00,
+        'recognized_transfer_credits' => 0,
         'citizenship' => 'Indonesia',
         'domicile_same_as_ktp' => true,
         'father_can_login' => false,
@@ -213,6 +214,13 @@ class Student extends Model
         'diploma_file_path',
         'origin_nim',
         'transfer_status',
+        'transfer_type',
+        'origin_university',
+        'origin_study_program',
+        'origin_ipk',
+        'recognized_transfer_credits',
+        'previous_study_program_id',
+        'transferred_at',
         'feeder_financing_code',
         'feeder_id',
         'feeder_registration_id',
@@ -243,6 +251,10 @@ class Student extends Model
             'semester_credits' => 'integer',
             'total_credits' => 'integer',
             'gpa' => 'decimal:2',
+            'origin_ipk' => 'decimal:2',
+            'recognized_transfer_credits' => 'integer',
+            'previous_study_program_id' => 'integer',
+            'transferred_at' => 'datetime',
             'activity_points' => 'decimal:2',
             'weight_kg' => 'decimal:2',
             'height_cm' => 'decimal:2',
@@ -1039,6 +1051,26 @@ class Student extends Model
         return $this->hasMany(StudentGradeConversion::class, 'student_id')
             ->orderBy('origin_course_code')
             ->orderBy('id');
+    }
+
+    /**
+     * Get the previous study program prior to internal program transfer.
+     *
+     * @return BelongsTo<StudyProgram, $this>
+     */
+    public function previousStudyProgram(): BelongsTo
+    {
+        return $this->belongsTo(StudyProgram::class, 'previous_study_program_id')->withoutUnitScope();
+    }
+
+    /**
+     * Get all persisted evaluation snapshots computed for this student.
+     *
+     * @return HasMany<StudentEvaluationSnapshot, $this>
+     */
+    public function evaluationSnapshots(): HasMany
+    {
+        return $this->hasMany(StudentEvaluationSnapshot::class, 'student_id');
     }
 
     /**

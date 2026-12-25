@@ -8,10 +8,13 @@ use App\Enums\StudentStatusCode;
 use App\Models\Academic\Course;
 use App\Models\Academic\Student;
 use App\Models\Academic\StudentAdmissionProfile;
+use App\Models\Academic\StudentGradeConversion;
 use App\Models\Academic\StudentGraduation;
 use App\Models\Academic\StudyProgramCurriculum;
 use App\Models\Academic\StudyProgramCurriculumCourse;
+use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\RefCourseType;
+use App\Services\Academic\TransferStudentService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Schema;
 
@@ -46,6 +49,7 @@ class StudentFinalClustersSeeder extends Seeder
         $this->seedPrimaryCurriculumSemestersOneToEight($primaryStudent);
         $this->seedAdmissionProfiles($primaryStudent);
         $this->seedGraduations($primaryStudent);
+        $this->seedTransferStudentSample($primaryStudent);
     }
 
     /**
@@ -294,5 +298,111 @@ class StudentFinalClustersSeeder extends Seeder
                 'notes' => 'Berkas yudisium lengkap dan terverifikasi.',
             ],
         );
+    }
+
+    /**
+     * Seed 1 synthetic transfer student with 2 sample StudentGradeConversion rows
+     * while keeping student_evaluation_snapshots empty initially.
+     */
+    private function seedTransferStudentSample(Student $primaryStudent): void
+    {
+        if (! Schema::hasColumn('academic_students', 'transfer_type')) {
+            return;
+        }
+
+        $transferStudent = Student::query()
+            ->withoutUnitScope()
+            ->where('id', '!=', $primaryStudent->getKey())
+            ->orderBy('id')
+            ->first();
+
+        if (! $transferStudent instanceof Student) {
+            return;
+        }
+
+        $transferStudent->forceFill([
+            'transfer_type' => TransferStudentService::TYPE_EXTERNAL_TRANSFER,
+            'transfer_status' => 'Pindahan',
+            'origin_nim' => '202499001',
+            'origin_university' => 'Universitas Nusantara Contoh',
+            'origin_study_program' => 'Sistem Informasi',
+            'origin_ipk' => 3.45,
+            'transferred_at' => $transferStudent->transferred_at ?? now(),
+        ])->save();
+
+        if (! Schema::hasTable('student_grade_conversions')) {
+            return;
+        }
+
+        $periodId = AcademicPeriod::query()->where('code', '20261')->value('id')
+            ?? AcademicPeriod::query()->orderByDesc('code')->value('id');
+
+        $targetCourses = Course::query()
+            ->withoutUnitScope()
+            ->where('study_program_id', (int) $transferStudent->study_program_id)
+            ->orderBy('code')
+            ->take(2)
+            ->get();
+
+        $samples = [
+            [
+                'origin_course_code' => 'ASAL-101',
+                'origin_course_name' => 'Pengantar Teknologi Informasi',
+                'origin_credits' => 3,
+                'origin_grade' => 'A',
+                'fallback_target_code' => 'MK1101',
+                'fallback_target_name' => 'Pengantar Ilmu Akademik',
+                'target_credits' => 3,
+                'grade_letter' => 'A',
+                'grade_point' => 4.00,
+            ],
+            [
+                'origin_course_code' => 'ASAL-102',
+                'origin_course_name' => 'Statistika Terapan Dasar',
+                'origin_credits' => 3,
+                'origin_grade' => 'B+',
+                'fallback_target_code' => 'MK1102',
+                'fallback_target_name' => 'Dasar Statistika',
+                'target_credits' => 3,
+                'grade_letter' => 'B+',
+                'grade_point' => 3.50,
+            ],
+        ];
+
+        foreach ($samples as $idx => $sample) {
+            $course = $targetCourses->get($idx);
+            $targetCredits = $course instanceof Course
+                ? max(1, (int) round((float) ($course->credits > 0 ? $course->credits : $course->total_credits)))
+                : $sample['target_credits'];
+
+            StudentGradeConversion::query()->updateOrCreate(
+                [
+                    'student_id' => $transferStudent->getKey(),
+                    'origin_course_code' => $sample['origin_course_code'],
+                ],
+                [
+                    'ref_academic_period_id' => $periodId !== null ? (int) $periodId : null,
+                    'origin_course_name' => $sample['origin_course_name'],
+                    'origin_credits' => $sample['origin_credits'],
+                    'origin_grade' => $sample['origin_grade'],
+                    'course_id' => $course?->getKey(),
+                    'target_course_code' => $course?->code ?? $sample['fallback_target_code'],
+                    'target_course_name' => $course?->name ?? $sample['fallback_target_name'],
+                    'target_credits' => $targetCredits,
+                    'grade_letter' => $sample['grade_letter'],
+                    'grade_point' => $sample['grade_point'],
+                    'is_passed' => true,
+                ],
+            );
+        }
+
+        $recognized = (int) StudentGradeConversion::query()
+            ->where('student_id', $transferStudent->getKey())
+            ->where('is_passed', true)
+            ->sum('target_credits');
+
+        $transferStudent->forceFill([
+            'recognized_transfer_credits' => $recognized,
+        ])->save();
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Academic\Pages\CoursePackagePage;
 use App\Filament\Academic\Pages\Reports\AdvisorDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\AdvisorStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceSheetReportPage;
@@ -12,9 +13,11 @@ use App\Filament\Academic\Pages\Reports\StudentAcademicStatusReportPage;
 use App\Filament\Academic\Pages\Reports\StudentGradesReportPage;
 use App\Filament\Academic\Pages\Reports\StudentProgramRecapReportPage;
 use App\Filament\Academic\Pages\Reports\StudentSemesterStatusReportPage;
+use App\Filament\Academic\Pages\Reports\TransferStudentsReportPage;
 use App\Filament\Academic\Pages\RoomMonitoringPage;
 use App\Filament\Academic\Pages\RoomUsageRecapPage;
 use App\Filament\Academic\Pages\SemesterStatusPage;
+use App\Filament\Academic\Pages\StudentEvaluationPage;
 use App\Filament\Academic\Pages\UniversityProfilePage;
 use App\Filament\Academic\Resources\AcademicAdvisors\AcademicAdvisorResource;
 use App\Filament\Academic\Resources\AcademicAdvisors\Pages\ListAcademicAdvisors;
@@ -41,6 +44,7 @@ use App\Filament\Academic\Resources\OutcomeManagements\OutcomeManagementResource
 use App\Filament\Academic\Resources\StudyConcentrations\StudyConcentrationResource;
 use App\Filament\Academic\Resources\StudyProgramCurricula\StudyProgramCurriculumResource;
 use App\Filament\Academic\Resources\StudyPrograms\StudyProgramResource;
+use App\Filament\Academic\Resources\TransferStudents\TransferStudentResource;
 use App\Filament\Academic\Resources\UniversityEducationLevels\UniversityEducationLevelResource;
 use App\Filament\Actions\SwitchModuleAction;
 use App\Filament\Pages\Settings\ManageAcademicSettings;
@@ -145,7 +149,10 @@ class AcademicPanelProvider extends PanelProvider
                     ->icon(Heroicon::OutlinedClipboardDocumentCheck)
                     ->sort(3)
                     ->visible(static fn (): bool => SemesterStatusPage::canAccess()
-                        || AcademicAdvisorResource::canViewAny()),
+                        || AcademicAdvisorResource::canViewAny()
+                        || CoursePackagePage::canAccess()
+                        || StudentEvaluationPage::canAccess()
+                        || TransferStudentResource::canViewAny()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))
@@ -176,7 +183,8 @@ class AcademicPanelProvider extends PanelProvider
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))
                     ->icon(Heroicon::OutlinedUserGroup)
                     ->sort(2)
-                    ->visible(static fn (): bool => AttendanceSheetReportPage::canAccess()),
+                    ->visible(static fn (): bool => AttendanceSheetReportPage::canAccess()
+                        || TransferStudentsReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.reports.parents.nilai'))
                     ->key('academic.laporan.nilai')
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))

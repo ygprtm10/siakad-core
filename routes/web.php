@@ -19,10 +19,12 @@ use App\Http\Controllers\Academic\LetterTemplatePreviewController;
 use App\Http\Controllers\Academic\MonitoringPerkuliahanPrintController;
 use App\Http\Controllers\Academic\OutcomeReportPrintController;
 use App\Http\Controllers\Academic\StudentAcademicReportController;
+use App\Http\Controllers\Academic\StudentEvaluationReportController;
 use App\Http\Controllers\Academic\StudentPaymentReceiptController;
 use App\Http\Controllers\Academic\StudentReportController;
 use App\Http\Controllers\Academic\StudentStudyProgressPrintController;
 use App\Http\Controllers\Academic\StudyProgramCurriculumPrintController;
+use App\Http\Controllers\Academic\TransferStudentsReportController;
 use App\Http\Controllers\AcademicDocumentPdfController;
 use App\Http\Controllers\Admin\AdminImpersonationController;
 use App\Http\Controllers\Admin\LoginLogReportController;
@@ -235,6 +237,13 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->grou
     Route::get('rep-mhspa', [AcademicAdvisorReportController::class, 'advisorList'])->name('advisor-list');
     Route::get('rep-dpa', [AcademicAdvisorReportController::class, 'advisorStudents'])->name('advisor-students');
     Route::get('rep-distribusidosenwali', [AcademicAdvisorReportController::class, 'advisorDistribution'])->name('advisor-distribution');
+    Route::get('rep-daftarmhstransfer', [TransferStudentsReportController::class, 'show'])->name('transfer-students');
+});
+
+// Authenticated printable reports for Perkuliahan > Administrasi > Evaluasi Mahasiswa.
+Route::middleware(['auth'])->prefix('academic')->name('academic.evaluations.')->group(function (): void {
+    Route::get('list-evaluasimhscetak', [StudentEvaluationReportController::class, 'report'])->name('report.print');
+    Route::get('list-evaluasimhs-ringkasan-cetak', [StudentEvaluationReportController::class, 'summary'])->name('summary.print');
 });
 
 // Authenticated printable A4 attendance reports for Kelas Kuliah > Presensi Kelas.
