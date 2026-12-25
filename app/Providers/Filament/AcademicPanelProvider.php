@@ -13,6 +13,7 @@ use App\Filament\Academic\Pages\Reports\FinalThesisListReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisMinutesReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisStudentRecapReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisSupervisionReportPage;
+use App\Filament\Academic\Pages\Reports\FinalThesisTotalStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\GradeDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
 use App\Filament\Academic\Pages\Reports\StudentAcademicStatusReportPage;
@@ -264,7 +265,8 @@ class AcademicPanelProvider extends PanelProvider
                         || FinalThesisExamScheduleReportPage::canAccess()
                         || FinalThesisStudentRecapReportPage::canAccess()
                         || FinalThesisMinutesReportPage::canAccess()
-                        || FinalThesisExamGradesReportPage::canAccess()),
+                        || FinalThesisExamGradesReportPage::canAccess()
+                        || FinalThesisTotalStudentsReportPage::canAccess()),
             ])
             ->discoverClusters(in: app_path('Filament/Academic/Clusters'), for: 'App\Filament\Academic\Clusters')
             ->discoverResources(in: app_path('Filament/Resources/Academic'), for: 'App\Filament\Resources\Academic')

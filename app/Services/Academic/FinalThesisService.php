@@ -2,16 +2,23 @@
 
 namespace App\Services\Academic;
 
+use App\Filament\Academic\Resources\FinalTheses\FinalThesisResource;
 use App\Models\Academic\FinalThesis;
+use App\Models\Academic\FinalThesisConsultationMessage;
 use App\Models\Academic\FinalThesisMember;
+use App\Models\Academic\FinalThesisSupervision;
+use App\Models\Academic\Lecturer;
 use App\Models\Academic\Student;
 use App\Models\Academic\ThesisProposalStage;
 use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\StudyProgram;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Business service encapsulating SIM Akademik Perkuliahan > Data Tugas Akhir:
@@ -26,7 +33,51 @@ class FinalThesisService
         public readonly StudyProgramSettingService $studyProgramSettingService,
         public readonly SemesterStatusService $semesterStatusService,
         public readonly ThesisProposalService $thesisProposalService,
+        public readonly AcademicClassReportService $classReportService,
     ) {}
+
+    /**
+     * Canonical 4-step final thesis stage definitions used by Progres Tahap and Reset Tahap.
+     *
+     * @return list<array{order: int, name: string, has_exam: bool, weight_pct: float}>
+     */
+    public static function defaultStageDefinitions(): array
+    {
+        return [
+            ['order' => 1, 'name' => 'Pengerjaan Skripsi', 'has_exam' => false, 'weight_pct' => 0.00],
+            ['order' => 2, 'name' => 'Sidang Skripsi', 'has_exam' => true, 'weight_pct' => 0.00],
+            ['order' => 3, 'name' => 'Revisi Skripsi', 'has_exam' => false, 'weight_pct' => 0.00],
+            ['order' => 4, 'name' => 'Lulus Skripsi', 'has_exam' => false, 'weight_pct' => 0.00],
+        ];
+    }
+
+    /**
+     * Consultation message sender role options.
+     *
+     * @return array<string, string>
+     */
+    public static function senderRoleOptions(): array
+    {
+        return [
+            FinalThesisConsultationMessage::ROLE_STUDENT => __('academic.final_theses.supervisions.sender_roles.student'),
+            FinalThesisConsultationMessage::ROLE_LECTURER => __('academic.final_theses.supervisions.sender_roles.lecturer'),
+            FinalThesisConsultationMessage::ROLE_ADMIN => __('academic.final_theses.supervisions.sender_roles.admin'),
+        ];
+    }
+
+    /**
+     * Resolve localized display label for a consultation sender role.
+     */
+    public static function senderRoleLabel(?string $role): string
+    {
+        $options = self::senderRoleOptions();
+
+        if ($role === null || $role === '') {
+            return '-';
+        }
+
+        return $options[$role] ?? ucfirst($role);
+    }
 
     /**
      * Canonical final thesis types.
@@ -149,11 +200,11 @@ class FinalThesisService
      */
     public static function defaultStageOptions(): array
     {
-        $options = [
-            'Pengerjaan Skripsi' => 'Pengerjaan Skripsi',
-            'Sidang Skripsi' => 'Sidang Skripsi',
-            'Revisi Skripsi' => 'Revisi Skripsi',
-        ];
+        $options = [];
+
+        foreach (self::defaultStageDefinitions() as $stage) {
+            $options[$stage['name']] = $stage['name'];
+        }
 
         if (Schema::hasTable('final_theses')) {
             $existing = FinalThesis::query()
@@ -508,6 +559,892 @@ class FinalThesisService
                 ]);
             }
         });
+    }
+
+    /**
+     * Resolve active stage definitions for a thesis (falls back to defaultStageDefinitions).
+     *
+     * @return list<array{order: int, name: string, has_exam: bool, weight_pct: float}>
+     */
+    public function resolveActiveStageDefinitions(FinalThesis $thesis): array
+    {
+        $raw = $thesis->stage_snapshots;
+
+        if (! is_array($raw) || $raw === []) {
+            return self::defaultStageDefinitions();
+        }
+
+        $normalized = [];
+
+        foreach (array_values($raw) as $index => $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+
+            $name = trim((string) ($item['name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+
+            $normalized[] = [
+                'order' => is_numeric($item['order'] ?? null) ? (int) $item['order'] : ($index + 1),
+                'name' => $name,
+                'has_exam' => (bool) ($item['has_exam'] ?? false),
+                'weight_pct' => is_numeric($item['weight_pct'] ?? null) ? (float) $item['weight_pct'] : 0.00,
+            ];
+        }
+
+        if ($normalized === []) {
+            return self::defaultStageDefinitions();
+        }
+
+        usort($normalized, static fn (array $a, array $b): int => $a['order'] <=> $b['order']);
+
+        return array_values($normalized);
+    }
+
+    /**
+     * Build ordered Progres Tahap stepper view data for Detail and Edit pages.
+     *
+     * @return list<array{
+     *     order: int,
+     *     name: string,
+     *     has_exam: bool,
+     *     stage_type_label: string,
+     *     weight_pct: float,
+     *     status: string,
+     *     status_label: string,
+     *     is_completed: bool,
+     *     is_current: bool,
+     *     is_pending: bool
+     * }>
+     */
+    public function buildStageProgressStepper(FinalThesis $thesis, ?string $selectedStageName = null): array
+    {
+        $stages = $this->resolveActiveStageDefinitions($thesis);
+        $targetStage = filled($selectedStageName)
+            ? trim((string) $selectedStageName)
+            : trim((string) ($thesis->current_stage_name ?? ''));
+
+        $currentIndex = -1;
+        foreach ($stages as $index => $stage) {
+            if (strcasecmp($stage['name'], $targetStage) === 0) {
+                $currentIndex = $index;
+                break;
+            }
+        }
+
+        if ($currentIndex === -1 && $stages !== []) {
+            $currentIndex = 0;
+        }
+
+        $steps = [];
+
+        foreach ($stages as $index => $stage) {
+            $status = match (true) {
+                $index < $currentIndex => 'completed',
+                $index === $currentIndex => 'current',
+                default => 'pending',
+            };
+
+            $statusLabel = match ($status) {
+                'completed' => __('academic.final_theses.stage_progress.status_completed'),
+                'current' => __('academic.final_theses.stage_progress.status_current'),
+                default => __('academic.final_theses.stage_progress.status_pending'),
+            };
+
+            $stageTypeLabel = $stage['has_exam']
+                ? __('academic.final_theses.stage_progress.type_exam')
+                : __('academic.final_theses.stage_progress.type_no_exam');
+
+            $steps[] = [
+                'order' => $stage['order'],
+                'name' => $stage['name'],
+                'has_exam' => $stage['has_exam'],
+                'stage_type_label' => $stageTypeLabel,
+                'weight_pct' => $stage['weight_pct'],
+                'status' => $status,
+                'status_label' => $statusLabel,
+                'is_completed' => $status === 'completed',
+                'is_current' => $status === 'current',
+                'is_pending' => $status === 'pending',
+            ];
+        }
+
+        return $steps;
+    }
+
+    /**
+     * Validate and move a FinalThesis to a target stage in its active stage definitions.
+     *
+     * @throws ValidationException
+     */
+    public function moveToStage(FinalThesis $thesis, string $targetStageName): FinalThesis
+    {
+        $trimmed = trim($targetStageName);
+        $stages = $this->resolveActiveStageDefinitions($thesis);
+        $matchedName = null;
+
+        foreach ($stages as $stage) {
+            if (strcasecmp($stage['name'], $trimmed) === 0) {
+                $matchedName = $stage['name'];
+                break;
+            }
+        }
+
+        if ($matchedName === null) {
+            throw ValidationException::withMessages([
+                'current_stage_name' => __('academic.final_theses.stage_progress.invalid_stage'),
+            ]);
+        }
+
+        return DB::transaction(static function () use ($thesis, $matchedName): FinalThesis {
+            $thesis->current_stage_name = $matchedName;
+            $thesis->save();
+
+            return $thesis->fresh([
+                'student.studyProgram',
+                'startAcademicPeriod',
+                'endAcademicPeriod',
+                'advisors.lecturer',
+                'examiners.lecturer',
+            ]) ?? $thesis;
+        });
+    }
+
+    /**
+     * Build Konfirmasi Reset Tahap simulation payload comparing current thesis stage snapshot
+     * (Sebelum Reset) against active canonical stage rules (Sesudah Reset).
+     *
+     * @return array<string, mixed>
+     */
+    public function buildResetStageSimulation(FinalThesis $thesis): array
+    {
+        $before = $this->resolveActiveStageDefinitions($thesis);
+        $after = self::defaultStageDefinitions();
+
+        $beforeCurrent = filled($thesis->current_stage_name)
+            ? trim((string) $thesis->current_stage_name)
+            : ($before[0]['name'] ?? self::INITIAL_STAGE_NAME);
+
+        $afterNames = array_map(static fn (array $item): string => $item['name'], $after);
+        $stageExistsInAfter = in_array($beforeCurrent, $afterNames, true);
+        $afterCurrent = $stageExistsInAfter
+            ? $beforeCurrent
+            : ($after[0]['name'] ?? self::INITIAL_STAGE_NAME);
+
+        $hasStageDiff = $this->stageDefinitionsDiffer($before, $after);
+        $hasChanges = $hasStageDiff || (bool) $thesis->is_rule_changed || ! $stageExistsInAfter;
+
+        $beforeRows = array_map(static fn (array $item): array => [
+            'order' => $item['order'],
+            'name' => $item['name'],
+            'stage_type_label' => $item['has_exam']
+                ? __('academic.final_theses.stage_progress.type_exam')
+                : __('academic.final_theses.stage_progress.type_no_exam'),
+            'weight_label' => number_format($item['weight_pct'], 2, ',', '.').'%',
+            'is_current' => strcasecmp($item['name'], $beforeCurrent) === 0,
+        ], $before);
+
+        $afterRows = array_map(static fn (array $item): array => [
+            'order' => $item['order'],
+            'name' => $item['name'],
+            'stage_type_label' => $item['has_exam']
+                ? __('academic.final_theses.stage_progress.type_exam')
+                : __('academic.final_theses.stage_progress.type_no_exam'),
+            'weight_label' => number_format($item['weight_pct'], 2, ',', '.').'%',
+            'is_current' => strcasecmp($item['name'], $afterCurrent) === 0,
+        ], $after);
+
+        return [
+            'has_changes' => $hasChanges,
+            'summary_message' => $hasChanges
+                ? __('academic.final_theses.reset_stage.has_changes')
+                : __('academic.final_theses.reset_stage.no_changes'),
+            'before_rows' => $beforeRows,
+            'after_rows' => $afterRows,
+            'before_current_stage' => $beforeCurrent,
+            'after_current_stage' => $afterCurrent,
+            'stage_will_change' => ! $stageExistsInAfter,
+            'after_stage_note' => $stageExistsInAfter
+                ? __('academic.final_theses.reset_stage.stage_kept_note')
+                : __('academic.final_theses.reset_stage.stage_reset_note', ['stage' => $afterCurrent]),
+        ];
+    }
+
+    /**
+     * Transactionally reset a thesis's stage_snapshots to active stage rules, preserve
+     * current_stage_name if still present (else reset to first stage), and clear is_rule_changed.
+     */
+    public function resetStages(FinalThesis $thesis): FinalThesis
+    {
+        $after = self::defaultStageDefinitions();
+        $afterNames = array_map(static fn (array $item): string => $item['name'], $after);
+        $currentStage = filled($thesis->current_stage_name) ? trim((string) $thesis->current_stage_name) : '';
+        $nextStage = in_array($currentStage, $afterNames, true)
+            ? $currentStage
+            : ($after[0]['name'] ?? self::INITIAL_STAGE_NAME);
+
+        return DB::transaction(static function () use ($thesis, $after, $nextStage): FinalThesis {
+            $thesis->stage_snapshots = $after;
+            $thesis->current_stage_name = $nextStage;
+            $thesis->is_rule_changed = false;
+            $thesis->save();
+
+            return $thesis->fresh([
+                'student.studyProgram',
+                'startAcademicPeriod',
+                'endAcademicPeriod',
+                'advisors.lecturer',
+                'examiners.lecturer',
+            ]) ?? $thesis;
+        });
+    }
+
+    /**
+     * Transactionally sync up to 3 supervisor slots (Pembimbing 1..3) without touching examiners.
+     *
+     * @param  array<int|string, mixed>  $slots
+     */
+    public function syncSupervisors(FinalThesis $thesis, array $slots): void
+    {
+        $ids = [];
+        foreach ($slots as $slot) {
+            $rawId = is_array($slot) ? ($slot['employee_id'] ?? null) : $slot;
+            if (is_numeric($rawId) && (int) $rawId > 0) {
+                $ids[] = (int) $rawId;
+            }
+        }
+
+        $uniqueIds = array_slice(array_values(array_unique($ids)), 0, 3);
+
+        DB::transaction(static function () use ($thesis, $uniqueIds): void {
+            FinalThesisMember::query()
+                ->where('final_thesis_id', $thesis->getKey())
+                ->where('role', FinalThesisMember::ROLE_SUPERVISOR)
+                ->delete();
+
+            foreach ($uniqueIds as $index => $employeeId) {
+                FinalThesisMember::query()->create([
+                    'final_thesis_id' => $thesis->getKey(),
+                    'employee_id' => $employeeId,
+                    'role' => FinalThesisMember::ROLE_SUPERVISOR,
+                    'sort_order' => $index + 1,
+                ]);
+            }
+        });
+    }
+
+    /**
+     * Delete stored Final Thesis file from public disk and clear final_file_path.
+     */
+    public function deleteFinalFile(FinalThesis $thesis): void
+    {
+        DB::transaction(static function () use ($thesis): void {
+            $path = filled($thesis->final_file_path) ? trim((string) $thesis->final_file_path) : null;
+
+            if ($path !== null && Storage::disk('public')->exists($path)) {
+                Storage::disk('public')->delete($path);
+            }
+
+            $thesis->final_file_path = null;
+            $thesis->save();
+        });
+    }
+
+    /**
+     * Searchable lecturer dropdown options keyed by academic_lecturers.id.
+     *
+     * @return array<int, string>
+     */
+    public function getLecturerOptions(?int $includeEmployeeId = null): array
+    {
+        $options = $this->thesisProposalService->getLecturerOptions();
+
+        if ($includeEmployeeId !== null && $includeEmployeeId > 0 && ! array_key_exists($includeEmployeeId, $options)) {
+            $lecturer = Lecturer::query()->withoutUnitScope()->find($includeEmployeeId);
+            if ($lecturer instanceof Lecturer) {
+                $identifier = filled($lecturer->nip)
+                    ? (string) $lecturer->nip
+                    : (filled($lecturer->nidn) ? (string) $lecturer->nidn : (string) $lecturer->getKey());
+                $options[(int) $lecturer->getKey()] = sprintf('%s - %s', $identifier, $lecturer->full_name_with_titles);
+            }
+        }
+
+        return $options;
+    }
+
+    /**
+     * Map of lecturer ID => NIP (falling back to NIDN) for live NIP display in EditFinalThesis.
+     *
+     * @return array<int, string>
+     */
+    public function getLecturerNipMap(): array
+    {
+        $lecturers = Lecturer::query()
+            ->withoutUnitScope()
+            ->get(['id', 'nip', 'nidn']);
+
+        $map = [];
+        foreach ($lecturers as $lecturer) {
+            $map[(int) $lecturer->getKey()] = filled($lecturer->nip)
+                ? (string) $lecturer->nip
+                : (filled($lecturer->nidn) ? (string) $lecturer->nidn : '');
+        }
+
+        return $map;
+    }
+
+    /**
+     * Build Daftar Bimbingan Dosen modal payload for a given lecturer ID.
+     *
+     * @return array<string, mixed>
+     */
+    public function getLecturerThesisAdviseeList(int $employeeId): array
+    {
+        if ($employeeId <= 0) {
+            return [
+                'has_lecturer' => false,
+                'lecturer_label' => '-',
+                'lecturer_name' => '-',
+                'lecturer_nip' => '-',
+                'used_quota' => 0,
+                'max_quota' => 100,
+                'quota_label' => __('academic.final_theses.advisee_modal.quota_usage', ['used' => 0, 'max' => 100]),
+                'rows' => [],
+            ];
+        }
+
+        $lecturer = Lecturer::query()->withoutUnitScope()->find($employeeId);
+
+        if (! $lecturer instanceof Lecturer) {
+            return [
+                'has_lecturer' => false,
+                'lecturer_label' => '-',
+                'lecturer_name' => '-',
+                'lecturer_nip' => '-',
+                'used_quota' => 0,
+                'max_quota' => 100,
+                'quota_label' => __('academic.final_theses.advisee_modal.quota_usage', ['used' => 0, 'max' => 100]),
+                'rows' => [],
+            ];
+        }
+
+        $identifier = filled($lecturer->nip)
+            ? (string) $lecturer->nip
+            : (filled($lecturer->nidn) ? (string) $lecturer->nidn : '-');
+        $lecturerLabel = $identifier !== '-'
+            ? sprintf('%s - %s', $identifier, $lecturer->full_name_with_titles)
+            : $lecturer->full_name_with_titles;
+
+        $theses = FinalThesis::query()
+            ->with(['student.studyProgram'])
+            ->whereHas('advisors', static fn (Builder $q): Builder => $q->where('employee_id', $employeeId))
+            ->orderByDesc('submission_date')
+            ->orderByDesc('id')
+            ->get();
+
+        $rows = [];
+        foreach ($theses as $index => $item) {
+            $student = $item->student;
+            if (! $student instanceof Student) {
+                continue;
+            }
+
+            $rows[] = [
+                'no' => $index + 1,
+                'student_name' => (string) $student->full_name,
+                'nim' => (string) $student->nim,
+                'study_program' => (string) ($student->studyProgram?->formatted_name ?? '-'),
+                'submission_date_formatted' => $this->formatDateShort($item->submission_date),
+                'thesis_type_label' => self::thesisTypeLabel((string) $item->thesis_type),
+                'title_plain' => $this->sanitizePlainTitle($item->title),
+            ];
+        }
+
+        $usedQuota = count($rows);
+        $maxQuota = ($lecturer->thesis_advisor_quota !== null && (int) $lecturer->thesis_advisor_quota > 0)
+            ? (int) $lecturer->thesis_advisor_quota
+            : 100;
+
+        return [
+            'has_lecturer' => true,
+            'lecturer_label' => $lecturerLabel,
+            'lecturer_name' => $lecturer->full_name_with_titles,
+            'lecturer_nip' => $identifier,
+            'used_quota' => $usedQuota,
+            'max_quota' => $maxQuota,
+            'quota_label' => __('academic.final_theses.advisee_modal.quota_usage', [
+                'used' => $usedQuota,
+                'max' => $maxQuota,
+            ]),
+            'rows' => $rows,
+        ];
+    }
+
+    /**
+     * Build 3 fixed supervisor slot rows (Pembimbing 1..3) for ViewFinalThesis.
+     *
+     * @return list<array{
+     *     slot_number: int,
+     *     role_label: string,
+     *     has_lecturer: bool,
+     *     employee_id: int|null,
+     *     lecturer_name: string,
+     *     nip: string,
+     *     has_nip: bool
+     * }>
+     */
+    public function buildSupervisorSlotsViewData(FinalThesis $thesis): array
+    {
+        $thesis->loadMissing('advisors.lecturer');
+        $advisors = $thesis->advisors->values();
+        $slots = [];
+
+        for ($i = 0; $i < 3; $i++) {
+            /** @var FinalThesisMember|null $member */
+            $member = $advisors->get($i);
+            $lecturer = $member?->lecturer;
+
+            if ($lecturer instanceof Lecturer) {
+                $nip = filled($lecturer->nip)
+                    ? (string) $lecturer->nip
+                    : (filled($lecturer->nidn) ? (string) $lecturer->nidn : '');
+
+                $slots[] = [
+                    'slot_number' => $i + 1,
+                    'role_label' => __('academic.final_theses.supervisor_role', ['number' => $i + 1]),
+                    'has_lecturer' => true,
+                    'employee_id' => (int) $lecturer->getKey(),
+                    'lecturer_name' => $lecturer->full_name_with_titles,
+                    'nip' => $nip !== '' ? $nip : __('academic.final_theses.supervisors.nip_unavailable'),
+                    'has_nip' => $nip !== '',
+                ];
+            } else {
+                $slots[] = [
+                    'slot_number' => $i + 1,
+                    'role_label' => __('academic.final_theses.supervisor_role', ['number' => $i + 1]),
+                    'has_lecturer' => false,
+                    'employee_id' => null,
+                    'lecturer_name' => __('academic.final_theses.supervisors.unassigned'),
+                    'nip' => __('academic.final_theses.supervisors.nip_unavailable'),
+                    'has_nip' => false,
+                ];
+            }
+        }
+
+        return $slots;
+    }
+
+    /**
+     * Build read-only Data Tugas Akhir view payload for ViewFinalThesis.
+     *
+     * @return array<string, mixed>
+     */
+    public function buildThesisDetailViewData(FinalThesis $thesis): array
+    {
+        $thesis->loadMissing(['student.studyProgram', 'startAcademicPeriod', 'endAcademicPeriod']);
+        $student = $thesis->student;
+        $studentDisplay = $student instanceof Student
+            ? sprintf('%s - %s', (string) $student->nim, (string) $student->full_name)
+            : '-';
+
+        $filePath = filled($thesis->final_file_path) ? trim((string) $thesis->final_file_path) : null;
+        $fileName = $filePath !== null ? basename($filePath) : null;
+        $fileUrl = $filePath !== null ? Storage::disk('public')->url($filePath) : null;
+
+        return [
+            'thesis_type_label' => self::thesisTypeLabel((string) $thesis->thesis_type),
+            'student_display' => $studentDisplay,
+            'study_program' => (string) ($student?->studyProgram?->formatted_name ?? '-'),
+            'title_plain' => $this->sanitizePlainTitle($thesis->title),
+            'title_en_plain' => filled($thesis->title_en) ? $this->sanitizePlainTitle($thesis->title_en) : '-',
+            'topic' => filled($thesis->topic) ? (string) $thesis->topic : '-',
+            'topic_en' => filled($thesis->topic_en) ? (string) $thesis->topic_en : '-',
+            'submission_date' => $this->formatDateLong($thesis->submission_date),
+            'status_label' => self::statusLabel((string) $thesis->status),
+            'status_color' => self::statusColor((string) $thesis->status),
+            'is_rule_changed' => (bool) $thesis->is_rule_changed,
+            'start_date' => $this->formatDateLong($thesis->start_date),
+            'end_date' => $thesis->end_date !== null ? $this->formatDateLong($thesis->end_date) : '-',
+            'sk_date' => $thesis->sk_date !== null ? $this->formatDateLong($thesis->sk_date) : '-',
+            'sk_number' => filled($thesis->sk_number) ? (string) $thesis->sk_number : '-',
+            'start_period' => (string) ($thesis->startAcademicPeriod?->name ?? '-'),
+            'end_period' => (string) ($thesis->endAcademicPeriod?->name ?? '-'),
+            'abstract' => filled($thesis->abstract) ? (string) $thesis->abstract : '-',
+            'has_final_file' => $filePath !== null,
+            'final_file_name' => $fileName,
+            'final_file_url' => $fileUrl,
+        ];
+    }
+
+    /**
+     * Build shared 2-column overflow-safe TA summary strip for Bimbingan pages.
+     *
+     * @return array<string, mixed>
+     */
+    public function buildThesisSummaryHeader(FinalThesis $thesis): array
+    {
+        $thesis->loadMissing(['student.studyProgram', 'startAcademicPeriod']);
+        $student = $thesis->student;
+        $passedSks = (int) ($student?->total_credits ?? 0);
+
+        $stages = $this->resolveActiveStageDefinitions($thesis);
+        $stageName = filled($thesis->current_stage_name)
+            ? trim((string) $thesis->current_stage_name)
+            : ($stages[0]['name'] ?? self::INITIAL_STAGE_NAME);
+
+        $hasExam = false;
+        foreach ($stages as $stage) {
+            if (strcasecmp($stage['name'], $stageName) === 0) {
+                $hasExam = (bool) $stage['has_exam'];
+                break;
+            }
+        }
+
+        $stageType = $hasExam
+            ? __('academic.final_theses.stage_progress.type_exam')
+            : __('academic.final_theses.stage_progress.type_no_exam');
+
+        return [
+            'nim' => (string) ($student?->nim ?? '-'),
+            'study_program' => (string) ($student?->studyProgram?->formatted_name ?? '-'),
+            'start_period' => (string) ($thesis->startAcademicPeriod?->name ?? '-'),
+            'start_date' => $this->formatDateLong($thesis->start_date),
+            'stage_display' => sprintf('%s (%s)', $stageName, $stageType),
+            'student_name' => (string) ($student?->full_name ?? '-'),
+            'thesis_type' => self::thesisTypeLabel((string) $thesis->thesis_type),
+            'passed_sks_label' => sprintf('%d SKS', $passedSks),
+            'title' => $this->sanitizePlainTitle($thesis->title),
+            'status_label' => self::statusLabel((string) $thesis->status),
+            'status_color' => self::statusColor((string) $thesis->status),
+        ];
+    }
+
+    /**
+     * Supervisor dropdown options for Bimbingan form: assigned supervisors first, fallback active lecturers.
+     *
+     * @return array<int, string>
+     */
+    public function getSupervisionLecturerOptions(FinalThesis $thesis, ?int $includeEmployeeId = null): array
+    {
+        $thesis->loadMissing('advisors.lecturer');
+        $options = [];
+
+        foreach ($thesis->advisors as $member) {
+            $lecturer = $member->lecturer;
+            if (! $lecturer instanceof Lecturer) {
+                continue;
+            }
+
+            $identifier = filled($lecturer->nip)
+                ? (string) $lecturer->nip
+                : (filled($lecturer->nidn) ? (string) $lecturer->nidn : (string) $lecturer->getKey());
+
+            $options[(int) $lecturer->getKey()] = sprintf('%s - %s', $identifier, $lecturer->full_name_with_titles);
+        }
+
+        if ($options === []) {
+            $options = $this->getLecturerOptions($includeEmployeeId);
+        } elseif ($includeEmployeeId !== null && $includeEmployeeId > 0 && ! array_key_exists($includeEmployeeId, $options)) {
+            $lecturer = Lecturer::query()->withoutUnitScope()->find($includeEmployeeId);
+            if ($lecturer instanceof Lecturer) {
+                $identifier = filled($lecturer->nip)
+                    ? (string) $lecturer->nip
+                    : (filled($lecturer->nidn) ? (string) $lecturer->nidn : (string) $lecturer->getKey());
+                $options[(int) $lecturer->getKey()] = sprintf('%s - %s', $identifier, $lecturer->full_name_with_titles);
+            }
+        }
+
+        return $options;
+    }
+
+    /**
+     * Stage dropdown options for a thesis's Bimbingan filter & Add/Edit forms.
+     *
+     * @return array<string, string>
+     */
+    public function getSupervisionStageOptions(FinalThesis $thesis): array
+    {
+        $options = [];
+        foreach ($this->resolveActiveStageDefinitions($thesis) as $stage) {
+            $options[$stage['name']] = $stage['name'];
+        }
+
+        if (filled($thesis->current_stage_name)) {
+            $current = trim((string) $thesis->current_stage_name);
+            if ($current !== '' && ! array_key_exists($current, $options)) {
+                $options[$current] = $current;
+            }
+        }
+
+        return $options;
+    }
+
+    /**
+     * Compute next sequential Bimbingan Ke number for a thesis.
+     */
+    public function nextSupervisionNumber(FinalThesis $thesis): int
+    {
+        $max = (int) $thesis->supervisions()->max('supervision_number');
+
+        return $max + 1;
+    }
+
+    /**
+     * Save (create or update) a FinalThesisSupervision record with normalized Repeater links & attachments.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function saveSupervision(
+        FinalThesis $thesis,
+        array $data,
+        ?FinalThesisSupervision $existing = null,
+    ): FinalThesisSupervision {
+        $links = $this->normalizeSupportingLinks($data['supporting_links'] ?? []);
+        $attachments = $this->normalizeSupportingAttachments($data['supporting_attachments'] ?? []);
+        $isApproved = (bool) ($data['is_approved'] ?? false);
+
+        $approvedAt = $existing?->approved_at;
+        if ($isApproved && $approvedAt === null) {
+            $approvedAt = now();
+        } elseif (! $isApproved) {
+            $approvedAt = null;
+        }
+
+        $payload = [
+            'final_thesis_id' => (int) $thesis->getKey(),
+            'employee_id' => is_numeric($data['employee_id'] ?? null) && (int) $data['employee_id'] > 0
+                ? (int) $data['employee_id']
+                : null,
+            'stage_name' => trim((string) ($data['stage_name'] ?? $thesis->current_stage_name ?? self::INITIAL_STAGE_NAME)),
+            'supervision_number' => max(1, min(999, (int) ($data['supervision_number'] ?? $this->nextSupervisionNumber($thesis)))),
+            'supervision_date' => (string) ($data['supervision_date'] ?? now()->toDateString()),
+            'topic' => trim((string) ($data['topic'] ?? '')),
+            'description' => filled($data['description'] ?? null) ? (string) $data['description'] : null,
+            'is_approved' => $isApproved,
+            'approved_at' => $approvedAt,
+            'supporting_links' => $links,
+            'supporting_attachments' => $attachments,
+        ];
+
+        return DB::transaction(static function () use ($payload, $existing): FinalThesisSupervision {
+            if ($existing instanceof FinalThesisSupervision) {
+                $existing->update($payload);
+
+                return $existing->fresh(['lecturer', 'messages']) ?? $existing;
+            }
+
+            /** @var FinalThesisSupervision $created */
+            $created = FinalThesisSupervision::query()->create($payload);
+
+            return $created->fresh(['lecturer', 'messages']) ?? $created;
+        });
+    }
+
+    /**
+     * Append a consultation message to a FinalThesisSupervision session.
+     */
+    public function addConsultationMessage(
+        FinalThesisSupervision $supervision,
+        string $senderRole,
+        string $message,
+        ?User $user = null,
+    ): FinalThesisConsultationMessage {
+        $supervision->loadMissing(['finalThesis.student', 'lecturer']);
+
+        $validRole = in_array($senderRole, [
+            FinalThesisConsultationMessage::ROLE_STUDENT,
+            FinalThesisConsultationMessage::ROLE_LECTURER,
+            FinalThesisConsultationMessage::ROLE_ADMIN,
+        ], true) ? $senderRole : FinalThesisConsultationMessage::ROLE_ADMIN;
+
+        $senderName = match ($validRole) {
+            FinalThesisConsultationMessage::ROLE_STUDENT => (string) ($supervision->finalThesis?->student?->full_name ?? ($user?->name ?? 'Mahasiswa')),
+            FinalThesisConsultationMessage::ROLE_LECTURER => (string) ($supervision->lecturer?->full_name_with_titles ?? ($user?->name ?? 'Dosen Pembimbing')),
+            default => (string) ($user?->name ?? 'Admin Akademik'),
+        };
+
+        return DB::transaction(static function () use ($supervision, $validRole, $senderName, $user, $message): FinalThesisConsultationMessage {
+            return FinalThesisConsultationMessage::query()->create([
+                'final_thesis_supervision_id' => (int) $supervision->getKey(),
+                'sender_role' => $validRole,
+                'sender_name' => $senderName,
+                'user_id' => $user?->getKey(),
+                'message' => trim($message),
+                'sent_at' => now(),
+            ]);
+        });
+    }
+
+    /**
+     * Build logic-free A4 printable payload for Cetak > Semua Bimbingan (/academic/rep-bimbingan-ta/{finalThesis}).
+     * Returns has_conversations = false when zero messages exist -> renders "Tidak ada data percakapan".
+     *
+     * @return array<string, mixed>
+     */
+    public function buildAllSupervisionsPrintData(FinalThesis $thesis): array
+    {
+        $thesis->loadMissing([
+            'student.studyProgram',
+            'startAcademicPeriod',
+            'advisors.lecturer',
+            'supervisions.lecturer',
+            'supervisions.messages',
+        ]);
+
+        $student = $thesis->student;
+        $studentDisplay = $student instanceof Student
+            ? sprintf('%s - %s', (string) $student->nim, (string) $student->full_name)
+            : '-';
+
+        $supervisorLines = [];
+        foreach ($thesis->advisors->values() as $idx => $member) {
+            /** @var FinalThesisMember $member */
+            $supervisorLines[] = sprintf('%d. %s', $idx + 1, (string) ($member->lecturer?->full_name_with_titles ?? '-'));
+        }
+
+        $sessions = [];
+        $totalMessages = 0;
+
+        foreach ($thesis->supervisions as $supervision) {
+            /** @var FinalThesisSupervision $supervision */
+            $messages = [];
+
+            foreach ($supervision->messages as $msg) {
+                /** @var FinalThesisConsultationMessage $msg */
+                $totalMessages++;
+                $messages[] = [
+                    'sent_at' => $msg->sent_at !== null
+                        ? $msg->sent_at->format('d-m-Y H:i')
+                        : '-',
+                    'sender_name' => (string) $msg->sender_name,
+                    'sender_role_label' => self::senderRoleLabel((string) $msg->sender_role),
+                    'message' => (string) $msg->message,
+                ];
+            }
+
+            $attachmentNames = [];
+            foreach ((array) ($supervision->supporting_attachments ?? []) as $path) {
+                if (is_string($path) && trim($path) !== '') {
+                    $attachmentNames[] = basename($path);
+                }
+            }
+
+            $sessions[] = [
+                'number' => (int) $supervision->supervision_number,
+                'date' => $this->formatDateLong($supervision->supervision_date),
+                'stage_name' => (string) $supervision->stage_name,
+                'lecturer_name' => (string) ($supervision->lecturer?->full_name_with_titles ?? '-'),
+                'topic' => (string) $supervision->topic,
+                'description' => trim((string) ($supervision->description ?? '')),
+                'approval_label' => $supervision->is_approved
+                    ? __('academic.final_theses.supervisions.approved_yes')
+                    : __('academic.final_theses.supervisions.approved_no'),
+                'supporting_links' => array_values(array_filter((array) ($supervision->supporting_links ?? []), 'is_string')),
+                'supporting_attachments' => $attachmentNames,
+                'messages' => $messages,
+            ];
+        }
+
+        $kop = $this->classReportService->buildKopHeader();
+
+        return [
+            'title' => __('academic.final_theses.supervisions.print.report_title'),
+            'orientation' => 'portrait',
+            'use_kop' => true,
+            'kop' => $kop,
+            'back_url' => FinalThesisResource::getUrl('supervisions', ['record' => $thesis], panel: 'academic'),
+            'thesis' => [
+                'title' => $this->sanitizePlainTitle($thesis->title),
+                'student_display' => $studentDisplay,
+                'study_program' => (string) ($student?->studyProgram?->formatted_name ?? '-'),
+                'supervisors_lines' => $supervisorLines,
+                'supervisors_display' => $supervisorLines !== [] ? implode('; ', $supervisorLines) : '-',
+            ],
+            'has_conversations' => $totalMessages > 0,
+            'supervisions' => $sessions,
+            'printed_at' => $kop['printed_at'] ?? now()->format('d-m-Y H:i'),
+        ];
+    }
+
+    /**
+     * Compare two stage definition arrays for meaningful differences.
+     *
+     * @param  list<array{order: int, name: string, has_exam: bool, weight_pct: float}>  $before
+     * @param  list<array{order: int, name: string, has_exam: bool, weight_pct: float}>  $after
+     */
+    private function stageDefinitionsDiffer(array $before, array $after): bool
+    {
+        if (count($before) !== count($after)) {
+            return true;
+        }
+
+        foreach ($before as $index => $item) {
+            $other = $after[$index] ?? null;
+            if (
+                ! is_array($other)
+                || $item['order'] !== $other['order']
+                || $item['name'] !== $other['name']
+                || $item['has_exam'] !== $other['has_exam']
+                || abs($item['weight_pct'] - $other['weight_pct']) > 0.001
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Normalize supporting_links Repeater values into a clean list of non-empty URL strings.
+     *
+     * @return list<string>
+     */
+    private function normalizeSupportingLinks(mixed $raw): array
+    {
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        $links = [];
+        foreach ($raw as $item) {
+            $url = is_array($item) ? trim((string) ($item['url'] ?? '')) : trim((string) $item);
+            if ($url !== '') {
+                $links[] = $url;
+            }
+        }
+
+        return array_values(array_unique($links));
+    }
+
+    /**
+     * Normalize supporting_attachments Repeater values into a clean list of stored file paths.
+     *
+     * @return list<string>
+     */
+    private function normalizeSupportingAttachments(mixed $raw): array
+    {
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        $paths = [];
+        foreach ($raw as $item) {
+            $candidate = is_array($item) ? ($item['file'] ?? null) : $item;
+
+            if (is_array($candidate)) {
+                foreach ($candidate as $nested) {
+                    if (is_string($nested) && trim($nested) !== '') {
+                        $paths[] = trim($nested);
+                    }
+                }
+            } elseif (is_string($candidate) && trim($candidate) !== '') {
+                $paths[] = trim($candidate);
+            }
+        }
+
+        return array_values(array_unique($paths));
     }
 
     /**

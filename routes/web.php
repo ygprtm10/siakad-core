@@ -11,6 +11,7 @@ use App\Http\Controllers\Academic\CurriculumCplExcelController;
 use App\Http\Controllers\Academic\EmployeeBiodataPrintController;
 use App\Http\Controllers\Academic\EmployeeSchedulePrintController;
 use App\Http\Controllers\Academic\FinalThesisReportController;
+use App\Http\Controllers\Academic\FinalThesisSupervisionPrintController;
 use App\Http\Controllers\Academic\GraduateProfileExcelController;
 use App\Http\Controllers\Academic\LectureClassAttendanceReportController;
 use App\Http\Controllers\Academic\LectureClassExcelController;
@@ -249,12 +250,18 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->grou
     Route::get('rep-mhsskripsi', [FinalThesisReportController::class, 'studentRecap'])->name('final-thesis-student-recap');
     Route::get('rep-beritaacarata', [FinalThesisReportController::class, 'minutes'])->name('final-thesis-minutes');
     Route::get('rep-nilaiujiskripsi', [FinalThesisReportController::class, 'examGrades'])->name('final-thesis-exam-grades');
+    Route::get('rep-totalmhsskripsi', [FinalThesisReportController::class, 'totalStudents'])->name('final-thesis-total-students');
 });
 
 // Authenticated printable A4 consultation recap for Proposal Tugas Akhir > Rekap Percakapan Bimbingan.
 Route::middleware(['auth'])->get('/academic/rep-bimbingan-proposal/{thesisProposal}', [ThesisProposalConsultationPrintController::class, 'show'])
     ->whereNumber('thesisProposal')
     ->name('academic.thesis-proposals.consultations.print');
+
+// Authenticated printable A4 consultation recap for Data Tugas Akhir > Bimbingan > Cetak > Semua Bimbingan.
+Route::middleware(['auth'])->get('/academic/rep-bimbingan-ta/{finalThesis}', [FinalThesisSupervisionPrintController::class, 'show'])
+    ->whereNumber('finalThesis')
+    ->name('academic.final-theses.supervisions.print');
 
 // Authenticated printable reports for Perkuliahan > Administrasi > Evaluasi Mahasiswa.
 Route::middleware(['auth'])->prefix('academic')->name('academic.evaluations.')->group(function (): void {

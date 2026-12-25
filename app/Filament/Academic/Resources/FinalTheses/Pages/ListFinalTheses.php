@@ -8,6 +8,7 @@ use App\Filament\Academic\Pages\Reports\FinalThesisListReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisMinutesReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisStudentRecapReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisSupervisionReportPage;
+use App\Filament\Academic\Pages\Reports\FinalThesisTotalStudentsReportPage;
 use App\Filament\Academic\Resources\FinalTheses\FinalThesisResource;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -85,6 +86,12 @@ class ListFinalTheses extends ListRecords
                     ->label(__('academic.final_theses.actions.print_exam_grades'))
                     ->icon(Heroicon::OutlinedClipboardDocumentCheck)
                     ->url(fn (): string => FinalThesisExamGradesReportPage::getUrl($this->activeFilterQueryParams(), panel: 'academic'))
+                    ->openUrlInNewTab(),
+
+                Action::make('printTotalStudents')
+                    ->label(__('academic.final_theses.actions.print_total_students'))
+                    ->icon(Heroicon::OutlinedUserGroup)
+                    ->url(fn (): string => FinalThesisTotalStudentsReportPage::getUrl($this->activeFilterQueryParams(), panel: 'academic'))
                     ->openUrlInNewTab(),
             ])
                 ->label(__('academic.final_theses.actions.print'))

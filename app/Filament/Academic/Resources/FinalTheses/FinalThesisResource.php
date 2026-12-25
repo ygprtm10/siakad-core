@@ -4,25 +4,42 @@ namespace App\Filament\Academic\Resources\FinalTheses;
 
 use App\Enums\UserRole;
 use App\Filament\Academic\Resources\FinalTheses\Pages\CreateFinalThesis;
+use App\Filament\Academic\Resources\FinalTheses\Pages\CreateFinalThesisSupervision;
+use App\Filament\Academic\Resources\FinalTheses\Pages\EditFinalThesis;
+use App\Filament\Academic\Resources\FinalTheses\Pages\EditFinalThesisSupervision;
 use App\Filament\Academic\Resources\FinalTheses\Pages\ListFinalTheses;
+use App\Filament\Academic\Resources\FinalTheses\Pages\ManageFinalThesisSupervisions;
+use App\Filament\Academic\Resources\FinalTheses\Pages\ViewFinalThesis;
+use App\Filament\Academic\Resources\FinalTheses\Pages\ViewFinalThesisSupervision;
 use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
 use App\Models\Academic\FinalThesis;
 use App\Models\Academic\FinalThesisMember;
 use App\Models\User;
 use App\Services\Academic\FinalThesisService;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Navigation\NavigationItem;
+use Filament\Pages\Enums\SubNavigationPosition;
+use Filament\Resources\Pages\Page;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
@@ -31,6 +48,7 @@ use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
@@ -43,14 +61,14 @@ use Illuminate\Support\Str;
  *
  * Uses the locked $navigationParentItem nested sidebar pattern (no Filament Cluster).
  *
- * Deferred by design (intentionally omitted in this phase — zero dead links):
- * - Per-row action buttons (`recordActions([])`)
- * - Record View / Edit pages and the 5 record sub-navigation tabs:
- *   1. Detail Tugas Akhir
- *   2. Bimbingan
- *   3. Syarat & Jadwal Ujian
- *   4. Nilai per Tahap
- *   5. Nilai Akhir
+ * Active record sub-navigation (SubNavigationPosition::Start — ordered cleanly):
+ * 1. Detail (ViewFinalThesis / EditFinalThesis)
+ * 2. Bimbingan (ManageFinalThesisSupervisions / Create / View / Edit)
+ *
+ * Deferred by design (omitted cleanly with zero dead links until next phase):
+ * - Syarat & Jadwal Ujian
+ * - Nilai per Tahap
+ * - Nilai Akhir
  */
 class FinalThesisResource extends Resource
 {
@@ -61,6 +79,8 @@ class FinalThesisResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
 
     protected static ?int $navigationSort = 1;
+
+    protected static ?SubNavigationPosition $subNavigationPosition = SubNavigationPosition::Start;
 
     public static function getNavigationGroup(): ?string
     {
@@ -100,6 +120,39 @@ class FinalThesisResource extends Resource
             );
     }
 
+    /**
+     * Register left record sub-navigation strictly ordered: Detail -> Bimbingan.
+     *
+     * @return array<int, NavigationItem>
+     */
+    public static function getRecordSubNavigation(Page $page): array
+    {
+        $items = $page->generateNavigationItems([
+            ViewFinalThesis::class,
+            ManageFinalThesisSupervisions::class,
+        ]);
+
+        if ($page instanceof EditFinalThesis && isset($items[0])) {
+            $items[0]->isActiveWhen(static fn (): bool => true);
+        }
+
+        if (
+            ($page instanceof CreateFinalThesisSupervision
+                || $page instanceof ViewFinalThesisSupervision
+                || $page instanceof EditFinalThesisSupervision)
+            && isset($items[1])
+        ) {
+            $items[1]->isActiveWhen(static fn (): bool => true);
+        }
+
+        return $items;
+    }
+
+    public static function canView(Model $record): bool
+    {
+        return self::canViewAny();
+    }
+
     public static function canCreate(): bool
     {
         return self::canManage();
@@ -107,7 +160,7 @@ class FinalThesisResource extends Resource
 
     public static function canEdit(Model $record): bool
     {
-        return false;
+        return self::canManage();
     }
 
     public static function canDelete(Model $record): bool
@@ -147,8 +200,12 @@ class FinalThesisResource extends Resource
     {
         return $schema
             ->components([
+                Hidden::make('current_stage_name')
+                    ->visibleOn('edit'),
+
                 Callout::make()
                     ->info()
+                    ->visibleOn('create')
                     ->description(__('academic.final_theses.notices.create_progress')),
 
                 Section::make(__('academic.final_theses.sections.data'))
@@ -257,6 +314,10 @@ class FinalThesisResource extends Resource
                             ->openable()
                             ->nullable(),
                     ]),
+
+                Section::make(__('academic.final_theses.sections.supervisors'))
+                    ->visibleOn('edit')
+                    ->schema(self::buildSupervisorSlotFields()),
             ]);
     }
 
@@ -464,7 +525,30 @@ class FinalThesisResource extends Resource
                     }),
             ], layout: FiltersLayout::AboveContent)
             ->filtersFormColumns(['default' => 1, 'md' => 2])
-            ->recordActions([])
+            ->recordActions([
+                ViewAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->color('info')
+                    ->icon('heroicon-m-eye')
+                    ->tooltip(__('academic.final_theses.actions.detail')),
+
+                DeleteAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->color('danger')
+                    ->icon('heroicon-m-trash')
+                    ->tooltip(__('academic.final_theses.actions.delete'))
+                    ->visible(static fn (): bool => self::canManage())
+                    ->requiresConfirmation()
+                    ->modalIcon(Heroicon::OutlinedTrash)
+                    ->modalCancelActionLabel(__('academic.actions.cancel'))
+                    ->modalHeading(__('academic.final_theses.modals.delete.heading'))
+                    ->modalDescription(__('academic.final_theses.modals.delete.description'))
+                    ->successNotificationTitle(__('academic.final_theses.notifications.deleted')),
+            ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
@@ -533,11 +617,97 @@ class FinalThesisResource extends Resource
         return new HtmlString(implode('', $parts));
     }
 
+    /**
+     * Build the 3 native Filament 5 supervisor slot rows (Pembimbing 1..3) for EditFinalThesis.
+     *
+     * @return list<Grid>
+     */
+    private static function buildSupervisorSlotFields(): array
+    {
+        $rows = [];
+
+        for ($slot = 1; $slot <= 3; $slot++) {
+            $fieldName = "supervisor_{$slot}_id";
+
+            $rows[] = Grid::make(['default' => 1, 'lg' => 12])
+                ->schema([
+                    Select::make($fieldName)
+                        ->label(__('academic.final_theses.supervisor_role', ['number' => $slot]))
+                        ->placeholder(__('academic.final_theses.placeholders.search_lecturer'))
+                        ->options(static fn (Get $get): array => app(FinalThesisService::class)
+                            ->getLecturerOptions(is_numeric($get($fieldName)) ? (int) $get($fieldName) : null))
+                        ->searchable()
+                        ->native(false)
+                        ->live()
+                        ->nullable()
+                        ->columnSpan(['default' => 1, 'lg' => 6]),
+
+                    TextEntry::make("supervisor_{$slot}_nip")
+                        ->label(__('academic.final_theses.supervisors.columns.nip'))
+                        ->state(static function (Get $get) use ($fieldName): string {
+                            $id = $get($fieldName);
+                            if (! is_numeric($id) || (int) $id <= 0) {
+                                return __('academic.final_theses.supervisors.nip_unavailable');
+                            }
+
+                            $nipMap = app(FinalThesisService::class)->getLecturerNipMap();
+                            $nip = $nipMap[(int) $id] ?? '';
+
+                            return $nip !== '' ? $nip : __('academic.final_theses.supervisors.nip_unavailable');
+                        })
+                        ->columnSpan(['default' => 1, 'lg' => 2]),
+
+                    Actions::make([
+                        Action::make("viewAdvisees_{$slot}")
+                            ->label(__('academic.final_theses.actions.view_advisees'))
+                            ->icon(Heroicon::OutlinedListBullet)
+                            ->color('info')
+                            ->size('sm')
+                            ->disabled(static fn (Get $get): bool => blank($get($fieldName)))
+                            ->modalHeading(__('academic.final_theses.advisee_modal.heading'))
+                            ->modalWidth('3xl')
+                            ->modalSubmitAction(false)
+                            ->modalCancelActionLabel(__('academic.actions.close'))
+                            ->modalContent(static fn (Get $get): View => view(
+                                'filament.academic.components.final-thesis-advisee-list-modal',
+                                [
+                                    'adviseeData' => app(FinalThesisService::class)->getLecturerThesisAdviseeList(
+                                        is_numeric($get($fieldName)) ? (int) $get($fieldName) : 0,
+                                    ),
+                                ],
+                            )),
+
+                        Action::make("clearSupervisor_{$slot}")
+                            ->button()
+                            ->hiddenLabel()
+                            ->size('sm')
+                            ->color('danger')
+                            ->icon('heroicon-m-trash')
+                            ->tooltip(__('academic.final_theses.actions.delete'))
+                            ->disabled(static fn (Get $get): bool => blank($get($fieldName)))
+                            ->action(static function (Set $set) use ($fieldName): void {
+                                $set($fieldName, null);
+                            }),
+                    ])
+                        ->verticallyAlignEnd()
+                        ->columnSpan(['default' => 1, 'lg' => 4]),
+                ]);
+        }
+
+        return $rows;
+    }
+
     public static function getPages(): array
     {
         return [
             'index' => ListFinalTheses::route('/'),
             'create' => CreateFinalThesis::route('/tambah'),
+            'view' => ViewFinalThesis::route('/{record}'),
+            'edit' => EditFinalThesis::route('/{record}/edit'),
+            'supervisions' => ManageFinalThesisSupervisions::route('/{record}/bimbingan'),
+            'create-supervision' => CreateFinalThesisSupervision::route('/{record}/bimbingan/tambah'),
+            'view-supervision' => ViewFinalThesisSupervision::route('/{record}/bimbingan/{supervision}'),
+            'edit-supervision' => EditFinalThesisSupervision::route('/{record}/bimbingan/{supervision}/edit'),
         ];
     }
 }

@@ -61,6 +61,7 @@ class CreateFinalThesis extends CreateRecord
     {
         $data['thesis_type'] = FinalThesis::TYPE_SKRIPSI;
         $data['current_stage_name'] = app(FinalThesisService::class)->resolveInitialStageName();
+        $data['stage_snapshots'] = FinalThesisService::defaultStageDefinitions();
 
         if (blank($data['status'] ?? null)) {
             $data['status'] = FinalThesis::STATUS_ACTIVE;

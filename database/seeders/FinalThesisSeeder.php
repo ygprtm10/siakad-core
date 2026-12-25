@@ -3,6 +3,8 @@
 namespace Database\Seeders;
 
 use App\Models\Academic\FinalThesis;
+use App\Models\Academic\FinalThesisConsultationMessage;
+use App\Models\Academic\FinalThesisSupervision;
 use App\Models\Academic\Lecturer;
 use App\Models\Academic\Student;
 use App\Models\Academic\ThesisProposal;
@@ -201,6 +203,9 @@ class FinalThesisSeeder extends Seeder
                     'end_academic_period_id' => $template['status'] === FinalThesis::STATUS_COMPLETED ? (int) $period->getKey() : null,
                     'abstract' => $template['abstract'],
                     'current_stage_name' => $template['current_stage_name'],
+                    'stage_snapshots' => $template['is_rule_changed']
+                        ? array_slice(FinalThesisService::defaultStageDefinitions(), 0, 3)
+                        : FinalThesisService::defaultStageDefinitions(),
                     'status' => $template['status'],
                     'is_rule_changed' => $template['is_rule_changed'],
                     'final_score' => $template['final_score'],
@@ -229,6 +234,58 @@ class FinalThesisSeeder extends Seeder
             }
 
             $service->syncMembers($thesis, $supervisorIds, $examinerIds);
+
+            if ($index === 1) {
+                $primaryLecturer = $lecturers->get($template['supervisor_offsets'][0] ?? 0);
+                $primaryLecturerId = $primaryLecturer instanceof Lecturer ? (int) $primaryLecturer->getKey() : null;
+
+                /** @var FinalThesisSupervision $supervision */
+                $supervision = FinalThesisSupervision::query()->updateOrCreate(
+                    [
+                        'final_thesis_id' => (int) $thesis->getKey(),
+                        'supervision_number' => 1,
+                    ],
+                    [
+                        'employee_id' => $primaryLecturerId,
+                        'stage_name' => (string) $thesis->current_stage_name,
+                        'supervision_date' => '2026-11-05',
+                        'topic' => 'Review Metodologi dan Evaluasi Dataset Awal',
+                        'description' => 'Pembahasan struktur eksperimen klasifikasi, pembagian data latih dan uji, serta persiapan draft bab metodologi.',
+                        'is_approved' => true,
+                        'approved_at' => '2026-11-05 15:00:00',
+                        'supporting_links' => ['https://docs.example.test/draft-bab-3'],
+                        'supporting_attachments' => [],
+                    ],
+                );
+
+                FinalThesisConsultationMessage::query()->updateOrCreate(
+                    [
+                        'final_thesis_supervision_id' => (int) $supervision->getKey(),
+                        'sender_role' => FinalThesisConsultationMessage::ROLE_STUDENT,
+                        'sent_at' => '2026-11-05 10:15:00',
+                    ],
+                    [
+                        'sender_name' => (string) $student->full_name,
+                        'user_id' => $student->user_id,
+                        'message' => 'Mohon arahan terkait pembagian skenario validasi silang pada Bab III beserta tabel ringkasan atribut.',
+                    ],
+                );
+
+                FinalThesisConsultationMessage::query()->updateOrCreate(
+                    [
+                        'final_thesis_supervision_id' => (int) $supervision->getKey(),
+                        'sender_role' => FinalThesisConsultationMessage::ROLE_LECTURER,
+                        'sent_at' => '2026-11-05 14:40:00',
+                    ],
+                    [
+                        'sender_name' => $primaryLecturer instanceof Lecturer
+                            ? $primaryLecturer->full_name_with_titles
+                            : 'Dosen Pembimbing',
+                        'user_id' => $primaryLecturer?->user_id,
+                        'message' => 'Skenario validasi silang sudah tepat. Lengkapi matrik kebingungan dan perbandingan metrik F1 sebelum sidang.',
+                    ],
+                );
+            }
         }
     }
 }

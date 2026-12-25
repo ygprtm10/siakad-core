@@ -66,6 +66,7 @@ class FinalThesis extends Model
         'abstract',
         'final_file_path',
         'current_stage_name',
+        'stage_snapshots',
         'status',
         'is_rule_changed',
         'final_score',
@@ -90,6 +91,7 @@ class FinalThesis extends Model
             'sk_date' => 'date',
             'start_academic_period_id' => 'integer',
             'end_academic_period_id' => 'integer',
+            'stage_snapshots' => 'array',
             'is_rule_changed' => 'boolean',
             'final_score' => 'decimal:2',
             'exam_date' => 'date',
@@ -182,6 +184,18 @@ class FinalThesis extends Model
         return $this->hasMany(FinalThesisMember::class, 'final_thesis_id')
             ->orderBy('role')
             ->orderBy('sort_order')
+            ->orderBy('id');
+    }
+
+    /**
+     * Thesis supervision sessions (Bimbingan Tugas Akhir) ordered by supervision number.
+     *
+     * @return HasMany<FinalThesisSupervision, $this>
+     */
+    public function supervisions(): HasMany
+    {
+        return $this->hasMany(FinalThesisSupervision::class, 'final_thesis_id')
+            ->orderBy('supervision_number')
             ->orderBy('id');
     }
 }

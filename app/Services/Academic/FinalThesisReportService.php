@@ -8,6 +8,7 @@ use App\Filament\Academic\Pages\Reports\FinalThesisListReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisMinutesReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisStudentRecapReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisSupervisionReportPage;
+use App\Filament\Academic\Pages\Reports\FinalThesisTotalStudentsReportPage;
 use App\Models\Academic\FinalThesis;
 use App\Models\Academic\FinalThesisMember;
 use App\Models\Academic\Student;
@@ -1026,6 +1027,165 @@ class FinalThesisReportService
             ],
             'excel_rows' => $excelRows,
             'filename_slug' => 'nilai-uji-tugas-akhir',
+        ];
+    }
+
+    /**
+     * 7. Build logic-free payload for Laporan > Tingkat Akhir > Jumlah Mahasiswa Tugas Akhir (/academic/rep-totalmhsskripsi).
+     * Aggregates total final-thesis students per Faculty & Study Program for the selected academic period.
+     *
+     * @return array<string, mixed>
+     */
+    public function buildTotalStudentsReport(int $academicPeriodId, bool $useKop = true): array
+    {
+        $programs = StudyProgram::query()
+            ->withoutUnitScope()
+            ->with('faculty')
+            ->orderBy('faculty_id')
+            ->orderBy('degree_level')
+            ->orderBy('name')
+            ->get();
+
+        $theses = FinalThesis::query()
+            ->with('student:id,study_program_id')
+            ->when($academicPeriodId > 0, static fn (Builder $q): Builder => $q->where('start_academic_period_id', $academicPeriodId))
+            ->get(['id', 'student_id', 'status']);
+
+        $countsByProgram = [];
+        foreach ($theses as $thesis) {
+            $programId = (int) ($thesis->student?->study_program_id ?? 0);
+            if ($programId <= 0) {
+                continue;
+            }
+
+            if (! isset($countsByProgram[$programId])) {
+                $countsByProgram[$programId] = [
+                    'active' => 0,
+                    'completed' => 0,
+                    'failed' => 0,
+                    'cancelled' => 0,
+                    'total' => 0,
+                ];
+            }
+
+            $statusKey = (string) $thesis->status;
+            if (array_key_exists($statusKey, $countsByProgram[$programId])) {
+                $countsByProgram[$programId][$statusKey]++;
+            }
+
+            $countsByProgram[$programId]['total']++;
+        }
+
+        $facultyGroups = [];
+        $excelRows = [];
+        $totals = [
+            'active' => 0,
+            'completed' => 0,
+            'failed' => 0,
+            'cancelled' => 0,
+            'total' => 0,
+        ];
+        $rowNumber = 1;
+
+        foreach ($programs as $program) {
+            $facultyKey = (int) ($program->faculty_id ?? 0);
+            $facultyName = (string) ($program->faculty?->name ?? __('academic.reports_final_level.final_thesis_total_students.no_faculty'));
+
+            if (! isset($facultyGroups[$facultyKey])) {
+                $facultyGroups[$facultyKey] = [
+                    'faculty_name' => $facultyName,
+                    'rows' => [],
+                    'subtotal' => [
+                        'active' => 0,
+                        'completed' => 0,
+                        'failed' => 0,
+                        'cancelled' => 0,
+                        'total' => 0,
+                    ],
+                ];
+            }
+
+            $stats = $countsByProgram[(int) $program->getKey()] ?? [
+                'active' => 0,
+                'completed' => 0,
+                'failed' => 0,
+                'cancelled' => 0,
+                'total' => 0,
+            ];
+
+            foreach (['active', 'completed', 'failed', 'cancelled', 'total'] as $metric) {
+                $facultyGroups[$facultyKey]['subtotal'][$metric] += $stats[$metric];
+                $totals[$metric] += $stats[$metric];
+            }
+
+            $facultyGroups[$facultyKey]['rows'][] = [
+                'no' => $rowNumber,
+                'program_code' => (string) $program->code,
+                'study_program' => $program->formatted_name,
+                'active' => $stats['active'],
+                'completed' => $stats['completed'],
+                'failed' => $stats['failed'],
+                'cancelled' => $stats['cancelled'],
+                'total' => $stats['total'],
+            ];
+
+            $excelRows[] = [
+                (string) $rowNumber,
+                $facultyName,
+                (string) $program->code,
+                $program->formatted_name,
+                (string) $stats['active'],
+                (string) $stats['completed'],
+                (string) $stats['failed'],
+                (string) $stats['cancelled'],
+                (string) $stats['total'],
+            ];
+
+            $rowNumber++;
+        }
+
+        if ($excelRows !== []) {
+            $excelRows[] = [
+                '',
+                '',
+                '',
+                __('academic.reports_final_level.final_thesis_total_students.total_label'),
+                (string) $totals['active'],
+                (string) $totals['completed'],
+                (string) $totals['failed'],
+                (string) $totals['cancelled'],
+                (string) $totals['total'],
+            ];
+        }
+
+        $periodName = $academicPeriodId > 0
+            ? (string) (AcademicPeriod::query()->whereKey($academicPeriodId)->value('name') ?? '-')
+            : __('academic.reports.common.placeholders.all');
+
+        return [
+            'title' => __('academic.reports_final_level.final_thesis_total_students.report_title'),
+            'orientation' => 'portrait',
+            'use_kop' => $useKop,
+            'kop' => $this->classReportService->buildKopHeader(),
+            'back_url' => FinalThesisTotalStudentsReportPage::getUrl([], panel: 'academic'),
+            'meta' => [
+                'academic_period' => $periodName,
+            ],
+            'faculty_groups' => array_values($facultyGroups),
+            'totals' => $totals,
+            'excel_headers' => [
+                __('academic.reports_final_level.final_thesis_total_students.columns.no'),
+                __('academic.reports_final_level.final_thesis_total_students.columns.faculty'),
+                __('academic.reports_final_level.final_thesis_total_students.columns.code'),
+                __('academic.reports_final_level.final_thesis_total_students.columns.study_program'),
+                __('academic.final_theses.statuses.active'),
+                __('academic.final_theses.statuses.completed'),
+                __('academic.final_theses.statuses.failed'),
+                __('academic.final_theses.statuses.cancelled'),
+                __('academic.reports_final_level.final_thesis_total_students.columns.total'),
+            ],
+            'excel_rows' => $excelRows,
+            'filename_slug' => 'jumlah-mahasiswa-tugas-akhir',
         ];
     }
 

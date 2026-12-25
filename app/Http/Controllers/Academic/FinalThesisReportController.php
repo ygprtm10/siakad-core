@@ -98,6 +98,22 @@ class FinalThesisReportController extends Controller
     }
 
     /**
+     * Render Laporan > Tingkat Akhir > Jumlah Mahasiswa Tugas Akhir (/academic/rep-totalmhsskripsi).
+     */
+    public function totalStudents(Request $request): Response|StreamedResponse
+    {
+        $this->authorizeAcademic($request);
+        $periodId = is_numeric($request->query('academic_period_id'))
+            ? (int) $request->query('academic_period_id')
+            : (app(\App\Services\Academic\FinalThesisService::class)->resolveDefaultAcademicPeriodId() ?? 0);
+        $useKop = filter_var($request->query('use_kop', true), FILTER_VALIDATE_BOOLEAN);
+
+        $report = $this->reportService->buildTotalStudentsReport($periodId, $useKop);
+
+        return $this->respond($request, 'academic.reports.final-thesis-total-students', $report);
+    }
+
+    /**
      * Dispatch HTML view, DomPDF stream, or .xlsx download based on requested format.
      *
      * @param  array<string, mixed>  $report
