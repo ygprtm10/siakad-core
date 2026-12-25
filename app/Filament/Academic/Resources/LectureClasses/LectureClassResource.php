@@ -11,6 +11,8 @@ use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassGrade
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassLecturers;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassParticipants;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassSchedules;
+use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassAttendance;
+use App\Filament\Academic\Resources\LectureClasses\Pages\ViewLectureClassFeedback;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ViewLectureClass;
 use App\Models\Academic\LectureClass;
 use App\Models\Academic\LectureClassLecturer;
@@ -73,10 +75,10 @@ use Illuminate\Validation\Rules\Unique;
  * 4. Kontrak Kuliah (ManageLectureClassContract)
  * 5. Jadwal Perkuliahan (ManageLectureClassSchedules)
  * 6. Nilai Perkuliahan (ManageLectureClassGrades)
+ * 7. Presensi Kelas (ManageLectureClassAttendance)
+ * 8. Kesan Perkuliahan (ViewLectureClassFeedback)
  *
- * TODO (Deferred Record Sub-Navigation Pages — 6 pages intentionally omitted for this stage):
- * - Presensi Kelas
- * - Kesan Perkuliahan
+ * TODO (Deferred Record Sub-Navigation Pages — 4 pages intentionally omitted for this stage):
  * - Jadwal Ujian
  * - Rekap Kuesioner
  * - RPS
@@ -138,6 +140,8 @@ class LectureClassResource extends Resource
             ManageLectureClassParticipants::class,
             ManageLectureClassContract::class,
             ManageLectureClassSchedules::class,
+            ManageLectureClassAttendance::class,
+            ViewLectureClassFeedback::class,
             ManageLectureClassGrades::class,
         ]);
 
@@ -1159,6 +1163,8 @@ class LectureClassResource extends Resource
             'add-participants' => AddMultipleLectureClassParticipants::route('/{record}/peserta-kelas/tambah-banyak'),
             'contract' => ManageLectureClassContract::route('/{record}/kontrak-kuliah'),
             'schedules' => ManageLectureClassSchedules::route('/{record}/jadwal-perkuliahan'),
+            'attendance' => ManageLectureClassAttendance::route('/{record}/presensi-kelas'),
+            'feedback' => ViewLectureClassFeedback::route('/{record}/kesan-perkuliahan'),
             'grades' => ManageLectureClassGrades::route('/{record}/nilai-perkuliahan'),
         ];
     }
