@@ -15,11 +15,8 @@ use Illuminate\Contracts\Support\Htmlable;
 /**
  * Dedicated detail view page for ThesisProposal (/academic/list-pengajuanta/{record}).
  *
- * Active record sub-navigation tabs (SubNavigationPosition::Start):
- * Data Proposal -> Bimbingan Proposal -> Rekap Percakapan Bimbingan -> Syarat Ujian -> Jadwal Ujian.
- *
- * Deferred sub-navigation tabs (queued for next stage):
- * Nilai Ujian, Nilai Akhir.
+ * Active record sub-navigation tabs (SubNavigationPosition::Start — all 7 complete):
+ * Data Proposal -> Bimbingan Proposal -> Rekap Percakapan Bimbingan -> Syarat Ujian -> Jadwal Ujian -> Nilai Ujian -> Nilai Akhir.
  */
 class ViewThesisProposal extends ViewRecord
 {

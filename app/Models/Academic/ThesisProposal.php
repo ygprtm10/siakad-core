@@ -151,4 +151,12 @@ class ThesisProposal extends Model
             ->orderBy('start_time')
             ->orderBy('id');
     }
+
+    /**
+     * @return HasMany<ThesisProposalScore, $this>
+     */
+    public function scores(): HasMany
+    {
+        return $this->hasMany(ThesisProposalScore::class, 'thesis_proposal_id');
+    }
 }

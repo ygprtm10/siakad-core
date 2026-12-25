@@ -138,4 +138,12 @@ class ThesisProposalExam extends Model
             ->withTimestamps()
             ->orderByPivot('sort_order');
     }
+
+    /**
+     * @return HasMany<ThesisProposalScore, $this>
+     */
+    public function scores(): HasMany
+    {
+        return $this->hasMany(ThesisProposalScore::class, 'thesis_proposal_exam_id');
+    }
 }

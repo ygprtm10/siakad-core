@@ -8871,6 +8871,8 @@ return [
             'label' => 'Aturan Tahap Proposal',
             'plural_label' => 'Pengaturan Tahap dan Syarat Ujian Proposal',
             'title' => 'Pengaturan Tahap dan Syarat Ujian Proposal',
+            'detail_title' => 'Data Syarat Proposal',
+            'detail_subheading' => 'Detail Syarat Proposal',
             'search_placeholder' => 'Cari Pengaturan Tahap dan Syarat Ujian Proposal',
             'empty_table' => 'Belum ada pengaturan tahap dan syarat ujian proposal.',
             'filters' => [
@@ -8881,6 +8883,98 @@ return [
                 'unit' => 'Unit',
                 'thesis_type' => 'Jenis TA',
                 'description' => 'Keterangan',
+                'actions' => 'Aksi',
+            ],
+            'fields' => [
+                'unit' => 'Unit',
+                'thesis_type' => 'Jenis TA',
+            ],
+            'placeholders' => [
+                'select_unit' => '-- Pilih Unit Kerja --',
+            ],
+            'validation' => [
+                'unit_type_unique' => 'Pengaturan untuk kombinasi Unit dan Jenis TA ini sudah terdaftar.',
+            ],
+            'actions' => [
+                'add_new' => 'Tambah Baru',
+            ],
+            'subnav' => [
+                'detail_setting' => 'Detail Setting',
+                'detail_stages' => 'Detail Tahap',
+            ],
+            'stage_types' => [
+                'without_exam' => 'Tanpa Ujian',
+                'with_exam' => 'Dengan Ujian',
+            ],
+            'requirement_types' => [
+                'upload_file' => 'Upload File',
+                'link' => 'Link',
+                'no_upload' => 'Tanpa Upload',
+            ],
+            'requirement_statuses' => [
+                'active' => 'Aktif',
+                'inactive' => 'Tidak Aktif',
+            ],
+            'modals' => [
+                'delete_heading' => 'Hapus Pengaturan Tahap Proposal',
+                'delete_description' => 'Apakah Anda yakin ingin menghapus pengaturan tahap dan syarat ujian proposal ini? Seluruh daftar tahap dan syarat terkait juga akan dihapus.',
+            ],
+            'notifications' => [
+                'created' => 'Pengaturan syarat proposal berhasil ditambahkan.',
+                'updated' => 'Pengaturan syarat proposal berhasil diperbarui.',
+                'deleted' => 'Pengaturan syarat proposal berhasil dihapus.',
+            ],
+            'stages' => [
+                'title' => 'Tahap Proposal',
+                'subheading' => 'Detail Tahap Proposal',
+                'empty_table' => 'Belum ada tahapan yang ditambahkan pada aturan ini.',
+                'reorder_helper' => 'Geser baris untuk mengubah urutan tahap',
+                'order_item_label' => 'Urutan #:number',
+                'requirements_count_text' => 'Terdapat :count Syarat',
+                'no_requirements_text' => 'Belum Ada Syarat',
+                'add_requirements_btn' => 'Tambahkan',
+                'columns' => [
+                    'order' => 'Urutan',
+                    'stage_name' => 'Nama Tahapan',
+                    'stage_type' => 'Jenis Tahapan',
+                    'requirements' => 'Syarat Tahapan',
+                ],
+                'placeholders' => [
+                    'select_stage' => '-- Pilih Tahapan --',
+                ],
+                'actions' => [
+                    'add_row' => 'Tambah Data',
+                    'save_data' => 'Simpan Data',
+                    'cancel' => 'Batalkan',
+                ],
+                'modals' => [
+                    'delete_heading' => 'Hapus Tahap dari Aturan',
+                    'delete_description' => 'Apakah Anda yakin ingin menghapus tahap ini dari aturan? Seluruh syarat pada tahap ini juga akan dihapus.',
+                ],
+                'notifications' => [
+                    'saved' => 'Daftar tahap proposal berhasil disimpan.',
+                    'deleted' => 'Tahap proposal berhasil dihapus dari aturan.',
+                ],
+            ],
+            'requirements_modal' => [
+                'heading' => 'Tambah Syarat - :stage',
+                'save' => 'Simpan Syarat',
+                'info_heading' => 'Keterangan',
+                'info_body' => 'Kolom Jumlah diisi tergantung Tipe Syarat yang dipilih: Tanpa Upload → isi jumlah berkas fisik yang wajib dikumpulkan langsung. Upload File / Link → kolom jumlah tidak perlu diisi.',
+                'fields' => [
+                    'name' => 'Nama Syarat',
+                    'description' => 'Keterangan',
+                    'requirement_type' => 'Tipe Syarat',
+                    'quantity' => 'Jumlah',
+                    'status' => 'Status',
+                ],
+                'placeholders' => [
+                    'name' => 'Pilih atau ketik nama syarat...',
+                    'description' => 'Keterangan',
+                ],
+                'notifications' => [
+                    'saved' => 'Daftar syarat tahapan berhasil disimpan.',
+                ],
             ],
             'stage_count_description' => 'Terdapat :count tahap',
         ],
@@ -8890,6 +8984,43 @@ return [
             'consultations' => 'Rekap Percakapan Bimbingan',
             'requirements' => 'Syarat Ujian',
             'exams' => 'Jadwal Ujian',
+            'exam_scores' => 'Nilai Ujian',
+            'final_scores' => 'Nilai Akhir',
+        ],
+        'scores' => [
+            'columns' => [
+                'no' => 'No',
+                'weighted_total' => 'Nilai Total',
+            ],
+            'validation' => [
+                'range' => 'Nilai harus berupa angka antara 0 sampai 100.',
+            ],
+        ],
+        'exam_scores' => [
+            'title' => 'Nilai Ujian Proposal',
+            'subheading' => 'Daftar Nilai Ujian Proposal',
+            'empty_banner' => 'Belum ada data Jadwal Ujian yang sudah dimasukkan',
+            'empty_examiners' => 'Belum ada dosen penguji pada jadwal ujian ini.',
+            'average_label' => 'Rata-rata Nilai Ujian',
+            'columns' => [
+                'examiner' => 'Dosen Penguji',
+            ],
+            'notifications' => [
+                'saved' => 'Nilai ujian proposal berhasil disimpan.',
+            ],
+        ],
+        'final_scores' => [
+            'title' => 'Nilai Akhir Proposal',
+            'subheading' => 'Daftar Nilai Akhir Proposal',
+            'section_heading' => 'Nilai Komponen',
+            'empty_supervisors' => 'Belum ada dosen pembimbing yang ditetapkan pada proposal ini.',
+            'average_label' => 'Rata-rata Nilai Akhir',
+            'columns' => [
+                'supervisor' => 'Pembimbing Proposal',
+            ],
+            'notifications' => [
+                'saved' => 'Nilai akhir proposal berhasil disimpan.',
+            ],
         ],
         'summary' => [
             'nim' => 'NIM',

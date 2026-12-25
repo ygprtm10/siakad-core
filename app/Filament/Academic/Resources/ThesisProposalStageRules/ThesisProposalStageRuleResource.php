@@ -4,13 +4,30 @@ namespace App\Filament\Academic\Resources\ThesisProposalStageRules;
 
 use App\Enums\UserRole;
 use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
+use App\Filament\Academic\Resources\ThesisProposalStageRules\Pages\CreateThesisProposalStageRule;
+use App\Filament\Academic\Resources\ThesisProposalStageRules\Pages\EditThesisProposalStageRule;
 use App\Filament\Academic\Resources\ThesisProposalStageRules\Pages\ListThesisProposalStageRules;
+use App\Filament\Academic\Resources\ThesisProposalStageRules\Pages\ManageThesisProposalStageRuleStages;
+use App\Filament\Academic\Resources\ThesisProposalStageRules\Pages\ViewThesisProposalStageRule;
 use App\Models\Academic\ThesisProposal;
 use App\Models\Academic\ThesisProposalStageRule;
 use App\Models\User;
 use App\Services\Academic\ThesisProposalService;
 use BackedEnum;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\ViewAction;
+use Filament\Forms\Components\Select;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Navigation\NavigationItem;
+use Filament\Pages\Enums\SubNavigationPosition;
+use Filament\Resources\Pages\Page;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Schema;
+use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
@@ -19,13 +36,19 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rules\Unique;
 
 /**
- * Read-only filtered list resource for SIM Akademik
+ * Native Filament 5 resource for SIM Akademik
  * Perkuliahan > Proposal Tugas Akhir > Aturan Tahap dan Syarat Ujian Proposal
  * (slug: ms-syaratajuta, heading: Pengaturan Tahap dan Syarat Ujian Proposal).
  *
- * Strictly read-only per current scope: ZERO create, edit, view, delete, or bulk action buttons.
+ * Record sub-navigation (SubNavigationPosition::Start) exposes:
+ * 1. Detail Setting (ViewThesisProposalStageRule / EditThesisProposalStageRule)
+ * 2. Detail Tahap (ManageThesisProposalStageRuleStages)
+ *
+ * Deferred sub-navigation tab (intentionally omitted here; queued for next prompt):
+ * - Syarat Proposal
  */
 class ThesisProposalStageRuleResource extends Resource
 {
@@ -36,6 +59,8 @@ class ThesisProposalStageRuleResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedAdjustmentsHorizontal;
 
     protected static ?int $navigationSort = 3;
+
+    protected static ?SubNavigationPosition $subNavigationPosition = SubNavigationPosition::Start;
 
     public static function getNavigationGroup(): ?string
     {
@@ -62,6 +87,28 @@ class ThesisProposalStageRuleResource extends Resource
         return __('academic.thesis_proposals.stage_rules.plural_label');
     }
 
+    /**
+     * Register left record sub-navigation:
+     * Detail Setting -> Detail Tahap.
+     *
+     * Syarat Proposal is intentionally deferred to the next stage (no dead links).
+     *
+     * @return array<int, NavigationItem>
+     */
+    public static function getRecordSubNavigation(Page $page): array
+    {
+        $items = $page->generateNavigationItems([
+            ViewThesisProposalStageRule::class,
+            ManageThesisProposalStageRuleStages::class,
+        ]);
+
+        if ($page instanceof EditThesisProposalStageRule && isset($items[0])) {
+            $items[0]->isActiveWhen(static fn (): bool => true);
+        }
+
+        return $items;
+    }
+
     public static function canViewAny(): bool
     {
         $user = Auth::user();
@@ -77,22 +124,91 @@ class ThesisProposalStageRuleResource extends Resource
 
     public static function canCreate(): bool
     {
-        return false;
+        return self::canManage();
     }
 
     public static function canEdit(Model $record): bool
     {
-        return false;
+        return self::canManage();
     }
 
     public static function canDelete(Model $record): bool
     {
-        return false;
+        return self::canManage();
     }
 
     public static function canDeleteAny(): bool
     {
-        return false;
+        return self::canManage();
+    }
+
+    public static function canManage(): bool
+    {
+        $user = Auth::user();
+
+        return $user instanceof User
+            && $user->is_active
+            && ! $user->isExpired()
+            && (
+                LectureClassResource::canCreate()
+                || $user->hasAnyRole(UserRole::academicStaffRoles())
+            );
+    }
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Section::make()
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        Select::make('unit_key')
+                            ->label(__('academic.thesis_proposals.stage_rules.fields.unit'))
+                            ->placeholder(__('academic.thesis_proposals.stage_rules.placeholders.select_unit'))
+                            ->options(static fn (): array => app(ThesisProposalService::class)->getUnitFilterOptions())
+                            ->searchable()
+                            ->native(false)
+                            ->required()
+                            ->unique(
+                                table: ThesisProposalStageRule::class,
+                                column: 'unit_key',
+                                ignoreRecord: true,
+                                modifyRuleUsing: static fn (Unique $rule, Get $get): Unique => $rule->where(
+                                    'thesis_type',
+                                    (string) ($get('thesis_type') ?? ThesisProposal::TYPE_SKRIPSI),
+                                ),
+                            )
+                            ->validationMessages([
+                                'unique' => __('academic.thesis_proposals.stage_rules.validation.unit_type_unique'),
+                            ]),
+
+                        Select::make('thesis_type')
+                            ->label(__('academic.thesis_proposals.stage_rules.fields.thesis_type'))
+                            ->options(static fn (): array => ThesisProposalService::thesisTypeOptions())
+                            ->default(ThesisProposal::TYPE_SKRIPSI)
+                            ->native(false)
+                            ->live()
+                            ->required(),
+                    ]),
+            ]);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Section::make()
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        TextEntry::make('unit_label')
+                            ->label(__('academic.thesis_proposals.stage_rules.fields.unit'))
+                            ->weight(FontWeight::Bold),
+
+                        TextEntry::make('thesis_type')
+                            ->label(__('academic.thesis_proposals.stage_rules.fields.thesis_type'))
+                            ->formatStateUsing(static fn (mixed $state): string => ThesisProposalService::thesisTypeLabel(is_string($state) ? $state : null)),
+                    ]),
+            ]);
     }
 
     public static function table(Table $table): Table
@@ -100,6 +216,7 @@ class ThesisProposalStageRuleResource extends Resource
         return $table
             ->defaultSort('id', 'asc')
             ->searchPlaceholder(__('academic.thesis_proposals.stage_rules.search_placeholder'))
+            ->recordActionsColumnLabel(__('academic.thesis_proposals.stage_rules.columns.actions'))
             ->columns([
                 TextColumn::make('unit_label')
                     ->label(__('academic.thesis_proposals.stage_rules.columns.unit'))
@@ -148,8 +265,36 @@ class ThesisProposalStageRuleResource extends Resource
                     ->native(false),
             ], layout: FiltersLayout::AboveContent)
             ->filtersFormColumns(['default' => 1, 'md' => 2])
-            ->recordActions([])
-            ->toolbarActions([])
+            ->recordActions([
+                ViewAction::make()
+                    ->label(__('academic.thesis_proposals.actions.detail'))
+                    ->tooltip(__('academic.thesis_proposals.actions.detail'))
+                    ->icon(Heroicon::OutlinedEye)
+                    ->color('info')
+                    ->iconButton()
+                    ->url(static fn (ThesisProposalStageRule $record): string => self::getUrl('view', ['record' => $record], panel: 'academic')),
+
+                DeleteAction::make()
+                    ->label(__('academic.thesis_proposals.actions.delete'))
+                    ->tooltip(__('academic.thesis_proposals.actions.delete'))
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->color('danger')
+                    ->iconButton()
+                    ->visible(static fn (ThesisProposalStageRule $record): bool => self::canDelete($record))
+                    ->requiresConfirmation()
+                    ->modalHeading(__('academic.thesis_proposals.stage_rules.modals.delete_heading'))
+                    ->modalDescription(__('academic.thesis_proposals.stage_rules.modals.delete_description'))
+                    ->successNotificationTitle(__('academic.thesis_proposals.stage_rules.notifications.deleted')),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make()
+                        ->label(__('academic.thesis_proposals.actions.bulk_delete'))
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->visible(static fn (): bool => self::canDeleteAny()),
+                ]),
+            ])
             ->emptyStateHeading(__('academic.thesis_proposals.stage_rules.empty_table'));
     }
 
@@ -157,6 +302,10 @@ class ThesisProposalStageRuleResource extends Resource
     {
         return [
             'index' => ListThesisProposalStageRules::route('/'),
+            'create' => CreateThesisProposalStageRule::route('/tambah'),
+            'view' => ViewThesisProposalStageRule::route('/{record}'),
+            'edit' => EditThesisProposalStageRule::route('/{record}/edit'),
+            'stages' => ManageThesisProposalStageRuleStages::route('/{record}/detail-tahap'),
         ];
     }
 }

@@ -8871,6 +8871,8 @@ return [
             'label' => 'Proposal Stage Rule',
             'plural_label' => 'Proposal Stage & Exam Requirement Settings',
             'title' => 'Proposal Stage & Exam Requirement Settings',
+            'detail_title' => 'Proposal Requirement Settings',
+            'detail_subheading' => 'Proposal Requirement Details',
             'search_placeholder' => 'Search Proposal Stage & Exam Requirement Settings',
             'empty_table' => 'No proposal stage and exam requirement rules found.',
             'filters' => [
@@ -8881,6 +8883,98 @@ return [
                 'unit' => 'Unit',
                 'thesis_type' => 'Thesis Type',
                 'description' => 'Description',
+                'actions' => 'Actions',
+            ],
+            'fields' => [
+                'unit' => 'Unit',
+                'thesis_type' => 'Thesis Type',
+            ],
+            'placeholders' => [
+                'select_unit' => '-- Select Work Unit --',
+            ],
+            'validation' => [
+                'unit_type_unique' => 'A setting for this Unit and Thesis Type combination already exists.',
+            ],
+            'actions' => [
+                'add_new' => 'Add New',
+            ],
+            'subnav' => [
+                'detail_setting' => 'Setting Detail',
+                'detail_stages' => 'Stage Detail',
+            ],
+            'stage_types' => [
+                'without_exam' => 'Without Exam',
+                'with_exam' => 'With Exam',
+            ],
+            'requirement_types' => [
+                'upload_file' => 'Upload File',
+                'link' => 'Link',
+                'no_upload' => 'No Upload',
+            ],
+            'requirement_statuses' => [
+                'active' => 'Active',
+                'inactive' => 'Inactive',
+            ],
+            'modals' => [
+                'delete_heading' => 'Delete Proposal Stage Setting',
+                'delete_description' => 'Are you sure you want to delete this proposal stage and exam requirement setting? All related stages and requirements will also be removed.',
+            ],
+            'notifications' => [
+                'created' => 'Proposal stage rule created successfully.',
+                'updated' => 'Proposal stage rule updated successfully.',
+                'deleted' => 'Proposal stage rule deleted successfully.',
+            ],
+            'stages' => [
+                'title' => 'Proposal Stages',
+                'subheading' => 'Proposal Stage Details',
+                'empty_table' => 'No stages have been added to this rule yet.',
+                'reorder_helper' => 'Drag rows to reorder stages',
+                'order_item_label' => 'Order #:number',
+                'requirements_count_text' => ':count Requirement(s)',
+                'no_requirements_text' => 'No Requirements Yet',
+                'add_requirements_btn' => 'Add',
+                'columns' => [
+                    'order' => 'Order',
+                    'stage_name' => 'Stage Name',
+                    'stage_type' => 'Stage Type',
+                    'requirements' => 'Stage Requirements',
+                ],
+                'placeholders' => [
+                    'select_stage' => '-- Select Stage --',
+                ],
+                'actions' => [
+                    'add_row' => 'Add Data',
+                    'save_data' => 'Save Data',
+                    'cancel' => 'Cancel',
+                ],
+                'modals' => [
+                    'delete_heading' => 'Remove Stage from Rule',
+                    'delete_description' => 'Are you sure you want to remove this stage from the rule? All requirements under this stage will also be removed.',
+                ],
+                'notifications' => [
+                    'saved' => 'Proposal stage list saved successfully.',
+                    'deleted' => 'Proposal stage removed from rule successfully.',
+                ],
+            ],
+            'requirements_modal' => [
+                'heading' => 'Add Requirements - :stage',
+                'save' => 'Save Requirements',
+                'info_heading' => 'Notes',
+                'info_body' => 'The Quantity field depends on the selected Requirement Type: No Upload → enter the number of physical files that must be submitted directly. Upload File / Link → leave the quantity field blank.',
+                'fields' => [
+                    'name' => 'Requirement Name',
+                    'description' => 'Notes',
+                    'requirement_type' => 'Requirement Type',
+                    'quantity' => 'Quantity',
+                    'status' => 'Status',
+                ],
+                'placeholders' => [
+                    'name' => 'Select or enter requirement name...',
+                    'description' => 'Notes',
+                ],
+                'notifications' => [
+                    'saved' => 'Stage requirements saved successfully.',
+                ],
             ],
             'stage_count_description' => 'Contains :count stage(s)',
         ],
@@ -8890,6 +8984,43 @@ return [
             'consultations' => 'Consultation Recap',
             'requirements' => 'Exam Requirements',
             'exams' => 'Exam Schedule',
+            'exam_scores' => 'Exam Scores',
+            'final_scores' => 'Final Scores',
+        ],
+        'scores' => [
+            'columns' => [
+                'no' => 'No',
+                'weighted_total' => 'Total Score',
+            ],
+            'validation' => [
+                'range' => 'Score must be a number between 0 and 100.',
+            ],
+        ],
+        'exam_scores' => [
+            'title' => 'Proposal Exam Scores',
+            'subheading' => 'Proposal Exam Score List',
+            'empty_banner' => 'No Exam Schedule data has been entered yet',
+            'empty_examiners' => 'No examiners have been assigned to this exam schedule.',
+            'average_label' => 'Exam Score Average',
+            'columns' => [
+                'examiner' => 'Examiner',
+            ],
+            'notifications' => [
+                'saved' => 'Proposal exam scores saved successfully.',
+            ],
+        ],
+        'final_scores' => [
+            'title' => 'Proposal Final Scores',
+            'subheading' => 'Proposal Final Score List',
+            'section_heading' => 'Component Scores',
+            'empty_supervisors' => 'No supervisors have been assigned to this proposal yet.',
+            'average_label' => 'Final Score Average',
+            'columns' => [
+                'supervisor' => 'Proposal Supervisor',
+            ],
+            'notifications' => [
+                'saved' => 'Proposal final scores saved successfully.',
+            ],
         ],
         'summary' => [
             'nim' => 'Student ID (NIM)',

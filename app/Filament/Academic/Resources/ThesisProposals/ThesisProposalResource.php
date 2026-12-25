@@ -13,7 +13,9 @@ use App\Filament\Academic\Resources\ThesisProposals\Pages\EditThesisProposalExam
 use App\Filament\Academic\Resources\ThesisProposals\Pages\EditThesisProposalSupervision;
 use App\Filament\Academic\Resources\ThesisProposals\Pages\ListThesisProposals;
 use App\Filament\Academic\Resources\ThesisProposals\Pages\ManageThesisProposalConsultations;
+use App\Filament\Academic\Resources\ThesisProposals\Pages\ManageThesisProposalExamScores;
 use App\Filament\Academic\Resources\ThesisProposals\Pages\ManageThesisProposalExams;
+use App\Filament\Academic\Resources\ThesisProposals\Pages\ManageThesisProposalFinalScores;
 use App\Filament\Academic\Resources\ThesisProposals\Pages\ManageThesisProposalRequirements;
 use App\Filament\Academic\Resources\ThesisProposals\Pages\ManageThesisProposalSupervisions;
 use App\Filament\Academic\Resources\ThesisProposals\Pages\ViewThesisProposal;
@@ -62,16 +64,14 @@ use Illuminate\Support\Facades\Auth;
  *
  * Uses the locked $navigationParentItem nested sidebar pattern (no Filament Cluster).
  *
- * Record sub-navigation (SubNavigationPosition::Start) exposes:
+ * Record sub-navigation (SubNavigationPosition::Start) exposes all 7 tabs:
  * 1. Data Proposal (ViewThesisProposal / EditThesisProposal / ApproveThesisProposal)
  * 2. Bimbingan Proposal (ManageThesisProposalSupervisions / Create / View / Edit)
  * 3. Rekap Percakapan Bimbingan (ManageThesisProposalConsultations)
  * 4. Syarat Ujian (ManageThesisProposalRequirements)
  * 5. Jadwal Ujian (ManageThesisProposalExams / Create / Edit)
- *
- * Deferred sub-navigation tabs (intentionally omitted here; queued for next stage):
- * - Nilai Ujian
- * - Nilai Akhir
+ * 6. Nilai Ujian (ManageThesisProposalExamScores)
+ * 7. Nilai Akhir (ManageThesisProposalFinalScores)
  */
 class ThesisProposalResource extends Resource
 {
@@ -111,10 +111,8 @@ class ThesisProposalResource extends Resource
     }
 
     /**
-     * Register left record sub-navigation ordered cleanly as:
-     * Data Proposal -> Bimbingan Proposal -> Rekap Percakapan Bimbingan -> Syarat Ujian -> Jadwal Ujian.
-     *
-     * Nilai Ujian & Nilai Akhir are deferred to the next stage (no dead links).
+     * Register left record sub-navigation ordered cleanly across all 7 tabs:
+     * Data Proposal -> Bimbingan Proposal -> Rekap Percakapan Bimbingan -> Syarat Ujian -> Jadwal Ujian -> Nilai Ujian -> Nilai Akhir.
      *
      * @return array<int, NavigationItem>
      */
@@ -126,6 +124,8 @@ class ThesisProposalResource extends Resource
             ManageThesisProposalConsultations::class,
             ManageThesisProposalRequirements::class,
             ManageThesisProposalExams::class,
+            ManageThesisProposalExamScores::class,
+            ManageThesisProposalFinalScores::class,
         ]);
 
         if (($page instanceof EditThesisProposal || $page instanceof ApproveThesisProposal) && isset($items[0])) {
@@ -620,6 +620,8 @@ class ThesisProposalResource extends Resource
             'exams' => ManageThesisProposalExams::route('/{record}/jadwal-ujian'),
             'create-exam' => CreateThesisProposalExam::route('/{record}/jadwal-ujian/tambah'),
             'edit-exam' => EditThesisProposalExam::route('/{record}/jadwal-ujian/{exam}/edit'),
+            'exam-scores' => ManageThesisProposalExamScores::route('/{record}/nilai-ujian'),
+            'final-scores' => ManageThesisProposalFinalScores::route('/{record}/nilai-akhir'),
         ];
     }
 }
