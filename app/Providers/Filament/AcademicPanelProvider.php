@@ -13,6 +13,8 @@ use App\Filament\Academic\Pages\Reports\StudentAcademicStatusReportPage;
 use App\Filament\Academic\Pages\Reports\StudentGradesReportPage;
 use App\Filament\Academic\Pages\Reports\StudentProgramRecapReportPage;
 use App\Filament\Academic\Pages\Reports\StudentSemesterStatusReportPage;
+use App\Filament\Academic\Pages\Reports\ThesisProposalListReportPage;
+use App\Filament\Academic\Pages\Reports\ThesisProposalMinutesReportPage;
 use App\Filament\Academic\Pages\Reports\TransferStudentsReportPage;
 use App\Filament\Academic\Pages\RoomMonitoringPage;
 use App\Filament\Academic\Pages\RoomUsageRecapPage;
@@ -48,6 +50,9 @@ use App\Filament\Academic\Resources\StudyConcentrations\StudyConcentrationResour
 use App\Filament\Academic\Resources\StudyLeaveApprovals\StudyLeaveApprovalResource;
 use App\Filament\Academic\Resources\StudyProgramCurricula\StudyProgramCurriculumResource;
 use App\Filament\Academic\Resources\StudyPrograms\StudyProgramResource;
+use App\Filament\Academic\Resources\ThesisProposals\ThesisProposalResource;
+use App\Filament\Academic\Resources\ThesisProposalStageRules\ThesisProposalStageRuleResource;
+use App\Filament\Academic\Resources\ThesisProposalStages\ThesisProposalStageResource;
 use App\Filament\Academic\Resources\TransferStudents\TransferStudentResource;
 use App\Filament\Academic\Resources\UniversityEducationLevels\UniversityEducationLevelResource;
 use App\Filament\Actions\SwitchModuleAction;
@@ -161,6 +166,14 @@ class AcademicPanelProvider extends PanelProvider
                         || StudyLeaveApprovalResource::canViewAny()
                         || GradeConversionListResource::canViewAny()
                         || StudentExitResource::canViewAny()),
+                NavigationItem::make(static fn (): string => __('academic.thesis_proposals.parent_label'))
+                    ->key('academic.perkuliahan.proposal_tugas_akhir')
+                    ->group(static fn (): string => __('academic.nav_groups.perkuliahan'))
+                    ->icon(Heroicon::OutlinedDocumentText)
+                    ->sort(4)
+                    ->visible(static fn (): bool => ThesisProposalResource::canViewAny()
+                        || ThesisProposalStageResource::canViewAny()
+                        || ThesisProposalStageRuleResource::canViewAny()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))
@@ -216,6 +229,13 @@ class AcademicPanelProvider extends PanelProvider
                     ->sort(5)
                     ->visible(static fn (): bool => AdvisorStudentsReportPage::canAccess()
                         || AdvisorDistributionReportPage::canAccess()),
+                NavigationItem::make(static fn (): string => __('academic.reports.parents.tingkat_akhir'))
+                    ->key('academic.laporan.tingkat_akhir')
+                    ->group(static fn (): string => __('academic.nav_groups.laporan'))
+                    ->icon(Heroicon::OutlinedDocumentCheck)
+                    ->sort(6)
+                    ->visible(static fn (): bool => ThesisProposalMinutesReportPage::canAccess()
+                        || ThesisProposalListReportPage::canAccess()),
             ])
             ->discoverClusters(in: app_path('Filament/Academic/Clusters'), for: 'App\Filament\Academic\Clusters')
             ->discoverResources(in: app_path('Filament/Resources/Academic'), for: 'App\Filament\Resources\Academic')

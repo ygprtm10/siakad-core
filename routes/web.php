@@ -24,6 +24,7 @@ use App\Http\Controllers\Academic\StudentPaymentReceiptController;
 use App\Http\Controllers\Academic\StudentReportController;
 use App\Http\Controllers\Academic\StudentStudyProgressPrintController;
 use App\Http\Controllers\Academic\StudyProgramCurriculumPrintController;
+use App\Http\Controllers\Academic\ThesisProposalReportController;
 use App\Http\Controllers\Academic\TransferStudentsReportController;
 use App\Http\Controllers\AcademicDocumentPdfController;
 use App\Http\Controllers\Admin\AdminImpersonationController;
@@ -238,6 +239,8 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->grou
     Route::get('rep-dpa', [AcademicAdvisorReportController::class, 'advisorStudents'])->name('advisor-students');
     Route::get('rep-distribusidosenwali', [AcademicAdvisorReportController::class, 'advisorDistribution'])->name('advisor-distribution');
     Route::get('rep-daftarmhstransfer', [TransferStudentsReportController::class, 'show'])->name('transfer-students');
+    Route::get('rep-beritaacaraajuta', [ThesisProposalReportController::class, 'minutes'])->name('thesis-proposal-minutes');
+    Route::get('rep-proposalskripsi', [ThesisProposalReportController::class, 'proposalList'])->name('thesis-proposal-list');
 });
 
 // Authenticated printable reports for Perkuliahan > Administrasi > Evaluasi Mahasiswa.
