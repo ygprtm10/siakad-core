@@ -2,6 +2,8 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Academic\Pages\Reports\AdvisorDistributionReportPage;
+use App\Filament\Academic\Pages\Reports\AdvisorStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceSheetReportPage;
 use App\Filament\Academic\Pages\Reports\ClassJournalReportPage;
 use App\Filament\Academic\Pages\Reports\GradeDistributionReportPage;
@@ -14,6 +16,8 @@ use App\Filament\Academic\Pages\RoomMonitoringPage;
 use App\Filament\Academic\Pages\RoomUsageRecapPage;
 use App\Filament\Academic\Pages\SemesterStatusPage;
 use App\Filament\Academic\Pages\UniversityProfilePage;
+use App\Filament\Academic\Resources\AcademicAdvisors\AcademicAdvisorResource;
+use App\Filament\Academic\Resources\AcademicAdvisors\Pages\ListAcademicAdvisors;
 use App\Filament\Academic\Resources\AcademicYears\AcademicYearResource;
 use App\Filament\Academic\Resources\Buildings\BuildingResource;
 use App\Filament\Academic\Resources\CampusLocations\CampusLocationResource;
@@ -94,6 +98,11 @@ class AcademicPanelProvider extends PanelProvider
                 static fn (): View => view('filament.academic.components.grade-whitening-info-callout'),
                 scopes: ListGradeWhitenings::class,
             )
+            ->renderHook(
+                PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_AFTER,
+                static fn (): View => view('filament.academic.components.academic-advisor-bottom-notice'),
+                scopes: ListAcademicAdvisors::class,
+            )
             ->userMenuItems([
                 SwitchModuleAction::make(),
             ])
@@ -135,7 +144,8 @@ class AcademicPanelProvider extends PanelProvider
                     ->group(static fn (): string => __('academic.nav_groups.perkuliahan'))
                     ->icon(Heroicon::OutlinedClipboardDocumentCheck)
                     ->sort(3)
-                    ->visible(static fn (): bool => SemesterStatusPage::canAccess()),
+                    ->visible(static fn (): bool => SemesterStatusPage::canAccess()
+                        || AcademicAdvisorResource::canViewAny()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))
@@ -183,6 +193,13 @@ class AcademicPanelProvider extends PanelProvider
                     ->visible(static fn (): bool => StudentSemesterStatusReportPage::canAccess()
                         || StudentProgramRecapReportPage::canAccess()
                         || StudentAcademicStatusReportPage::canAccess()),
+                NavigationItem::make(static fn (): string => __('academic.reports.parents.dosen'))
+                    ->key('academic.laporan.dosen')
+                    ->group(static fn (): string => __('academic.nav_groups.laporan'))
+                    ->icon(Heroicon::OutlinedUserCircle)
+                    ->sort(5)
+                    ->visible(static fn (): bool => AdvisorStudentsReportPage::canAccess()
+                        || AdvisorDistributionReportPage::canAccess()),
             ])
             ->discoverClusters(in: app_path('Filament/Academic/Clusters'), for: 'App\Filament\Academic\Clusters')
             ->discoverResources(in: app_path('Filament/Resources/Academic'), for: 'App\Filament\Resources\Academic')

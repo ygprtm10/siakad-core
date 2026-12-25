@@ -7,6 +7,7 @@ use App\Models\Reference\AcademicPeriod;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -54,6 +55,8 @@ class StudentSemesterStatus extends Model
         'status_code' => 'A',
         'status' => self::STATUS_ACTIVE,
         'krs_status' => self::KRS_NOT_SUBMITTED,
+        'is_krs_submitted' => false,
+        'is_krs_approved' => false,
         'is_taking_thesis' => false,
         'semester_credits' => 0,
         'ips' => 0.00,
@@ -80,8 +83,14 @@ class StudentSemesterStatus extends Model
         'status_code',
         'status',
         'krs_status',
+        'is_krs_submitted',
+        'is_krs_approved',
         'is_taking_thesis',
         'academic_advisor_id',
+        'advisor_employee_id',
+        'advisor_sk_number',
+        'advisor_sk_date',
+        'student_activity_points',
         'semester_credits',
         'ips',
         'ipk',
@@ -108,7 +117,11 @@ class StudentSemesterStatus extends Model
         return [
             'semester_number' => 'integer',
             'status_code' => StudentStatusCode::class,
+            'is_krs_submitted' => 'boolean',
+            'is_krs_approved' => 'boolean',
             'is_taking_thesis' => 'boolean',
+            'advisor_sk_date' => 'date',
+            'student_activity_points' => 'decimal:2',
             'semester_credits' => 'integer',
             'ips' => 'decimal:2',
             'ipk' => 'decimal:2',
@@ -188,6 +201,14 @@ class StudentSemesterStatus extends Model
                 return;
             }
 
+            if ($status->advisor_employee_id === null) {
+                $defaultEmployeeId = $student->academic_advisor_id ?: $student->advisor_lecturer_id;
+
+                if ($defaultEmployeeId !== null) {
+                    $status->advisor_employee_id = (int) $defaultEmployeeId;
+                }
+            }
+
             if ($status->academic_advisor_id === null && $student->advisorLecturer?->user_id !== null) {
                 $status->academic_advisor_id = $student->advisorLecturer->user_id;
             }
@@ -217,6 +238,36 @@ class StudentSemesterStatus extends Model
                 $record->total_ipk = $record->ipk;
             } elseif ($record->isDirty('total_ipk') && ! $record->isDirty('ipk')) {
                 $record->ipk = $record->total_ipk;
+            }
+
+            // Keep advisor_employee_id -> academic_advisor_id (users FK) synchronized
+            if ($record->isDirty('advisor_employee_id')) {
+                if ($record->advisor_employee_id !== null) {
+                    $employee = Employee::query()->withoutUnitScope()->find($record->advisor_employee_id);
+                    $record->academic_advisor_id = $employee?->user_id;
+
+                    if (blank($record->notes) && $employee instanceof Employee) {
+                        $record->notes = $employee->full_name_with_titles;
+                    }
+                } else {
+                    $record->academic_advisor_id = null;
+                }
+            }
+
+            // Keep krs_status <-> (is_krs_submitted, is_krs_approved) synchronized bidirectionally
+            $flagsDirty = $record->isDirty('is_krs_submitted') || $record->isDirty('is_krs_approved');
+            if ($record->isDirty('krs_status') && ! $flagsDirty) {
+                $record->is_krs_submitted = in_array((string) $record->krs_status, [self::KRS_PENDING, self::KRS_APPROVED], true);
+                $record->is_krs_approved = (string) $record->krs_status === self::KRS_APPROVED;
+            } elseif ($flagsDirty) {
+                if ((bool) $record->is_krs_approved) {
+                    $record->is_krs_submitted = true;
+                    $record->krs_status = self::KRS_APPROVED;
+                } elseif ((bool) $record->is_krs_submitted) {
+                    $record->krs_status = self::KRS_PENDING;
+                } else {
+                    $record->krs_status = self::KRS_NOT_SUBMITTED;
+                }
             }
         });
     }
@@ -261,5 +312,27 @@ class StudentSemesterStatus extends Model
     public function academicAdvisor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'academic_advisor_id');
+    }
+
+    /**
+     * Get the academic advisor employee (academic_lecturers) assigned for this period.
+     *
+     * @return BelongsTo<Employee, $this>
+     */
+    public function advisorEmployee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'advisor_employee_id')->withoutUnitScope();
+    }
+
+    /**
+     * Get consultation notes recorded for this student semester status.
+     *
+     * @return HasMany<StudentConsultationNote, $this>
+     */
+    public function consultations(): HasMany
+    {
+        return $this->hasMany(StudentConsultationNote::class, 'student_semester_status_id')
+            ->orderBy('consultation_date')
+            ->orderBy('id');
     }
 }

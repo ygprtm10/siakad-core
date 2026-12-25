@@ -75,8 +75,11 @@ class Student extends Model
         'curriculum_id',
         'entry_period_id',
         'advisor_lecturer_id',
+        'academic_advisor_id',
         'nim',
         'full_name',
+        'address',
+        'activity_points',
         'photo_path',
         'concentration',
         'entry_period_code',
@@ -238,6 +241,7 @@ class Student extends Model
             'semester_credits' => 'integer',
             'total_credits' => 'integer',
             'gpa' => 'decimal:2',
+            'activity_points' => 'decimal:2',
             'weight_kg' => 'decimal:2',
             'height_cm' => 'decimal:2',
             'is_biodata_valid' => 'boolean',
@@ -262,6 +266,23 @@ class Student extends Model
                 $student->ref_study_program_id = $student->study_program_id;
             } elseif ($student->ref_study_program_id !== null) {
                 $student->study_program_id = $student->ref_study_program_id;
+            }
+
+            // Academic advisor bidirectional sync (advisor_lecturer_id <-> academic_advisor_id)
+            if ($student->isDirty('academic_advisor_id')) {
+                $student->advisor_lecturer_id = $student->academic_advisor_id;
+            } elseif ($student->isDirty('advisor_lecturer_id')) {
+                $student->academic_advisor_id = $student->advisor_lecturer_id;
+            } elseif ($student->academic_advisor_id === null && $student->advisor_lecturer_id !== null) {
+                $student->academic_advisor_id = $student->advisor_lecturer_id;
+            } elseif ($student->advisor_lecturer_id === null && $student->academic_advisor_id !== null) {
+                $student->advisor_lecturer_id = $student->academic_advisor_id;
+            }
+
+            // Keep compact address synced with primary street/domicile/KTP address when empty
+            if (blank($student->address)) {
+                $student->address = $student->domicile_address
+                    ?: ($student->ktp_address ?: $student->street_address);
             }
 
             // Registration type bidirectional sync
@@ -486,6 +507,26 @@ class Student extends Model
     public function advisorLecturer(): BelongsTo
     {
         return $this->belongsTo(Lecturer::class, 'advisor_lecturer_id')->withoutUnitScope();
+    }
+
+    /**
+     * Get the assigned Academic Advisor employee record (academic_advisor_id).
+     *
+     * @return BelongsTo<Employee, $this>
+     */
+    public function academicAdvisor(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'academic_advisor_id')->withoutUnitScope();
+    }
+
+    /**
+     * Get all consultation notes recorded for this student.
+     *
+     * @return HasMany<StudentConsultationNote, $this>
+     */
+    public function consultationNotes(): HasMany
+    {
+        return $this->hasMany(StudentConsultationNote::class, 'student_id');
     }
 
     /**

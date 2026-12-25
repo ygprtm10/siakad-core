@@ -2,7 +2,9 @@
 
 namespace Database\Seeders;
 
+use App\Models\Academic\Employee;
 use App\Models\Academic\Student;
+use App\Models\Academic\StudentConsultationNote;
 use App\Models\Academic\StudentSemesterStatus;
 use App\Models\Admission\AdmissionTrack;
 use App\Models\Admission\AdmissionWave;
@@ -57,12 +59,32 @@ class StudentSemesterStatusSeeder extends Seeder
         $firstTrackId = Schema::hasTable('admission_tracks')
             ? AdmissionTrack::query()->orderBy('id')->value('id')
             : null;
+        $advisors = Schema::hasTable('academic_lecturers')
+            ? Employee::query()->withoutUnitScope()->where('is_active', true)->orderBy('id')->get()->values()
+            : collect();
 
-        // Ensure synthetic dummy contact info & wave/track links exist for report filtering
+        $syntheticCities = [
+            'Jl. Cendana Selatan No. 12, Kel. Harapan Baru',
+            'Jl. Merpati Indah Blok B-04, Kel. Suka Maju',
+            'Jl. Anggrek Raya No. 27, Kel. Taman Karya',
+            'Jl. Kemuning Timur No. 08, Kel. Mekar Sari',
+            'Jl. Flamboyan Barat No. 41, Kel. Karya Mandiri',
+        ];
+
+        // Ensure synthetic dummy contact info, address, wave/track, & default advisor links exist
         foreach ($students as $index => $student) {
             $updates = [];
             if (blank($student->phone) && blank($student->mobile_phone)) {
                 $updates['phone'] = sprintf('08120000%04d', $index + 1);
+            }
+            if (blank($student->email) && blank($student->campus_email) && blank($student->personal_email)) {
+                $updates['email'] = sprintf('mahasiswa.%03d@demo.siakad.test', $index + 1);
+            }
+            if (Schema::hasColumn('academic_students', 'address') && blank($student->address)) {
+                $updates['address'] = $syntheticCities[$index % count($syntheticCities)];
+            }
+            if (Schema::hasColumn('academic_students', 'activity_points') && $student->activity_points === null) {
+                $updates['activity_points'] = round(15 + (($index % 6) * 5.5), 2);
             }
             if ($student->admission_wave_id === null && $firstWaveId !== null) {
                 $updates['admission_wave_id'] = (int) $firstWaveId;
@@ -70,6 +92,19 @@ class StudentSemesterStatusSeeder extends Seeder
             if ($student->admission_track_id === null && $firstTrackId !== null) {
                 $updates['admission_track_id'] = (int) $firstTrackId;
             }
+
+            // Leave 2 students intentionally without PA so "Belum Punya PA" filter has matches
+            if ($advisors->isNotEmpty() && ! in_array($index, [9, 11], true)) {
+                /** @var Employee $assignedAdvisor */
+                $assignedAdvisor = $advisors[$index % $advisors->count()];
+                if ($student->advisor_lecturer_id === null) {
+                    $updates['advisor_lecturer_id'] = $assignedAdvisor->getKey();
+                }
+                if (Schema::hasColumn('academic_students', 'academic_advisor_id') && $student->academic_advisor_id === null) {
+                    $updates['academic_advisor_id'] = $assignedAdvisor->getKey();
+                }
+            }
+
             if ($updates !== []) {
                 $student->update($updates);
             }
@@ -278,30 +313,81 @@ class StudentSemesterStatusSeeder extends Seeder
                 ],
             };
 
-            StudentSemesterStatus::query()->updateOrCreate(
+            $hasAdvisor = $advisors->isNotEmpty() && ! in_array($idx, [9, 11], true);
+            /** @var Employee|null $advisor */
+            $advisor = $hasAdvisor ? $advisors[$idx % $advisors->count()] : null;
+            $isSubmitted = in_array($profile['krs_status'], [
+                StudentSemesterStatus::KRS_PENDING,
+                StudentSemesterStatus::KRS_APPROVED,
+            ], true);
+            $isApproved = $profile['krs_status'] === StudentSemesterStatus::KRS_APPROVED;
+
+            $payload = [
+                'semester_number' => $profile['semester_number'],
+                'status' => $profile['status'],
+                'status_code' => StudentSemesterStatus::statusSlugToCode($profile['status']),
+                'krs_status' => $profile['krs_status'],
+                'is_taking_thesis' => $profile['is_taking_thesis'],
+                'semester_credits' => $profile['semester_credits'],
+                'attempted_credits' => $profile['semester_credits'],
+                'total_credits' => $profile['total_credits'],
+                'passed_credits' => $profile['total_credits'],
+                'ips' => $profile['ips'],
+                'ipk' => $profile['ipk'],
+                'total_ipk' => $profile['ipk'],
+                'passed_ipk' => $profile['ipk'],
+                'max_credit_limit' => $profile['max_credit_limit'],
+                'is_akm_mismatched' => $profile['is_akm_mismatched'],
+                'is_exceeding_study_limit' => $profile['is_exceeding_study_limit'],
+            ];
+
+            if (Schema::hasColumn('student_semester_statuses', 'advisor_employee_id')) {
+                $payload['advisor_employee_id'] = $advisor?->getKey();
+                $payload['academic_advisor_id'] = $advisor?->user_id;
+                $payload['advisor_sk_number'] = $advisor !== null
+                    ? sprintf('SK-PA/20261/%03d', $idx + 1)
+                    : null;
+                $payload['advisor_sk_date'] = $advisor !== null ? '2026-08-24' : null;
+                $payload['student_activity_points'] = round(10 + (($idx % 5) * 4.5), 2);
+                $payload['is_krs_submitted'] = $isSubmitted;
+                $payload['is_krs_approved'] = $isApproved;
+            }
+
+            $statusRecord = StudentSemesterStatus::query()->updateOrCreate(
                 [
                     'student_id' => $student->getKey(),
                     'ref_academic_period_id' => $activePeriod->getKey(),
                 ],
-                [
-                    'semester_number' => $profile['semester_number'],
-                    'status' => $profile['status'],
-                    'status_code' => StudentSemesterStatus::statusSlugToCode($profile['status']),
-                    'krs_status' => $profile['krs_status'],
-                    'is_taking_thesis' => $profile['is_taking_thesis'],
-                    'semester_credits' => $profile['semester_credits'],
-                    'attempted_credits' => $profile['semester_credits'],
-                    'total_credits' => $profile['total_credits'],
-                    'passed_credits' => $profile['total_credits'],
-                    'ips' => $profile['ips'],
-                    'ipk' => $profile['ipk'],
-                    'total_ipk' => $profile['ipk'],
-                    'passed_ipk' => $profile['ipk'],
-                    'max_credit_limit' => $profile['max_credit_limit'],
-                    'is_akm_mismatched' => $profile['is_akm_mismatched'],
-                    'is_exceeding_study_limit' => $profile['is_exceeding_study_limit'],
-                ],
+                $payload,
             );
+
+            // Seed 2 synthetic consultation notes on the first student's active-period AKM row
+            if ($idx === 0 && Schema::hasTable('student_consultation_notes')) {
+                $sampleNotes = [
+                    [
+                        'consultation_date' => '2026-09-04',
+                        'notes' => 'Konsultasi awal semester mengenai rencana pengambilan 20 SKS mata kuliah wajib dan pilihan prodi.',
+                    ],
+                    [
+                        'consultation_date' => '2026-10-16',
+                        'notes' => 'Evaluasi progres kehadiran dan kesiapan ujian tengah semester; mahasiswa direkomendasikan aktif pada kegiatan penalaran.',
+                    ],
+                ];
+
+                foreach ($sampleNotes as $note) {
+                    StudentConsultationNote::query()->firstOrCreate(
+                        [
+                            'student_semester_status_id' => $statusRecord->getKey(),
+                            'consultation_date' => $note['consultation_date'],
+                        ],
+                        [
+                            'student_id' => $student->getKey(),
+                            'advisor_employee_id' => $advisor?->getKey(),
+                            'notes' => $note['notes'],
+                        ],
+                    );
+                }
+            }
         }
     }
 }

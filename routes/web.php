@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Academic\AcademicAdminReportController;
+use App\Http\Controllers\Academic\AcademicAdvisorReportController;
 use App\Http\Controllers\Academic\AcademicClassReportController;
 use App\Http\Controllers\Academic\ActiveStudentCertificateController;
 use App\Http\Controllers\Academic\CourseLearningPlanTemplateController;
@@ -194,7 +195,11 @@ Route::middleware(['auth'])->get('/academic/list-kelas/{lectureClass}/template-n
 Route::middleware(['auth'])->get('/academic/rep-monitoring-perkuliahan', [MonitoringPerkuliahanPrintController::class, 'show'])
     ->name('academic.monitoring.lectures.print');
 
-// Authenticated SIM Akademik Laporan class, grade & administrasi output endpoints (HTML, PDF, Excel).
+// Authenticated SIM Akademik Pembimbing Akademik 3-sheet Excel template download.
+Route::middleware(['auth'])->get('/academic/list-mhspa/template-import', [AcademicAdvisorReportController::class, 'templateDownload'])
+    ->name('academic.advisors.template.download');
+
+// Authenticated SIM Akademik Laporan class, grade, administrasi & dosen output endpoints (HTML, PDF, Excel).
 Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->group(function (): void {
     Route::get('rep-perkuliahan', [AcademicClassReportController::class, 'lectureExecution'])->name('lecture-execution');
     Route::get('rep-absensi', [AcademicClassReportController::class, 'attendanceSheet'])->name('attendance-sheet');
@@ -204,6 +209,9 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->grou
     Route::get('rep-statussemester', [AcademicAdminReportController::class, 'studentSemesterStatus'])->name('semester-status');
     Route::get('rep-rekapmhsprodi', [AcademicAdminReportController::class, 'studentProgramRecap'])->name('student-program-recap');
     Route::get('rep-statusmhs', [AcademicAdminReportController::class, 'studentAcademicStatus'])->name('student-academic-status');
+    Route::get('rep-mhspa', [AcademicAdvisorReportController::class, 'advisorList'])->name('advisor-list');
+    Route::get('rep-dpa', [AcademicAdvisorReportController::class, 'advisorStudents'])->name('advisor-students');
+    Route::get('rep-distribusidosenwali', [AcademicAdvisorReportController::class, 'advisorDistribution'])->name('advisor-distribution');
 });
 
 // Authenticated printable A4 attendance reports for Kelas Kuliah > Presensi Kelas.
