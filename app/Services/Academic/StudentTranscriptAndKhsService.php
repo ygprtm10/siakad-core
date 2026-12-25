@@ -80,7 +80,7 @@ class StudentTranscriptAndKhsService
             foreach ($grouped as $courseEnrollments) {
                 $eligible = $courseEnrollments->filter(static function (LectureClassEnrollment $enrollment): bool {
                     $isUsed = $enrollment->is_used_in_transcript ?? true;
-                    $isLocked = (bool) ($enrollment->lectureClass?->is_grade_locked ?? false);
+                    $isLocked = $enrollment->effective_grade_locked;
 
                     return (bool) $isUsed
                         && $isLocked
@@ -700,7 +700,7 @@ class StudentTranscriptAndKhsService
                 ? (bool) $meta['is_mandatory']
                 : ($courseTypeValue !== 'elective');
 
-            $isLocked = (bool) ($class?->is_grade_locked ?? false);
+            $isLocked = $enrollment->effective_grade_locked;
 
             $allRows[] = [
                 'id' => $enrollmentId,

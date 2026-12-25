@@ -6,19 +6,25 @@ use App\Enums\Gender;
 use App\Enums\RegionLevel;
 use App\Enums\StudentStatusCode;
 use App\Filament\Academic\Resources\StudentResource\Pages\CreateStudent;
+use App\Filament\Academic\Resources\StudentResource\Pages\CreateStudentKrsEdit;
 use App\Filament\Academic\Resources\StudentResource\Pages\CreateStudentSemesterStatus;
 use App\Filament\Academic\Resources\StudentResource\Pages\EditStudent;
+use App\Filament\Academic\Resources\StudentResource\Pages\EditStudentKrsEdit;
 use App\Filament\Academic\Resources\StudentResource\Pages\EditStudentSemesterStatus;
 use App\Filament\Academic\Resources\StudentResource\Pages\ListStudents;
 use App\Filament\Academic\Resources\StudentResource\Pages\ManageStudentCourseFinalization;
 use App\Filament\Academic\Resources\StudentResource\Pages\ManageStudentFinanceHistory;
+use App\Filament\Academic\Resources\StudentResource\Pages\ManageStudentKrsEdits;
 use App\Filament\Academic\Resources\StudentResource\Pages\ManageStudentSemesters;
 use App\Filament\Academic\Resources\StudentResource\Pages\ManageStudentStudyLeaves;
 use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudent;
+use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudentAdmissionHistory;
 use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudentCurriculum;
 use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudentGradeConversions;
+use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudentGraduation;
 use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudentKhs;
 use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudentKrs;
+use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudentKrsEdit;
 use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudentLectureGrades;
 use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudentQuestionnaires;
 use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudentRepeatedCourses;
@@ -393,14 +399,11 @@ class StudentResource extends Resource
     }
 
     /**
-     * Render left vertical record sub-navigation on student detail pages ordered cleanly as:
+     * Render complete 17-item left vertical record sub-navigation on student detail pages ordered cleanly as:
      * Biodata -> Status Semester -> Kemajuan Belajar -> Kartu Rencana Studi ->
      * Kartu Hasil Studi -> Transkrip -> Finalisasi MK -> Nilai Kuliah ->
      * Kuesioner -> Riwayat Keuangan -> Berhenti Studi -> MK Mengulang ->
-     * Nilai Konversi -> Kurikulum Mahasiswa.
-     *
-     * Deferred sub-navigation pages intentionally omitted until their dedicated stages
-     * (zero dead links): Sunting KRS, Riwayat Pendaftaran, Wisuda.
+     * Nilai Konversi -> Kurikulum Mahasiswa -> Sunting KRS -> Riwayat Pendaftaran -> Wisuda.
      *
      * @return array<int, \Filament\Navigation\NavigationItem>
      */
@@ -421,6 +424,9 @@ class StudentResource extends Resource
             ViewStudentRepeatedCourses::class,
             ViewStudentGradeConversions::class,
             ViewStudentCurriculum::class,
+            ManageStudentKrsEdits::class,
+            ViewStudentAdmissionHistory::class,
+            ViewStudentGraduation::class,
         ]);
 
         if ($page instanceof EditStudent && isset($items[0])) {
@@ -434,6 +440,15 @@ class StudentResource extends Resource
             && isset($items[1])
         ) {
             $items[1]->isActiveWhen(static fn (): bool => true);
+        }
+
+        if (
+            ($page instanceof CreateStudentKrsEdit
+                || $page instanceof ViewStudentKrsEdit
+                || $page instanceof EditStudentKrsEdit)
+            && isset($items[14])
+        ) {
+            $items[14]->isActiveWhen(static fn (): bool => true);
         }
 
         return $items;
@@ -462,6 +477,12 @@ class StudentResource extends Resource
             'repeated-courses' => ViewStudentRepeatedCourses::route('/{record}/mk-mengulang'),
             'grade-conversions' => ViewStudentGradeConversions::route('/{record}/nilai-konversi'),
             'curriculum' => ViewStudentCurriculum::route('/{record}/kurikulum-mahasiswa'),
+            'krs-edits' => ManageStudentKrsEdits::route('/{record}/sunting-krs'),
+            'create-krs-edit' => CreateStudentKrsEdit::route('/{record}/sunting-krs/tambah'),
+            'view-krs-edit' => ViewStudentKrsEdit::route('/{record}/sunting-krs/{enrollment}'),
+            'edit-krs-edit' => EditStudentKrsEdit::route('/{record}/sunting-krs/{enrollment}/edit'),
+            'admission-history' => ViewStudentAdmissionHistory::route('/{record}/riwayat-pendaftaran'),
+            'graduation' => ViewStudentGraduation::route('/{record}/wisuda'),
         ];
     }
 

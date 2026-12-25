@@ -830,8 +830,20 @@ class StudentAcademicRecordsService
             };
         }));
 
-        // Group filtered rows by semester
+        // Group filtered rows by semester, ensuring Semester 1..8 appear continuously when unfiltered
         $semesterMap = [];
+
+        if ($statusFilter === 'all' && $mandatoryFilter === 'all') {
+            for ($sem = 1; $sem <= 8; $sem++) {
+                $semesterMap[$sem] = [
+                    'semester' => $sem,
+                    'heading' => __('academic.student_curriculum.semester_heading', ['number' => $sem]),
+                    'rows' => [],
+                    'total_sks' => 0,
+                ];
+            }
+        }
+
         foreach ($filteredRows as $row) {
             $sem = (int) $row['semester'];
             if (! isset($semesterMap[$sem])) {
@@ -885,7 +897,9 @@ class StudentAcademicRecordsService
 
         foreach ($enrollments as $enrollment) {
             $isPassed = $this->transcriptService->isEnrollmentPassed($enrollment);
-            $isLocked = (bool) ($enrollment->lectureClass?->is_grade_locked ?? false);
+            $isLocked = $enrollment->is_grade_locked_override !== null
+                ? (bool) $enrollment->is_grade_locked_override
+                : (bool) ($enrollment->lectureClass?->is_grade_locked ?? false);
             $gradePoint = $enrollment->grade_point !== null ? (float) $enrollment->grade_point : -1.0;
 
             $candidates[] = [

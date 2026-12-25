@@ -932,6 +932,26 @@ class Student extends Model
     }
 
     /**
+     * Get the 1-to-1 admission history profile (Riwayat Pendaftaran) for this student.
+     *
+     * @return HasOne<StudentAdmissionProfile, $this>
+     */
+    public function admissionProfile(): HasOne
+    {
+        return $this->hasOne(StudentAdmissionProfile::class, 'student_id');
+    }
+
+    /**
+     * Get the 1-to-1 graduation ceremony participant record (Wisuda) for this student.
+     *
+     * @return HasOne<StudentGraduation, $this>
+     */
+    public function studentGraduation(): HasOne
+    {
+        return $this->hasOne(StudentGraduation::class, 'student_id');
+    }
+
+    /**
      * Get all per-semester status records for this student.
      *
      * @return HasMany<StudentSemesterStatus, $this>

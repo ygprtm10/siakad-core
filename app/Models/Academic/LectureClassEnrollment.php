@@ -37,6 +37,7 @@ class LectureClassEnrollment extends Model
         'attendance_pct' => 0.00,
         'is_default_grade' => false,
         'is_krs_edited' => false,
+        'is_grade_deferred' => false,
         'is_used_in_transcript' => true,
         'is_in_transcript' => false,
         'is_retake' => false,
@@ -64,6 +65,8 @@ class LectureClassEnrollment extends Model
         'is_passed',
         'is_default_grade',
         'is_krs_edited',
+        'is_grade_deferred',
+        'is_grade_locked_override',
         'is_used_in_transcript',
         'is_in_transcript',
         'is_retake',
@@ -89,6 +92,8 @@ class LectureClassEnrollment extends Model
             'is_passed' => 'boolean',
             'is_default_grade' => 'boolean',
             'is_krs_edited' => 'boolean',
+            'is_grade_deferred' => 'boolean',
+            'is_grade_locked_override' => 'boolean',
             'is_used_in_transcript' => 'boolean',
             'is_in_transcript' => 'boolean',
             'is_retake' => 'boolean',
@@ -105,6 +110,19 @@ class LectureClassEnrollment extends Model
             ->logFillable()
             ->logOnlyDirty()
             ->dontLogEmptyChanges();
+    }
+
+    /**
+     * Resolve effective grade-lock status honoring per-enrollment Sunting KRS override
+     * before falling back to LectureClass.is_grade_locked.
+     */
+    public function getEffectiveGradeLockedAttribute(): bool
+    {
+        if ($this->is_grade_locked_override !== null) {
+            return (bool) $this->is_grade_locked_override;
+        }
+
+        return (bool) ($this->lectureClass?->is_grade_locked ?? false);
     }
 
     /**

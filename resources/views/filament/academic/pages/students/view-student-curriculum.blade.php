@@ -74,13 +74,13 @@
                     </thead>
                     <tbody>
                         @forelse ($this->curriculumViewData['semester_groups'] ?? [] as $group)
-                            <tr wire:key="curr-sem-header-{{ $group['semester'] }}" style="background: rgba(14, 77, 130, 0.10);">
-                                <td colspan="11" style="padding: 0.5rem 0.75rem; border: 1px solid #D4D4D8; font-weight: 700; color: #0E4D82;">
+                            <tr wire:key="curr-sem-header-{{ $group['semester'] }}" style="background: #0E4D82; color: #FFFFFF;">
+                                <td colspan="11" style="padding: 0.55rem 0.75rem; border: 1px solid #0C3E69; font-weight: 700;">
                                     {{ $group['heading'] }}
                                 </td>
                             </tr>
 
-                            @foreach ($group['rows'] as $row)
+                            @forelse ($group['rows'] as $row)
                                 <tr wire:key="curr-row-{{ $group['semester'] }}-{{ $row['course_code'] }}">
                                     @if ($row['has_history'])
                                         <td style="padding: 0.5rem 0.6rem; border: 1px solid #E4E4E7; text-align: center; white-space: nowrap;">
@@ -107,7 +107,7 @@
                                     <td style="padding: 0.5rem 0.6rem; border: 1px solid #E4E4E7; text-align: center; font-variant-numeric: tabular-nums;">{{ $row['credits'] }}</td>
                                     <td style="padding: 0.5rem 0.6rem; border: 1px solid #E4E4E7; text-align: center; white-space: nowrap;">
                                         @if ($row['is_mandatory'])
-                                            <x-filament::badge color="primary">{{ $row['mandatory_label'] }}</x-filament::badge>
+                                            <x-filament::badge color="info">{{ $row['mandatory_label'] }}</x-filament::badge>
                                         @else
                                             <x-filament::badge color="gray">{{ $row['mandatory_label'] }}</x-filament::badge>
                                         @endif
@@ -121,7 +121,13 @@
                                         @endif
                                     </td>
                                 </tr>
-                            @endforeach
+                            @empty
+                                <tr wire:key="curr-sem-empty-{{ $group['semester'] }}">
+                                    <td colspan="11" style="padding: 0.6rem 0.75rem; border: 1px solid #E4E4E7; text-align: center; font-style: italic; opacity: 0.68;">
+                                        {{ __('academic.student_curriculum.empty') }}
+                                    </td>
+                                </tr>
+                            @endforelse
 
                             <tr wire:key="curr-sem-footer-{{ $group['semester'] }}" style="background: rgba(14, 77, 130, 0.05); font-weight: 700;">
                                 <td colspan="7" style="padding: 0.5rem 0.75rem; border: 1px solid #D4D4D8; text-align: right;">
