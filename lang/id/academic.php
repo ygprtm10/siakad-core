@@ -6830,6 +6830,15 @@ return [
                 'available_students' => 'Tidak ada mahasiswa yang cocok dengan filter atau seluruhnya sudah terdaftar di kelas ini.',
             ],
         ],
+        'assignments' => [
+            'label' => 'Tugas Kuliah',
+            'title' => 'Judul tugas',
+            'instructions' => 'Instruksi',
+            'due' => 'Batas pengumpulan',
+            'prerequisites' => 'Prasyarat mata kuliah',
+            'none' => 'Tidak ada prasyarat yang tercatat.',
+        ],
+
         'class_contract' => [
             'navigation_label' => 'Kontrak Kuliah',
             'title' => 'Kontrak Kuliah',

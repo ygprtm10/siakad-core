@@ -10,6 +10,7 @@ use App\Filament\Academic\Resources\LectureClasses\Pages\EditLectureClassExam;
 use App\Filament\Academic\Resources\LectureClasses\Pages\EditLectureClassSchedule;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ListLectureClasses;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassAttendance;
+use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassAssignments;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassContract;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassExams;
 use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassGrades;
@@ -91,11 +92,7 @@ use Illuminate\Validation\Rules\Unique;
  * 10. Rekap Kuesioner (ViewLectureClassQuestionnaireRecap)
  * 11. RPS (ViewLectureClassRps)
  *
- * TODO (Deferred Record Sub-Navigation Page — sole remaining page intentionally omitted for this stage):
- * - Tugas Kuliah
- *
- * TODO (Deferred list-kelas Actions — not yet implemented on this branch):
- * - Row prerequisite/chain icon button
+ * 12. Tugas Kuliah (ManageLectureClassAssignments)
  */
 class LectureClassResource extends Resource
 {
@@ -150,6 +147,7 @@ class LectureClassResource extends Resource
             ManageLectureClassLecturers::class,
             ManageLectureClassParticipants::class,
             ManageLectureClassContract::class,
+            ManageLectureClassAssignments::class,
             ManageLectureClassSchedules::class,
             ManageLectureClassAttendance::class,
             ManageLectureClassImpressions::class,
@@ -992,7 +990,19 @@ class LectureClassResource extends Resource
             ], layout: FiltersLayout::AboveContent)
             ->filtersFormColumns(2)
             ->recordActions([
-                // TODO (Deferred): Chain/link icon row action intentionally omitted for this stage.
+                Action::make('prerequisites')
+                    ->label(__('academic.class_data.assignments.prerequisites'))
+                    ->icon(Heroicon::OutlinedLink)
+                    ->iconButton()
+                    ->tooltip(__('academic.class_data.assignments.prerequisites'))
+                    ->authorize(fn (LectureClass $record): bool => static::canView($record))
+                    ->modalDescription(function (LectureClass $record): string {
+                        $rps = app(\App\Services\Academic\LectureClassRpsService::class);
+                        $items = $rps->resolvePrerequisites($rps->resolveCurriculumCourse($record), $record->course);
+
+                        return $items ? implode(' • ', $items) : __('academic.class_data.assignments.none');
+                    })
+                    ->modalSubmitAction(false),
                 ViewAction::make()
                     ->button()
                     ->hiddenLabel()
@@ -1196,6 +1206,7 @@ class LectureClassResource extends Resource
             'lecturers' => ManageLectureClassLecturers::route('/{record}/dosen-pengajar'),
             'participants' => ManageLectureClassParticipants::route('/{record}/peserta-kelas'),
             'add-participants' => AddMultipleLectureClassParticipants::route('/{record}/peserta-kelas/tambah-banyak'),
+            'assignments' => ManageLectureClassAssignments::route('/{record}/tugas-kuliah'),
             'contract' => ManageLectureClassContract::route('/{record}/kontrak-kuliah'),
             'schedules' => ManageLectureClassSchedules::route('/{record}/jadwal-perkuliahan'),
             'view-schedule' => ViewLectureClassSchedule::route('/{record}/jadwal-perkuliahan/{session}'),

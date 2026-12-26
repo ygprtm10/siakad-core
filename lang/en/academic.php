@@ -6830,6 +6830,15 @@ return [
                 'available_students' => 'No students match the selected filters or all matching students are already enrolled in this class.',
             ],
         ],
+        'assignments' => [
+            'label' => 'Class assignments',
+            'title' => 'Assignment title',
+            'instructions' => 'Instructions',
+            'due' => 'Due date',
+            'prerequisites' => 'Course prerequisites',
+            'none' => 'No prerequisites recorded.',
+        ],
+
         'class_contract' => [
             'navigation_label' => 'Course Contract',
             'title' => 'Course Contract',
