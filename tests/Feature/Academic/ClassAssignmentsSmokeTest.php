@@ -87,7 +87,9 @@ class ClassAssignmentsSmokeTest extends TestCase
         $late = $task->replicate();
         $late->due_at = now()->subDay();
         $late->save();
-        Livewire::test($page)->assertTableActionHidden('submit', $late);
+        Livewire::test($page)->assertTableActionHidden('submit', $late)
+            ->set('status', 'late')->assertCanSeeTableRecords([$late])->assertCanNotSeeTableRecords([$task])
+            ->set('status', 'sent')->assertCanSeeTableRecords([$task])->assertCanNotSeeTableRecords([$late]);
     }
 
     public function test_only_assigned_lecturers_grade_and_students_see_feedback(): void

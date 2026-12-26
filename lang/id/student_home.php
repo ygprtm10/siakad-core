@@ -43,4 +43,10 @@ return [
     'passed' => 'Lulus',
     'failed' => 'Tidak lulus',
     'no_grades' => 'Belum ada nilai pada transkrip.',
+    'all_tasks' => 'Semua tugas',
+    'pending' => 'Perlu dikumpulkan',
+    'late' => 'Tenggat lewat',
+    'sent' => 'Terkumpul',
+    'graded' => 'Sudah dinilai',
+    'no_tasks' => 'Tidak ada tugas untuk pilihan ini.',
 ];

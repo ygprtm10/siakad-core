@@ -43,4 +43,10 @@ return [
     'passed' => 'Passed',
     'failed' => 'Not passed',
     'no_grades' => 'No grades on your transcript yet.',
+    'all_tasks' => 'All assignments',
+    'pending' => 'To submit',
+    'late' => 'Overdue',
+    'sent' => 'Submitted',
+    'graded' => 'Graded',
+    'no_tasks' => 'No assignments in this view.',
 ];
