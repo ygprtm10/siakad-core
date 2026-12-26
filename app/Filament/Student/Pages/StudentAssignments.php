@@ -57,6 +57,8 @@ class StudentAssignments extends Page implements HasTable
                 TextColumn::make('lectureClass.course.name')->label(__('academic.class_data.assignments.course')),
                 TextColumn::make('title')->label(__('academic.class_data.assignments.title'))->wrap(),
                 TextColumn::make('due_at')->label(__('academic.class_data.assignments.due'))->dateTime('d/m/Y H:i'),
+                TextColumn::make('submissions.score')->label(__('academic.class_data.assignments.score'))->placeholder('—'),
+                TextColumn::make('submissions.feedback')->label(__('academic.class_data.assignments.feedback'))->wrap(),
                 TextColumn::make('submissions.created_at')->label(__('academic.class_data.assignments.sent'))
                     ->dateTime('d/m/Y H:i')->placeholder(__('academic.class_data.assignments.pending')),
             ])

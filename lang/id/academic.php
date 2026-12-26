@@ -6831,6 +6831,11 @@ return [
             ],
         ],
         'assignments' => [
+            'score' => 'Nilai tugas',
+            'feedback' => 'Umpan balik',
+            'grade' => 'Beri nilai',
+            'student' => 'Mahasiswa',
+            'grading' => 'Penilaian tugas',
             'answer' => 'Jawaban',
             'submit' => 'Kumpulkan',
             'closed' => 'Pengumpulan sudah ditutup.',

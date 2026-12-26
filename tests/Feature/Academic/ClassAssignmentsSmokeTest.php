@@ -87,6 +87,33 @@ class ClassAssignmentsSmokeTest extends TestCase
         Livewire::test($page)->assertTableActionHidden('submit', $late);
     }
 
+    public function test_only_assigned_lecturers_grade_and_students_see_feedback(): void
+    {
+        $student = \App\Models\Academic\Student::whereNotNull('user_id')->firstOrFail();
+        $lecturer = \App\Models\Academic\Lecturer::whereNotNull('user_id')->firstOrFail();
+        $class = LectureClass::firstOrFail();
+        $class->enrollments()->create([
+            'student_id' => $student->id, 'student_nim' => $student->nim, 'student_name' => $student->full_name,
+            'krs_status' => 'approved',
+        ]);
+        $task = new LectureClassAssignment(['title' => 'Essay', 'instructions' => 'Explain', 'due_at' => now()->addDay()]);
+        $task->lecture_class_id = $class->id;
+        $task->save();
+        $answer = $task->submissions()->create(['student_id' => $student->id, 'answer' => 'Example']);
+        $this->actingAs($lecturer->user);
+        $page = \App\Filament\Academic\Pages\GradeAssignments::class;
+        $class->lecturers()->where('employee_id', $lecturer->id)->delete();
+        Livewire::test($page)->assertCanNotSeeTableRecords([$answer]);
+        $class->lecturers()->create(['employee_id' => $lecturer->id]);
+        Livewire::test($page)->callTableAction('grade', $answer, ['score' => 101])->assertHasTableActionErrors(['score']);
+        Livewire::test($page)->callTableAction('grade', $answer, ['score' => 85, 'feedback' => 'Well argued']);
+        $this->assertEquals(85, $answer->refresh()->score);
+        $this->assertEquals($lecturer->id, $answer->graded_by);
+        $this->actingAs($student->user);
+        Filament::setCurrentPanel(Filament::getPanel('student'));
+        Livewire::test(\App\Filament\Student\Pages\StudentAssignments::class)->assertSee('Well argued');
+    }
+
     public function test_class_assignments_are_scoped_and_prerequisites_open(): void
     {
         $class = LectureClass::firstOrFail();

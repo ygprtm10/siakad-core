@@ -6831,6 +6831,11 @@ return [
             ],
         ],
         'assignments' => [
+            'score' => 'Score',
+            'feedback' => 'Feedback',
+            'grade' => 'Grade',
+            'student' => 'Student',
+            'grading' => 'Assignment grading',
             'answer' => 'Answer',
             'submit' => 'Submit',
             'closed' => 'Submissions are closed.',
