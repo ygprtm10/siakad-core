@@ -109,6 +109,20 @@ class AttendanceEligibilityTest extends TestCase
         $this->assertSame(2, $summaryIneligible['present_count']);
         $this->assertSame(50.0, $summaryIneligible['attendance_percentage']);
         $this->assertFalse($summaryIneligible['is_exam_eligible']);
+
+        \Filament\Facades\Filament::setCurrentPanel(\Filament\Facades\Filament::getPanel('student'));
+        $page = \App\Filament\Student\Pages\StudentScheduleAttendancePage::class;
+        $this->actingAs($studentEligible->user);
+        \Livewire\Livewire::test($page)->set('periodId', $period->id)
+            ->assertSee('75.00%')->assertDontSee('50.00%')
+            ->assertSee('08:00')->assertSee('Functions & Recursion')
+            ->assertSee(AttendanceStatus::Excused->getLabel())
+            ->set('periodId', -1)->assertSee(__('student_home.empty_plan'))->assertDontSee('IF101');
+
+        $this->actingAs($studentIneligible->user);
+        \Livewire\Livewire::test($page)->set('periodId', $period->id)
+            ->assertSee('50.00%')->assertDontSee('75.00%')
+            ->assertSee(__('academic.attendance.ineligible'));
     }
 
     private function createStudent(StudyProgram $program, Curriculum $curriculum, AcademicPeriod $period, string $nim): Student

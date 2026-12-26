@@ -13,7 +13,6 @@ use App\Models\Reference\AcademicPeriod;
 use App\Models\User;
 use App\Services\Academic\GradeCalculationService;
 use App\Services\Finance\AcademicBlockingService;
-use Filament\Livewire\Concerns\HasUserMenu;
 use Filament\Pages\Dashboard;
 use Filament\Support\Components\Attributes\Unexposed;
 use Illuminate\Contracts\Support\Htmlable;
@@ -26,7 +25,7 @@ use Livewire\Attributes\Computed;
  */
 class StudentDashboardPage extends Dashboard
 {
-    use HasUserMenu;
+    use HasStudentNavigation;
 
     protected static string $routePath = '/';
 
@@ -142,12 +141,6 @@ class StudentDashboardPage extends Dashboard
         ];
     }
 
-    #[Unexposed]
-    public function getLayout(): string
-    {
-        return 'filament.student.home-layout';
-    }
-
     #[Computed]
     public function todayClasses(): Collection
     {
@@ -175,29 +168,5 @@ class StudentDashboardPage extends Dashboard
             ->where('krs_status', LectureClassEnrollment::KRS_STATUS_APPROVED)->select('lecture_class_id'))
             ->whereDoesntHave('submissions', fn ($query) => $query->where('student_id', $id))
             ->where('due_at', '>', now())->with('lectureClass.course')->orderBy('due_at')->limit(4)->get();
-    }
-
-    #[Computed]
-    public function shortcuts(): array
-    {
-        $links = [];
-        foreach ([
-            'schedule' => [StudentScheduleAttendancePage::class, 'calendar-days'],
-            'tasks' => [StudentAssignments::class, 'clipboard-document-check'],
-            'krs' => [StudentStudyPlanPage::class, 'document-plus'],
-            'khs' => [StudentGradeReportPage::class, 'chart-bar'],
-            'billing' => [StudentBillingPage::class, 'wallet'],
-            'advisor' => [StudentConsultations::class, 'chat-bubble-left-right'],
-            'transcript' => [StudentTranscriptPage::class, 'academic-cap'],
-            'evaluation' => [StudentCourseEvaluationPage::class, 'star'],
-            'project' => [StudentFinalProjectPage::class, 'book-open'],
-            'graduation' => [StudentGraduationPage::class, 'check-badge'],
-        ] as $key => [$page, $icon]) {
-            if ($page::canAccess()) {
-                $links[$key] = ['url' => $page::getUrl(panel: 'student'), 'icon' => 'heroicon-o-'.$icon];
-            }
-        }
-
-        return $links;
     }
 }
