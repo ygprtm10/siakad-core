@@ -239,10 +239,31 @@ class LectureClassAttendanceService
         LectureClassSession $session,
         array $lecturerInputs,
         array $studentInputs,
+        string $snapshot,
     ): array {
         $validStatuses = LectureSessionService::attendanceStatusOptions();
 
-        return DB::transaction(function () use ($class, $session, $lecturerInputs, $studentInputs, $validStatuses): array {
+        return DB::transaction(function () use ($class, $session, $lecturerInputs, $studentInputs, $validStatuses, $snapshot): array {
+            $class = LectureClass::lockForUpdate()->findOrFail($class->getKey());
+            $session = $class->sessions()->lockForUpdate()->findOrFail($session->getKey());
+            $session->sessionLecturers()->lockForUpdate()->get();
+            $session->studentAttendances()->lockForUpdate()->get();
+            $current = $this->getSessionAttendanceModalData($class, $session);
+            if ($snapshot !== hash('sha256', serialize($current))) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'attendance' => __('academic.class_data.class_attendance.stale'),
+                ]);
+            }
+
+            // Accept editable fields only. Resolve roster identities from the locked session.
+            foreach (['lecturers' => &$lecturerInputs, 'students' => &$studentInputs] as $group => &$inputs) {
+                $fields = $group === 'lecturers' ? ['attendance_status', 'attendance_notes'] : ['status', 'notes'];
+                abort_unless(count($inputs) === count($current[$group]), 422);
+                foreach ($current[$group] as $index => $original) {
+                    $inputs[$index] = array_intersect_key($inputs[$index], array_flip($fields)) + $original;
+                }
+            }
+            unset($inputs);
             $now = now();
             $lecturersSaved = 0;
 

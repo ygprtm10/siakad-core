@@ -2591,6 +2591,7 @@ return [
     ],
 
     'edom' => [
+        'already_sent' => 'Evaluasi sudah dikirim.',
         'status_submitted' => 'Sudah Diisi',
         'status_pending' => 'Belum Diisi',
         'fields' => [
@@ -7013,6 +7014,7 @@ return [
             ],
         ],
         'class_attendance' => [
+            'stale' => 'Presensi berubah. Buka ulang formulir sebelum menyimpan.',
             'navigation_label' => 'Presensi Kelas',
             'title' => 'Presensi Kelas',
             'subheading' => 'Riwayat Perkuliahan dan Presensi Kelas',

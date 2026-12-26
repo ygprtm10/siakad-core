@@ -68,6 +68,7 @@ class CourseEvaluationGateService
         $submittedClassIds = EvaluationResponse::query()
             ->where('academic_period_id', $period->getKey())
             ->where('student_id', $student->getKey())
+            ->whereNotNull('submitted_at')
             ->whereIn('course_class_id', $enrolledClasses->pluck('id'))
             ->pluck('course_class_id')
             ->map(static fn (mixed $id): int => (int) $id)
@@ -130,6 +131,14 @@ class CourseEvaluationGateService
         ?Lecturer $lecturer = null,
     ): EvaluationResponse {
         return DB::transaction(function () use ($student, $courseClass, $answers, $comment, $lecturer): EvaluationResponse {
+            Student::withoutUnitScope()->lockForUpdate()->findOrFail($student->getKey());
+            if (EvaluationResponse::where('student_id', $student->id)
+                ->where('course_class_id', $courseClass->id)
+                ->where('academic_period_id', $courseClass->academic_period_id)
+                ->whereNotNull('submitted_at')->exists()) {
+                throw new AcademicException(__('academic.edom.already_sent'));
+            }
+
             $isEnrolled = StudyPlanItem::query()
                 ->where('course_class_id', $courseClass->getKey())
                 ->whereHas('studyPlan', static fn ($query) => $query

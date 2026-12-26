@@ -2591,6 +2591,7 @@ return [
     ],
 
     'edom' => [
+        'already_sent' => 'Evaluation already submitted.',
         'status_submitted' => 'Submitted',
         'status_pending' => 'Pending',
         'fields' => [
@@ -7013,6 +7014,7 @@ return [
             ],
         ],
         'class_attendance' => [
+            'stale' => 'Attendance has changed. Reopen the form before saving.',
             'navigation_label' => 'Class Attendance',
             'title' => 'Class Attendance',
             'subheading' => 'Lecture History and Class Attendance',

@@ -114,6 +114,31 @@ class ClassAssignmentsSmokeTest extends TestCase
         Livewire::test(\App\Filament\Student\Pages\StudentAssignments::class)->assertSee('Well argued');
     }
 
+    public function test_stale_attendance_does_not_replace_a_newer_answer(): void
+    {
+        $class = LectureClass::firstOrFail();
+        $student = \App\Models\Academic\Student::firstOrFail();
+        $class->enrollments()->create([
+            'student_id' => $student->id, 'student_nim' => $student->nim, 'student_name' => $student->full_name,
+        ]);
+        $session = $class->sessions()->create([
+            'session_number' => 99, 'session_date' => today(), 'start_time' => '08:00', 'end_time' => '09:00',
+            'status' => \App\Models\Academic\LectureClassSession::STATUS_COMPLETED,
+        ]);
+        $service = app(\App\Services\Academic\LectureClassAttendanceService::class);
+        $data = $service->getSessionAttendanceModalData($class, $session);
+        $version = hash('sha256', serialize($data));
+        $data['students'][0]['status'] = 'present';
+        $service->saveSessionAttendance($class, $session, $data['lecturers'], $data['students'], $version);
+        $data['students'][0]['status'] = 'absent';
+        try {
+            $service->saveSessionAttendance($class, $session, $data['lecturers'], $data['students'], $version);
+            $this->fail('A stale attendance form must be rejected.');
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            $this->assertSame('present', $session->studentAttendances()->sole()->status);
+        }
+    }
+
     public function test_class_assignments_are_scoped_and_prerequisites_open(): void
     {
         $class = LectureClass::firstOrFail();
