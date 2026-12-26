@@ -26,6 +26,8 @@ use Livewire\Attributes\Computed;
  */
 class StudentGradeReportPage extends Page
 {
+    use HasStudentNavigation;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentChartBar;
 
     protected static ?int $navigationSort = 4;

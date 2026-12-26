@@ -27,6 +27,20 @@ use Livewire\Attributes\Computed;
  */
 class StudentStudyPlanPage extends Page
 {
+    use HasStudentNavigation;
+
+    public string $search = '';
+
+    #[Computed]
+    public function catalog(): array
+    {
+        $term = trim($this->search);
+
+        return array_filter($this->offeredClasses, static fn (array $row): bool =>
+            $term === '' || mb_stripos(implode(' ', [$row['course_code'], $row['course_name'], $row['class_name']]), $term) !== false
+        );
+    }
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
 
     protected static ?int $navigationSort = 2;

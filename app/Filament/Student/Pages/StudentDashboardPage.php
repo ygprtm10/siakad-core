@@ -3,7 +3,11 @@
 namespace App\Filament\Student\Pages;
 
 use App\Enums\StudyPlanStatus;
+use App\Models\Academic\LectureClassAssignment;
+use App\Models\Academic\LectureClassEnrollment;
 use App\Models\Academic\Student;
+use App\Models\Academic\StudyPlanItem;
+use Illuminate\Support\Collection;
 use App\Models\Academic\StudyPlan;
 use App\Models\Reference\AcademicPeriod;
 use App\Models\User;
@@ -21,6 +25,8 @@ use Livewire\Attributes\Computed;
  */
 class StudentDashboardPage extends Dashboard
 {
+    use HasStudentNavigation;
+
     protected static string $routePath = '/';
 
     protected string $view = 'filament.student.pages.student-dashboard-page';
@@ -121,6 +127,7 @@ class StudentDashboardPage extends Dashboard
 
         return [
             'has_student' => true,
+            'plan_id' => $studyPlan?->status === StudyPlanStatus::Approved ? $studyPlan->id : null,
             'period_name' => $period?->name ?? '-',
             'semester_gpa' => number_format((float) $semester['semester_gpa'], 2),
             'cumulative_gpa' => number_format((float) $cumulative['cumulative_gpa'], 2),
@@ -134,51 +141,32 @@ class StudentDashboardPage extends Dashboard
         ];
     }
 
-    /**
-     * Quick-action shortcut cards to core student workflows.
-     *
-     * @return list<array{title: string, description: string, url: string, icon: string, color: string}>
-     */
     #[Computed]
-    public function shortcuts(): array
+    public function todayClasses(): Collection
     {
-        return [
-            [
-                'title' => __('academic.student_portal.study_plan.navigation_label'),
-                'description' => __('academic.student_portal.dashboard.shortcut_krs_desc'),
-                'url' => StudentStudyPlanPage::getUrl(panel: 'student'),
-                'icon' => 'heroicon-o-document-text',
-                'color' => 'primary',
-            ],
-            [
-                'title' => __('academic.student_portal.khs.navigation_label'),
-                'description' => __('academic.student_portal.dashboard.shortcut_khs_desc'),
-                'url' => StudentGradeReportPage::getUrl(panel: 'student'),
-                'icon' => 'heroicon-o-document-chart-bar',
-                'color' => 'info',
-            ],
-            [
-                'title' => __('finance.student_portal.billing.navigation_label'),
-                'description' => __('academic.student_portal.dashboard.shortcut_billing_desc'),
-                'url' => StudentBillingPage::getUrl(panel: 'student'),
-                'icon' => 'heroicon-o-credit-card',
-                'color' => 'warning',
-            ],
-            [
-                'title' => __('academic.student_portal.schedule.navigation_label'),
-                'description' => __('academic.student_portal.dashboard.shortcut_exam_desc'),
-                'url' => StudentScheduleAttendancePage::getUrl(panel: 'student'),
-                'icon' => 'heroicon-o-calendar',
-                'color' => 'success',
-            ],
-            [
-                'title' => __('academic.student_portal.final_project.navigation_label'),
-                'description' => __('academic.student_portal.dashboard.shortcut_thesis_desc'),
-                'url' => StudentFinalProjectPage::getUrl(panel: 'student'),
-                'icon' => 'heroicon-o-book-open',
-                'color' => 'gray',
-            ],
-        ];
+        $plan = $this->metrics['plan_id'] ?? null;
+        if (! $plan) {
+            return collect();
+        }
+
+        return StudyPlanItem::where('study_plan_id', $plan)
+            ->with(['courseClass.course', 'courseClass.room'])
+            ->get()->pluck('courseClass')
+            ->filter(fn ($class) => $class?->day_of_week?->value === now()->isoWeekday())
+            ->sortBy('start_time');
+    }
+
+    #[Computed]
+    public function deadlines(): Collection
+    {
+        $id = $this->student?->id;
+        if (! $id || ! StudentAssignments::canAccess()) {
+            return collect();
+        }
+
+        return LectureClassAssignment::whereIn('lecture_class_id', LectureClassEnrollment::where('student_id', $id)
+            ->where('krs_status', LectureClassEnrollment::KRS_STATUS_APPROVED)->select('lecture_class_id'))
+            ->whereDoesntHave('submissions', fn ($query) => $query->where('student_id', $id))
+            ->where('due_at', '>', now())->with('lectureClass.course')->orderBy('due_at')->limit(4)->get();
     }
 }
-

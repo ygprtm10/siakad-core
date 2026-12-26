@@ -8,9 +8,6 @@ use App\Models\Academic\LectureClassEnrollment;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Pages\Page;
-use Filament\Schemas\Components\EmbeddedTable;
-use Filament\Schemas\Schema;
-use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
@@ -19,7 +16,12 @@ use Illuminate\Validation\ValidationException;
 
 class StudentAssignments extends Page implements HasTable
 {
+    use HasStudentNavigation;
     use InteractsWithTable;
+
+    protected string $view = 'filament.student.pages.student-assignments';
+
+    public string $status = 'all';
 
     protected static ?string $slug = 'tugas-kuliah';
 
@@ -38,9 +40,21 @@ class StudentAssignments extends Page implements HasTable
         return static::getNavigationLabel();
     }
 
-    public function content(Schema $schema): Schema
+    #[\Livewire\Attributes\Computed]
+    public function tasks(): array
     {
-        return $schema->components([EmbeddedTable::make()]);
+        $tasks = [];
+        foreach ($this->getTableRecords() as $task) {
+            $submission = $task->submissions->first();
+            $state = $submission ? ($submission->graded_at ? 'graded' : 'sent')
+                : ($task->due_at->isFuture() ? 'pending' : 'late');
+
+            if ($this->status === 'all' || $state === $this->status) {
+                $tasks[] = compact('task', 'submission', 'state');
+            }
+        }
+
+        return $tasks;
     }
 
     public function table(Table $table): Table
@@ -53,15 +67,7 @@ class StudentAssignments extends Page implements HasTable
             ->query(LectureClassAssignment::whereIn('lecture_class_id', $enrolled()->select('lecture_class_id'))
                 ->with(['lectureClass.course', 'submissions' => fn ($q) => $q->where('student_id', $student)]))
             ->defaultSort('due_at')
-            ->columns([
-                TextColumn::make('lectureClass.course.name')->label(__('academic.class_data.assignments.course')),
-                TextColumn::make('title')->label(__('academic.class_data.assignments.title'))->wrap(),
-                TextColumn::make('due_at')->label(__('academic.class_data.assignments.due'))->dateTime('d/m/Y H:i'),
-                TextColumn::make('submissions.score')->label(__('academic.class_data.assignments.score'))->placeholder('—'),
-                TextColumn::make('submissions.feedback')->label(__('academic.class_data.assignments.feedback'))->wrap(),
-                TextColumn::make('submissions.created_at')->label(__('academic.class_data.assignments.sent'))
-                    ->dateTime('d/m/Y H:i')->placeholder(__('academic.class_data.assignments.pending')),
-            ])
+            ->paginated(false)
             ->recordActions([
                 Action::make('details')->label(__('academic.class_data.assignments.instructions'))
                     ->modalHeading(fn ($record) => $record->title)
@@ -70,7 +76,7 @@ class StudentAssignments extends Page implements HasTable
                         Textarea::make('answer')->label(__('academic.class_data.assignments.answer'))
                             ->default(fn ($record) => $record->submissions->first()?->answer)->disabled()->rows(6),
                     ])->modalSubmitAction(false),
-                Action::make('submit')->label(__('academic.class_data.assignments.submit'))
+                Action::make('submit')->button()->label(__('academic.class_data.assignments.submit'))
                     ->visible(fn ($record) => $record->due_at->isFuture() && $record->submissions->isEmpty())
                     ->modalDescription(fn ($record) => $record->instructions)
                     ->schema([Textarea::make('answer')->label(__('academic.class_data.assignments.answer'))

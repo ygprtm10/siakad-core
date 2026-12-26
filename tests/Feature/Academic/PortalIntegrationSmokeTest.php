@@ -64,6 +64,20 @@ class PortalIntegrationSmokeTest extends TestCase
         Filament::setCurrentPanel(Filament::getPanel('academic'));
     }
 
+    public function test_mobile_student_home_has_services_and_module_switching(): void
+    {
+        $student = Student::firstOrFail();
+        $this->actingAs($student->user);
+        Filament::setCurrentPanel(Filament::getPanel('student'));
+        $home = $this->get('/student')->assertOk();
+        $home
+            ->assertSee($student->full_name)
+            ->assertSee(url('/gate'))
+            ->assertSee(url('/student/tugas-kuliah'))
+            ->assertSee(__('student_home.today'))
+            ->assertSee(__('student_home.due'));
+    }
+
     public function test_portal_dashboards_details_and_private_advising(): void
     {
         $student = Student::firstOrFail();
@@ -93,9 +107,10 @@ class PortalIntegrationSmokeTest extends TestCase
         Livewire::test(AnnouncementFeed::class)->assertSeeInOrder(['Priority news', 'Student notice'])
             ->assertDontSee('Campus update')->assertDontSee('Inactive notice')->assertDontSee('Future notice')->assertDontSee('Other unit');
         $this->get('/student')->assertOk()->assertSee('Student notice');
+        $this->get('/student/konsultasi-pa')->assertOk()->assertSee(__('academic.portal_details.new'));
         $studentPage = Livewire::test(StudentConsultations::class)
             ->fillForm(['topic' => 'Study choices', 'body' => 'Can I take calculus?'])
-            ->call('sendMessage')->assertHasNoErrors()->assertSee('Can I take calculus?');
+            ->call('sendMessage')->assertHasNoErrors()->assertSee('Can I take calculus?')->assertSeeHtml('bubble mine');
         $topic = AdvisorConsultation::where('topic', 'Study choices')->firstOrFail();
         $this->assertSame($lecturer->id, $topic->employee_id);
         $this->assertNotNull($topic->last_post_at);

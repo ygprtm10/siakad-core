@@ -75,16 +75,21 @@ class ClassAssignmentsSmokeTest extends TestCase
         $this->actingAs($student->user);
         Filament::setCurrentPanel(Filament::getPanel('student'));
         $page = \App\Filament\Student\Pages\StudentAssignments::class;
+        $this->get('/student')->assertOk()->assertDontSee('Essay');
         Livewire::test($page)->assertCanNotSeeTableRecords([$task]);
         $enrollment->update(['krs_status' => 'approved']);
+        $this->get('/student')->assertOk()->assertSee('Essay');
         Livewire::test($page)->assertCanSeeTableRecords([$task])
             ->callTableAction('submit', $task, ['answer' => 'My answer']);
         $this->assertSame('My answer', $task->submissions()->sole()->answer);
+        $this->get('/student')->assertOk()->assertDontSee('Essay');
         Livewire::test($page)->assertTableActionHidden('submit', $task);
         $late = $task->replicate();
         $late->due_at = now()->subDay();
         $late->save();
-        Livewire::test($page)->assertTableActionHidden('submit', $late);
+        Livewire::test($page)->assertTableActionHidden('submit', $late)
+            ->set('status', 'late')->assertCanSeeTableRecords([$late])->assertCanNotSeeTableRecords([$task])
+            ->set('status', 'sent')->assertCanSeeTableRecords([$task])->assertCanNotSeeTableRecords([$late]);
     }
 
     public function test_only_assigned_lecturers_grade_and_students_see_feedback(): void
