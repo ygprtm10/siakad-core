@@ -41,6 +41,7 @@ class ClassAssignmentsSmokeTest extends TestCase
             CourseCatalogSeeder::class,
             SpmbReferenceSeeder::class,
             LectureClassSeeder::class,
+            \Database\Seeders\StudentSeeder::class,
         ]);
 
         $this->admin = User::query()->where('username', 'superadmin')->first()
@@ -58,6 +59,32 @@ class ClassAssignmentsSmokeTest extends TestCase
 
         $this->actingAs($this->admin);
         Filament::setCurrentPanel(Filament::getPanel('academic'));
+    }
+
+    public function test_only_approved_students_can_submit_once_before_deadline(): void
+    {
+        $student = \App\Models\Academic\Student::whereNotNull('user_id')->firstOrFail();
+        $class = LectureClass::firstOrFail();
+        $enrollment = $class->enrollments()->create([
+            'student_id' => $student->id, 'student_nim' => $student->nim, 'student_name' => $student->full_name,
+            'krs_status' => 'pending',
+        ]);
+        $task = new LectureClassAssignment(['title' => 'Essay', 'instructions' => 'Explain', 'due_at' => now()->addDay()]);
+        $task->lecture_class_id = $class->id;
+        $task->save();
+        $this->actingAs($student->user);
+        Filament::setCurrentPanel(Filament::getPanel('student'));
+        $page = \App\Filament\Student\Pages\StudentAssignments::class;
+        Livewire::test($page)->assertCanNotSeeTableRecords([$task]);
+        $enrollment->update(['krs_status' => 'approved']);
+        Livewire::test($page)->assertCanSeeTableRecords([$task])
+            ->callTableAction('submit', $task, ['answer' => 'My answer']);
+        $this->assertSame('My answer', $task->submissions()->sole()->answer);
+        Livewire::test($page)->assertTableActionHidden('submit', $task);
+        $late = $task->replicate();
+        $late->due_at = now()->subDay();
+        $late->save();
+        Livewire::test($page)->assertTableActionHidden('submit', $late);
     }
 
     public function test_class_assignments_are_scoped_and_prerequisites_open(): void

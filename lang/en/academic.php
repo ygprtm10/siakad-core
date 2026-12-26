@@ -6831,6 +6831,12 @@ return [
             ],
         ],
         'assignments' => [
+            'answer' => 'Answer',
+            'submit' => 'Submit',
+            'closed' => 'Submissions are closed.',
+            'sent' => 'Submitted',
+            'course' => 'Course',
+            'pending' => 'Not submitted',
             'label' => 'Class assignments',
             'title' => 'Assignment title',
             'instructions' => 'Instructions',

@@ -93,7 +93,8 @@ class ManageLectureClassAssignments extends Page implements HasTable
             ->recordActions([
                 ViewAction::make()->schema($this->fields()),
                 EditAction::make()->authorize($canEdit)->schema($this->fields()),
-                DeleteAction::make()->authorize($canEdit),
+                DeleteAction::make()->authorize($canEdit)
+                    ->hidden(fn ($record) => $record->submissions()->exists()),
             ]);
     }
 }

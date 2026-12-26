@@ -6831,6 +6831,12 @@ return [
             ],
         ],
         'assignments' => [
+            'answer' => 'Jawaban',
+            'submit' => 'Kumpulkan',
+            'closed' => 'Pengumpulan sudah ditutup.',
+            'sent' => 'Dikumpulkan',
+            'course' => 'Mata kuliah',
+            'pending' => 'Belum dikumpulkan',
             'label' => 'Tugas Kuliah',
             'title' => 'Judul tugas',
             'instructions' => 'Instruksi',
