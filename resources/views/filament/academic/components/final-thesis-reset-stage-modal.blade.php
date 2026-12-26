@@ -49,6 +49,13 @@
                                         </td>
                                         <td style="white-space: nowrap;">
                                             {{ $row['stage_type_label'] }}
+                                            <div>{{ $row['weight_label'] }}</div>
+                                            @if ($row['element_summary'])
+                                                <div>{{ $row['element_summary'] }}</div>
+                                            @endif
+                                            @if ($row['requirement_summary'])
+                                                <div>{{ $row['requirement_summary'] }}</div>
+                                            @endif
                                         </td>
                                     </tr>
                                 @endforeach
@@ -106,6 +113,13 @@
                                         </td>
                                         <td style="white-space: nowrap;">
                                             {{ $row['stage_type_label'] }}
+                                            <div>{{ $row['weight_label'] }}</div>
+                                            @if ($row['element_summary'])
+                                                <div>{{ $row['element_summary'] }}</div>
+                                            @endif
+                                            @if ($row['requirement_summary'])
+                                                <div>{{ $row['requirement_summary'] }}</div>
+                                            @endif
                                         </td>
                                     </tr>
                                 @endforeach

@@ -53,6 +53,15 @@ class FinalThesisExamService
                 throw ValidationException::withMessages(['data.exam_date' => __('academic.final_theses.exams.stale')]);
             }
 
+            $required = app(FinalThesisSettingsService::class)->checklist($current->stage_snapshots ?? []);
+            $submitted = array_column($data['exam_requirements'], null, 'name');
+            foreach ($required as $item) {
+                $row = $submitted[$item['name']] ?? null;
+                if (! $row || ($data['exam_date'] && ! $row['met'])) {
+                    throw ValidationException::withMessages(['data.exam_requirements' => __('academic.thesis_settings.required')]);
+                }
+            }
+
             if ($data['exam_room_id'] && FinalThesis::query()->whereKeyNot($current->id)
                 ->where('exam_room_id', $data['exam_room_id'])
                 ->whereDate('exam_date', $data['exam_date'])

@@ -4,8 +4,8 @@ namespace App\Filament\Academic\Resources\FinalTheses\Pages;
 
 use App\Filament\Academic\Resources\FinalTheses\FinalThesisResource;
 use App\Models\Academic\FinalThesis;
-use App\Services\Academic\FinalThesisStageGradeService;
 use App\Services\Academic\FinalThesisService;
+use App\Services\Academic\FinalThesisStageGradeService;
 use BackedEnum;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -55,7 +55,7 @@ class ManageFinalThesisStageGrades extends Page
         $this->record = $this->resolveRecord($record);
         $this->mountCanAuthorizeAccess();
         $this->original = app(FinalThesisStageGradeService::class)->state($this->record);
-        $this->form->fill(['scores' => $this->original['scores']]);
+        $this->form->fill(['scores' => $this->original['scores'], 'components' => $this->original['components']]);
     }
 
     public function canManage(): bool
@@ -69,6 +69,19 @@ class ManageFinalThesisStageGrades extends Page
         $labels = __('academic.final_theses.stage_grades');
         $fields = [];
         foreach ($this->original['stages'] as $i => $stage) {
+            if (! empty($stage['elements'])) {
+                $inputs = [];
+                foreach ($stage['elements'] as $j => $element) {
+                    $inputs[] = TextInput::make("components.$i.$j")
+                        ->label($element['name'].' ('.$element['weight_pct'].'%)')
+                        ->numeric()->minValue(0)->maxValue(100)->step(0.01);
+                }
+                $fields[] = Section::make($stage['name'].' ('.$stage['weight_pct'].'%)')
+                    ->description(__('academic.thesis_settings.subtotal').' · '.($this->original['scores'][$i] ?? '—'))
+                    ->columns(2)->columnSpanFull()->schema($inputs);
+
+                continue;
+            }
             $fields[] = TextInput::make("scores.$i")
                 ->label($stage['name'])
                 ->helperText(($stage['has_exam'] ? $labels['exam'] : $labels['regular'])
@@ -95,9 +108,10 @@ class ManageFinalThesisStageGrades extends Page
     public function save(FinalThesisStageGradeService $service): void
     {
         abort_unless($this->canManage(), 403);
-        $this->record = $service->save($this->record, $this->form->getState()['scores'], $this->original);
+        $data = $this->form->getState();
+        $this->record = $service->save($this->record, $data['scores'] ?? [], $this->original, $data['components'] ?? []);
         $this->original = $service->state($this->record);
-        $this->form->fill(['scores' => $this->original['scores']]);
+        $this->form->fill(['scores' => $this->original['scores'], 'components' => $this->original['components']]);
         Notification::make()->success()->title(__('academic.final_theses.stage_grades.saved'))->send();
     }
 }
