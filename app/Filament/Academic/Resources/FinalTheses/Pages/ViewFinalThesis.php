@@ -76,6 +76,12 @@ class ViewFinalThesis extends ViewRecord
         $this->refreshViewState();
     }
 
+    protected function canResetStages(): bool
+    {
+        return $this->canManage() && $this->record->status === FinalThesis::STATUS_ACTIVE
+            && auth()->user()?->canAccessStudyProgram((int) $this->record->student?->study_program_id);
+    }
+
     public function canManage(): bool
     {
         return $this->record instanceof FinalThesis
@@ -149,7 +155,7 @@ class ViewFinalThesis extends ViewRecord
                 ->label(__('academic.final_theses.actions.reset_stage'))
                 ->icon(Heroicon::OutlinedArrowPath)
                 ->color('warning')
-                ->visible(fn (): bool => $this->canManage())
+                ->visible(fn (): bool => $this->canResetStages())
                 ->modalHeading(__('academic.final_theses.reset_stage.modal_heading'))
                 ->modalWidth('3xl')
                 ->modalSubmitActionLabel(__('academic.final_theses.reset_stage.confirm_button'))
@@ -159,7 +165,7 @@ class ViewFinalThesis extends ViewRecord
                     'simulation' => app(FinalThesisService::class)->buildResetStageSimulation($this->record),
                 ]))
                 ->action(function (): void {
-                    abort_unless($this->canManage(), 403);
+                    abort_unless($this->canResetStages(), 403);
 
                     /** @var FinalThesis $thesis */
                     $thesis = $this->record;

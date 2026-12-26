@@ -79,12 +79,15 @@ class FinalProjectAndGraduationTest extends TestCase
         $service = app(FinalProjectService::class);
 
         // 1. Student submits thesis title proposal.
-        $project = $service->submitProposal(
-            $student,
-            $period,
-            'Design and Implementation of Automated Academic Compliance Engine',
-            'Abstract summarizing modular monolith architecture.',
-        );
+        $this->actingAs($student->user);
+        Filament::setCurrentPanel(Filament::getPanel('student'));
+        Livewire::test(StudentFinalProjectPage::class)
+            ->assertSee(__('academic.student_portal.final_project.not_submitted'))
+            ->callAction('submit_proposal', data: [
+                'title' => 'Design and Implementation of Automated Academic Compliance Engine',
+                'abstract' => 'Abstract summarizing modular monolith architecture.',
+            ])->assertHasNoActionErrors()->assertSee('Design and Implementation');
+        $project = FinalProject::where('student_id', $student->id)->sole();
 
         $this->assertSame(FinalProjectStatus::Proposed, $project->status);
         $this->assertNull($project->first_supervisor_id);
@@ -134,6 +137,10 @@ class FinalProjectAndGraduationTest extends TestCase
         $this->assertSame('A', $project->grade_letter);
         $this->assertEquals(4.00, (float) $project->grade_point);
         $this->assertTrue($project->hasPassingDefense());
+        Livewire::test(StudentFinalProjectPage::class)
+            ->assertSee('Dr. Second Supervisor')->assertSee('Dr. First Examiner')
+            ->assertSee($log->notes)->assertSee(__('student_home.verified'))
+            ->assertSee('88.50 (A)');
     }
 
     public function test_judicium_approval_is_rejected_until_sks_defense_finance_and_library_clearances_pass(): void
@@ -184,7 +191,13 @@ class FinalProjectAndGraduationTest extends TestCase
         ]);
 
         // Student applies for Judicium.
-        $graduation = $finalizationService->applyForJudicium($student, $period);
+        $this->actingAs($student->user);
+        Filament::setCurrentPanel(Filament::getPanel('student'));
+        Livewire::test(StudentGraduationPage::class)
+            ->assertSee(__('student_home.missing_requirements'))->assertSee('0 / 5')
+            ->callAction('apply_judicium')->assertNotified()
+            ->assertSee(GraduationStatus::Pending->getLabel())->assertActionHidden('apply_judicium');
+        $graduation = Graduation::where('student_id', $student->id)->sole();
         $this->assertSame(GraduationStatus::Pending, $graduation->status);
 
         // Case 1: Missing SKS (0 < 6), GPA, thesis, finance, library -> rejected.
@@ -291,6 +304,9 @@ class FinalProjectAndGraduationTest extends TestCase
         $this->assertSame(6, $approved->total_credits);
         $this->assertEquals(4.00, (float) $approved->final_gpa);
         $this->assertSame(StudentStatus::Graduated, $student->refresh()->status);
+        Livewire::test(StudentGraduationPage::class)->assertOk()
+            ->assertSee('SK-YUD/2026/001')->assertSee('PISN-2026-000001')
+            ->assertSee('5 / 5')->assertActionHidden('apply_judicium');
     }
 
     public function test_drop_out_and_withdrawal_finalization_transitions_student_status(): void
@@ -404,7 +420,9 @@ class FinalProjectAndGraduationTest extends TestCase
         // Student portal thesis and judicium pages render cleanly.
         $this->actingAs($ifStudent->user);
         Filament::setCurrentPanel(Filament::getPanel('student'));
-        Livewire::test(StudentFinalProjectPage::class)->assertOk();
+        Livewire::test(StudentFinalProjectPage::class)->assertOk()
+            ->assertSee('IF Thesis Project')->assertDontSee('SI Thesis Project')
+            ->assertSee(__('student_home.no_logs'))->assertActionHidden('submit_proposal');
         Livewire::test(StudentGraduationPage::class)->assertOk();
     }
 

@@ -17,13 +17,9 @@ use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Schemas\Components\EmbeddedTable;
-use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
@@ -33,7 +29,17 @@ use Illuminate\Support\Facades\Auth;
  */
 class StudentCourseEvaluationPage extends Page implements HasTable
 {
+    use HasStudentNavigation;
     use InteractsWithTable;
+
+    protected string $view = 'filament.student.pages.student-evaluation';
+
+    public string $period = '';
+
+    public function mount(): void
+    {
+        $this->period = (string) AcademicPeriod::active()->value('id');
+    }
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedStar;
 
@@ -49,11 +55,27 @@ class StudentCourseEvaluationPage extends Page implements HasTable
         return __('academic.student_portal.edom.title');
     }
 
-    public function content(Schema $schema): Schema
+    #[\Livewire\Attributes\Computed]
+    public function periods()
     {
-        return $schema->components([
-            EmbeddedTable::make(),
+        return AcademicPeriod::orderByDesc('code')->pluck('name', 'id');
+    }
+
+    #[\Livewire\Attributes\Computed]
+    public function evaluations(): array
+    {
+        $items = $this->getTableRecords();
+        $responses = EvaluationResponse::where('student_id', $this->getCurrentStudent()?->id ?? 0)
+            ->whereIn('course_class_id', $items->pluck('course_class_id'))
+            ->whereNotNull('submitted_at')->get()
+            ->keyBy(fn ($response) => $response->academic_period_id.'-'.$response->course_class_id);
+
+        $rows = $items->map(fn ($item) => [
+            'item' => $item,
+            'response' => $responses->get($item->studyPlan->academic_period_id.'-'.$item->course_class_id),
         ]);
+
+        return ['rows' => $rows, 'done' => $rows->whereNotNull('response')->count(), 'total' => $rows->count()];
     }
 
     public function table(Table $table): Table
@@ -64,57 +86,21 @@ class StudentCourseEvaluationPage extends Page implements HasTable
 
                 return StudyPlanItem::query()
                     ->with(['studyPlan.academicPeriod', 'course', 'courseClass.lecturers'])
-                    ->whereHas('studyPlan', static fn (Builder $query) => $query
+                    ->whereHas('studyPlan', fn (Builder $query) => $query
+                        ->when($this->period !== '', fn ($q) => $q->where('academic_period_id', (int) $this->period))
                         ->where('student_id', $student?->getKey() ?? 0)
                         ->where('status', StudyPlanStatus::Approved->value))
                     ->orderByDesc('id');
             })
-            ->columns([
-                TextColumn::make('studyPlan.academicPeriod.code')
-                    ->label(__('academic.fields.academic_period'))
-                    ->sortable(),
-                TextColumn::make('course.code')
-                    ->label(__('academic.courses.fields.code')),
-                TextColumn::make('course.name')
-                    ->label(__('academic.courses.fields.name')),
-                TextColumn::make('courseClass.name')
-                    ->label(__('academic.course_classes.fields.name'))
-                    ->badge(),
-                TextColumn::make('lecturer_name')
-                    ->label(__('academic.lecturers.label'))
-                    ->state(static fn (StudyPlanItem $record): string => $record->courseClass?->lecturers?->first()?->display_name ?? '-'),
-                TextColumn::make('edom_status')
-                    ->label(__('academic.edom.fields.status'))
-                    ->badge()
-                    ->color(fn (StudyPlanItem $record): string => $this->findResponse($record) !== null ? 'success' : 'warning')
-                    ->state(fn (StudyPlanItem $record): string => $this->findResponse($record) !== null
-                        ? __('academic.edom.status_submitted')
-                        : __('academic.edom.status_pending')),
-                TextColumn::make('edom_average')
-                    ->label(__('academic.edom.fields.average_score'))
-                    ->state(function (StudyPlanItem $record): string {
-                        $response = $this->findResponse($record);
-
-                        return $response !== null ? number_format((float) $response->average_score, 2).' / 5.00' : '-';
-                    }),
-            ])
-            ->filters([
-                SelectFilter::make('academic_period_id')
-                    ->label(__('academic.fields.academic_period'))
-                    ->options(static fn (): array => AcademicPeriod::query()->orderByDesc('code')->pluck('name', 'id')->all())
-                    ->default(static fn (): ?int => AcademicPeriod::query()->active()->value('id'))
-                    ->query(static function (Builder $query, array $data): Builder {
-                        if (blank($data['value'] ?? null)) {
-                            return $query;
-                        }
-
-                        return $query->whereHas('studyPlan', static fn (Builder $sub) => $sub->where('academic_period_id', (int) $data['value']));
-                    }),
-            ])
+            ->paginated(false)
             ->recordActions([
+                Action::make('view_comment')
+                    ->label(__('academic.edom.fields.comment'))
+                    ->visible(fn (StudyPlanItem $record): bool => filled($this->findResponse($record)?->comment))
+                    ->modalDescription(fn (StudyPlanItem $record): string => (string) $this->findResponse($record)?->comment)
+                    ->modalSubmitAction(false),
                 Action::make('submit_edom')
                     ->button()
-                    ->hiddenLabel()
                     ->size('sm')
                     ->tooltip(__('academic.actions.fill_edom'))
                     ->label(__('academic.actions.fill_edom'))
@@ -136,7 +122,6 @@ class StudentCourseEvaluationPage extends Page implements HasTable
                             $fields[] = Radio::make('answers.'.$question->getKey())
                                 ->label(sprintf('%d. %s', $question->sort_order, $question->getLocalizedText()))
                                 ->options($likertOptions)
-                                ->inline()
                                 ->required();
                         }
 
@@ -191,6 +176,7 @@ class StudentCourseEvaluationPage extends Page implements HasTable
         return EvaluationResponse::query()
             ->where('academic_period_id', $periodId)
             ->where('student_id', $student->getKey())
+            ->whereNotNull('submitted_at')
             ->where('course_class_id', $item->course_class_id)
             ->first();
     }

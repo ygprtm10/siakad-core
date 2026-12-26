@@ -12,6 +12,9 @@ use App\Filament\Academic\Resources\FinalTheses\Pages\ManageFinalThesisExamRequi
 use App\Filament\Academic\Resources\FinalTheses\Pages\ManageFinalThesisStageComposition;
 use App\Filament\Academic\Resources\FinalTheses\Pages\ManageFinalThesisStageGrades;
 use App\Filament\Academic\Resources\FinalTheses\Pages\ManageFinalThesisSupervisions;
+use App\Filament\Academic\Resources\FinalTheses\Pages\ManageFinalThesisExams;
+use App\Filament\Academic\Resources\FinalTheses\Pages\ManageFinalThesisStageGrades;
+use App\Filament\Academic\Resources\FinalTheses\Pages\ManageFinalThesisFinalGrade;
 use App\Filament\Academic\Resources\FinalTheses\Pages\ViewFinalThesis;
 use App\Filament\Academic\Resources\FinalTheses\Pages\ViewFinalThesisScoreHistory;
 use App\Filament\Academic\Resources\FinalTheses\Pages\ViewFinalThesisSupervision;
@@ -68,11 +71,17 @@ use Illuminate\Support\Str;
  * Active record sub-navigation (SubNavigationPosition::Start — ordered cleanly):
  * 1. Detail (ViewFinalThesis / EditFinalThesis)
  * 2. Bimbingan (ManageFinalThesisSupervisions / Create / View / Edit)
+<<<<<<< HEAD
  * 3. Syarat & Jadwal Ujian (ManageFinalThesisExamRequirementsAndSchedules)
  * 4. Nilai per Tahap (ManageFinalThesisStageGrades / ViewFinalThesisScoreHistory / ManageFinalThesisStageComposition)
  *
  * Deferred by design (omitted cleanly with zero dead links until next phase):
  * - Nilai Akhir
+=======
+ * 3. Syarat & Jadwal Ujian (ManageFinalThesisExams)
+ * 4. Nilai per Tahap (ManageFinalThesisStageGrades)
+ * 5. Nilai Akhir (ManageFinalThesisFinalGrade)
+>>>>>>> 329acf9e4b3e2ed6082ed955148d047d5fa174a1
  */
 class FinalThesisResource extends Resource
 {
@@ -135,8 +144,14 @@ class FinalThesisResource extends Resource
         $items = $page->generateNavigationItems([
             ViewFinalThesis::class,
             ManageFinalThesisSupervisions::class,
+<<<<<<< HEAD
             ManageFinalThesisExamRequirementsAndSchedules::class,
             ManageFinalThesisStageGrades::class,
+=======
+            ManageFinalThesisExams::class,
+            ManageFinalThesisStageGrades::class,
+            ManageFinalThesisFinalGrade::class,
+>>>>>>> 329acf9e4b3e2ed6082ed955148d047d5fa174a1
         ]);
 
         if ($page instanceof EditFinalThesis && isset($items[0])) {
@@ -720,6 +735,9 @@ class FinalThesisResource extends Resource
             'view' => ViewFinalThesis::route('/{record}'),
             'edit' => EditFinalThesis::route('/{record}/edit'),
             'supervisions' => ManageFinalThesisSupervisions::route('/{record}/bimbingan'),
+            'exams' => ManageFinalThesisExams::route('/{record}/syarat-jadwal-ujian'),
+            'stage-grades' => ManageFinalThesisStageGrades::route('/{record}/nilai-per-tahap'),
+            'final-grade' => ManageFinalThesisFinalGrade::route('/{record}/nilai-akhir'),
             'create-supervision' => CreateFinalThesisSupervision::route('/{record}/bimbingan/tambah'),
             'view-supervision' => ViewFinalThesisSupervision::route('/{record}/bimbingan/{supervision}'),
             'edit-supervision' => EditFinalThesisSupervision::route('/{record}/bimbingan/{supervision}/edit'),

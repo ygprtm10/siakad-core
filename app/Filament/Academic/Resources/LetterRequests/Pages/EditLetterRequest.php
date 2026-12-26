@@ -96,7 +96,8 @@ class EditLetterRequest extends EditRecord
 
     protected function getRedirectUrl(): string
     {
-        // TODO (Deferred View Page): Redirect to LetterRequestResource::getUrl('view', ['record' => $this->record]) once implemented.
-        return LetterRequestResource::getUrl('index');
+        return LetterRequestResource::canView($this->record)
+            ? LetterRequestResource::getUrl('view', ['record' => $this->record], panel: 'academic')
+            : LetterRequestResource::getUrl('index', panel: 'academic');
     }
 }

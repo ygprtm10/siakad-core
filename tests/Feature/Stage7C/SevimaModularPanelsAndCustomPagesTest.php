@@ -715,6 +715,9 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
         Livewire::test(StudentBillingPage::class)
             ->assertOk()
             ->assertSee('INV-7C-STUDENT-001')
+            ->set('statusFilter', 'paid')->assertDontSee('INV-7C-STUDENT-001')
+            ->set('statusFilter', 'unpaid')->assertSee('INV-7C-STUDENT-001')
+            ->assertSee(__('student_home.bill_detail'))
             ->call('payInvoice', $invoice->id)
             ->assertNotified()
             ->assertSee('snap-token-7c-001');
@@ -728,6 +731,10 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
         $invoice->forceFill(['status' => InvoiceStatus::Paid, 'paid_at' => now()])->save();
 
         Livewire::test(StudentStudyPlanPage::class)
+            ->set('search', 'no-class-matches-this-query')
+            ->assertSee(__('student_home.matches'))
+            ->set('search', $courseClass->course->code)
+            ->assertSee($courseClass->course->name)
             ->call('addClass', $courseClass->id)
             ->assertNotified()
             ->call('submitStudyPlan')
@@ -766,6 +773,10 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
             ->assertSee('Unlocked')
             ->assertSee('92.00')
             ->assertSee('4.00');
+
+        Livewire::test(\App\Filament\Student\Pages\StudentTranscriptPage::class)
+            ->assertOk()->assertSee($courseClass->course->name)
+            ->assertSee('92.00')->assertSee('4.00')->assertSee(__('student_home.passed'));
     }
 
     public function test_zero_php_directives_exist_across_all_blade_views_including_emails(): void

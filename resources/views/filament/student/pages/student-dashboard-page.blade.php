@@ -1,89 +1,84 @@
-<!-- Student Portal Task-Oriented Dashboard Custom Page (/student) -->
-<x-filament-panels::page>
-    <div style="display: flex; flex-direction: column; gap: 1.5rem;">
-        <!-- Key Academic & Financial KPI Cards -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem;">
-            <x-filament::section>
-                <div style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; opacity: 0.65;">
-                    {{ __('finance.student_portal.widget.active_period') }}
-                </div>
-                <div style="margin-top: 0.35rem; font-size: 1rem; font-weight: 700;">
-                    {{ $this->metrics['period_name'] }}
-                </div>
-                <div style="margin-top: 0.5rem;">
-                    <x-filament::badge :color="$this->metrics['krs_status_color']" size="sm">
-                        KRS: {{ $this->metrics['krs_status_label'] }}
-                    </x-filament::badge>
-                </div>
-            </x-filament::section>
-
-            <x-filament::section>
-                <div style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; opacity: 0.65;">
-                    {{ __('academic.student_activities.fields.semester_gpa') }}
-                </div>
-                <div style="margin-top: 0.35rem; font-size: 1.6rem; font-weight: 800;">
-                    {{ $this->metrics['semester_gpa'] }}
-                </div>
-                <div style="margin-top: 0.25rem; font-size: 0.75rem; opacity: 0.7;">
-                    {{ __('academic.student_portal.dashboard.current_semester_ips') }}
-                </div>
-            </x-filament::section>
-
-            <x-filament::section>
-                <div style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; opacity: 0.65;">
-                    {{ __('academic.student_activities.fields.cumulative_gpa') }}
-                </div>
-                <div style="margin-top: 0.35rem; font-size: 1.6rem; font-weight: 800;">
-                    {{ $this->metrics['cumulative_gpa'] }}
-                </div>
-                <div style="margin-top: 0.25rem; font-size: 0.75rem; opacity: 0.7;">
-                    {{ $this->metrics['earned_credits'] }} SKS {{ __('academic.student_portal.transcript.earned_credits') }}
-                </div>
-            </x-filament::section>
-
-            <x-filament::section>
-                <div style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; opacity: 0.65;">
-                    {{ __('academic.student_portal.study_plan.financial_status') }}
-                </div>
-                <div style="margin-top: 0.45rem; display: flex; flex-wrap: wrap; gap: 0.4rem;">
-                    <x-filament::badge :color="$this->metrics['krs_eligible'] ? 'success' : 'danger'">
-                        KRS: {{ $this->metrics['krs_eligible'] ? __('finance.blocking.eligible') : __('finance.blocking.blocked') }}
-                    </x-filament::badge>
-                    <x-filament::badge :color="$this->metrics['exam_eligible'] ? 'success' : 'danger'">
-                        {{ __('academic.student_portal.dashboard.exam_short') }}: {{ $this->metrics['exam_eligible'] ? __('finance.blocking.eligible') : __('finance.blocking.blocked') }}
-                    </x-filament::badge>
-                </div>
-                <div style="margin-top: 0.4rem; font-size: 0.78rem; font-weight: 600; opacity: 0.8;">
-                    {{ $this->metrics['outstanding_label'] }} ({{ $this->metrics['unpaid_count'] }})
-                </div>
-            </x-filament::section>
-        </div>
-
-        <!-- Quick Shortcuts Grid -->
-        <x-filament::section
-            :heading="__('academic.student_portal.dashboard.shortcuts_heading')"
-            :description="__('academic.student_portal.dashboard.shortcuts_subheading')"
-            icon="heroicon-o-squares-2x2"
-        >
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem;">
-                @foreach ($this->shortcuts as $shortcut)
-                    <a
-                        href="{{ $shortcut['url'] }}"
-                        style="display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem; border-radius: 0.875rem; border: 1px solid rgba(148, 163, 184, 0.35); padding: 1.1rem; text-decoration: none; color: inherit;"
-                    >
-                        <div>
-                            <div style="font-size: 0.95rem; font-weight: 700;">{{ $shortcut['title'] }}</div>
-                            <div style="margin-top: 0.35rem; font-size: 0.8rem; opacity: 0.75; line-height: 1.45;">
-                                {{ $shortcut['description'] }}
-                            </div>
-                        </div>
-                        <div style="font-size: 0.8rem; font-weight: 700; color: rgb(16, 185, 129);">
-                            {{ __('gate.launcher.open_module') }} &rarr;
-                        </div>
+<div class="campus" id="home">
+    @include('filament.student.navigation', ['active' => 'home'])
+    <main class="campus-width">
+        <section class="campus-hero">
+            @include('filament.student.campus-art')
+            <div class="campus-identity">
+                <span class="campus-period"><x-heroicon-o-calendar-days />{{ $this->metrics['period_name'] }}</span>
+                <h1>{{ __('student_home.hello') }}, {{ $this->student?->full_name ?? auth()->user()->name }}!</h1>
+                <p>{{ $this->getSubheading() }}</p>
+            </div>
+            @if ($this->student)
+                <dl class="campus-stats">
+                    @foreach (['gpa' => 'cumulative_gpa', 'term' => 'semester_gpa', 'credits' => 'earned_credits', 'krs' => 'krs_status_label'] as $key => $metric)
+                        <div><dt>{{ __('student_home.'.$key) }}</dt><dd>{{ $this->metrics[$metric] }}</dd></div>
+                    @endforeach
+                </dl>
+            @endif
+        </section>
+        <section id="services">
+            <h2>{{ __('student_home.services') }}</h2>
+            <div class="campus-links">
+                @foreach ($this->shortcuts as $key => $link)
+                    <a href="{{ $link['url'] }}">
+                        <x-dynamic-component :component="$link['icon']" />
+                        {{ __('student_home.'.$key) }}
                     </a>
                 @endforeach
             </div>
-        </x-filament::section>
-    </div>
-</x-filament-panels::page>
-
+        </section>
+        <div class="campus-grid">
+            <div>
+                <section class="campus-card">
+                    <div class="campus-heading">
+                        <h2>{{ __('student_home.today') }}</h2>
+                        <a href="{{ $this->shortcuts['schedule']['url'] }}">{{ __('student_home.all') }} →</a>
+                    </div>
+                    <p>{{ now()->translatedFormat('l, j F Y') }}</p>
+                    @forelse ($this->todayClasses as $class)
+                        <div class="campus-row">
+                            <time>{{ substr($class->start_time, 0, 5) }}<small>{{ substr($class->end_time, 0, 5) }}</small></time>
+                            <div>{{ $class->course?->name }}<small>{{ $class->name }} · {{ $class->room?->name ?? '—' }}</small></div>
+                        </div>
+                    @empty
+                        <div class="campus-empty"><x-heroicon-o-calendar-days />{{ __('student_home.empty') }}</div>
+                    @endforelse
+                </section>
+                @isset($this->shortcuts['tasks'])
+                    <section class="campus-card">
+                        <div class="campus-heading">
+                            <h2>{{ __('student_home.due') }}</h2>
+                            <a href="{{ $this->shortcuts['tasks']['url'] }}">{{ __('student_home.all') }} →</a>
+                        </div>
+                        @forelse ($this->deadlines as $task)
+                            <a class="campus-row" href="{{ $this->shortcuts['tasks']['url'] }}">
+                                <time>{{ $task->due_at->translatedFormat('d M') }}<small>{{ $task->due_at->format('H:i') }}</small></time>
+                                <div>{{ $task->title }}<small>{{ $task->lectureClass?->course?->name }}</small></div>
+                            </a>
+                        @empty
+                            <div class="campus-empty"><x-heroicon-o-check-circle />{{ __('student_home.clear') }}</div>
+                        @endforelse
+                    </section>
+                @endisset
+            </div>
+            <div>
+                @if ($this->student)
+                    <section class="campus-card">
+                        <div class="campus-heading">
+                            <h2>{{ __('student_home.balance') }}</h2>
+                            <a href="{{ $this->shortcuts['billing']['url'] }}">{{ __('student_home.billing') }} →</a>
+                        </div>
+                        <strong class="campus-money">{{ $this->metrics['outstanding_label'] }}</strong>
+                        <div class="campus-access">
+                            @foreach (['krs_eligible' => 'KRS', 'exam_eligible' => __('academic.student_portal.dashboard.exam_short')] as $key => $label)
+                                <span @class(['restricted' => ! $this->metrics[$key]])>{{ $label }} · {{ $this->metrics[$key] ? __('finance.blocking.eligible') : __('finance.blocking.blocked') }}</span>
+                            @endforeach
+                        </div>
+                    </section>
+                @endif
+                @livewire(\App\Filament\Academic\Widgets\AnnouncementFeed::class)
+            </div>
+        </div>
+    </main>
+    <x-filament-actions::modals />
+</div>

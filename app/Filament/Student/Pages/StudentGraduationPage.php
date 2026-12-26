@@ -12,11 +12,8 @@ use App\Services\Academic\GraduationEligibilityService;
 use App\Services\Academic\GraduationFinalizationService;
 use BackedEnum;
 use Filament\Actions\Action;
-use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Auth;
 
@@ -25,6 +22,10 @@ use Illuminate\Support\Facades\Auth;
  */
 class StudentGraduationPage extends Page
 {
+    use HasStudentNavigation;
+
+    protected string $view = 'filament.student.pages.student-graduation';
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCheckBadge;
 
     protected static ?int $navigationSort = 8;
@@ -39,75 +40,43 @@ class StudentGraduationPage extends Page
         return __('academic.student_portal.graduation.title');
     }
 
-    public function content(Schema $schema): Schema
+    #[\Livewire\Attributes\Computed]
+    public function checklist(): array
     {
-        return $schema->components([
-            Section::make(__('academic.student_portal.graduation.checklist_section'))
-                ->columns(5)
-                ->schema([
-                    TextEntry::make('credits_check')
-                        ->label(__('academic.graduations.checklist.credits'))
-                        ->badge()
-                        ->color(fn (): string => $this->getEligibility()['credits_met'] ? 'success' : 'danger')
-                        ->state(fn (): string => sprintf(
-                            '%d / %d SKS',
-                            $this->getEligibility()['earned_credits'],
-                            $this->getEligibility()['min_graduation_credits'],
-                        )),
-                    TextEntry::make('gpa_check')
-                        ->label(__('academic.graduations.checklist.gpa'))
-                        ->badge()
-                        ->color(fn (): string => $this->getEligibility()['gpa_met'] ? 'success' : 'danger')
-                        ->state(fn (): string => sprintf(
-                            '%s / %s',
-                            number_format((float) $this->getEligibility()['cumulative_gpa'], 2),
-                            number_format((float) $this->getEligibility()['min_graduation_gpa'], 2),
-                        )),
-                    TextEntry::make('thesis_check')
-                        ->label(__('academic.graduations.checklist.thesis'))
-                        ->badge()
-                        ->color(fn (): string => $this->getEligibility()['thesis_passed'] ? 'success' : 'danger')
-                        ->state(fn (): string => $this->getEligibility()['thesis_passed']
-                            ? __('academic.graduations.checklist.passed')
-                            : __('academic.graduations.checklist.incomplete')),
-                    TextEntry::make('finance_check')
-                        ->label(__('academic.graduations.checklist.finance'))
-                        ->badge()
-                        ->color(fn (): string => $this->getEligibility()['finance_cleared'] ? 'success' : 'danger')
-                        ->state(fn (): string => $this->getEligibility()['finance_cleared']
-                            ? __('academic.graduations.checklist.cleared')
-                            : __('academic.graduations.checklist.blocked')),
-                    TextEntry::make('library_check')
-                        ->label(__('academic.graduations.checklist.library'))
-                        ->badge()
-                        ->color(fn (): string => $this->getEligibility()['library_cleared'] ? 'success' : 'warning')
-                        ->state(fn (): string => $this->getEligibility()['library_cleared']
-                            ? __('academic.graduations.checklist.cleared')
-                            : __('academic.graduations.checklist.pending')),
-                ]),
-            Section::make(__('academic.student_portal.graduation.status_section'))
-                ->columns(3)
-                ->schema([
-                    TextEntry::make('judicium_status')
-                        ->label(__('academic.graduations.fields.status'))
-                        ->badge()
-                        ->color(fn (): string|array|null => $this->getGraduation()?->status?->getColor() ?? 'gray')
-                        ->state(fn (): string => $this->getGraduation()?->status?->getLabel() ?? __('academic.student_portal.graduation.not_applied')),
-                    TextEntry::make('decree_number')
-                        ->label(__('academic.graduations.fields.decree_number'))
-                        ->state(fn (): string => $this->getGraduation()?->decree_number ?: '-'),
-                    TextEntry::make('national_diploma_number')
-                        ->label(__('academic.graduations.fields.national_diploma_number'))
-                        ->state(fn (): string => $this->getGraduation()?->national_diploma_number ?: '-'),
-                    TextEntry::make('graduation_date')
-                        ->label(__('academic.graduations.fields.graduation_date'))
-                        ->state(fn (): string => $this->getGraduation()?->graduation_date?->translatedFormat('d F Y') ?? '-'),
-                    TextEntry::make('notes')
-                        ->label(__('academic.graduations.fields.notes'))
-                        ->state(fn (): string => $this->getGraduation()?->notes ?: '-')
-                        ->columnSpan(2),
-                ]),
-        ]);
+        $result = $this->getEligibility();
+        $rows = [
+            'credits' => [
+                'met' => $result['credits_met'],
+                'value' => sprintf('%d / %d SKS', $result['earned_credits'], $result['min_graduation_credits']),
+                'link' => 'transcript',
+            ],
+            'gpa' => [
+                'met' => $result['gpa_met'],
+                'value' => sprintf('%.2f / %.2f', $result['cumulative_gpa'], $result['min_graduation_gpa']),
+                'link' => 'khs',
+            ],
+            'thesis' => [
+                'met' => $result['thesis_passed'],
+                'value' => __('academic.graduations.checklist.'.($result['thesis_passed'] ? 'passed' : 'incomplete')),
+                'link' => 'project',
+            ],
+            'finance' => [
+                'met' => $result['finance_cleared'],
+                'value' => __('academic.graduations.checklist.'.($result['finance_cleared'] ? 'cleared' : 'blocked')),
+                'link' => 'billing',
+            ],
+            'library' => [
+                'met' => $result['library_cleared'],
+                'value' => __('academic.graduations.checklist.'.($result['library_cleared'] ? 'cleared' : 'pending')),
+                'link' => null,
+            ],
+        ];
+
+        return [
+            'rows' => $rows,
+            'done' => count(array_filter(array_column($rows, 'met'))),
+            'missing' => $result['missing_requirements'],
+        ];
     }
 
     protected function getHeaderActions(): array
@@ -119,9 +88,10 @@ class StudentGraduationPage extends Page
                 ->color('primary')
                 ->requiresConfirmation()
                 ->visible(function (): bool {
-                    $graduation = $this->getGraduation();
+                    $graduation = $this->graduation;
 
-                    return $graduation === null || $graduation->status === GraduationStatus::Rejected;
+                    return $this->getCurrentStudent() !== null
+                        && ($graduation === null || $graduation->status === GraduationStatus::Rejected);
                 })
                 ->action(function (): void {
                     $student = $this->getCurrentStudent();
@@ -134,6 +104,7 @@ class StudentGraduationPage extends Page
 
                     try {
                         app(GraduationFinalizationService::class)->applyForJudicium($student, $period);
+                        unset($this->graduation, $this->checklist);
 
                         Notification::make()
                             ->title(__('academic.notifications.graduation_applied'))
@@ -169,7 +140,8 @@ class StudentGraduationPage extends Page
     /**
      * Retrieve the student's Judicium / graduation record, if any.
      */
-    private function getGraduation(): ?Graduation
+    #[\Livewire\Attributes\Computed]
+    public function graduation(): ?Graduation
     {
         $student = $this->getCurrentStudent();
 
@@ -208,6 +180,6 @@ class StudentGraduationPage extends Page
             ];
         }
 
-        return app(GraduationEligibilityService::class)->evaluate($student, $this->getGraduation());
+        return app(GraduationEligibilityService::class)->evaluate($student, $this->graduation);
     }
 }

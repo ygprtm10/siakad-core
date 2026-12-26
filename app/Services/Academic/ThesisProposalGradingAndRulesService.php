@@ -136,7 +136,8 @@ class ThesisProposalGradingAndRulesService
             ->filter(static fn (mixed $v): bool => is_string($v) && trim($v) !== '')
             ->all();
 
-        $merged = array_values(array_unique(array_merge($presets, $existingExamReqs, $existingRuleReqs)));
+        $shared = array_column(app(FinalThesisSettingsService::class)->read()['requirements'], 'name');
+        $merged = array_values(array_unique(array_merge($presets, $existingExamReqs, $existingRuleReqs, $shared)));
         sort($merged);
 
         return $merged;

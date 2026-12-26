@@ -67,18 +67,24 @@ class StudentPaymentReceiptController extends Controller
         $format = strtolower((string) $request->query('format', 'html'));
         $slug = (string) ($report['filename_slug'] ?? 'kwitansi-pembayaran');
 
-        if ($format === 'pdf' && class_exists(Pdf::class)) {
+        if ($format === 'pdf') {
             return Pdf::loadView('academic.reports.rep_kwitansi', [
                 'report' => $report,
                 'isPdf' => true,
             ])
                 ->setPaper('a4', 'portrait')
-                ->stream("{$slug}.pdf");
+                ->stream("{$slug}.pdf")
+                ->header('Cache-Control', 'private, no-store');
         }
+
+        $report['pdf_url'] = route('academic.student-payments.receipt', [
+            'payment' => $paymentModel->getKey(),
+            'format' => 'pdf',
+        ]);
 
         return response()->view('academic.reports.rep_kwitansi', [
             'report' => $report,
             'isPdf' => false,
-        ]);
+        ])->header('Cache-Control', 'private, no-store');
     }
 }

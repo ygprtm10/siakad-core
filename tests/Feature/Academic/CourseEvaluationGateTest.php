@@ -132,6 +132,13 @@ class CourseEvaluationGateTest extends TestCase
         $response1 = $edomService->submitEvaluation($student, $class1, $validAnswers1, 'Great class!');
         $this->assertSame('5.00', (string) $response1->average_score);
 
+        try {
+            $edomService->submitEvaluation($student, $class1, $validAnswers1, 'Overwrite');
+            $this->fail('A completed evaluation must not be overwritten.');
+        } catch (AcademicException $exception) {
+            $this->assertSame('Great class!', $response1->refresh()->comment);
+        }
+
         $statusPartial = $edomService->getEvaluationStatus($student, $period);
         $this->assertFalse($statusPartial['is_khs_unlocked']);
         $this->assertSame(1, $statusPartial['completed_classes']);
@@ -139,7 +146,17 @@ class CourseEvaluationGateTest extends TestCase
 
         // 4. Submit EDOM for class 2 -> KHS immediately UNLOCKED!
         $validAnswers2 = $questions->mapWithKeys(static fn (EvaluationQuestion $q): array => [$q->id => 4])->all();
-        $response2 = $edomService->submitEvaluation($student, $class2, $validAnswers2);
+        \Filament\Facades\Filament::setCurrentPanel(\Filament\Facades\Filament::getPanel('student'));
+        $this->actingAs($studentUser);
+        \Livewire\Livewire::test(\App\Filament\Student\Pages\StudentCourseEvaluationPage::class)
+            ->set('period', (string) $period->id)->assertSee('1 / 2')
+            ->assertTableActionHidden('submit_edom', $item1)
+            ->assertTableActionVisible('view_comment', $item1)
+            ->callTableAction('submit_edom', $item2, ['answers' => $validAnswers2])
+            ->assertHasNoTableActionErrors()->assertSee('2 / 2')
+            ->set('period', '-1')->assertSee(__('student_home.no_eval'));
+        $response2 = \App\Models\Academic\EvaluationResponse::where('student_id', $student->id)
+            ->where('course_class_id', $class2->id)->sole();
         $this->assertSame('4.00', (string) $response2->average_score);
 
         $statusUnlocked = $edomService->getEvaluationStatus($student, $period);

@@ -73,6 +73,9 @@ class ManageLectureClassAttendance extends Page implements HasTable
      */
     public int $totalEnrolledCount = 0;
 
+    #[\Livewire\Attributes\Locked]
+    public string $attendanceSnapshot = '';
+
     public static function getNavigationLabel(): string
     {
         return __('academic.class_data.class_attendance.navigation_label');
@@ -372,12 +375,19 @@ class ManageLectureClassAttendance extends Page implements HasTable
                             ? array_values($data['students'])
                             : [];
 
-                        app(LectureClassAttendanceService::class)->saveSessionAttendance(
-                            $class,
-                            $record,
-                            $lecturerInputs,
-                            $studentInputs,
-                        );
+                        try {
+                            app(LectureClassAttendanceService::class)->saveSessionAttendance(
+                                $class,
+                                $record,
+                                $lecturerInputs,
+                                $studentInputs,
+                                $this->attendanceSnapshot,
+                            );
+                        } catch (\Illuminate\Validation\ValidationException $exception) {
+                            Notification::make()->danger()->title($exception->getMessage())->send();
+
+                            return;
+                        }
 
                         $this->refreshSummary();
                         $this->resetTable();
@@ -401,6 +411,7 @@ class ManageLectureClassAttendance extends Page implements HasTable
         /** @var LectureClass $class */
         $class = $this->record;
         $payload = app(LectureClassAttendanceService::class)->getSessionAttendanceModalData($class, $session);
+        $this->attendanceSnapshot = hash('sha256', serialize($payload));
 
         $lecturers = [];
         foreach ($payload['lecturers'] as $row) {
