@@ -627,19 +627,11 @@ All 8 Filament panels are registered in `bootstrap/providers.php`. Internal pane
     3. **`Wisuda`** (`ViewStudentGraduation`, `/{record}/wisuda`, heading `Data Peserta Wisuda`, subheading `Detail Peserta Wisuda`) — Shows red alert `"Wisuda {NIM} - {Nama} Belum Terjadwalkan"` when unscheduled (hiding `Edit`), or the full 2-column `Detail Peserta Wisuda` card + native Filament 5 `Edit` modal (`Ukuran Toga`, `Jumlah Undangan`, `Status Kehadiran`, `Status Validasi`, `Catatan`) when scheduled.
   - **Seeder & Targeted Smoke Test:** Idempotent sanitized `StudentFinalClustersSeeder` (wired into `DatabaseSeeder`) seeds Semester 1–8 curriculum courses on the primary study program curriculum, synthetic `StudentAdmissionProfile` rows for dummy students, keeps primary student `202601001` unscheduled for Wisuda, and seeds 1 scheduled `StudentGraduation` on dummy student `202601020`; verified by single-file smoke test `tests/Feature/Academic/StudentFinalClustersSmokeTest.php`.
 
-#### Deferred Reports — `Laporan > Perkuliahan > Daftar Matakuliah` (`repp-matakuliah`)
-- **Status:** `[DEFERRED]` — Lightweight hidden placeholder page `CourseReportPage` (`/academic/repp-matakuliah`, `shouldRegisterNavigation = false`) is active so `Cetak > Laporan Matakuliah` never returns 404.
-- **Target Breadcrumb:** `Beranda > Laporan > Perkuliahan > Daftar Matakuliah`
-- **Triggered From:** `Perkuliahan > Manajemen Kurikulum > Mata Kuliah > Cetak > Laporan Matakuliah`
-- **Exact Filter Form Specification:**
-  1. `Tahun Kurikulum` — `Select`, default active/latest curriculum year (e.g. `2026`)
-  2. `Unit/Prodi Pengampu` — `Select`, hierarchical University / Faculty / Study Program, default University
-  3. `Jenis Mata Kuliah` — `Select`, placeholder `-- Semua Jenis Mata Kuliah --`
-  4. `Kelompok Mata Kuliah` — `Select`, placeholder `-- Semua Kelompok Mata Kuliah --`
-  5. `Koordinator Mata Kuliah` — searchable employee `Select` / lookup (`academic_lecturers`), placeholder `Cari Koordinator Mata Kuliah`
-  6. `Format` — `Select`, visible default `HTML` (typical PDF/Excel options to confirm during report generator build)
-  7. `KOP` — `Checkbox`: `Gunakan KOP`, checked by default
-- **Action Buttons:** **`Tampilkan`** (eye icon, blue) and **`Lihat di Tab Baru`** (external-link icon, blue).
+#### Reports � `Laporan > Perkuliahan > Daftar Matakuliah` [DONE]
+- `CourseReportPage` at `/academic/repp-matakuliah` is available from the reports sidebar and the course catalog print menu. The shared class report form supports current-tab and new-tab actions.
+- `CourseReportService` defaults to the latest accessible course year, university root, HTML and enabled KOP. Filters cover curriculum year, university/faculty/study program, course type, group and searchable coordinator. Coordinator options come from accessible courses.
+- `AcademicClassReportController::courses` at `/academic/rep-matakuliah` validates filter choices and applies academic staff access and study program scope. HTML and landscape PDF use the shared letterhead and printable layout. XLSX uses the same rows and includes the institution in the title when KOP is enabled.
+- No database changes. Focused coverage in `tests/Feature/Academic/CourseReportSmokeTest.php`.
 
 #### Deferred Cross-Module & Cross-Portal Integrations (Portal)
 | Source Page | Action / Field | Target Module Path / Deferred Integration | Status |

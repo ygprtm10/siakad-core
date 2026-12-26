@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Academic;
 
 use App\Enums\UserRole;
+use App\Filament\Academic\Pages\CourseReportPage;
 use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\Academic\AcademicClassReportService;
+use App\Services\Academic\CourseReportService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Facades\Filament;
 use Illuminate\Http\Request;
@@ -17,7 +19,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Authenticated report output controller serving HTML, DomPDF, and PhpSpreadsheet
- * .xlsx exports for the 5 SIM Akademik Laporan class & grade reports:
+ * .xlsx exports for the SIM Akademik Laporan class & grade reports:
  * rep-perkuliahan, rep-absensi, rep-nilaikuliah, rep-nilaimhs, and rep-distribusinilai.
  */
 class AcademicClassReportController extends Controller
@@ -79,6 +81,14 @@ class AcademicClassReportController extends Controller
         $report = $this->reportService->buildGradeDistributionData($request->query());
 
         return $this->respond($request, 'academic.reports.grade-distribution', $report);
+    }
+
+    public function courses(Request $request, CourseReportService $courses): Response|StreamedResponse
+    {
+        $this->authorizeAcademic($request);
+        abort_unless(CourseReportPage::canAccess(), 403);
+
+        return $this->respond($request, 'academic.reports.courses', $courses->build($request->query()));
     }
 
     /**

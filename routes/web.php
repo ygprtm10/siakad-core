@@ -230,6 +230,7 @@ Route::middleware(['auth'])->get('/academic/list-mhspa/template-import', [Academ
 
 // Authenticated SIM Akademik Laporan class, grade, administrasi & dosen output endpoints (HTML, PDF, Excel).
 Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->group(function (): void {
+    Route::get('rep-matakuliah', [AcademicClassReportController::class, 'courses'])->name('courses');
     Route::get('rep-perkuliahan', [AcademicClassReportController::class, 'lectureExecution'])->name('lecture-execution');
     Route::get('rep-absensi', [AcademicClassReportController::class, 'attendanceSheet'])->name('attendance-sheet');
     Route::get('rep-nilaikuliah', [AcademicClassReportController::class, 'lectureGrades'])->name('lecture-grades');
