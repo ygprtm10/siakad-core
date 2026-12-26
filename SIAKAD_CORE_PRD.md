@@ -668,7 +668,7 @@ Employee schedule details use the shared Filament `ScheduleDetailAction`. `Emplo
 | **`Konsultasi`** (`AdvisorConsultationResource` / `list-konsultasi/1`) | `is_krs_approved` column | **Perkuliahan > KRS** — derive/sync `is_krs_approved` dynamically from `academic_study_plans.status === 'approved'` | `[DONE]` |
 | **`Broadcast`** (`BroadcastResource` / `list-broadcast`) | Row `View` action & page | **`ViewBroadcast`** read-only detail page (`/{record}`) & table `ViewAction` button | `[DONE]` |
 | **`Pengajuan Surat`** (`LetterRequestResource` / `list-pengajuansurat`) | Row `View` action & page | **`ViewLetterRequest`** read-only detail page (`/{record}`) & table `ViewAction` eye button | `[DONE]` |
-- **Status:** Complete end-to-end semester + graduation + PDF cycle `[DONE]`; Dedicated Payment Receipt PDF route `[PLANNED]`; OBE CPL/CPMK & RPL grade conversion UI `[PLANNED — Phase 2]`.
+- **Status:** Complete end-to-end semester + graduation + PDF cycle `[DONE]`; Payment receipt PDF via `/academic/rep-kwitansi/{payment}?format=pdf` with an authenticated toolbar link and private no-store responses `[DONE]`; OBE CPL/CPMK & RPL grade conversion UI `[PLANNED — Phase 2]`.
 
 ### 4.4 Modul Keuangan (`/finance`, `/student`) — `[DONE]`
 - **Finance `Referensi` menu** `[DONE]` — `VoucherReferenceCluster` completes the six topbar entries with `Referensi > Voucher` immediately after `Pelengkap`.
