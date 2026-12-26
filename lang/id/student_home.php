@@ -40,4 +40,7 @@ return [
     'search' => 'Cari kode, mata kuliah, atau kelas',
     'confirm' => 'Kirim KRS untuk persetujuan dosen PA?',
     'matches' => 'Tidak ada kelas yang cocok.',
+    'passed' => 'Lulus',
+    'failed' => 'Tidak lulus',
+    'no_grades' => 'Belum ada nilai pada transkrip.',
 ];

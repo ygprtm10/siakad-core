@@ -40,4 +40,7 @@ return [
     'search' => 'Search code, course or class',
     'confirm' => 'Submit your study plan for approval?',
     'matches' => 'No matching classes.',
+    'passed' => 'Passed',
+    'failed' => 'Not passed',
+    'no_grades' => 'No grades on your transcript yet.',
 ];

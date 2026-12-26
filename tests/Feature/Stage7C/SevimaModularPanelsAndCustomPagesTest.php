@@ -770,6 +770,10 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
             ->assertSee('Unlocked')
             ->assertSee('92.00')
             ->assertSee('4.00');
+
+        Livewire::test(\App\Filament\Student\Pages\StudentTranscriptPage::class)
+            ->assertOk()->assertSee($courseClass->course->name)
+            ->assertSee('92.00')->assertSee('4.00')->assertSee(__('student_home.passed'));
     }
 
     public function test_zero_php_directives_exist_across_all_blade_views_including_emails(): void
