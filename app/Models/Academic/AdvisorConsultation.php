@@ -2,16 +2,18 @@
 
 namespace App\Models\Academic;
 
+use App\Enums\StudyPlanStatus;
 use App\Models\Reference\AcademicPeriod;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Academic advisor consultation topic monitoring record
  * (SIM Akademik Portal > Konsultasi — SEVIMA list_konsultasi/1).
  *
- * Interactive student/advisor messaging threads are intentionally deferred to
- * the Student Portal and Lecturer PA Portal modules.
+ * Private messages are available only through the two participant portals.
  */
 class AdvisorConsultation extends Model
 {
@@ -54,6 +56,21 @@ class AdvisorConsultation extends Model
         'is_krs_approved',
         'status',
     ];
+
+    public function messages(): HasMany
+    {
+        return $this->hasMany(AdvisorConsultationMessage::class)->orderBy('id');
+    }
+
+    public function scopeWithApproval(Builder $query): Builder
+    {
+        return $query->addSelect(['approved_plan_id' => StudyPlan::query()
+            ->select('id')
+            ->whereColumn('academic_study_plans.student_id', 'advisor_consultations.student_id')
+            ->whereColumn('academic_study_plans.academic_period_id', 'advisor_consultations.ref_academic_period_id')
+            ->where('status', StudyPlanStatus::Approved->value)
+            ->limit(1)]);
+    }
 
     /**
      * Get the attributes that should be cast.

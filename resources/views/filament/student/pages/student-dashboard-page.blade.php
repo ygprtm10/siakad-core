@@ -1,6 +1,7 @@
 <!-- Student Portal Task-Oriented Dashboard Custom Page (/student) -->
 <x-filament-panels::page>
     <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+        @livewire(\App\Filament\Academic\Widgets\AnnouncementFeed::class)
         <!-- Key Academic & Financial KPI Cards -->
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem;">
             <x-filament::section>

@@ -5,6 +5,7 @@ namespace App\Filament\Academic\Resources\LetterRequests;
 use App\Filament\Academic\Resources\LetterRequests\Pages\CreateLetterRequest;
 use App\Filament\Academic\Resources\LetterRequests\Pages\EditLetterRequest;
 use App\Filament\Academic\Resources\LetterRequests\Pages\ListLetterRequests;
+use App\Filament\Academic\Resources\LetterRequests\Pages\ViewLetterRequest;
 use App\Models\Academic\Announcement;
 use App\Models\Academic\Employee;
 use App\Models\Academic\LetterRequest;
@@ -16,6 +17,7 @@ use App\Services\Academic\LetterRequestService;
 use App\Services\Academic\LetterTemplateService;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\ViewAction;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Radio;
@@ -41,14 +43,12 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Native Filament 5 Resource for SIM Akademik (/academic) Portal > Pengajuan Surat
  * (SEVIMA list-pengajuansurat / data-pengajuansurat) integrated dynamically with
  * Setting > Setting Persuratan templates and numbering rules.
- *
- * TODO (Deferred View Page):
- * Add read-only ViewLetterRequest page (`/{record}`) and table ViewAction eye button in the next prompt.
  */
 class LetterRequestResource extends Resource
 {
@@ -289,6 +289,41 @@ class LetterRequestResource extends Resource
             ]);
     }
 
+    public static function infolist(Schema $schema): Schema
+    {
+        $labels = __('academic.letter_requests');
+        $extra = __('academic.portal_details');
+
+        return $schema->components([
+            Section::make($labels['sections']['applicant_info'])->columns(2)->schema([
+                TextEntry::make('applicant_name_display')->label($extra['applicant_name_display'])->placeholder('-'),
+                TextEntry::make('applicant_code_display')->label($extra['applicant_code_display'])->placeholder('-'),
+                TextEntry::make('applicant_role')->label($extra['applicant_role'])->placeholder('-')->badge()->formatStateUsing(fn ($state) => LetterRequest::applicantRoleOptions()[$state] ?? $state),
+                TextEntry::make('unit_label')->label($labels['fields']['unit'])->placeholder('-'),
+            ]),
+            Section::make($labels['sections']['letter_detail'])->columns(2)->schema([
+                TextEntry::make('letter_type_label')->label($labels['columns']['letter_type'])->placeholder('-'),
+                TextEntry::make('academicPeriod.name')->label($labels['fields']['academic_period'])->placeholder('-'),
+                TextEntry::make('submitted_at')->label($labels['columns']['submitted_at'])->placeholder('-')->dateTime(),
+                TextEntry::make('estimated_completion')->label($labels['columns']['estimated_completion'])->placeholder('-')->date(),
+                TextEntry::make('applicant_notes')->label($labels['fields']['applicant_notes'])->placeholder('-'),
+                TextEntry::make('attachment_original_filename')->label($labels['fields']['attachment_path'])->placeholder('-')
+                    ->url(fn (LetterRequest $record) => $record->attachment_path
+                        ? Storage::disk('public')->url($record->attachment_path)
+                        : null)->openUrlInNewTab(),
+            ]),
+            Section::make($labels['sections']['processing_status'])->columns(2)->schema([
+                TextEntry::make('status')->label($labels['fields']['status'])->placeholder('-')->badge()->formatStateUsing(fn ($state) => LetterRequest::statusOptions()[$state] ?? $state)->color(fn ($state) => LetterRequest::statusColor($state)),
+                TextEntry::make('letter_number')->label($labels['fields']['letter_number'])->placeholder('-'),
+                TextEntry::make('is_validated')->label($labels['fields']['validation'])->placeholder('-')->formatStateUsing(fn ($state) => $state ? $extra['yes'] : $extra['no']),
+                TextEntry::make('validator.name')->label($extra['validator'])->placeholder('-'),
+                TextEntry::make('validated_at')->label($extra['validated_at'])->placeholder('-')->dateTime(),
+                TextEntry::make('completed_at')->label($extra['completed_at'])->placeholder('-')->dateTime(),
+                TextEntry::make('admin_notes')->label($labels['fields']['admin_notes'])->placeholder('-'),
+            ]),
+        ]);
+    }
+
     public static function table(Table $table): Table
     {
         return $table
@@ -421,7 +456,8 @@ class LetterRequestResource extends Resource
             ], layout: FiltersLayout::AboveContent)
             ->filtersFormColumns(3)
             ->recordActions([
-                // TODO (Deferred View Page): Add ViewAction eye icon button linking to ViewLetterRequest in the next prompt.
+                ViewAction::make()->button()->hiddenLabel()->size('sm')->color('info')
+                    ->icon(Heroicon::OutlinedEye)->tooltip(__('academic.letter_requests.titles.detail')),
                 Action::make('validateAndGenerate')
                     ->button()
                     ->hiddenLabel()
@@ -560,6 +596,7 @@ class LetterRequestResource extends Resource
         return [
             'index' => ListLetterRequests::route('/'),
             'create' => CreateLetterRequest::route('/create'),
+            'view' => ViewLetterRequest::route('/{record}'),
             'edit' => EditLetterRequest::route('/{record}/edit'),
         ];
     }

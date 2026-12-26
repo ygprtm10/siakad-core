@@ -82,7 +82,8 @@ class EditBroadcast extends EditRecord
 
     protected function getRedirectUrl(): string
     {
-        // TODO (Deferred View Page): Redirect to BroadcastResource::getUrl('view', ['record' => $this->record]) once implemented.
-        return BroadcastResource::getUrl('index');
+        return BroadcastResource::canView($this->record)
+            ? BroadcastResource::getUrl('view', ['record' => $this->record], panel: 'academic')
+            : BroadcastResource::getUrl('index', panel: 'academic');
     }
 }

@@ -5,15 +5,18 @@ namespace App\Filament\Academic\Resources\Broadcasts;
 use App\Filament\Academic\Resources\Broadcasts\Pages\CreateBroadcast;
 use App\Filament\Academic\Resources\Broadcasts\Pages\EditBroadcast;
 use App\Filament\Academic\Resources\Broadcasts\Pages\ListBroadcasts;
+use App\Filament\Academic\Resources\Broadcasts\Pages\ViewBroadcast;
 use App\Models\Academic\Broadcast;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -25,9 +28,6 @@ use Filament\Tables\Table;
 /**
  * Native Filament 5 Resource for SIM Akademik (/academic) Portal > Broadcast
  * (SEVIMA list-broadcast / data-broadcast).
- *
- * TODO (Deferred View Page):
- * Add read-only ViewBroadcast page (`/{record}`) and table ViewAction button in the next prompt.
  */
 class BroadcastResource extends Resource
 {
@@ -100,6 +100,27 @@ class BroadcastResource extends Resource
             ]);
     }
 
+    public static function infolist(Schema $schema): Schema
+    {
+        $labels = __('academic.broadcasts');
+        $extra = __('academic.portal_details');
+
+        return $schema->components([
+            Section::make($labels['sections']['detail'])->columns(2)->schema([
+                TextEntry::make('title')->label($labels['fields']['title'])->placeholder('-'),
+                TextEntry::make('creator.name')->label($extra['creator'])->placeholder('-'),
+                TextEntry::make('content')->label($labels['fields']['content'])->placeholder('-')->html()->columnSpanFull(),
+            ]),
+            Section::make($labels['sections']['delivery'])->columns(2)->schema([
+                TextEntry::make('recipient_roles')->label($labels['fields']['recipient_roles'])->placeholder('-')->badge()->formatStateUsing(fn ($state) => Broadcast::recipientRoleOptions()[$state] ?? $state),
+                TextEntry::make('total_recipients')->label($labels['columns']['total_recipients'])->placeholder('-'),
+                TextEntry::make('send_email')->label($labels['fields']['send_email'])->placeholder('-')->formatStateUsing(fn ($state) => $state ? $extra['yes'] : $extra['no']),
+                TextEntry::make('status')->label($labels['columns']['status'])->placeholder('-')->badge()->formatStateUsing(fn ($state) => Broadcast::statusOptions()[$state] ?? $state)->color(fn ($state) => Broadcast::statusColor($state)),
+                TextEntry::make('sent_at')->label($extra['sent_at'])->placeholder('-')->dateTime(),
+            ]),
+        ]);
+    }
+
     public static function table(Table $table): Table
     {
         return $table
@@ -127,7 +148,8 @@ class BroadcastResource extends Resource
                     ->sortable(),
             ])
             ->recordActions([
-                // TODO (Deferred View Page): Add ViewAction linking to ViewBroadcast in the next prompt.
+                ViewAction::make()->button()->hiddenLabel()->size('sm')->color('info')
+                    ->icon(Heroicon::OutlinedEye)->tooltip(__('academic.broadcasts.titles.detail')),
                 EditAction::make()
                     ->icon(Heroicon::OutlinedPencilSquare)
                     ->button()
@@ -155,6 +177,7 @@ class BroadcastResource extends Resource
         return [
             'index' => ListBroadcasts::route('/'),
             'create' => CreateBroadcast::route('/create'),
+            'view' => ViewBroadcast::route('/{record}'),
             'edit' => EditBroadcast::route('/{record}/edit'),
         ];
     }
