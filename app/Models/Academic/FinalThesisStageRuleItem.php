@@ -29,6 +29,8 @@ class FinalThesisStageRuleItem extends Model
         'sort_order' => 1,
         'stage_type' => self::STAGE_TYPE_WITHOUT_EXAM,
         'composition_configured' => false,
+        'use_supervisor_role' => false,
+        'use_examiner_role' => false,
     ];
 
     /**
@@ -41,6 +43,14 @@ class FinalThesisStageRuleItem extends Model
         'stage_type',
         'weight',
         'composition_configured',
+        'use_supervisor_role',
+        'supervisor_role_weight',
+        'supervisor_portions',
+        'supervisor_components',
+        'use_examiner_role',
+        'examiner_role_weight',
+        'examiner_portions',
+        'examiner_components',
     ];
 
     /**
@@ -54,6 +64,14 @@ class FinalThesisStageRuleItem extends Model
             'sort_order' => 'integer',
             'weight' => 'decimal:2',
             'composition_configured' => 'boolean',
+            'use_supervisor_role' => 'boolean',
+            'supervisor_role_weight' => 'decimal:2',
+            'supervisor_portions' => 'array',
+            'supervisor_components' => 'array',
+            'use_examiner_role' => 'boolean',
+            'examiner_role_weight' => 'decimal:2',
+            'examiner_portions' => 'array',
+            'examiner_components' => 'array',
         ];
     }
 

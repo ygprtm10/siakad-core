@@ -6,7 +6,9 @@ use App\Enums\UserRole;
 use App\Filament\Academic\Resources\FinalThesisStageRules\Pages\CreateFinalThesisStageRule;
 use App\Filament\Academic\Resources\FinalThesisStageRules\Pages\EditFinalThesisStageRule;
 use App\Filament\Academic\Resources\FinalThesisStageRules\Pages\ListFinalThesisStageRules;
+use App\Filament\Academic\Resources\FinalThesisStageRules\Pages\ManageFinalThesisStageRuleRequirements;
 use App\Filament\Academic\Resources\FinalThesisStageRules\Pages\ViewFinalThesisStageRule;
+use App\Filament\Academic\Resources\FinalThesisStageRules\Pages\ViewFinalThesisStageRuleCompositions;
 use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
 use App\Models\Academic\FinalThesis;
 use App\Models\Academic\FinalThesisStageRule;
@@ -50,12 +52,10 @@ use Illuminate\Validation\Rules\Unique;
  * Perkuliahan > Data Tugas Akhir > Aturan Tahap dan Syarat Ujian TA
  * (slug: ms-syaratskripsi, heading: Pengaturan Tahap dan Syarat Ujian).
  *
- * Active record sub-navigation (SubNavigationPosition::Start):
+ * Record sub-navigation (SubNavigationPosition::Start) exposes all 3 items:
  * 1. Detail Tahap (ViewFinalThesisStageRule / EditFinalThesisStageRule)
- *
- * Deferred sub-navigation tabs (omitted with zero dead links until next phase):
- * - Syarat Tahapan
- * - Komposisi Nilai Tugas Akhir
+ * 2. Syarat Tahapan (ManageFinalThesisStageRuleRequirements)
+ * 3. Komposisi Nilai Tugas Akhir (ViewFinalThesisStageRuleCompositions — read-only)
  */
 class FinalThesisStageRuleResource extends Resource
 {
@@ -95,8 +95,10 @@ class FinalThesisStageRuleResource extends Resource
     }
 
     /**
-     * Register left record sub-navigation containing ONLY Detail Tahap for now.
-     * Syarat Tahapan and Komposisi Nilai Tugas Akhir are deferred to the next phase.
+     * Register left record sub-navigation in exact order:
+     * 1. Detail Tahap
+     * 2. Syarat Tahapan
+     * 3. Komposisi Nilai Tugas Akhir
      *
      * @return array<int, NavigationItem>
      */
@@ -104,10 +106,33 @@ class FinalThesisStageRuleResource extends Resource
     {
         $items = $page->generateNavigationItems([
             ViewFinalThesisStageRule::class,
+            ManageFinalThesisStageRuleRequirements::class,
+            ViewFinalThesisStageRuleCompositions::class,
         ]);
 
         if ($page instanceof EditFinalThesisStageRule && isset($items[0])) {
             $items[0]->isActiveWhen(static fn (): bool => true);
+        }
+
+        if (method_exists($page, 'getRecord')) {
+            $record = $page->getRecord();
+            if ($record instanceof FinalThesisStageRule) {
+                $badges = app(FinalThesisFinalGradeAndRulesService::class)->buildRuleSubnavBadges($record);
+
+                if (isset($items[1]) && $badges['requirements_badge'] !== null) {
+                    $items[1]->badge(
+                        $badges['requirements_badge'],
+                        color: $badges['requirements_badge_color'],
+                    );
+                }
+
+                if (isset($items[2]) && $badges['compositions_badge'] !== null) {
+                    $items[2]->badge(
+                        $badges['compositions_badge'],
+                        color: $badges['compositions_badge_color'],
+                    );
+                }
+            }
         }
 
         return $items;
@@ -469,6 +494,8 @@ class FinalThesisStageRuleResource extends Resource
             'create' => CreateFinalThesisStageRule::route('/tambah'),
             'view' => ViewFinalThesisStageRule::route('/{record}'),
             'edit' => EditFinalThesisStageRule::route('/{record}/edit'),
+            'requirements' => ManageFinalThesisStageRuleRequirements::route('/{record}/syarat-tahapan'),
+            'compositions' => ViewFinalThesisStageRuleCompositions::route('/{record}/komposisi-nilai'),
         ];
     }
 }

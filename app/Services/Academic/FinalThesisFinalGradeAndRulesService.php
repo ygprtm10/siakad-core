@@ -965,6 +965,235 @@ class FinalThesisFinalGradeAndRulesService
     }
 
     /**
+     * Delete a single requirement row transactionally and re-sequence remaining sort_order 1..N.
+     */
+    public function deleteStageRuleRequirement(FinalThesisStageRuleRequirement $requirement): void
+    {
+        DB::transaction(static function () use ($requirement): void {
+            $itemId = (int) $requirement->final_thesis_stage_rule_item_id;
+            $requirement->delete();
+
+            $remaining = FinalThesisStageRuleRequirement::query()
+                ->where('final_thesis_stage_rule_item_id', $itemId)
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get();
+
+            foreach ($remaining->values() as $index => $row) {
+                $expectedOrder = $index + 1;
+                if ((int) $row->sort_order !== $expectedOrder) {
+                    $row->update(['sort_order' => $expectedOrder]);
+                }
+            }
+        });
+    }
+
+    /**
+     * Compute compact sub-navigation badges for Detail Tahap, Syarat Tahapan,
+     * and Komposisi Nilai Tugas Akhir without N+1 queries.
+     *
+     * @return array{
+     *     stage_count: int,
+     *     requirements_filled: int,
+     *     requirements_total: int,
+     *     requirements_badge: ?string,
+     *     requirements_badge_color: string,
+     *     unconfigured_compositions: int,
+     *     compositions_badge: ?string,
+     *     compositions_badge_color: string
+     * }
+     */
+    public function buildRuleSubnavBadges(FinalThesisStageRule $rule): array
+    {
+        $items = $rule->items()
+            ->withCount('requirements')
+            ->get();
+
+        $totalStages = $items->count();
+        $filledRequirements = $items->filter(
+            static fn (FinalThesisStageRuleItem $item): bool => (int) ($item->requirements_count ?? 0) > 0,
+        )->count();
+
+        $unconfiguredCompositions = $items->filter(
+            static fn (FinalThesisStageRuleItem $item): bool => ! (bool) $item->composition_configured,
+        )->count();
+
+        return [
+            'stage_count' => $totalStages,
+            'requirements_filled' => $filledRequirements,
+            'requirements_total' => $totalStages,
+            'requirements_badge' => $totalStages > 0
+                ? sprintf('%d/%d', $filledRequirements, $totalStages)
+                : null,
+            'requirements_badge_color' => $totalStages > 0 && $filledRequirements === $totalStages
+                ? 'success'
+                : 'warning',
+            'unconfigured_compositions' => $unconfiguredCompositions,
+            'compositions_badge' => $unconfiguredCompositions > 0
+                ? (string) $unconfiguredCompositions
+                : null,
+            'compositions_badge_color' => 'warning',
+        ];
+    }
+
+    /**
+     * Build logic-free ViewModel payload for Komposisi & Bobot Penilai on
+     * Komposisi Nilai Tugas Akhir (ViewFinalThesisStageRuleCompositions).
+     *
+     * @return array<string, mixed>
+     */
+    public function buildRuleStageCompositionViewData(FinalThesisStageRuleItem $item): array
+    {
+        $unfilledLabel = __('academic.final_theses.stage_rules.compositions_page.unfilled');
+
+        $useSupervisor = (bool) $item->use_supervisor_role;
+        $supervisorWeight = ($useSupervisor && $item->supervisor_role_weight !== null)
+            ? round((float) $item->supervisor_role_weight, 2)
+            : null;
+        $supervisorPortions = $this->formatRuleRolePortions(
+            is_array($item->supervisor_portions) ? $item->supervisor_portions : [],
+            $supervisorWeight,
+            'academic.final_theses.stage_rules.compositions_page.supervisor_nth',
+        );
+
+        $useExaminer = (bool) $item->use_examiner_role;
+        $examinerWeight = ($useExaminer && $item->examiner_role_weight !== null)
+            ? round((float) $item->examiner_role_weight, 2)
+            : null;
+        $examinerPortions = $this->formatRuleRolePortions(
+            is_array($item->examiner_portions) ? $item->examiner_portions : [],
+            $examinerWeight,
+            'academic.final_theses.stage_rules.compositions_page.examiner_nth',
+        );
+
+        $hasAnyWeight = $supervisorWeight !== null || $examinerWeight !== null;
+        $totalWeight = round(($supervisorWeight ?? 0.0) + ($examinerWeight ?? 0.0), 2);
+
+        return [
+            'item_id' => (int) $item->getKey(),
+            'stage_name' => (string) ($item->stage?->name ?? '-'),
+            'stage_weight_formatted' => $this->formatCompactPercent((float) ($item->weight ?? 0.0)),
+            'composition_configured' => (bool) $item->composition_configured,
+            'use_supervisor_role' => $useSupervisor,
+            'supervisor_weight_is_filled' => $supervisorWeight !== null,
+            'supervisor_weight_label' => $supervisorWeight !== null
+                ? $this->formatDecimalPercent($supervisorWeight)
+                : $unfilledLabel,
+            'supervisor_portions' => $supervisorPortions,
+            'supervisor_contribution_label' => $supervisorWeight !== null
+                ? $this->formatDecimalPercent($supervisorWeight)
+                : '-',
+            'use_examiner_role' => $useExaminer,
+            'examiner_weight_is_filled' => $examinerWeight !== null,
+            'examiner_weight_label' => $examinerWeight !== null
+                ? $this->formatDecimalPercent($examinerWeight)
+                : $unfilledLabel,
+            'examiner_portions' => $examinerPortions,
+            'examiner_contribution_label' => $examinerWeight !== null
+                ? $this->formatDecimalPercent($examinerWeight)
+                : '-',
+            'total_weight_is_filled' => $hasAnyWeight,
+            'total_weight_is_valid' => $hasAnyWeight && abs($totalWeight - 100.0) <= 0.01,
+            'total_weight_label' => $hasAnyWeight
+                ? $this->formatDecimalPercent($totalWeight)
+                : $unfilledLabel,
+            'total_contribution_formatted' => $this->formatDecimalPercent($totalWeight),
+            'supervisor_components' => $this->normalizeRuleCompositionComponents(
+                is_array($item->supervisor_components) ? $item->supervisor_components : [],
+            ),
+            'examiner_components' => $this->normalizeRuleCompositionComponents(
+                is_array($item->examiner_components) ? $item->examiner_components : [],
+            ),
+        ];
+    }
+
+    /**
+     * Format stored lecturer portions for a stage rule role into ViewModel rows.
+     *
+     * @param  array<int|string, mixed>  $rawPortions
+     * @return list<array{label: string, portion_formatted: string, contribution_formatted: string}>
+     */
+    public function formatRuleRolePortions(array $rawPortions, ?float $roleWeight, string $labelTranslationKey): array
+    {
+        $rows = [];
+
+        foreach (array_values($rawPortions) as $index => $entry) {
+            if (is_array($entry)) {
+                $portionValue = is_numeric($entry['portion'] ?? null)
+                    ? round((float) $entry['portion'], 2)
+                    : (is_numeric($entry['weight'] ?? null) ? round((float) $entry['weight'], 2) : null);
+                $label = filled($entry['label'] ?? null)
+                    ? trim((string) $entry['label'])
+                    : __($labelTranslationKey, ['no' => $index + 1]);
+            } elseif (is_numeric($entry)) {
+                $portionValue = round((float) $entry, 2);
+                $label = __($labelTranslationKey, ['no' => $index + 1]);
+            } else {
+                continue;
+            }
+
+            if ($portionValue === null) {
+                continue;
+            }
+
+            $contribution = $roleWeight !== null
+                ? round(($roleWeight * $portionValue) / 100.0, 2)
+                : 0.0;
+
+            $rows[] = [
+                'label' => $label,
+                'portion_formatted' => $this->formatDecimalPercent($portionValue),
+                'contribution_formatted' => $roleWeight !== null
+                    ? $this->formatDecimalPercent($contribution)
+                    : '-',
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Normalize stored role component arrays for Komposisi Nilai view models.
+     *
+     * @param  array<int|string, mixed>  $rawComponents
+     * @return list<array{no: int, name: string, weight: float, weight_formatted: string}>
+     */
+    public function normalizeRuleCompositionComponents(array $rawComponents): array
+    {
+        $rows = [];
+
+        foreach (array_values($rawComponents) as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $name = trim((string) ($entry['name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+
+            $weight = is_numeric($entry['weight'] ?? null) ? round((float) $entry['weight'], 2) : 0.0;
+
+            $rows[] = [
+                'no' => count($rows) + 1,
+                'name' => $name,
+                'weight' => $weight,
+                'weight_formatted' => $this->formatDecimalPercent($weight),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Format a percentage value with two Indonesian decimal places (e.g. "0,00%", "50,00%").
+     */
+    public function formatDecimalPercent(float $value): string
+    {
+        return number_format(round($value, 2), 2, ',', '.').'%';
+    }
+
+    /**
      * Build logic-free ViewModel payload for ViewFinalThesisStageRule (Detail Tahap).
      *
      * @return array<string, mixed>
