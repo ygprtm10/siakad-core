@@ -198,4 +198,47 @@ class FinalThesis extends Model
             ->orderBy('supervision_number')
             ->orderBy('id');
     }
+
+    /**
+     * Per-thesis exam requirement upload & validation checks.
+     *
+     * @return HasMany<FinalThesisRequirementCheck, $this>
+     */
+    public function requirementChecks(): HasMany
+    {
+        return $this->hasMany(FinalThesisRequirementCheck::class, 'final_thesis_id');
+    }
+
+    /**
+     * Final thesis exam schedule attempts ordered chronologically.
+     *
+     * @return HasMany<FinalThesisExam, $this>
+     */
+    public function exams(): HasMany
+    {
+        return $this->hasMany(FinalThesisExam::class, 'final_thesis_id')
+            ->orderBy('exam_date')
+            ->orderBy('start_time')
+            ->orderBy('id');
+    }
+
+    /**
+     * Per-stage grading compositions (evaluator weights, portions, and components).
+     *
+     * @return HasMany<FinalThesisStageComposition, $this>
+     */
+    public function stageCompositions(): HasMany
+    {
+        return $this->hasMany(FinalThesisStageComposition::class, 'final_thesis_id');
+    }
+
+    /**
+     * Per-stage and per-exam lecturer scores.
+     *
+     * @return HasMany<FinalThesisStageScore, $this>
+     */
+    public function stageScores(): HasMany
+    {
+        return $this->hasMany(FinalThesisStageScore::class, 'final_thesis_id');
+    }
 }

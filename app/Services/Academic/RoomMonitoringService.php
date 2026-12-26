@@ -2,11 +2,14 @@
 
 namespace App\Services\Academic;
 
+use App\Filament\Academic\Resources\FinalTheses\FinalThesisResource;
 use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
 use App\Filament\Academic\Resources\ThesisProposals\ThesisProposalResource;
 use App\Models\Academic\AcademicUnitSetting;
 use App\Models\Academic\Course;
 use App\Models\Academic\Employee;
+use App\Models\Academic\FinalThesisExam;
+use App\Models\Academic\FinalThesisMember;
 use App\Models\Academic\LectureClass;
 use App\Models\Academic\LectureClassExam;
 use App\Models\Academic\LectureClassSession;
@@ -361,6 +364,16 @@ class RoomMonitoringService
                     employeeId: $employeeId,
                     includeThesis: $includeThesis,
                     includeProposal: $includeProposal,
+                );
+            }
+
+            if ($includeThesis) {
+                $this->collectFinalThesisExamEvents(
+                    eventsByRoom: $eventsByRoom,
+                    date: $date,
+                    roomIds: $roomIds,
+                    programIds: $programIds,
+                    employeeId: $employeeId,
                 );
             }
 
@@ -766,6 +779,22 @@ class RoomMonitoringService
             );
         }
 
+        if (Schema::hasTable('final_thesis_exams')) {
+            $roomIds = array_merge(
+                $roomIds,
+                FinalThesisExam::query()
+                    ->where('room_type', FinalThesisExam::ROOM_TYPE_OFFLINE)
+                    ->whereNotNull('room_id')
+                    ->whereHas('finalThesis.student', static fn (Builder $query): Builder => $query
+                        ->withoutUnitScope()
+                        ->whereIn('study_program_id', $programIds))
+                    ->distinct()
+                    ->pluck('room_id')
+                    ->map(static fn (mixed $id): int => (int) $id)
+                    ->all(),
+            );
+        }
+
         if (Schema::hasTable('thesis_proposal_exams')) {
             $roomIds = array_merge(
                 $roomIds,
@@ -1084,6 +1113,115 @@ class RoomMonitoringService
                 'left_pct' => $span[0],
                 'width_pct' => $span[1],
                 'url' => null,
+            ];
+        }
+    }
+
+    /**
+     * Collect offline Ujian TA (FinalThesisExam) timeline blocks for a given date,
+     * linking directly to FinalThesisResource exam-requirements on the academic panel.
+     *
+     * @param  array<int, list<array<string, mixed>>>  $eventsByRoom
+     * @param  list<int>  $roomIds
+     * @param  list<int>|null  $programIds
+     */
+    public function collectFinalThesisExamEvents(
+        array &$eventsByRoom,
+        string $date,
+        array $roomIds,
+        ?array $programIds,
+        ?int $employeeId,
+    ): void {
+        if (! Schema::hasTable('final_thesis_exams')) {
+            return;
+        }
+
+        $exams = FinalThesisExam::query()
+            ->with(['finalThesis.student', 'finalThesis.advisors.lecturer', 'examiners'])
+            ->where('room_type', FinalThesisExam::ROOM_TYPE_OFFLINE)
+            ->whereDate('exam_date', $date)
+            ->whereNotNull('room_id')
+            ->whereIn('room_id', $roomIds)
+            ->when($programIds !== null, static function (Builder $query) use ($programIds): void {
+                $query->whereHas('finalThesis.student', static fn (Builder $sub): Builder => $sub
+                    ->withoutUnitScope()
+                    ->whereIn('study_program_id', $programIds));
+            })
+            ->when($employeeId !== null, static function (Builder $query) use ($employeeId): void {
+                $query->where(static function (Builder $sub) use ($employeeId): void {
+                    $sub->whereHas('examiners', static fn (Builder $q): Builder => $q->where('academic_lecturers.id', $employeeId))
+                        ->orWhereHas('finalThesis.advisors', static fn (Builder $q): Builder => $q->where('employee_id', $employeeId));
+                });
+            })
+            ->orderBy('start_time')
+            ->orderBy('id')
+            ->get();
+
+        $typeLabel = __('academic.class_data.room_monitoring.activity_types.thesis_exam');
+
+        foreach ($exams as $exam) {
+            $span = $this->computeTimelineSpan((string) $exam->start_time, (string) $exam->end_time);
+
+            if ($span === null) {
+                continue;
+            }
+
+            $thesis = $exam->finalThesis;
+            $student = $thesis?->student;
+            $stageName = filled($exam->stage_name) ? (string) $exam->stage_name : $typeLabel;
+
+            $studentLabel = trim(implode(' - ', array_filter([
+                filled($student?->nim) ? (string) $student->nim : null,
+                filled($student?->full_name) ? (string) $student->full_name : null,
+            ])));
+
+            $plainTitle = filled($thesis?->title)
+                ? trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $thesis->title), ENT_QUOTES | ENT_HTML5, 'UTF-8')))
+                : '-';
+
+            $title = sprintf(
+                '[%s] %s',
+                $stageName,
+                $studentLabel !== '' ? $studentLabel : $plainTitle,
+            );
+
+            $lecturerNames = $exam->examiners
+                ->map(static fn (Lecturer $lecturer): string => (string) ($lecturer->full_name_with_titles ?: $lecturer->full_name))
+                ->concat(
+                    ($thesis?->advisors ?? collect())
+                        ->map(static fn (FinalThesisMember $sup): string => (string) ($sup->lecturer?->full_name_with_titles ?? '')),
+                )
+                ->filter(static fn (string $name): bool => $name !== '')
+                ->unique()
+                ->values()
+                ->all();
+
+            $lecturerLabel = implode(', ', $lecturerNames);
+            $timeLabel = $exam->time_range;
+
+            $tooltipParts = array_filter([
+                $typeLabel.': '.$title,
+                $timeLabel,
+                $lecturerLabel !== '' ? $lecturerLabel : null,
+                $plainTitle !== '-' ? $plainTitle : null,
+            ]);
+
+            $eventsByRoom[(int) $exam->room_id][] = [
+                'id' => 'final-thesis-exam-'.$exam->getKey(),
+                'type' => self::TYPE_THESIS_EXAM,
+                'type_label' => $typeLabel,
+                'title' => $title,
+                'time_label' => $timeLabel,
+                'lecturer_label' => $lecturerLabel,
+                'tooltip' => implode(' | ', $tooltipParts),
+                'color' => self::COLOR_THESIS_EXAM,
+                'left_pct' => $span[0],
+                'width_pct' => $span[1],
+                'url' => FinalThesisResource::getUrl(
+                    'exam-requirements',
+                    ['record' => (int) $exam->final_thesis_id],
+                    panel: 'academic',
+                ),
             ];
         }
     }
