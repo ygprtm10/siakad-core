@@ -107,9 +107,10 @@ class PortalIntegrationSmokeTest extends TestCase
         Livewire::test(AnnouncementFeed::class)->assertSeeInOrder(['Priority news', 'Student notice'])
             ->assertDontSee('Campus update')->assertDontSee('Inactive notice')->assertDontSee('Future notice')->assertDontSee('Other unit');
         $this->get('/student')->assertOk()->assertSee('Student notice');
+        $this->get('/student/konsultasi-pa')->assertOk()->assertSee(__('academic.portal_details.new'));
         $studentPage = Livewire::test(StudentConsultations::class)
             ->fillForm(['topic' => 'Study choices', 'body' => 'Can I take calculus?'])
-            ->call('sendMessage')->assertHasNoErrors()->assertSee('Can I take calculus?');
+            ->call('sendMessage')->assertHasNoErrors()->assertSee('Can I take calculus?')->assertSeeHtml('bubble mine');
         $topic = AdvisorConsultation::where('topic', 'Study choices')->firstOrFail();
         $this->assertSame($lecturer->id, $topic->employee_id);
         $this->assertNotNull($topic->last_post_at);
