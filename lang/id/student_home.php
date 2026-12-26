@@ -55,4 +55,7 @@ return [
     'all_periods' => 'Semua periode',
     'evaluated' => 'Kelas selesai dievaluasi',
     'no_eval' => 'Tidak ada kelas untuk dievaluasi pada periode ini.',
+    'no_logs' => 'Belum ada catatan bimbingan.',
+    'verified' => 'Terverifikasi',
+    'waiting' => 'Menunggu verifikasi',
 ];

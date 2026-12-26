@@ -55,4 +55,7 @@ return [
     'all_periods' => 'All periods',
     'evaluated' => 'Classes evaluated',
     'no_eval' => 'No courses to evaluate in this period.',
+    'no_logs' => 'No supervision meetings recorded yet.',
+    'verified' => 'Verified',
+    'waiting' => 'Awaiting verification',
 ];
