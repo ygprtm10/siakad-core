@@ -29,6 +29,8 @@ use Livewire\Attributes\Computed;
  */
 class StudentBillingPage extends Page
 {
+    use HasStudentNavigation;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCreditCard;
 
     protected static ?int $navigationSort = 3;

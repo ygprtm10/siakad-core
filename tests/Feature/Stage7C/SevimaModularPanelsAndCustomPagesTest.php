@@ -715,6 +715,9 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
         Livewire::test(StudentBillingPage::class)
             ->assertOk()
             ->assertSee('INV-7C-STUDENT-001')
+            ->set('statusFilter', 'paid')->assertDontSee('INV-7C-STUDENT-001')
+            ->set('statusFilter', 'unpaid')->assertSee('INV-7C-STUDENT-001')
+            ->assertSee(__('student_home.bill_detail'))
             ->call('payInvoice', $invoice->id)
             ->assertNotified()
             ->assertSee('snap-token-7c-001');

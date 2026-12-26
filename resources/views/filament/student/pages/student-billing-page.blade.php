@@ -1,149 +1,84 @@
-<!-- Student Portal Tuition & Billing Custom Page (/student) -->
-<x-filament-panels::page>
-    <div style="display: flex; flex-direction: column; gap: 1.25rem;">
-        <!-- Billing Summary KPI Cards -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem;">
-            <x-filament::section>
-                <div style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; opacity: 0.65;">
-                    {{ __('finance.student_portal.widget.outstanding_balance') }}
+<div class="campus">
+    @include('filament.student.navigation', ['active' => 'billing'])
+    <main class="campus-width portal">
+        <section class="campus-hero">
+            <a href="{{ url('/student') }}">← {{ __('student_home.home') }}</a>
+            <h1>{{ $this->getTitle() }}</h1>
+        </section>
+        <section class="campus-card">
+            <div class="campus-heading">
+                <div>
+                    <small>{{ __('finance.student_portal.widget.outstanding_balance') }}</small>
+                    <strong class="campus-money">{{ $this->billingSummary['total_outstanding_label'] }}</strong>
+                    <p>{{ __('finance.student_portal.widget.unpaid_invoices_count', ['count' => $this->billingSummary['unpaid_count']]) }}</p>
                 </div>
-                <div style="margin-top: 0.35rem; font-size: 1.35rem; font-weight: 800;">
-                    {{ $this->billingSummary['total_outstanding_label'] }}
-                </div>
-                <div style="margin-top: 0.2rem; font-size: 0.75rem; opacity: 0.7;">
-                    {{ __('finance.student_portal.widget.unpaid_invoices_count', ['count' => $this->billingSummary['unpaid_count']]) }}
-                </div>
-            </x-filament::section>
-
-            <x-filament::section>
-                <div style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; opacity: 0.65;">
-                    {{ __('finance.student_portal.widget.krs_eligibility') }}
-                </div>
-                <div style="margin-top: 0.45rem;">
-                    <x-filament::badge :color="$this->billingSummary['krs_eligible'] ? 'success' : 'danger'">
-                        {{ $this->billingSummary['krs_eligible'] ? __('finance.blocking.eligible') : __('finance.blocking.blocked') }}
-                    </x-filament::badge>
-                </div>
-            </x-filament::section>
-
-            <x-filament::section>
-                <div style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; opacity: 0.65;">
-                    {{ __('finance.student_portal.widget.exam_card_eligibility') }}
-                </div>
-                <div style="margin-top: 0.45rem;">
-                    <x-filament::badge :color="$this->billingSummary['exam_eligible'] ? 'success' : 'danger'">
-                        {{ $this->billingSummary['exam_eligible'] ? __('finance.blocking.eligible') : __('finance.blocking.blocked') }}
-                    </x-filament::badge>
-                </div>
-            </x-filament::section>
-        </div>
-
-        <!-- Structured Invoice & Termin Cards -->
-        <x-filament::section
-            :heading="__('finance.student_portal.billing.title')"
-            icon="heroicon-o-credit-card"
-        >
-            <x-slot name="afterHeader">
-                <select
-                    wire:model.live="statusFilter"
-                    style="border-radius: 0.5rem; border: 1px solid rgba(148, 163, 184, 0.45); padding: 0.35rem 0.65rem; font-size: 0.8rem; background: transparent;"
-                >
-                    <option value="all">{{ __('academic.lecturer_portal.advising.status_all') }}</option>
-                    <option value="unpaid">{{ __('finance.invoice_statuses.unpaid') }}</option>
-                    <option value="paid">{{ __('finance.invoice_statuses.paid') }}</option>
-                    <option value="waived">{{ __('finance.invoice_statuses.waived') }}</option>
-                    <option value="split">{{ __('finance.invoice_statuses.split') }}</option>
-                </select>
-            </x-slot>
-
-            @if ($this->invoiceCards === [])
-                <p style="font-size: 0.875rem; opacity: 0.75;">
-                    {{ __('finance.student_portal.billing.empty_invoices') }}
-                </p>
-            @else
-                <div style="display: flex; flex-direction: column; gap: 1rem;">
-                    @foreach ($this->invoiceCards as $card)
-                        <div
-                            wire:key="student-invoice-{{ $card['id'] }}"
-                            style="border-radius: 0.875rem; border: 1px solid rgba(148, 163, 184, 0.35); padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: 0.85rem;"
-                        >
-                            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;">
-                                <div>
-                                    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">
-                                        <span style="font-family: monospace; font-weight: 800; font-size: 0.95rem;">{{ $card['invoice_number'] }}</span>
-                                        <x-filament::badge :color="$card['is_installment'] ? 'info' : 'gray'" size="sm">
-                                            {{ $card['installment_label'] }}
-                                        </x-filament::badge>
-                                        <x-filament::badge :color="$card['blocking_stage_color']" size="sm">
-                                            {{ $card['blocking_stage_label'] }}
-                                        </x-filament::badge>
-                                    </div>
-                                    <div style="margin-top: 0.25rem; font-size: 0.8rem; opacity: 0.75;">
-                                        {{ $card['fee_type_name'] }} &middot; {{ $card['period_name'] }} &middot; {{ __('finance.invoices.fields.due_date') }}: {{ $card['due_date_label'] }}
-                                    </div>
-                                </div>
-
-                                <x-filament::badge :color="$card['status_color']">
-                                    {{ $card['status_label'] }}
-                                </x-filament::badge>
-                            </div>
-
-                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem; font-size: 0.82rem;">
-                                <div>
-                                    <div style="opacity: 0.65;">{{ __('finance.invoices.fields.gross_amount') }}</div>
-                                    <div style="font-weight: 600;">{{ $card['gross_label'] }}</div>
-                                </div>
-                                <div>
-                                    <div style="opacity: 0.65;">{{ __('finance.invoices.fields.discount_amount') }}</div>
-                                    <div style="font-weight: 600;">{{ $card['discount_label'] }}</div>
-                                </div>
-                                <div>
-                                    <div style="opacity: 0.65;">{{ __('finance.invoices.fields.admin_fee') }}</div>
-                                    <div style="font-weight: 600;">{{ $card['admin_fee_label'] }}</div>
-                                </div>
-                                <div>
-                                    <div style="opacity: 0.65;">{{ __('finance.invoices.fields.total_payable') }}</div>
-                                    <div style="font-size: 1rem; font-weight: 800;">{{ $card['total_payable_label'] }}</div>
-                                </div>
-                            </div>
-
-                            @if ($card['snap_token'])
-                                <div style="border-radius: 0.65rem; padding: 0.65rem 0.9rem; background: rgba(16, 185, 129, 0.08); font-size: 0.8rem;">
-                                    {{ __('finance.notifications.snap_token_body', ['order_id' => $card['snap_order_id'], 'token' => $card['snap_token']]) }}
-                                </div>
-                            @endif
-
-                            @if ($card['can_pay_midtrans'] || $card['can_manual_transfer'])
-                                <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
-                                    @if ($card['can_pay_midtrans'])
-                                        <x-filament::button
-                                            wire:click="payInvoice({{ $card['id'] }})"
-                                            color="primary"
-                                            size="sm"
-                                            icon="heroicon-o-credit-card"
-                                        >
-                                            {{ __('finance.actions.pay_now') }}
-                                        </x-filament::button>
-                                    @endif
-
-                                    @if ($card['can_manual_transfer'])
-                                        <x-filament::button
-                                            wire:click="mountAction('uploadManualProof', { invoice_id: {{ $card['id'] }} })"
-                                            color="gray"
-                                            outlined
-                                            size="sm"
-                                            icon="heroicon-o-arrow-up-tray"
-                                        >
-                                            {{ __('finance.actions.upload_manual_proof') }}
-                                        </x-filament::button>
-                                    @endif
-                                </div>
-                            @endif
+                <div class="facts">
+                    @foreach (['krs' => 'krs_eligibility', 'exam' => 'exam_card_eligibility'] as $key => $label)
+                        <div>
+                            <small>{{ __('finance.student_portal.widget.'.$label) }}</small>
+                            <span @class(['pill', 'warn' => ! $this->billingSummary[$key.'_eligible']])>
+                                {{ $this->billingSummary[$key.'_eligible'] ? __('finance.blocking.eligible') : __('finance.blocking.blocked') }}
+                            </span>
                         </div>
                     @endforeach
                 </div>
-            @endif
-        </x-filament::section>
-    </div>
-</x-filament-panels::page>
-
+            </div>
+        </section>
+        <div class="tools">
+            <label for="invoice-filter">{{ __('student_home.filter_invoice') }}</label>
+            <select class="field" id="invoice-filter" wire:model.live="statusFilter">
+                <option value="all">{{ __('academic.lecturer_portal.advising.status_all') }}</option>
+                @foreach (['unpaid', 'paid', 'waived', 'split'] as $option)
+                    <option value="{{ $option }}">{{ __('finance.invoice_statuses.'.$option) }}</option>
+                @endforeach
+            </select>
+        </div>
+        @forelse ($this->invoiceCards as $card)
+            <article class="campus-card" wire:key="invoice-{{ $card['id'] }}">
+                <div class="campus-heading">
+                    <div>
+                        <small>{{ $card['invoice_number'] }} · {{ $card['period_name'] }}</small>
+                        <h2>{{ $card['fee_type_name'] }}</h2>
+                        <p>{{ __('finance.invoices.fields.due_date') }} · {{ $card['due_date_label'] }}</p>
+                    </div>
+                    <div class="tools">
+                        <x-filament::badge :color="$card['status_color']">{{ $card['status_label'] }}</x-filament::badge>
+                        <x-filament::badge :color="$card['blocking_stage_color']">{{ $card['blocking_stage_label'] }}</x-filament::badge>
+                        <small>{{ $card['installment_label'] }}</small>
+                    </div>
+                </div>
+                <div class="entry">
+                    <div>
+                        <small>{{ __('finance.invoices.fields.total_payable') }}</small>
+                        <h3>{{ $card['total_payable_label'] }}</h3>
+                    </div>
+                    <div class="tools">
+                        @if ($card['can_manual_transfer'])
+                            <button type="button" class="action light" wire:loading.attr="disabled" wire:click="mountAction('uploadManualProof', { invoice_id: {{ $card['id'] }} })">{{ __('finance.actions.upload_manual_proof') }}</button>
+                        @endif
+                        @if ($card['can_pay_midtrans'])
+                            <button type="button" class="action" wire:loading.attr="disabled" wire:click="payInvoice({{ $card['id'] }})">{{ __('finance.actions.pay_now') }}</button>
+                        @endif
+                    </div>
+                </div>
+                <details>
+                    <summary>{{ __('student_home.bill_detail') }}</summary>
+                    <div class="facts">
+                        @foreach (['gross_amount' => 'gross_label', 'discount_amount' => 'discount_label', 'admin_fee' => 'admin_fee_label'] as $field => $amount)
+                            <div><small>{{ __('finance.invoices.fields.'.$field) }}</small><b>{{ $card[$amount] }}</b></div>
+                        @endforeach
+                    </div>
+                </details>
+                @if ($card['snap_token'])
+                    <details>
+                        <summary>{{ __('student_home.payment_info') }}</summary>
+                        <p>{{ __('finance.notifications.snap_token_body', ['order_id' => $card['snap_order_id'], 'token' => $card['snap_token']]) }}</p>
+                    </details>
+                @endif
+            </article>
+        @empty
+            <p class="campus-card">{{ __('finance.student_portal.billing.empty_invoices') }}</p>
+        @endforelse
+    </main>
+    <x-filament-actions::modals />
+</div>

@@ -49,4 +49,7 @@ return [
     'sent' => 'Terkumpul',
     'graded' => 'Sudah dinilai',
     'no_tasks' => 'Tidak ada tugas untuk pilihan ini.',
+    'filter_invoice' => 'Status tagihan',
+    'payment_info' => 'Detail pembayaran Midtrans',
+    'bill_detail' => 'Rincian biaya',
 ];

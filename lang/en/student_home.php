@@ -49,4 +49,7 @@ return [
     'sent' => 'Submitted',
     'graded' => 'Graded',
     'no_tasks' => 'No assignments in this view.',
+    'filter_invoice' => 'Invoice status',
+    'payment_info' => 'Midtrans payment details',
+    'bill_detail' => 'Fee breakdown',
 ];
