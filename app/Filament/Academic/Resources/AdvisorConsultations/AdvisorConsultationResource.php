@@ -14,18 +14,6 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Read-only monitoring Resource for SIM Akademik (/academic) Portal > Konsultasi
- * (Konsultasi Pembimbing — SEVIMA list-konsultasi/1).
- *
- * TODO (Deferred Cross-Portal Integrations):
- * 1. Student Portal (Portal Mahasiswa): allow students to initiate new advisor consultation
- *    topics and post replies updating `last_post_at` and `status`.
- * 2. Lecturer PA Portal (Portal Dosen Pembimbing Akademik): allow assigned academic advisors
- *    to reply to student topics and transition `status` (not_started -> in_progress -> completed).
- * 3. Perkuliahan > KRS Integration: derive or synchronize `is_krs_approved` automatically from
- *    the student's active period record in `academic_study_plans` (`status === 'approved'`).
- */
 class AdvisorConsultationResource extends Resource
 {
     protected static ?string $model = AdvisorConsultation::class;
@@ -85,7 +73,7 @@ class AdvisorConsultationResource extends Resource
      */
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with([
+        return parent::getEloquentQuery()->withApproval()->with([
             'academicPeriod',
             'student',
             'advisor',
@@ -161,6 +149,7 @@ class AdvisorConsultationResource extends Resource
                     ->sortable(),
 
                 IconColumn::make('is_krs_approved')
+                    ->state(fn (AdvisorConsultation $record): bool => $record->approved_plan_id !== null)
                     ->label(__('academic.consultations.columns.is_krs_approved'))
                     ->boolean()
                     ->alignCenter(),
