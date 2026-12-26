@@ -37,4 +37,7 @@ return [
     'room' => 'Ruang',
     'week' => 'Jadwal mingguan',
     'class' => 'Kelas',
+    'search' => 'Cari kode, mata kuliah, atau kelas',
+    'confirm' => 'Kirim KRS untuk persetujuan dosen PA?',
+    'matches' => 'Tidak ada kelas yang cocok.',
 ];

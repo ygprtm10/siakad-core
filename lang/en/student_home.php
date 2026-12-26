@@ -37,4 +37,7 @@ return [
     'room' => 'Room',
     'week' => 'Weekly schedule',
     'class' => 'Class',
+    'search' => 'Search code, course or class',
+    'confirm' => 'Submit your study plan for approval?',
+    'matches' => 'No matching classes.',
 ];

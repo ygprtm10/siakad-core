@@ -728,6 +728,10 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
         $invoice->forceFill(['status' => InvoiceStatus::Paid, 'paid_at' => now()])->save();
 
         Livewire::test(StudentStudyPlanPage::class)
+            ->set('search', 'no-class-matches-this-query')
+            ->assertSee(__('student_home.matches'))
+            ->set('search', $courseClass->course->code)
+            ->assertSee($courseClass->course->name)
             ->call('addClass', $courseClass->id)
             ->assertNotified()
             ->call('submitStudyPlan')

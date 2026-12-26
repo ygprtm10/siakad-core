@@ -80,4 +80,35 @@
 }
 @media(max-width:420px){.campus-brand small{display:none}.campus-links a{font-size:10px}}
 @media(max-width:355px){.campus-links{grid-template-columns:repeat(4,1fr)}}
+.portal{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+.portal .campus-hero{padding:24px 28px;background:linear-gradient(112deg,#063e43,#007467)}
+.portal .campus-hero a{font-size:13px;color:#cffbed}
+.portal h1{font-size:clamp(23px,4vw,31px);margin-bottom:0}
+.portal .campus-heading{flex-wrap:wrap;margin-bottom:12px}
+.portal .tools,.portal .facts{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.portal .facts{gap:16px 32px;margin-block:12px}
+.portal .facts strong,.portal .facts small{display:block}
+.portal .facts strong{font-size:19px}
+.portal small,.portal .muted{font-size:13px;color:var(--muted)}
+.portal .action,.portal .pill{display:inline-flex;align-items:center;justify-content:center;padding:11px 15px;border-radius:11px;font-weight:650;font-size:13px;line-height:1.4;background:#007467;color:white;cursor:pointer}
+.portal .action:hover{filter:brightness(.92)}
+.portal .action:disabled{opacity:.5;cursor:not-allowed}
+.portal .pill,.portal .light{background:#d9f5e8;color:#076847}
+.portal .pill{padding:5px 10px;cursor:default}
+.portal .warn{background:#ffebe2;color:#913920}
+.portal .field{min-height:44px;padding:10px 15px;border:1px solid var(--line);background:var(--paper);border-radius:11px;max-width:100%;color:var(--ink)}
+.portal .entry{display:flex;align-items:center;justify-content:space-between;gap:14px;border-top:1px solid var(--line);padding:16px 0}
+.portal .entry:last-child{padding-bottom:0}
+.portal h3{font-size:16px;font-weight:700}
+.portal .entry .action{flex:none}
+.portal progress{width:100%;accent-color:#00977c}
+.portal .notice{border-left:4px solid #ec954b;padding:14px;background:var(--paper);border-radius:10px}
+.portal .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:20px;align-items:start}
+@media(max-width:850px){
+.portal .split{grid-template-columns:minmax(0,1fr)}
+.portal .campus-hero{padding:20px}
+.portal .entry{flex-wrap:wrap}
+.portal .field{width:100%;font-size:16px}
+.portal .facts{gap:12px 20px}
+}
 </style>
