@@ -3,6 +3,7 @@
 namespace App\Filament\Academic\Resources\Employees\Pages;
 
 use App\Filament\Academic\Resources\Employees\EmployeeResource;
+use App\Filament\Academic\Resources\Employees\ScheduleDetailAction;
 use App\Models\Academic\Employee;
 use App\Models\Academic\TeachingSchedule;
 use App\Models\Reference\AcademicPeriod;
@@ -26,10 +27,6 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Left sub-navigation page "Jadwal Mengajar" (list-jadwalmengajar) for EmployeeResource,
  * using native Filament 5 Table with period filter and printable A4 Jadwal Mengajar button.
- *
- * TODO (Perkuliahan module): Add a row View action redirecting to
- * Beranda > Perkuliahan > Data Kelas > Kelas Kuliah > Data Kelas
- * (specific class detail page) once the Perkuliahan module is implemented.
  */
 class ManageEmployeeTeachingSchedule extends ManageRelatedRecords
 {
@@ -191,6 +188,7 @@ class ManageEmployeeTeachingSchedule extends ManageRelatedRecords
                     ->searchable(),
             ], layout: FiltersLayout::AboveContent)
             ->filtersFormColumns(1)
+            ->recordActions([ScheduleDetailAction::make()])
             ->emptyStateHeading(__('academic.employees.schedule.empty_teaching'));
     }
 

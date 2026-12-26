@@ -17,6 +17,6 @@
         </div>
     </x-filament::section>
 
-    <!-- Native Filament 5 Table grouped by lecture session date (no Aksi column) -->
+    <!-- Native Filament 5 Table grouped by lecture session date -->
     {{ $this->table }}
 </x-filament-panels::page>

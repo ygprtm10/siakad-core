@@ -3807,6 +3807,9 @@ return [
         'schedule' => [
             'online' => 'Online',
             'default_session_type' => 'Kuliah',
+            'view' => 'Lihat detail jadwal',
+            'detail' => 'Detail jadwal',
+            'unlinked' => 'Data kelas atau pertemuan belum dapat ditautkan secara pasti. Berikut rincian dari jadwal pegawai.',
             'empty_teaching' => 'Belum ada jadwal mengajar pada periode yang dipilih.',
             'empty_lecture' => 'Belum ada jadwal perkuliahan untuk filter yang dipilih.',
             'columns' => [

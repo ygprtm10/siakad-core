@@ -3,6 +3,8 @@
 namespace App\Services\Academic;
 
 use App\Models\Academic\Employee;
+use App\Models\Academic\LectureClass;
+use App\Models\Academic\LectureClassSession;
 use App\Models\Academic\LectureSession;
 use App\Models\Academic\TeachingSchedule;
 use App\Models\Reference\AcademicPeriod;
@@ -19,6 +21,49 @@ class EmployeeScheduleService
     public function __construct(
         private readonly EmployeeManagementService $employeeManagementService,
     ) {}
+
+    public function matchingClass(TeachingSchedule $schedule): ?LectureClass
+    {
+        if (! $schedule->ref_academic_period_id || ! $schedule->study_program_id || ! $schedule->employee_id
+            || blank($schedule->course_code) || blank($schedule->class_name)) {
+            return null;
+        }
+
+        $classes = LectureClass::query()
+            ->where('ref_academic_period_id', $schedule->ref_academic_period_id)
+            ->where('study_program_id', $schedule->study_program_id)
+            ->where('name', trim($schedule->class_name))
+            ->whereHas('course', fn ($q) => $q->where('code', trim($schedule->course_code)))
+            ->whereHas('lecturers', fn ($q) => $q->where('employee_id', $schedule->employee_id))
+            ->limit(2)->get();
+
+        return $classes->count() === 1 ? $classes->first() : null;
+    }
+
+    public function matchingSession(LectureSession $record): ?LectureClassSession
+    {
+        $schedule = $record->teachingSchedule;
+        if (! $schedule || (int) $schedule->employee_id !== (int) $record->employee_id
+            || (int) $schedule->ref_academic_period_id !== (int) $record->ref_academic_period_id
+            || ! $record->session_date || blank($record->start_time) || blank($record->end_time)) {
+            return null;
+        }
+
+        $class = $this->matchingClass($schedule);
+        if (! $class) {
+            return null;
+        }
+
+        $sessions = $class->sessions()
+            ->whereDate('session_date', $record->session_date->toDateString())
+            ->where(fn ($q) => $q->whereDoesntHave('sessionLecturers')
+                ->orWhereHas('sessionLecturers', fn ($q) => $q->where('employee_id', $record->employee_id)))
+            ->get()
+            ->filter(fn ($session) => TeachingSchedule::formatTime($session->start_time) === $record->start_time_formatted
+                && TeachingSchedule::formatTime($session->end_time) === $record->end_time_formatted);
+
+        return $sessions->count() === 1 ? $sessions->first()->setRelation('lectureClass', $class) : null;
+    }
 
     /**
      * Resolve the requested academic period or fall back to the active / latest seeded period.

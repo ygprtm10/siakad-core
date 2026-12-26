@@ -3,6 +3,7 @@
 namespace App\Filament\Academic\Resources\Employees\Pages;
 
 use App\Filament\Academic\Resources\Employees\EmployeeResource;
+use App\Filament\Academic\Resources\Employees\ScheduleDetailAction;
 use App\Models\Academic\Employee;
 use App\Models\Academic\LectureSession;
 use App\Services\Academic\EmployeeScheduleService;
@@ -25,10 +26,6 @@ use Throwable;
 /**
  * Left sub-navigation page "Jadwal Minggu Ini" (list-jadwalajar) for EmployeeResource,
  * rendering a 100% native Filament 5 Table grouped by lecture session date.
- *
- * TODO (Perkuliahan module): Add a row View action redirecting to
- * Beranda > Perkuliahan > Data Kelas > Kelas Kuliah > Jadwal Perkuliahan > Data Jadwal
- * (specific LectureSession detail page) once the Perkuliahan module is implemented.
  */
 class ManageEmployeeWeeklySchedule extends Page implements HasTable
 {
@@ -123,7 +120,7 @@ class ManageEmployeeWeeklySchedule extends Page implements HasTable
             ->paginated(false)
             ->groups([
                 Group::make('session_date')
-                    ->date()
+                    ->getKeyFromRecordUsing(static fn (LectureSession $record): string => $record->session_date->toDateString())
                     ->titlePrefixedWithLabel(false)
                     ->getTitleFromRecordUsing(static fn (LectureSession $record): string => $record->formatted_full_day_date),
             ])
@@ -160,6 +157,7 @@ class ManageEmployeeWeeklySchedule extends Page implements HasTable
                     ->color(static fn (LectureSession $record): string => $record->status_color)
                     ->alignCenter(),
             ])
+            ->recordActions([ScheduleDetailAction::make()])
             ->emptyStateHeading(__('academic.employees.weekly_schedule.empty_week'))
             ->emptyStateIcon(Heroicon::OutlinedCalendarDays);
     }
