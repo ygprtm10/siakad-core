@@ -244,6 +244,9 @@
                         {{ __('academic.class_data.class_attendance.actions.back_to_list') }}
                     </a>
                 @endif
+                @if (! empty($report['pdf_url']))
+                    <a class="print-btn" href="{{ $report['pdf_url'] }}" target="_blank" rel="noopener">PDF</a>
+                @endif
                 <button type="button" class="print-btn" onclick="window.print()">
                     {{ __('academic.reports.common.actions.print') }}
                 </button>

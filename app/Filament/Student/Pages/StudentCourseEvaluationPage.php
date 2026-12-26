@@ -112,6 +112,11 @@ class StudentCourseEvaluationPage extends Page implements HasTable
                     }),
             ])
             ->recordActions([
+                Action::make('view_comment')
+                    ->label(__('academic.edom.fields.comment'))
+                    ->visible(fn (StudyPlanItem $record): bool => filled($this->findResponse($record)?->comment))
+                    ->modalDescription(fn (StudyPlanItem $record): string => (string) $this->findResponse($record)?->comment)
+                    ->modalSubmitAction(false),
                 Action::make('submit_edom')
                     ->button()
                     ->hiddenLabel()
@@ -191,6 +196,7 @@ class StudentCourseEvaluationPage extends Page implements HasTable
         return EvaluationResponse::query()
             ->where('academic_period_id', $periodId)
             ->where('student_id', $student->getKey())
+            ->whereNotNull('submitted_at')
             ->where('course_class_id', $item->course_class_id)
             ->first();
     }

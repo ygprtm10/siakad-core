@@ -1,0 +1,166 @@
+<?php
+
+namespace Tests\Feature\Academic;
+
+use App\Filament\Academic\Resources\LectureClasses\Pages\ManageLectureClassAssignments;
+use App\Filament\Academic\Resources\LectureClasses\Pages\ListLectureClasses;
+use App\Models\Academic\LectureClassAssignment;
+use App\Enums\UserRole;
+use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
+use App\Models\Academic\LectureClass;
+use App\Models\User;
+use Database\Seeders\AcademicSeeder;
+use Database\Seeders\CourseCatalogSeeder;
+use Database\Seeders\CurriculumYearSeeder;
+use Database\Seeders\LectureClassSeeder;
+use Database\Seeders\ReferenceSeeder;
+use Database\Seeders\RoleAndPermissionSeeder;
+use Database\Seeders\SpmbReferenceSeeder;
+use Database\Seeders\UniversityProfileSeeder;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class ClassAssignmentsSmokeTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed([
+            RoleAndPermissionSeeder::class,
+            ReferenceSeeder::class,
+            UniversityProfileSeeder::class,
+            CurriculumYearSeeder::class,
+            AcademicSeeder::class,
+            CourseCatalogSeeder::class,
+            SpmbReferenceSeeder::class,
+            LectureClassSeeder::class,
+            \Database\Seeders\StudentSeeder::class,
+        ]);
+
+        $this->admin = User::query()->where('username', 'superadmin')->first()
+            ?? User::factory()->create([
+                'name' => 'Test Academic Admin',
+                'username' => 'test_assignments_admin',
+                'email' => 'test_assignments_admin@siakad.test',
+                'locale' => 'id',
+                'is_active' => true,
+            ]);
+
+        if (! $this->admin->hasRole(UserRole::SuperAdmin->value)) {
+            $this->admin->assignRole(UserRole::SuperAdmin->value);
+        }
+
+        $this->actingAs($this->admin);
+        Filament::setCurrentPanel(Filament::getPanel('academic'));
+    }
+
+    public function test_only_approved_students_can_submit_once_before_deadline(): void
+    {
+        $student = \App\Models\Academic\Student::whereNotNull('user_id')->firstOrFail();
+        $class = LectureClass::firstOrFail();
+        $enrollment = $class->enrollments()->create([
+            'student_id' => $student->id, 'student_nim' => $student->nim, 'student_name' => $student->full_name,
+            'krs_status' => 'pending',
+        ]);
+        $task = new LectureClassAssignment(['title' => 'Essay', 'instructions' => 'Explain', 'due_at' => now()->addDay()]);
+        $task->lecture_class_id = $class->id;
+        $task->save();
+        $this->actingAs($student->user);
+        Filament::setCurrentPanel(Filament::getPanel('student'));
+        $page = \App\Filament\Student\Pages\StudentAssignments::class;
+        Livewire::test($page)->assertCanNotSeeTableRecords([$task]);
+        $enrollment->update(['krs_status' => 'approved']);
+        Livewire::test($page)->assertCanSeeTableRecords([$task])
+            ->callTableAction('submit', $task, ['answer' => 'My answer']);
+        $this->assertSame('My answer', $task->submissions()->sole()->answer);
+        Livewire::test($page)->assertTableActionHidden('submit', $task);
+        $late = $task->replicate();
+        $late->due_at = now()->subDay();
+        $late->save();
+        Livewire::test($page)->assertTableActionHidden('submit', $late);
+    }
+
+    public function test_only_assigned_lecturers_grade_and_students_see_feedback(): void
+    {
+        $student = \App\Models\Academic\Student::whereNotNull('user_id')->firstOrFail();
+        $lecturer = \App\Models\Academic\Lecturer::whereNotNull('user_id')->firstOrFail();
+        $class = LectureClass::firstOrFail();
+        $class->enrollments()->create([
+            'student_id' => $student->id, 'student_nim' => $student->nim, 'student_name' => $student->full_name,
+            'krs_status' => 'approved',
+        ]);
+        $task = new LectureClassAssignment(['title' => 'Essay', 'instructions' => 'Explain', 'due_at' => now()->addDay()]);
+        $task->lecture_class_id = $class->id;
+        $task->save();
+        $answer = $task->submissions()->create(['student_id' => $student->id, 'answer' => 'Example']);
+        $this->actingAs($lecturer->user);
+        $page = \App\Filament\Academic\Pages\GradeAssignments::class;
+        $class->lecturers()->where('employee_id', $lecturer->id)->delete();
+        Livewire::test($page)->assertCanNotSeeTableRecords([$answer]);
+        $class->lecturers()->create(['employee_id' => $lecturer->id]);
+        Livewire::test($page)->callTableAction('grade', $answer, ['score' => 101])->assertHasTableActionErrors(['score']);
+        Livewire::test($page)->callTableAction('grade', $answer, ['score' => 85, 'feedback' => 'Well argued']);
+        $this->assertEquals(85, $answer->refresh()->score);
+        $this->assertEquals($lecturer->id, $answer->graded_by);
+        $this->actingAs($student->user);
+        Filament::setCurrentPanel(Filament::getPanel('student'));
+        Livewire::test(\App\Filament\Student\Pages\StudentAssignments::class)->assertSee('Well argued');
+    }
+
+    public function test_stale_attendance_does_not_replace_a_newer_answer(): void
+    {
+        $class = LectureClass::firstOrFail();
+        $student = \App\Models\Academic\Student::firstOrFail();
+        $class->enrollments()->create([
+            'student_id' => $student->id, 'student_nim' => $student->nim, 'student_name' => $student->full_name,
+        ]);
+        $session = $class->sessions()->create([
+            'session_number' => 99, 'session_date' => today(), 'start_time' => '08:00', 'end_time' => '09:00',
+            'status' => \App\Models\Academic\LectureClassSession::STATUS_COMPLETED,
+        ]);
+        $service = app(\App\Services\Academic\LectureClassAttendanceService::class);
+        $data = $service->getSessionAttendanceModalData($class, $session);
+        $version = hash('sha256', serialize($data));
+        $data['students'][0]['status'] = 'present';
+        $service->saveSessionAttendance($class, $session, $data['lecturers'], $data['students'], $version);
+        $data['students'][0]['status'] = 'absent';
+        try {
+            $service->saveSessionAttendance($class, $session, $data['lecturers'], $data['students'], $version);
+            $this->fail('A stale attendance form must be rejected.');
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            $this->assertSame('present', $session->studentAttendances()->sole()->status);
+        }
+    }
+
+    public function test_class_assignments_are_scoped_and_prerequisites_open(): void
+    {
+        $class = LectureClass::firstOrFail();
+        $other = LectureClass::whereKeyNot($class->id)->firstOrFail();
+        $data = ['title' => 'Essay', 'instructions' => 'Write a summary', 'due_at' => '2030-04-01 10:00:00'];
+        $page = Livewire::test(ManageLectureClassAssignments::class, ['record' => $class->id])
+            ->assertOk()
+            ->callTableAction('create', data: $data)
+            ->assertHasNoTableActionErrors();
+
+        $task = LectureClassAssignment::sole();
+        $this->assertEquals($class->id, $task->lecture_class_id);
+        Livewire::test(ManageLectureClassAssignments::class, ['record' => $other->id])
+            ->assertCanNotSeeTableRecords([$task]);
+
+        $page->callTableAction('edit', $task, ['title' => 'Revised'] + $data);
+        $this->assertSame('Revised', $task->refresh()->title);
+        $page->callTableAction('delete', $task);
+        $this->assertModelMissing($task);
+
+        Livewire::test(ListLectureClasses::class)
+            ->mountTableAction('prerequisites', $class)
+            ->assertActionMounted(\Filament\Actions\Testing\TestAction::make('prerequisites')->table($class));
+    }
+}

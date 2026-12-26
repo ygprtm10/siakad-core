@@ -2591,6 +2591,7 @@ return [
     ],
 
     'edom' => [
+        'already_sent' => 'Evaluasi sudah dikirim.',
         'status_submitted' => 'Sudah Diisi',
         'status_pending' => 'Belum Diisi',
         'fields' => [
@@ -6830,6 +6831,26 @@ return [
                 'available_students' => 'Tidak ada mahasiswa yang cocok dengan filter atau seluruhnya sudah terdaftar di kelas ini.',
             ],
         ],
+        'assignments' => [
+            'score' => 'Nilai tugas',
+            'feedback' => 'Umpan balik',
+            'grade' => 'Beri nilai',
+            'student' => 'Mahasiswa',
+            'grading' => 'Penilaian tugas',
+            'answer' => 'Jawaban',
+            'submit' => 'Kumpulkan',
+            'closed' => 'Pengumpulan sudah ditutup.',
+            'sent' => 'Dikumpulkan',
+            'course' => 'Mata kuliah',
+            'pending' => 'Belum dikumpulkan',
+            'label' => 'Tugas Kuliah',
+            'title' => 'Judul tugas',
+            'instructions' => 'Instruksi',
+            'due' => 'Batas pengumpulan',
+            'prerequisites' => 'Prasyarat mata kuliah',
+            'none' => 'Tidak ada prasyarat yang tercatat.',
+        ],
+
         'class_contract' => [
             'navigation_label' => 'Kontrak Kuliah',
             'title' => 'Kontrak Kuliah',
@@ -6993,6 +7014,7 @@ return [
             ],
         ],
         'class_attendance' => [
+            'stale' => 'Presensi berubah. Buka ulang formulir sebelum menyimpan.',
             'navigation_label' => 'Presensi Kelas',
             'title' => 'Presensi Kelas',
             'subheading' => 'Riwayat Perkuliahan dan Presensi Kelas',

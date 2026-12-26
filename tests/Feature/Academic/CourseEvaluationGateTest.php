@@ -132,6 +132,13 @@ class CourseEvaluationGateTest extends TestCase
         $response1 = $edomService->submitEvaluation($student, $class1, $validAnswers1, 'Great class!');
         $this->assertSame('5.00', (string) $response1->average_score);
 
+        try {
+            $edomService->submitEvaluation($student, $class1, $validAnswers1, 'Overwrite');
+            $this->fail('A completed evaluation must not be overwritten.');
+        } catch (AcademicException $exception) {
+            $this->assertSame('Great class!', $response1->refresh()->comment);
+        }
+
         $statusPartial = $edomService->getEvaluationStatus($student, $period);
         $this->assertFalse($statusPartial['is_khs_unlocked']);
         $this->assertSame(1, $statusPartial['completed_classes']);

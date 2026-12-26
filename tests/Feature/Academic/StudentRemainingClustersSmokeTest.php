@@ -518,7 +518,26 @@ class StudentRemainingClustersSmokeTest extends TestCase
             ->assertSee('KWITANSI PEMBAYARAN')
             ->assertSee('PAY/20261/0000146')
             ->assertSee('AM - Almamater')
-            ->assertSee('Raka Pratama');
+            ->assertSee('Raka Pratama')
+            ->assertSee($receiptUrl.'?format=pdf');
+
+        $pdf = $this->get($receiptUrl.'?format=pdf')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringContainsString('no-store', $pdf->headers->get('Cache-Control'));
+        $this->assertStringContainsString('kwitansi-PAY202610000146.pdf', $pdf->headers->get('Content-Disposition'));
+        $this->assertStringStartsWith('%PDF-', $pdf->getContent());
+        $this->assertStringEndsWith('%%EOF', trim($pdf->getContent()));
+
+        if ($binary = (new \Symfony\Component\Process\ExecutableFinder)->find('pdftotext')) {
+            $extract = new \Symfony\Component\Process\Process([$binary, '-', '-']);
+            $extract->setInput($pdf->getContent())->mustRun();
+            $this->assertStringContainsString('PAY/20261/0000146', $extract->getOutput());
+            $this->assertStringContainsString('Raka Pratama', $extract->getOutput());
+        }
+
+        $this->actingAs($this->semesterTwoStudent->user)
+            ->get($receiptUrl.'?format=pdf')->assertForbidden();
     }
 
     public function test_study_leaves_shows_ineligible_banner_for_sem1_and_allows_create_approve_for_sem2(): void

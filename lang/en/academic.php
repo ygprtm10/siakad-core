@@ -2591,6 +2591,7 @@ return [
     ],
 
     'edom' => [
+        'already_sent' => 'Evaluation already submitted.',
         'status_submitted' => 'Submitted',
         'status_pending' => 'Pending',
         'fields' => [
@@ -6830,6 +6831,26 @@ return [
                 'available_students' => 'No students match the selected filters or all matching students are already enrolled in this class.',
             ],
         ],
+        'assignments' => [
+            'score' => 'Score',
+            'feedback' => 'Feedback',
+            'grade' => 'Grade',
+            'student' => 'Student',
+            'grading' => 'Assignment grading',
+            'answer' => 'Answer',
+            'submit' => 'Submit',
+            'closed' => 'Submissions are closed.',
+            'sent' => 'Submitted',
+            'course' => 'Course',
+            'pending' => 'Not submitted',
+            'label' => 'Class assignments',
+            'title' => 'Assignment title',
+            'instructions' => 'Instructions',
+            'due' => 'Due date',
+            'prerequisites' => 'Course prerequisites',
+            'none' => 'No prerequisites recorded.',
+        ],
+
         'class_contract' => [
             'navigation_label' => 'Course Contract',
             'title' => 'Course Contract',
@@ -6993,6 +7014,7 @@ return [
             ],
         ],
         'class_attendance' => [
+            'stale' => 'Attendance has changed. Reopen the form before saving.',
             'navigation_label' => 'Class Attendance',
             'title' => 'Class Attendance',
             'subheading' => 'Lecture History and Class Attendance',
