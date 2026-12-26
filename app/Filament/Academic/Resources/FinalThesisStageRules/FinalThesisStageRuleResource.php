@@ -55,7 +55,7 @@ use Illuminate\Validation\Rules\Unique;
  * Record sub-navigation (SubNavigationPosition::Start) exposes all 3 items:
  * 1. Detail Tahap (ViewFinalThesisStageRule / EditFinalThesisStageRule)
  * 2. Syarat Tahapan (ManageFinalThesisStageRuleRequirements)
- * 3. Komposisi Nilai Tugas Akhir (ViewFinalThesisStageRuleCompositions — read-only)
+ * 3. Komposisi Nilai Tugas Akhir (ViewFinalThesisStageRuleCompositions — View & Ubah Data Edit mode)
  */
 class FinalThesisStageRuleResource extends Resource
 {

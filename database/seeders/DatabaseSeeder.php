@@ -72,6 +72,7 @@ class DatabaseSeeder extends Seeder
             FinalThesisSeeder::class,
             FinalThesisExamAndGradeSeeder::class,
             FinalThesisFinalGradeAndRulesSeeder::class,
+            FinalThesisClosureSeeder::class,
         ]);
 
         app(WorkUnitSyncService::class)->sync();

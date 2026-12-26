@@ -7,13 +7,17 @@ use App\Filament\Academic\Resources\FinalTheses\FinalThesisResource;
 use App\Models\Academic\Course;
 use App\Models\Academic\FinalThesis;
 use App\Models\Academic\FinalThesisExamRequirement;
+use App\Models\Academic\FinalThesisGradeElement;
 use App\Models\Academic\FinalThesisStage;
+use App\Models\Academic\FinalThesisStageComposition;
 use App\Models\Academic\FinalThesisStageRule;
 use App\Models\Academic\FinalThesisStageRuleItem;
 use App\Models\Academic\FinalThesisStageRuleRequirement;
 use App\Models\Academic\LectureClass;
 use App\Models\Academic\LectureClassEnrollment;
 use App\Models\Academic\Student;
+use App\Models\Academic\ThesisProposalGradeElement;
+use App\Models\Academic\ThesisRequirementReference;
 use App\Models\Reference\AcademicPeriod;
 use BackedEnum;
 use Illuminate\Support\Facades\DB;
@@ -138,14 +142,207 @@ class FinalThesisFinalGradeAndRulesService
     }
 
     /**
-     * Deduplicated preset list of requirement names from existing TA exam requirements
-     * and configured stage rule requirements.
+     * Ordered selectable grade element options from FinalThesisGradeElement
+     * (falling back to ThesisProposalGradeElement if empty), formatted as "code - name".
+     *
+     * @return array<int, string>
+     */
+    public function getGradeElementOptions(): array
+    {
+        if (Schema::hasTable('final_thesis_grade_elements')) {
+            $elements = FinalThesisGradeElement::query()
+                ->orderBy('sort_order')
+                ->orderBy('code')
+                ->orderBy('name')
+                ->get();
+
+            if ($elements->isNotEmpty()) {
+                return $elements
+                    ->mapWithKeys(static fn (FinalThesisGradeElement $element): array => [
+                        (int) $element->getKey() => sprintf('%s - %s', (string) $element->code, (string) $element->name),
+                    ])
+                    ->all();
+            }
+        }
+
+        if (Schema::hasTable('thesis_proposal_grade_elements')) {
+            return ThesisProposalGradeElement::query()
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get()
+                ->mapWithKeys(static fn (ThesisProposalGradeElement $element): array => [
+                    (int) $element->getKey() => sprintf('%s - %s', (string) $element->code, (string) $element->name),
+                ])
+                ->all();
+        }
+
+        return [];
+    }
+
+    /**
+     * Map of selectable grade element IDs to display names.
+     *
+     * @return array<int, string>
+     */
+    public function getGradeElementNameMap(): array
+    {
+        if (Schema::hasTable('final_thesis_grade_elements')) {
+            $elements = FinalThesisGradeElement::query()
+                ->orderBy('sort_order')
+                ->orderBy('code')
+                ->orderBy('name')
+                ->get();
+
+            if ($elements->isNotEmpty()) {
+                return $elements
+                    ->mapWithKeys(static fn (FinalThesisGradeElement $element): array => [
+                        (int) $element->getKey() => (string) $element->name,
+                    ])
+                    ->all();
+            }
+        }
+
+        if (Schema::hasTable('thesis_proposal_grade_elements')) {
+            return ThesisProposalGradeElement::query()
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get()
+                ->mapWithKeys(static fn (ThesisProposalGradeElement $element): array => [
+                    (int) $element->getKey() => (string) $element->name,
+                ])
+                ->all();
+        }
+
+        return [];
+    }
+
+    /**
+     * Determine whether a FinalThesisGradeElement is currently referenced by any
+     * stage rule composition or student stage composition.
+     */
+    public function isGradeElementInUse(FinalThesisGradeElement $element): bool
+    {
+        $targetId = (int) $element->getKey();
+
+        if (Schema::hasTable('final_thesis_stage_rule_items')) {
+            $ruleItems = FinalThesisStageRuleItem::query()
+                ->select(['id', 'supervisor_components', 'examiner_components'])
+                ->where(static function ($query): void {
+                    $query->whereNotNull('supervisor_components')
+                        ->orWhereNotNull('examiner_components');
+                })
+                ->get();
+
+            foreach ($ruleItems as $item) {
+                foreach (['supervisor_components', 'examiner_components'] as $column) {
+                    $components = is_array($item->{$column}) ? $item->{$column} : [];
+                    foreach ($components as $entry) {
+                        if (is_array($entry) && (int) ($entry['element_id'] ?? 0) === $targetId) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (Schema::hasTable('final_thesis_stage_compositions')) {
+            $compositions = FinalThesisStageComposition::query()
+                ->select(['id', 'supervisor_components', 'examiner_components'])
+                ->where(static function ($query): void {
+                    $query->whereNotNull('supervisor_components')
+                        ->orWhereNotNull('examiner_components');
+                })
+                ->get();
+
+            foreach ($compositions as $composition) {
+                foreach (['supervisor_components', 'examiner_components'] as $column) {
+                    $components = is_array($composition->{$column}) ? $composition->{$column} : [];
+                    foreach ($components as $entry) {
+                        if (is_array($entry) && (int) ($entry['element_id'] ?? 0) === $targetId) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Propagate a FinalThesisGradeElement rename to stored stage rule composition component snapshots.
+     */
+    public function syncGradeElementRename(FinalThesisGradeElement $element): void
+    {
+        if (! Schema::hasTable('final_thesis_stage_rule_items')) {
+            return;
+        }
+
+        $targetId = (int) $element->getKey();
+        $newName = trim((string) $element->name);
+
+        if ($targetId <= 0 || $newName === '') {
+            return;
+        }
+
+        $items = FinalThesisStageRuleItem::query()
+            ->where(static function ($query): void {
+                $query->whereNotNull('supervisor_components')
+                    ->orWhereNotNull('examiner_components');
+            })
+            ->get();
+
+        foreach ($items as $item) {
+            $dirty = false;
+            $updates = [];
+
+            foreach (['supervisor_components', 'examiner_components'] as $column) {
+                $components = is_array($item->{$column}) ? $item->{$column} : [];
+                $changed = false;
+
+                foreach ($components as $idx => $entry) {
+                    if (is_array($entry) && (int) ($entry['element_id'] ?? 0) === $targetId) {
+                        $components[$idx]['name'] = $newName;
+                        $changed = true;
+                    }
+                }
+
+                if ($changed) {
+                    $updates[$column] = $components;
+                    $dirty = true;
+                }
+            }
+
+            if ($dirty) {
+                $item->update($updates);
+            }
+        }
+    }
+
+    /**
+     * Deduplicated preset list of requirement names pulling active ThesisRequirementReference
+     * rows first, merged cleanly with existing TA exam & stage rule requirement names.
      *
      * @return list<string>
      */
     public function requirementPresetOptions(): array
     {
         $names = [];
+
+        if (Schema::hasTable('thesis_requirement_references')) {
+            $refNames = ThesisRequirementReference::query()
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->pluck('name')
+                ->all();
+
+            foreach ($refNames as $name) {
+                $trimmed = trim((string) $name);
+                if ($trimmed !== '') {
+                    $names[$trimmed] = $trimmed;
+                }
+            }
+        }
 
         if (Schema::hasTable('final_thesis_exam_requirements')) {
             $examReqNames = FinalThesisExamRequirement::query()
@@ -1037,6 +1234,236 @@ class FinalThesisFinalGradeAndRulesService
     }
 
     /**
+     * Transactionally persist evaluator flags, weights, portions, and component definitions
+     * onto a FinalThesisStageRuleItem and refresh its composition_configured status.
+     *
+     * @param  array{
+     *     use_supervisor_role?: mixed,
+     *     supervisor_role_weight?: mixed,
+     *     supervisor_portions?: mixed,
+     *     supervisor_components?: mixed,
+     *     use_examiner_role?: mixed,
+     *     examiner_role_weight?: mixed,
+     *     examiner_portions?: mixed,
+     *     examiner_components?: mixed
+     * }  $payload
+     *
+     * @throws ValidationException
+     */
+    public function saveRuleStageComposition(FinalThesisStageRuleItem $item, array $payload): FinalThesisStageRuleItem
+    {
+        $useSupervisor = (bool) ($payload['use_supervisor_role'] ?? false);
+        $useExaminer = (bool) ($payload['use_examiner_role'] ?? false);
+
+        $errors = [];
+        $elementNameMap = $this->getGradeElementNameMap();
+
+        $supervisorWeight = null;
+        $supervisorPortions = null;
+        $supervisorComponents = [];
+
+        if ($useSupervisor) {
+            $rawSupWeight = $payload['supervisor_role_weight'] ?? null;
+            if ($rawSupWeight !== null && trim((string) $rawSupWeight) !== '') {
+                $normalized = str_replace(',', '.', trim((string) $rawSupWeight));
+                if (! is_numeric($normalized)) {
+                    $errors['supervisorRoleWeight'] = __('academic.final_theses.stage_rules.compositions_page.validation.role_weight_numeric');
+                } else {
+                    $parsed = round((float) $normalized, 2);
+                    if ($parsed < 0.0 || $parsed > 100.0) {
+                        $errors['supervisorRoleWeight'] = __('academic.final_theses.stage_rules.compositions_page.validation.role_weight_range');
+                    } else {
+                        $supervisorWeight = $parsed;
+                    }
+                }
+            }
+
+            if (array_key_exists('supervisor_portions', $payload)) {
+                $supervisorPortions = is_array($payload['supervisor_portions']) && $payload['supervisor_portions'] !== []
+                    ? array_values($payload['supervisor_portions'])
+                    : null;
+            } else {
+                $supervisorPortions = is_array($item->supervisor_portions) && $item->supervisor_portions !== []
+                    ? $item->supervisor_portions
+                    : null;
+            }
+
+            try {
+                $supervisorComponents = $this->validateAndNormalizeRuleComponents(
+                    $payload['supervisor_components'] ?? [],
+                    'supervisor_components',
+                    $elementNameMap,
+                );
+            } catch (ValidationException $e) {
+                $errors = array_merge($errors, $e->errors());
+            }
+        }
+
+        $examinerWeight = null;
+        $examinerPortions = null;
+        $examinerComponents = [];
+
+        if ($useExaminer) {
+            $rawExmWeight = $payload['examiner_role_weight'] ?? null;
+            if ($rawExmWeight !== null && trim((string) $rawExmWeight) !== '') {
+                $normalized = str_replace(',', '.', trim((string) $rawExmWeight));
+                if (! is_numeric($normalized)) {
+                    $errors['examinerRoleWeight'] = __('academic.final_theses.stage_rules.compositions_page.validation.role_weight_numeric');
+                } else {
+                    $parsed = round((float) $normalized, 2);
+                    if ($parsed < 0.0 || $parsed > 100.0) {
+                        $errors['examinerRoleWeight'] = __('academic.final_theses.stage_rules.compositions_page.validation.role_weight_range');
+                    } else {
+                        $examinerWeight = $parsed;
+                    }
+                }
+            }
+
+            if (array_key_exists('examiner_portions', $payload)) {
+                $examinerPortions = is_array($payload['examiner_portions']) && $payload['examiner_portions'] !== []
+                    ? array_values($payload['examiner_portions'])
+                    : null;
+            } else {
+                $examinerPortions = is_array($item->examiner_portions) && $item->examiner_portions !== []
+                    ? $item->examiner_portions
+                    : null;
+            }
+
+            try {
+                $examinerComponents = $this->validateAndNormalizeRuleComponents(
+                    $payload['examiner_components'] ?? [],
+                    'examiner_components',
+                    $elementNameMap,
+                );
+            } catch (ValidationException $e) {
+                $errors = array_merge($errors, $e->errors());
+            }
+        }
+
+        $totalRoleWeight = round((float) ($supervisorWeight ?? 0.0) + (float) ($examinerWeight ?? 0.0), 2);
+        if ($totalRoleWeight > 100.001) {
+            $errors['totalRoleWeight'] = __('academic.final_theses.stage_rules.compositions_page.validation.total_role_weight_max');
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        $supervisorValid = ! $useSupervisor || ($supervisorWeight !== null && $supervisorWeight >= 0.0 && $supervisorWeight <= 100.0);
+        $examinerValid = ! $useExaminer || ($examinerWeight !== null && $examinerWeight >= 0.0 && $examinerWeight <= 100.0);
+        $compositionConfigured = ($useSupervisor || $useExaminer)
+            && $supervisorValid
+            && $examinerValid
+            && abs($totalRoleWeight - 100.00) < 0.01;
+
+        return DB::transaction(static function () use (
+            $item,
+            $useSupervisor,
+            $supervisorWeight,
+            $supervisorPortions,
+            $supervisorComponents,
+            $useExaminer,
+            $examinerWeight,
+            $examinerPortions,
+            $examinerComponents,
+            $compositionConfigured,
+        ): FinalThesisStageRuleItem {
+            $item->update([
+                'use_supervisor_role' => $useSupervisor,
+                'supervisor_role_weight' => $useSupervisor ? $supervisorWeight : null,
+                'supervisor_portions' => $useSupervisor ? $supervisorPortions : null,
+                'supervisor_components' => $useSupervisor ? $supervisorComponents : [],
+                'use_examiner_role' => $useExaminer,
+                'examiner_role_weight' => $useExaminer ? $examinerWeight : null,
+                'examiner_portions' => $useExaminer ? $examinerPortions : null,
+                'examiner_components' => $useExaminer ? $examinerComponents : [],
+                'composition_configured' => $compositionConfigured,
+            ]);
+
+            return $item->fresh(['stage']) ?? $item;
+        });
+    }
+
+    /**
+     * Validate and normalize role assessment components (element_id, name, weight)
+     * enforcing positive weights, unique element selection, and total component weight <= 100%.
+     *
+     * @param  array<int, string>  $elementNameMap
+     * @return list<array{element_id: int, name: string, weight: float}>
+     *
+     * @throws ValidationException
+     */
+    public function validateAndNormalizeRuleComponents(mixed $raw, string $errorKey, array $elementNameMap): array
+    {
+        if (! is_array($raw) || $raw === []) {
+            return [];
+        }
+
+        $normalized = [];
+        $seenIds = [];
+        $weightSum = 0.0;
+
+        foreach (array_values($raw) as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+
+            $elementId = is_numeric($entry['element_id'] ?? null) ? (int) $entry['element_id'] : 0;
+            $rawName = trim((string) ($entry['name'] ?? ''));
+            $rawWeight = $entry['weight'] ?? null;
+
+            if ($elementId <= 0 && $rawName === '' && ($rawWeight === null || trim((string) $rawWeight) === '')) {
+                continue;
+            }
+
+            if ($elementId <= 0) {
+                throw ValidationException::withMessages([
+                    $errorKey => __('academic.final_theses.stage_rules.compositions_page.validation.component_required'),
+                ]);
+            }
+
+            if (isset($seenIds[$elementId])) {
+                throw ValidationException::withMessages([
+                    $errorKey => __('academic.final_theses.stage_rules.compositions_page.validation.component_duplicate'),
+                ]);
+            }
+
+            $parsedWeightStr = str_replace(',', '.', trim((string) ($rawWeight ?? '')));
+            if ($parsedWeightStr === '' || ! is_numeric($parsedWeightStr)) {
+                throw ValidationException::withMessages([
+                    $errorKey => __('academic.final_theses.stage_rules.compositions_page.validation.component_weight_range'),
+                ]);
+            }
+
+            $weight = round((float) $parsedWeightStr, 2);
+            if ($weight <= 0.0 || $weight > 100.0) {
+                throw ValidationException::withMessages([
+                    $errorKey => __('academic.final_theses.stage_rules.compositions_page.validation.component_weight_range'),
+                ]);
+            }
+
+            $resolvedName = $elementNameMap[$elementId] ?? ($rawName !== '' ? $rawName : '-');
+
+            $seenIds[$elementId] = true;
+            $weightSum = round($weightSum + $weight, 2);
+
+            $normalized[] = [
+                'element_id' => $elementId,
+                'name' => $resolvedName,
+                'weight' => $weight,
+            ];
+        }
+
+        if ($weightSum > 100.001) {
+            throw ValidationException::withMessages([
+                $errorKey => __('academic.final_theses.stage_rules.compositions_page.validation.component_total_max'),
+            ]);
+        }
+
+        return $normalized;
+    }
+
+    /**
      * Build logic-free ViewModel payload for Komposisi & Bobot Penilai on
      * Komposisi Nilai Tugas Akhir (ViewFinalThesisStageRuleCompositions).
      *
@@ -1069,12 +1496,23 @@ class FinalThesisFinalGradeAndRulesService
         $hasAnyWeight = $supervisorWeight !== null || $examinerWeight !== null;
         $totalWeight = round(($supervisorWeight ?? 0.0) + ($examinerWeight ?? 0.0), 2);
 
+        $supervisorComponents = $this->normalizeRuleCompositionComponents(
+            is_array($item->supervisor_components) ? $item->supervisor_components : [],
+        );
+        $supervisorComponentsSum = round(array_sum(array_column($supervisorComponents, 'weight')), 2);
+
+        $examinerComponents = $this->normalizeRuleCompositionComponents(
+            is_array($item->examiner_components) ? $item->examiner_components : [],
+        );
+        $examinerComponentsSum = round(array_sum(array_column($examinerComponents, 'weight')), 2);
+
         return [
             'item_id' => (int) $item->getKey(),
             'stage_name' => (string) ($item->stage?->name ?? '-'),
             'stage_weight_formatted' => $this->formatCompactPercent((float) ($item->weight ?? 0.0)),
             'composition_configured' => (bool) $item->composition_configured,
             'use_supervisor_role' => $useSupervisor,
+            'supervisor_role_weight' => $supervisorWeight,
             'supervisor_weight_is_filled' => $supervisorWeight !== null,
             'supervisor_weight_label' => $supervisorWeight !== null
                 ? $this->formatDecimalPercent($supervisorWeight)
@@ -1084,6 +1522,7 @@ class FinalThesisFinalGradeAndRulesService
                 ? $this->formatDecimalPercent($supervisorWeight)
                 : '-',
             'use_examiner_role' => $useExaminer,
+            'examiner_role_weight' => $examinerWeight,
             'examiner_weight_is_filled' => $examinerWeight !== null,
             'examiner_weight_label' => $examinerWeight !== null
                 ? $this->formatDecimalPercent($examinerWeight)
@@ -1092,18 +1531,26 @@ class FinalThesisFinalGradeAndRulesService
             'examiner_contribution_label' => $examinerWeight !== null
                 ? $this->formatDecimalPercent($examinerWeight)
                 : '-',
+            'total_weight' => $totalWeight,
             'total_weight_is_filled' => $hasAnyWeight,
             'total_weight_is_valid' => $hasAnyWeight && abs($totalWeight - 100.0) <= 0.01,
+            'total_weight_exceeds' => $totalWeight > 100.001,
             'total_weight_label' => $hasAnyWeight
                 ? $this->formatDecimalPercent($totalWeight)
                 : $unfilledLabel,
             'total_contribution_formatted' => $this->formatDecimalPercent($totalWeight),
-            'supervisor_components' => $this->normalizeRuleCompositionComponents(
-                is_array($item->supervisor_components) ? $item->supervisor_components : [],
-            ),
-            'examiner_components' => $this->normalizeRuleCompositionComponents(
-                is_array($item->examiner_components) ? $item->examiner_components : [],
-            ),
+            'supervisor_components' => $supervisorComponents,
+            'supervisor_components_sum' => $supervisorComponentsSum,
+            'supervisor_components_sum_formatted' => $supervisorComponents !== []
+                ? $this->formatDecimalPercent($supervisorComponentsSum)
+                : $unfilledLabel,
+            'supervisor_components_valid' => $supervisorComponents !== [] && $supervisorComponentsSum <= 100.001,
+            'examiner_components' => $examinerComponents,
+            'examiner_components_sum' => $examinerComponentsSum,
+            'examiner_components_sum_formatted' => $examinerComponents !== []
+                ? $this->formatDecimalPercent($examinerComponentsSum)
+                : $unfilledLabel,
+            'examiner_components_valid' => $examinerComponents !== [] && $examinerComponentsSum <= 100.001,
         ];
     }
 
@@ -1156,18 +1603,24 @@ class FinalThesisFinalGradeAndRulesService
      * Normalize stored role component arrays for Komposisi Nilai view models.
      *
      * @param  array<int|string, mixed>  $rawComponents
-     * @return list<array{no: int, name: string, weight: float, weight_formatted: string}>
+     * @return list<array{no: int, element_id: ?int, name: string, weight: float, weight_formatted: string}>
      */
     public function normalizeRuleCompositionComponents(array $rawComponents): array
     {
         $rows = [];
+        $elementNameMap = $this->getGradeElementNameMap();
 
         foreach (array_values($rawComponents) as $entry) {
             if (! is_array($entry)) {
                 continue;
             }
 
+            $elementId = is_numeric($entry['element_id'] ?? null) ? (int) $entry['element_id'] : null;
             $name = trim((string) ($entry['name'] ?? ''));
+            if ($name === '' && $elementId !== null && isset($elementNameMap[$elementId])) {
+                $name = $elementNameMap[$elementId];
+            }
+
             if ($name === '') {
                 continue;
             }
@@ -1176,6 +1629,7 @@ class FinalThesisFinalGradeAndRulesService
 
             $rows[] = [
                 'no' => count($rows) + 1,
+                'element_id' => $elementId,
                 'name' => $name,
                 'weight' => $weight,
                 'weight_formatted' => $this->formatDecimalPercent($weight),

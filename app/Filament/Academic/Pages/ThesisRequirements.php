@@ -11,4 +11,6 @@ class ThesisRequirements extends ThesisSettingsPage
     protected static ?string $slug = 'referensi-syarat-ta';
 
     protected static ?int $navigationSort = 5;
+
+    protected static bool $shouldRegisterNavigation = false;
 }

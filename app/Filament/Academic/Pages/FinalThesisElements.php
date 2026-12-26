@@ -11,4 +11,6 @@ class FinalThesisElements extends ThesisSettingsPage
     protected static ?string $slug = 'unsur-nilai-ta';
 
     protected static ?int $navigationSort = 4;
+
+    protected static bool $shouldRegisterNavigation = false;
 }

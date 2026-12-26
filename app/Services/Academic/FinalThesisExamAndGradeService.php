@@ -7,6 +7,7 @@ use App\Models\Academic\FinalThesis;
 use App\Models\Academic\FinalThesisExam;
 use App\Models\Academic\FinalThesisExamExaminer;
 use App\Models\Academic\FinalThesisExamRequirement;
+use App\Models\Academic\FinalThesisGradeElement;
 use App\Models\Academic\FinalThesisMember;
 use App\Models\Academic\FinalThesisRequirementCheck;
 use App\Models\Academic\FinalThesisStageComposition;
@@ -76,12 +77,29 @@ class FinalThesisExamAndGradeService
     }
 
     /**
-     * Active grade element options keyed by thesis_proposal_grade_elements.id.
+     * Active grade element options pulling from FinalThesisGradeElement first,
+     * falling back to ThesisProposalGradeElement when empty.
      *
      * @return array<int, string>
      */
     public function getGradeElementOptions(): array
     {
+        if (Schema::hasTable('final_thesis_grade_elements')) {
+            $elements = FinalThesisGradeElement::query()
+                ->orderBy('sort_order')
+                ->orderBy('code')
+                ->orderBy('name')
+                ->get();
+
+            if ($elements->isNotEmpty()) {
+                return $elements
+                    ->mapWithKeys(static fn (FinalThesisGradeElement $element): array => [
+                        (int) $element->getKey() => (string) $element->name,
+                    ])
+                    ->all();
+            }
+        }
+
         if (! Schema::hasTable('thesis_proposal_grade_elements')) {
             return [];
         }

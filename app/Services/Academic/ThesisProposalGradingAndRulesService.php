@@ -15,10 +15,12 @@ use App\Models\Academic\ThesisProposalStageRule;
 use App\Models\Academic\ThesisProposalStageRuleItem;
 use App\Models\Academic\ThesisProposalStageRuleRequirement;
 use App\Models\Academic\ThesisProposalSupervisor;
+use App\Models\Academic\ThesisRequirementReference;
 use App\Models\Reference\RefEducationLevel;
 use App\Models\Reference\StudyProgram;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -109,6 +111,17 @@ class ThesisProposalGradingAndRulesService
      */
     public function requirementPresetOptions(): array
     {
+        $referenceNames = [];
+        if (Schema::hasTable('thesis_requirement_references')) {
+            $referenceNames = ThesisRequirementReference::query()
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->pluck('name')
+                ->filter(static fn (mixed $v): bool => is_string($v) && trim($v) !== '')
+                ->map(static fn (string $v): string => trim($v))
+                ->all();
+        }
+
         $presets = [
             'Draf Proposal (yang sudah di setujui dosen Pembimbing)',
             'Formulir Pendaftaran Seminar Proposal Skripsi',
@@ -137,10 +150,10 @@ class ThesisProposalGradingAndRulesService
             ->all();
 
         $shared = array_column(app(FinalThesisSettingsService::class)->read()['requirements'], 'name');
-        $merged = array_values(array_unique(array_merge($presets, $existingExamReqs, $existingRuleReqs, $shared)));
-        sort($merged);
+        $fallback = array_values(array_unique(array_merge($presets, $existingExamReqs, $existingRuleReqs, $shared)));
+        sort($fallback);
 
-        return $merged;
+        return array_values(array_unique(array_merge($referenceNames, $fallback)));
     }
 
     /**
