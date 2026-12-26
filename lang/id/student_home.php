@@ -58,4 +58,7 @@ return [
     'no_logs' => 'Belum ada catatan bimbingan.',
     'verified' => 'Terverifikasi',
     'waiting' => 'Menunggu verifikasi',
+    'missing_requirements' => 'Syarat yang belum terpenuhi',
+    'complete' => 'Terpenuhi',
+    'incomplete' => 'Belum terpenuhi',
 ];

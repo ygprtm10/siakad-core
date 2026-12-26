@@ -191,7 +191,13 @@ class FinalProjectAndGraduationTest extends TestCase
         ]);
 
         // Student applies for Judicium.
-        $graduation = $finalizationService->applyForJudicium($student, $period);
+        $this->actingAs($student->user);
+        Filament::setCurrentPanel(Filament::getPanel('student'));
+        Livewire::test(StudentGraduationPage::class)
+            ->assertSee(__('student_home.missing_requirements'))->assertSee('0 / 5')
+            ->callAction('apply_judicium')->assertNotified()
+            ->assertSee(GraduationStatus::Pending->getLabel())->assertActionHidden('apply_judicium');
+        $graduation = Graduation::where('student_id', $student->id)->sole();
         $this->assertSame(GraduationStatus::Pending, $graduation->status);
 
         // Case 1: Missing SKS (0 < 6), GPA, thesis, finance, library -> rejected.
@@ -298,6 +304,9 @@ class FinalProjectAndGraduationTest extends TestCase
         $this->assertSame(6, $approved->total_credits);
         $this->assertEquals(4.00, (float) $approved->final_gpa);
         $this->assertSame(StudentStatus::Graduated, $student->refresh()->status);
+        Livewire::test(StudentGraduationPage::class)->assertOk()
+            ->assertSee('SK-YUD/2026/001')->assertSee('PISN-2026-000001')
+            ->assertSee('5 / 5')->assertActionHidden('apply_judicium');
     }
 
     public function test_drop_out_and_withdrawal_finalization_transitions_student_status(): void

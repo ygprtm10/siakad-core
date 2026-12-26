@@ -58,4 +58,7 @@ return [
     'no_logs' => 'No supervision meetings recorded yet.',
     'verified' => 'Verified',
     'waiting' => 'Awaiting verification',
+    'missing_requirements' => 'Outstanding requirements',
+    'complete' => 'Complete',
+    'incomplete' => 'Incomplete',
 ];
