@@ -11,4 +11,6 @@ class FinalThesisRules extends ThesisSettingsPage
     protected static ?string $slug = 'aturan-tahap-ta';
 
     protected static ?int $navigationSort = 3;
+
+    protected static bool $shouldRegisterNavigation = false;
 }

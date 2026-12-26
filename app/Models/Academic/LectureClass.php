@@ -7,6 +7,7 @@ use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\RefClassSection;
 use App\Models\Reference\RefLearningSystem;
 use App\Models\Reference\StudyProgram;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -89,6 +90,8 @@ class LectureClass extends Model
         'is_grade_locked',
         'is_grade_published',
         'grade_locked_at',
+        'grade_locked_by',
+        'grade_locked_by_name',
         'grade_published_at',
         'grades_recalculated_at',
         'contract_content',
@@ -118,6 +121,7 @@ class LectureClass extends Model
             'is_grade_locked' => 'boolean',
             'is_grade_published' => 'boolean',
             'grade_locked_at' => 'datetime',
+            'grade_locked_by' => 'integer',
             'grade_published_at' => 'datetime',
             'grades_recalculated_at' => 'datetime',
         ];
@@ -133,6 +137,16 @@ class LectureClass extends Model
             ->logFillable()
             ->logOnlyDirty()
             ->dontLogEmptyChanges();
+    }
+
+    /**
+     * Get the user who last locked grades on this class.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function gradeLockedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'grade_locked_by');
     }
 
     /**

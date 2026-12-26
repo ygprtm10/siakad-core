@@ -3,6 +3,7 @@
 namespace App\Models\Academic;
 
 use App\Models\Reference\StudyProgram;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -20,6 +21,10 @@ class LectureClassEnrollment extends Model
     public const KRS_STATUS_APPROVED = 'approved';
 
     public const KRS_STATUS_PENDING = 'pending';
+
+    public const LOCK_SOURCE_CLASS = 'class';
+
+    public const LOCK_SOURCE_FINAL_THESIS = 'final_thesis';
 
     /**
      * The table associated with the model.
@@ -67,6 +72,9 @@ class LectureClassEnrollment extends Model
         'is_krs_edited',
         'is_grade_deferred',
         'is_grade_locked_override',
+        'grade_lock_source',
+        'grade_locked_by',
+        'grade_locked_by_name',
         'is_used_in_transcript',
         'is_in_transcript',
         'is_retake',
@@ -94,6 +102,7 @@ class LectureClassEnrollment extends Model
             'is_krs_edited' => 'boolean',
             'is_grade_deferred' => 'boolean',
             'is_grade_locked_override' => 'boolean',
+            'grade_locked_by' => 'integer',
             'is_used_in_transcript' => 'boolean',
             'is_in_transcript' => 'boolean',
             'is_retake' => 'boolean',
@@ -123,6 +132,16 @@ class LectureClassEnrollment extends Model
         }
 
         return (bool) ($this->lectureClass?->is_grade_locked ?? false);
+    }
+
+    /**
+     * Get the user who locked this enrollment grade.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function gradeLockedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'grade_locked_by');
     }
 
     /**

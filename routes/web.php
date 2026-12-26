@@ -10,6 +10,7 @@ use App\Http\Controllers\Academic\CourseRpsTemplateController;
 use App\Http\Controllers\Academic\CurriculumCplExcelController;
 use App\Http\Controllers\Academic\EmployeeBiodataPrintController;
 use App\Http\Controllers\Academic\EmployeeSchedulePrintController;
+use App\Http\Controllers\Academic\FinalThesisFinalGradePrintController;
 use App\Http\Controllers\Academic\FinalThesisReportController;
 use App\Http\Controllers\Academic\FinalThesisSupervisionPrintController;
 use App\Http\Controllers\Academic\GraduateProfileExcelController;
@@ -263,6 +264,11 @@ Route::middleware(['auth'])->get('/academic/rep-bimbingan-proposal/{thesisPropos
 Route::middleware(['auth'])->get('/academic/rep-bimbingan-ta/{finalThesis}', [FinalThesisSupervisionPrintController::class, 'show'])
     ->whereNumber('finalThesis')
     ->name('academic.final-theses.supervisions.print');
+
+// Authenticated printable A4 LAPORAN NILAI TUGAS AKHIR for Data Tugas Akhir > Nilai Akhir > Aksi > Cetak.
+Route::middleware(['auth'])->get('/academic/rep-nilaita/{finalThesis}', [FinalThesisFinalGradePrintController::class, 'show'])
+    ->whereNumber('finalThesis')
+    ->name('academic.final-theses.final-grades.print');
 
 // Authenticated printable reports for Perkuliahan > Administrasi > Evaluasi Mahasiswa.
 Route::middleware(['auth'])->prefix('academic')->name('academic.evaluations.')->group(function (): void {

@@ -4,7 +4,6 @@ namespace App\Filament\Academic\Resources\FinalTheses\Pages;
 
 use App\Filament\Academic\Resources\FinalTheses\FinalThesisResource;
 use App\Models\Academic\FinalThesis;
-<<<<<<< HEAD
 use App\Models\Academic\FinalThesisStageComposition;
 use App\Services\Academic\FinalThesisExamAndGradeService;
 use App\Services\Academic\FinalThesisService;
@@ -26,21 +25,6 @@ use Illuminate\Contracts\View\View;
  * Nilai Tahap breakdown + Rincian Perhitungan modal, child links to Riwayat Nilai
  * and Komposisi Nilai, and Aksi confirmation modals (Reset Komposisi & Kosongkan Komposisi).
  */
-=======
-use App\Services\Academic\FinalThesisService;
-use App\Services\Academic\FinalThesisStageGradeService;
-use BackedEnum;
-use Filament\Forms\Components\TextInput;
-use Filament\Notifications\Notification;
-use Filament\Resources\Pages\Concerns\InteractsWithRecord;
-use Filament\Resources\Pages\Page;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
-use Illuminate\Contracts\Support\Htmlable;
-use Livewire\Attributes\Locked;
-
->>>>>>> 329acf9e4b3e2ed6082ed955148d047d5fa174a1
 class ManageFinalThesisStageGrades extends Page
 {
     use InteractsWithRecord;
@@ -51,7 +35,6 @@ class ManageFinalThesisStageGrades extends Page
 
     protected string $view = 'filament.academic.pages.final-theses.manage-final-thesis-stage-grades';
 
-<<<<<<< HEAD
     /**
      * @var array<string, mixed>
      */
@@ -105,40 +88,17 @@ class ManageFinalThesisStageGrades extends Page
     /**
      * @param  array<string, mixed>  $parameters
      */
-=======
-    public array $data = [];
-
-    #[Locked]
-    public array $original = [];
-
-    public static function getNavigationLabel(): string
-    {
-        return __('academic.final_theses.stage_grades.title');
-    }
-
-    public function getTitle(): string|Htmlable
-    {
-        return static::getNavigationLabel();
-    }
-
->>>>>>> 329acf9e4b3e2ed6082ed955148d047d5fa174a1
     public static function canAccess(array $parameters = []): bool
     {
         $record = $parameters['record'] ?? null;
 
-<<<<<<< HEAD
         return $record instanceof FinalThesis && FinalThesisResource::canView($record);
-=======
-        return $record instanceof FinalThesis && FinalThesisResource::canView($record)
-            && auth()->user()?->canAccessStudyProgram((int) $record->student?->study_program_id);
->>>>>>> 329acf9e4b3e2ed6082ed955148d047d5fa174a1
     }
 
     public function mount(int|string $record): void
     {
         $this->record = $this->resolveRecord($record);
         $this->mountCanAuthorizeAccess();
-<<<<<<< HEAD
 
         $requestedStage = request()->query('stage');
         if (is_string($requestedStage) && trim($requestedStage) !== '') {
@@ -149,15 +109,10 @@ class ManageFinalThesisStageGrades extends Page
         $thesis = $this->record;
         $this->summaryViewData = app(FinalThesisService::class)->buildThesisSummaryHeader($thesis);
         $this->reloadStageGrades();
-=======
-        $this->original = app(FinalThesisStageGradeService::class)->state($this->record);
-        $this->form->fill(['scores' => $this->original['scores'], 'components' => $this->original['components']]);
->>>>>>> 329acf9e4b3e2ed6082ed955148d047d5fa174a1
     }
 
     public function canManage(): bool
     {
-<<<<<<< HEAD
         return $this->record instanceof FinalThesis
             && FinalThesisResource::canEdit($this->record);
     }
@@ -399,60 +354,5 @@ class ManageFinalThesisStageGrades extends Page
         }
 
         return $inputs;
-=======
-        return $this->record->status === FinalThesis::STATUS_ACTIVE
-            && static::canAccess(['record' => $this->record]) && FinalThesisResource::canEdit($this->record);
-    }
-
-    public function form(Schema $schema): Schema
-    {
-        $labels = __('academic.final_theses.stage_grades');
-        $fields = [];
-        foreach ($this->original['stages'] as $i => $stage) {
-            if (! empty($stage['elements'])) {
-                $inputs = [];
-                foreach ($stage['elements'] as $j => $element) {
-                    $inputs[] = TextInput::make("components.$i.$j")
-                        ->label($element['name'].' ('.$element['weight_pct'].'%)')
-                        ->numeric()->minValue(0)->maxValue(100)->step(0.01);
-                }
-                $fields[] = Section::make($stage['name'].' ('.$stage['weight_pct'].'%)')
-                    ->description(__('academic.thesis_settings.subtotal').' · '.($this->original['scores'][$i] ?? '—'))
-                    ->columns(2)->columnSpanFull()->schema($inputs);
-
-                continue;
-            }
-            $fields[] = TextInput::make("scores.$i")
-                ->label($stage['name'])
-                ->helperText(($stage['has_exam'] ? $labels['exam'] : $labels['regular'])
-                    .' / '.$labels['weight'].' '.$stage['weight_pct'].'%')
-                ->numeric()->minValue(0)->maxValue(100)->step(0.01);
-        }
-
-        return $schema->statePath('data')->disabled(! $this->canManage())->components([
-            Section::make($labels['score'])->columns(2)->schema($fields),
-        ]);
-    }
-
-    protected function getViewData(): array
-    {
-        abort_unless(static::canAccess(['record' => $this->record]), 403);
-
-        return [
-            'summary' => app(FinalThesisService::class)->buildThesisSummaryHeader($this->record),
-            'labels' => __('academic.final_theses.stage_grades'),
-            'preview' => app(FinalThesisStageGradeService::class)->preview($this->original),
-        ];
-    }
-
-    public function save(FinalThesisStageGradeService $service): void
-    {
-        abort_unless($this->canManage(), 403);
-        $data = $this->form->getState();
-        $this->record = $service->save($this->record, $data['scores'] ?? [], $this->original, $data['components'] ?? []);
-        $this->original = $service->state($this->record);
-        $this->form->fill(['scores' => $this->original['scores'], 'components' => $this->original['components']]);
-        Notification::make()->success()->title(__('academic.final_theses.stage_grades.saved'))->send();
->>>>>>> 329acf9e4b3e2ed6082ed955148d047d5fa174a1
     }
 }

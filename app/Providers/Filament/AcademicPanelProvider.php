@@ -42,6 +42,8 @@ use App\Filament\Academic\Resources\EvaluationTemplates\EvaluationTemplateResour
 use App\Filament\Academic\Resources\ExternalUniversities\ExternalUniversityResource;
 use App\Filament\Academic\Resources\Faculties\FacultyResource;
 use App\Filament\Academic\Resources\FinalTheses\FinalThesisResource;
+use App\Filament\Academic\Resources\FinalThesisStageRules\FinalThesisStageRuleResource;
+use App\Filament\Academic\Resources\FinalThesisStages\FinalThesisStageResource;
 use App\Filament\Academic\Resources\GradeConversions\GradeConversionListResource;
 use App\Filament\Academic\Resources\GradeWhitenings\GradeWhiteningResource;
 use App\Filament\Academic\Resources\GradeWhitenings\Pages\ListGradeWhitenings;
@@ -197,7 +199,9 @@ class AcademicPanelProvider extends PanelProvider
                     ->group(static fn (): string => __('academic.nav_groups.perkuliahan'))
                     ->icon(Heroicon::OutlinedBookmarkSquare)
                     ->sort(5)
-                    ->visible(static fn (): bool => FinalThesisResource::canViewAny()),
+                    ->visible(static fn (): bool => FinalThesisResource::canViewAny()
+                        || FinalThesisStageResource::canViewAny()
+                        || FinalThesisStageRuleResource::canViewAny()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))

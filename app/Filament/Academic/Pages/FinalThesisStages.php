@@ -11,4 +11,6 @@ class FinalThesisStages extends ThesisSettingsPage
     protected static ?string $slug = 'tahap-ta';
 
     protected static ?int $navigationSort = 2;
+
+    protected static bool $shouldRegisterNavigation = false;
 }

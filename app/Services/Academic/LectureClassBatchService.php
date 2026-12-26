@@ -492,12 +492,17 @@ class LectureClassBatchService
                 ->get();
 
             $timestamp = $locked ? now() : null;
+            $actor = auth()->user();
+            $lockedBy = $locked && $actor !== null ? (int) $actor->getKey() : null;
+            $lockedByName = $locked && $actor !== null ? (string) $actor->name : null;
 
             foreach ($records as $class) {
                 $this->authorizeUpdate($class);
                 $class->update([
                     'is_grade_locked' => $locked,
                     'grade_locked_at' => $timestamp,
+                    'grade_locked_by' => $lockedBy,
+                    'grade_locked_by_name' => $lockedByName,
                 ]);
             }
 
