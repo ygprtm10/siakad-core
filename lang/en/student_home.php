@@ -52,4 +52,7 @@ return [
     'filter_invoice' => 'Invoice status',
     'payment_info' => 'Midtrans payment details',
     'bill_detail' => 'Fee breakdown',
+    'all_periods' => 'All periods',
+    'evaluated' => 'Classes evaluated',
+    'no_eval' => 'No courses to evaluate in this period.',
 ];

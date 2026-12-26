@@ -52,4 +52,7 @@ return [
     'filter_invoice' => 'Status tagihan',
     'payment_info' => 'Detail pembayaran Midtrans',
     'bill_detail' => 'Rincian biaya',
+    'all_periods' => 'Semua periode',
+    'evaluated' => 'Kelas selesai dievaluasi',
+    'no_eval' => 'Tidak ada kelas untuk dievaluasi pada periode ini.',
 ];
