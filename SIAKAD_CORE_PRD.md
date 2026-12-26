@@ -641,11 +641,13 @@ All 8 Filament panels are registered in `bootstrap/providers.php`. Internal pane
   7. `KOP` — `Checkbox`: `Gunakan KOP`, checked by default
 - **Action Buttons:** **`Tampilkan`** (eye icon, blue) and **`Lihat di Tab Baru`** (external-link icon, blue).
 
-#### Deferred Cross-Module & Cross-Portal Integrations (Portal)
+#### Cross-Module & Cross-Portal Integrations (Portal)
+
+Employee schedule details use the shared Filament `ScheduleDetailAction`. `EmployeeScheduleService::matchingClass` requires one visible class matching the academic period, program, course code, class name and employee assignment. `matchingSession` also checks the parent schedule, employee, date, start and end times and session lecturer assignments when present. A unique authorized match opens `LectureClassResource` (view or view-schedule). Missing or ambiguous targets open a read-only employee schedule summary. Weekly grouping uses the ISO date key and a separate localized label. No schema changes. Covered by `EmployeeScheduleDetailsSmokeTest`.
 | Source Page | Action / Field | Target Module Path / Deferred Integration | Status |
 | :--- | :--- | :--- | :---: |
-| **`Jadwal Minggu Ini`** (`ManageEmployeeWeeklySchedule` / `list-jadwalajar`) | Row `View` action | **`Beranda > Perkuliahan > Data Kelas > Kelas Kuliah > Jadwal Perkuliahan > Data Jadwal`** (specific `LectureSession` detail page) | `[DEFERRED]` |
-| **`Jadwal Mengajar`** (`ManageEmployeeTeachingSchedule` / `list-jadwalmengajar`) | Row `View` action | **`Beranda > Perkuliahan > Data Kelas > Kelas Kuliah > Data Kelas`** (specific class detail page) | `[DEFERRED]` |
+| **`Jadwal Minggu Ini`** (`ManageEmployeeWeeklySchedule` / `list-jadwalajar`) | Row `View` action | **`Beranda > Perkuliahan > Data Kelas > Kelas Kuliah > Jadwal Perkuliahan > Data Jadwal`** (specific `LectureSession` detail page) | `[DONE]` |
+| **`Jadwal Mengajar`** (`ManageEmployeeTeachingSchedule` / `list-jadwalmengajar`) | Row `View` action | **`Beranda > Perkuliahan > Data Kelas > Kelas Kuliah > Data Kelas`** (specific class detail page) | `[DONE]` |
 | **`Pengumuman`** (`AnnouncementResource` / `list-berita`) | Active & priority feed | **`Beranda > Berita`** dashboard widget/feed consumes active & priority `announcements` rows filtered by recipient role | `[PLANNED]` |
 | **`Konsultasi`** (`AdvisorConsultationResource` / `list-konsultasi/1`) | Initiate & reply topics | **Portal Mahasiswa** — students open consultation topics and post messages updating `last_post_at` | `[DEFERRED]` |
 | **`Konsultasi`** (`AdvisorConsultationResource` / `list-konsultasi/1`) | Advisor reply & status | **Portal Dosen Pembimbing Akademik** — academic advisors respond to student topics and update `status` (`not_started` → `in_progress` → `completed`) | `[DEFERRED]` |

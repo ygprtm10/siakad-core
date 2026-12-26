@@ -3807,6 +3807,9 @@ return [
         'schedule' => [
             'online' => 'Online',
             'default_session_type' => 'Lecture',
+            'view' => 'View schedule details',
+            'detail' => 'Schedule details',
+            'unlinked' => 'A unique class or meeting could not be linked. These details come from the employee schedule.',
             'empty_teaching' => 'No teaching schedules found for the selected academic period.',
             'empty_lecture' => 'No lecture sessions found for the selected filters.',
             'columns' => [
