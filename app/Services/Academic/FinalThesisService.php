@@ -202,7 +202,7 @@ class FinalThesisService
     {
         $options = [];
 
-        foreach (self::defaultStageDefinitions() as $stage) {
+        foreach (app(FinalThesisSettingsService::class)->read()['published'] as $stage) {
             $options[$stage['name']] = $stage['name'];
         }
 
@@ -244,7 +244,7 @@ class FinalThesisService
      */
     public function resolveInitialStageName(): string
     {
-        return self::INITIAL_STAGE_NAME;
+        return app(FinalThesisSettingsService::class)->read()['published'][0]['name'];
     }
 
     /**
@@ -590,6 +590,8 @@ class FinalThesisService
                 'order' => is_numeric($item['order'] ?? null) ? (int) $item['order'] : ($index + 1),
                 'name' => $name,
                 'has_exam' => (bool) ($item['has_exam'] ?? false),
+                'elements' => $item['elements'] ?? [],
+                'requirements' => $item['requirements'] ?? [],
                 'weight_pct' => is_numeric($item['weight_pct'] ?? null) ? (float) $item['weight_pct'] : 0.00,
             ];
         }
@@ -721,7 +723,7 @@ class FinalThesisService
     public function buildResetStageSimulation(FinalThesis $thesis): array
     {
         $before = $this->resolveActiveStageDefinitions($thesis);
-        $after = self::defaultStageDefinitions();
+        $after = app(FinalThesisSettingsService::class)->read()['published'];
 
         $beforeCurrent = filled($thesis->current_stage_name)
             ? trim((string) $thesis->current_stage_name)
@@ -742,6 +744,8 @@ class FinalThesisService
             'stage_type_label' => $item['has_exam']
                 ? __('academic.final_theses.stage_progress.type_exam')
                 : __('academic.final_theses.stage_progress.type_no_exam'),
+            'element_summary' => implode(', ', array_map(fn ($element) => $element['name'].' ('.$element['weight_pct'].'%)', $item['elements'] ?? [])),
+            'requirement_summary' => implode(', ', $item['requirements'] ?? []),
             'weight_label' => number_format($item['weight_pct'], 2, ',', '.').'%',
             'is_current' => strcasecmp($item['name'], $beforeCurrent) === 0,
         ], $before);
@@ -752,6 +756,8 @@ class FinalThesisService
             'stage_type_label' => $item['has_exam']
                 ? __('academic.final_theses.stage_progress.type_exam')
                 : __('academic.final_theses.stage_progress.type_no_exam'),
+            'element_summary' => implode(', ', array_map(fn ($element) => $element['name'].' ('.$element['weight_pct'].'%)', $item['elements'] ?? [])),
+            'requirement_summary' => implode(', ', $item['requirements'] ?? []),
             'weight_label' => number_format($item['weight_pct'], 2, ',', '.').'%',
             'is_current' => strcasecmp($item['name'], $afterCurrent) === 0,
         ], $after);
@@ -778,14 +784,21 @@ class FinalThesisService
      */
     public function resetStages(FinalThesis $thesis): FinalThesis
     {
-        $after = self::defaultStageDefinitions();
-        $afterNames = array_map(static fn (array $item): string => $item['name'], $after);
-        $currentStage = filled($thesis->current_stage_name) ? trim((string) $thesis->current_stage_name) : '';
-        $nextStage = in_array($currentStage, $afterNames, true)
-            ? $currentStage
-            : ($after[0]['name'] ?? self::INITIAL_STAGE_NAME);
-
-        return DB::transaction(static function () use ($thesis, $after, $nextStage): FinalThesis {
+        return DB::transaction(function () use ($thesis): FinalThesis {
+            $settings = app(FinalThesisSettingsService::class);
+            $after = $settings->read(true)['published'];
+            $thesis = FinalThesis::query()->lockForUpdate()->findOrFail($thesis->id);
+            $before = array_column($this->resolveActiveStageDefinitions($thesis), null, 'name');
+            $nextStage = in_array($thesis->current_stage_name, array_column($after, 'name'), true)
+                ? $thesis->current_stage_name : $after[0]['name'];
+            foreach ($after as $stage) {
+                $name = $stage['name'];
+                if (($before[$name]['elements'] ?? []) != ($stage['elements'] ?? [])
+                    && (isset($thesis->stage_grades[$name]) || ! empty($thesis->element_scores[$name]))) {
+                    throw ValidationException::withMessages(['stage' => __('academic.thesis_settings.graded')]);
+                }
+            }
+            $thesis->exam_requirements = $settings->checklist($after, $thesis->exam_requirements ?? []);
             $thesis->stage_snapshots = $after;
             $thesis->current_stage_name = $nextStage;
             $thesis->is_rule_changed = false;
@@ -1387,6 +1400,8 @@ class FinalThesisService
                 || $item['order'] !== $other['order']
                 || $item['name'] !== $other['name']
                 || $item['has_exam'] !== $other['has_exam']
+                || ($item['elements'] ?? []) != ($other['elements'] ?? [])
+                || ($item['requirements'] ?? []) !== ($other['requirements'] ?? [])
                 || abs($item['weight_pct'] - $other['weight_pct']) > 0.001
             ) {
                 return true;
