@@ -4,7 +4,7 @@ namespace App\Filament\Academic\Resources\FinalTheses\Pages;
 
 use App\Filament\Academic\Resources\FinalTheses\FinalThesisResource;
 use App\Models\Academic\FinalThesis;
-use App\Services\Academic\FinalThesisService;
+use App\Services\Academic\FinalThesisSettingsService;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Support\Icons\Heroicon;
@@ -60,8 +60,10 @@ class CreateFinalThesis extends CreateRecord
     protected function mutateFormDataBeforeCreate(array $data): array
     {
         $data['thesis_type'] = FinalThesis::TYPE_SKRIPSI;
-        $data['current_stage_name'] = app(FinalThesisService::class)->resolveInitialStageName();
-        $data['stage_snapshots'] = FinalThesisService::defaultStageDefinitions();
+        $settings = app(FinalThesisSettingsService::class);
+        $data['stage_snapshots'] = $settings->read()['published'];
+        $data['current_stage_name'] = $data['stage_snapshots'][0]['name'];
+        $data['exam_requirements'] = $settings->checklist($data['stage_snapshots']);
 
         if (blank($data['status'] ?? null)) {
             $data['status'] = FinalThesis::STATUS_ACTIVE;
