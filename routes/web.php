@@ -30,6 +30,8 @@ use App\Http\Controllers\Academic\StudyProgramCurriculumPrintController;
 use App\Http\Controllers\Academic\ThesisProposalConsultationPrintController;
 use App\Http\Controllers\Academic\ThesisProposalReportController;
 use App\Http\Controllers\Academic\TransferStudentsReportController;
+use App\Http\Controllers\Academic\YudisiumDocumentReportController;
+use App\Http\Controllers\Academic\YudisiumParticipantController;
 use App\Http\Controllers\Academic\YudisiumReportController;
 use App\Http\Controllers\AcademicDocumentPdfController;
 use App\Http\Controllers\Admin\AdminImpersonationController;
@@ -254,6 +256,9 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->grou
     Route::get('rep-beritaacarata', [FinalThesisReportController::class, 'minutes'])->name('final-thesis-minutes');
     Route::get('rep-nilaiujiskripsi', [FinalThesisReportController::class, 'examGrades'])->name('final-thesis-exam-grades');
     Route::get('rep-totalmhsskripsi', [FinalThesisReportController::class, 'totalStudents'])->name('final-thesis-total-students');
+    Route::get('rep-yudisium', [YudisiumDocumentReportController::class, 'yudisiumList'])->name('yudisium-list');
+    Route::get('rep-transkrip', [YudisiumDocumentReportController::class, 'studentTranscript'])->name('student-transcript');
+    Route::get('rep-ijazah', [YudisiumDocumentReportController::class, 'studentDiploma'])->name('student-diploma');
 });
 
 // Authenticated printable A4 consultation recap for Proposal Tugas Akhir > Rekap Percakapan Bimbingan.
@@ -274,6 +279,13 @@ Route::middleware(['auth'])->get('/academic/rep-nilaita/{finalThesis}', [FinalTh
 // Authenticated printable A4 MAHASISWA ELIGIBLE YUDISIUM for Perkuliahan > Data Yudisium > Eligible / Pengajuan Yudisium.
 Route::middleware(['auth'])->get('/academic/rep-eligibleyudisium', [YudisiumReportController::class, 'eligible'])
     ->name('academic.yudisium.eligible.print');
+
+// Authenticated Excel template & graduate photo ZIP routes for Perkuliahan > Data Yudisium > Daftar Yudisium.
+Route::middleware(['auth'])->prefix('academic/yudisium')->name('academic.yudisium.')->group(function (): void {
+    Route::get('template-pisn', [YudisiumParticipantController::class, 'templatePisn'])->name('template-pisn');
+    Route::get('template-yudisium', [YudisiumParticipantController::class, 'templateYudisium'])->name('template-yudisium');
+    Route::get('download-photos', [YudisiumParticipantController::class, 'downloadPhotos'])->name('download-photos');
+});
 
 // Authenticated printable reports for Perkuliahan > Administrasi > Evaluasi Mahasiswa.
 Route::middleware(['auth'])->prefix('academic')->name('academic.evaluations.')->group(function (): void {

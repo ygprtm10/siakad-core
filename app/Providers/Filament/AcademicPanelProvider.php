@@ -17,12 +17,15 @@ use App\Filament\Academic\Pages\Reports\FinalThesisTotalStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\GradeDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
 use App\Filament\Academic\Pages\Reports\StudentAcademicStatusReportPage;
+use App\Filament\Academic\Pages\Reports\StudentDiplomaReportPage;
 use App\Filament\Academic\Pages\Reports\StudentGradesReportPage;
 use App\Filament\Academic\Pages\Reports\StudentProgramRecapReportPage;
 use App\Filament\Academic\Pages\Reports\StudentSemesterStatusReportPage;
+use App\Filament\Academic\Pages\Reports\StudentTranscriptReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisProposalListReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisProposalMinutesReportPage;
 use App\Filament\Academic\Pages\Reports\TransferStudentsReportPage;
+use App\Filament\Academic\Pages\Reports\YudisiumListReportPage;
 use App\Filament\Academic\Pages\RoomMonitoringPage;
 use App\Filament\Academic\Pages\RoomUsageRecapPage;
 use App\Filament\Academic\Pages\SemesterStatusPage;
@@ -73,6 +76,7 @@ use App\Filament\Academic\Resources\TransferStudents\TransferStudentResource;
 use App\Filament\Academic\Resources\UniversityEducationLevels\UniversityEducationLevelResource;
 use App\Filament\Academic\Resources\YudisiumDecrees\YudisiumDecreeResource;
 use App\Filament\Academic\Resources\YudisiumEligibilities\YudisiumEligibilityResource;
+use App\Filament\Academic\Resources\YudisiumParticipants\YudisiumParticipantResource;
 use App\Filament\Academic\Resources\YudisiumValidations\YudisiumValidationResource;
 use App\Filament\Actions\SwitchModuleAction;
 use App\Filament\Pages\Settings\ManageAcademicSettings;
@@ -218,7 +222,8 @@ class AcademicPanelProvider extends PanelProvider
                     ->visible(static fn (): bool => YudisiumEligibilityResource::canViewAny()
                         || YudisiumValidationResource::canViewAny()
                         || YudisiumDecreeResource::canViewAny()
-                        || YudisiumDocumentNumberingPage::canAccess()),
+                        || YudisiumDocumentNumberingPage::canAccess()
+                        || YudisiumParticipantResource::canViewAny()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))
@@ -250,7 +255,9 @@ class AcademicPanelProvider extends PanelProvider
                     ->icon(Heroicon::OutlinedUserGroup)
                     ->sort(2)
                     ->visible(static fn (): bool => AttendanceSheetReportPage::canAccess()
-                        || TransferStudentsReportPage::canAccess()),
+                        || TransferStudentsReportPage::canAccess()
+                        || StudentTranscriptReportPage::canAccess()
+                        || StudentDiplomaReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.reports.parents.nilai'))
                     ->key('academic.laporan.nilai')
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))
@@ -287,7 +294,8 @@ class AcademicPanelProvider extends PanelProvider
                         || FinalThesisStudentRecapReportPage::canAccess()
                         || FinalThesisMinutesReportPage::canAccess()
                         || FinalThesisExamGradesReportPage::canAccess()
-                        || FinalThesisTotalStudentsReportPage::canAccess()),
+                        || FinalThesisTotalStudentsReportPage::canAccess()
+                        || YudisiumListReportPage::canAccess()),
             ])
             ->discoverClusters(in: app_path('Filament/Academic/Clusters'), for: 'App\Filament\Academic\Clusters')
             ->discoverResources(in: app_path('Filament/Resources/Academic'), for: 'App\Filament\Resources\Academic')

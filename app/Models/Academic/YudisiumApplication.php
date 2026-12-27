@@ -36,6 +36,7 @@ class YudisiumApplication extends Model
         'is_eligible_snapshot' => false,
         'ktp_verification_status' => self::STATUS_DRAFT,
         'photo_verification_status' => self::STATUS_DRAFT,
+        'is_diploma_collected' => false,
     ];
 
     /**
@@ -65,9 +66,11 @@ class YudisiumApplication extends Model
         'transcript_number',
         'transcript_date',
         'pisn_number',
+        'is_diploma_collected',
         'diploma_collected_at',
         'skpi_number',
         'skpi_date',
+        'graduation_predicate',
     ];
 
     /**
@@ -90,6 +93,7 @@ class YudisiumApplication extends Model
             'graduation_date' => 'date',
             'diploma_date' => 'date',
             'transcript_date' => 'date',
+            'is_diploma_collected' => 'boolean',
             'diploma_collected_at' => 'date',
             'skpi_date' => 'date',
         ];
