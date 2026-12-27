@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'timetable' => 'Teaching agenda',
+    'week' => 'Week',
+    'semester' => 'Semester',
+    'previous' => 'Previous',
+    'next' => 'Next',
+    'no_sessions' => 'No dated sessions in this range.',
     'report_blocked' => 'Students with exam restrictions',
     'checked' => 'Restricted / approved participants',
     'cause' => 'Reason',

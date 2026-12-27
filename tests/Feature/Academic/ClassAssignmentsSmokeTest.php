@@ -118,6 +118,14 @@ class ClassAssignmentsSmokeTest extends TestCase
         $class->lecturers()->create(['employee_id' => $lecturer->id]);
         $class->update(['contract_content' => '<p>Contract terms 101</p>']);
         $this->get($contractUrl)->assertOk()->assertSee('Contract terms 101');
+        $session = $class->sessions()->create([
+            'session_number' => 98, 'session_date' => today(), 'start_time' => '10:15', 'end_time' => '11:30',
+            'planned_topic' => 'Scheduled lecture 98',
+        ]);
+        $agenda = '/academic?service=timetable&semester='.$class->ref_academic_period_id;
+        $this->get($agenda)->assertOk()->assertSee('Scheduled lecture 98');
+        $this->get($agenda.'&week='.today()->addWeek()->toDateString())->assertOk()->assertDontSee('Scheduled lecture 98');
+        $this->get($agenda.'&week=semester')->assertOk()->assertSee('Scheduled lecture 98');
         $exam = $class->exams()->create([
             'exam_type' => 'uts', 'group_number' => 91, 'exam_date' => today(), 'start_time' => '09:15', 'end_time' => '11:30',
         ]);

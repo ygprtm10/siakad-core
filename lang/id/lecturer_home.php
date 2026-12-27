@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'timetable' => 'Agenda mengajar',
+    'week' => 'Mingguan',
+    'semester' => 'Semester',
+    'previous' => 'Sebelumnya',
+    'next' => 'Berikutnya',
+    'no_sessions' => 'Belum ada sesi bertanggal pada rentang ini.',
     'report_blocked' => 'Mahasiswa tercekal ujian',
     'checked' => 'Tercekal / peserta KRS disetujui',
     'cause' => 'Alasan',

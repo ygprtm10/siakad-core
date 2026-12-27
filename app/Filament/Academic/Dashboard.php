@@ -42,8 +42,16 @@ class Dashboard extends BaseDashboard
     #[Locked]
     public string $month = '';
 
+    #[Locked]
+    public string $week = '';
+
+    #[Locked]
+    public ?int $semester = null;
+
     public function mount(): void
     {
+        $this->semester = request()->integer('semester') ?: null;
+        $this->week = request()->string('week')->toString();
         $this->service = request()->string('service')->toString();
         if ($this->service === 'calendar') {
             $this->calendarPeriod = request()->integer('period') ?: app(AcademicCalendarGridService::class)->resolveDefaultPeriodId();
@@ -146,9 +154,30 @@ class Dashboard extends BaseDashboard
     }
 
     #[Computed]
+    public function timetable(): array
+    {
+        abort_unless($this->lecturerHome(), 403);
+        $periods = app(AcademicCalendarGridService::class)->periodOptions();
+        $period = $this->semester ?? $this->period?->id;
+        $start = today()->startOfWeek(1);
+        if ($this->week && validator(['week' => $this->week], ['week' => 'date_format:Y-m-d'])->passes()) {
+            $start = \Illuminate\Support\Carbon::parse($this->week)->startOfWeek(1);
+        }
+
+        $sessions = \App\Models\Academic\LectureClassSession::query()
+            ->whereIn('lecture_class_id', $this->assignedLectures->where('ref_academic_period_id', $period)->modelKeys())
+            ->when($this->week !== 'semester', fn ($query) => $query->where('session_date', '>=', $start->toDateString())
+                ->where('session_date', '<', $start->copy()->addWeek()->toDateString()))
+            ->with(['lectureClass.course', 'room'])->orderBy('session_date')->orderBy('start_time')->get();
+
+        return compact('sessions', 'start', 'periods', 'period');
+    }
+
+    #[Computed]
     public function services(): array
     {
         return LecturerServices::links() + [
+            'timetable' => ['url' => '?service=timetable', 'icon' => 'heroicon-o-calendar-days'],
             'calendar' => ['url' => '?service=calendar', 'icon' => 'heroicon-o-calendar'],
             'exams' => ['url' => '?service=exams', 'icon' => 'heroicon-o-calendar-days'],
             'contract' => ['url' => '?service=contract', 'icon' => 'heroicon-o-document-text'],
