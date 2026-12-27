@@ -27,16 +27,16 @@
         .sheet .strip button{flex:none;text-align:left}
         .sheet small{display:block;font-weight:400;color:var(--muted)}
         .sheet .matrix{overflow:auto;max-height:62vh}
-        .matrix table{width:100%;text-align:left;font-variant-numeric:tabular-nums;border-collapse:separate;border-spacing:0}
+        .matrix table{width:100%;overflow-wrap:normal;text-align:left;font-variant-numeric:tabular-nums;border-collapse:separate;border-spacing:0}
         .matrix :is(th,td){padding:12px 9px;border-bottom:1px solid var(--line);vertical-align:middle}
-        .matrix thead th{position:sticky;top:0;background:var(--bg);font-size:13px;z-index:2}
-        .matrix tbody th{position:sticky;left:0;background:var(--paper);min-width:145px;max-width:220px}
+        .matrix thead th{white-space:nowrap;position:sticky;top:0;background:var(--bg);font-size:13px;z-index:2}
+        .matrix tbody th{overflow-wrap:anywhere;position:sticky;left:0;background:var(--paper);min-width:145px;max-width:220px}
         .matrix input{width:84px}
         .matrix select{min-width:125px}
         .matrix tr:hover td{background:var(--bg)}
         .sheet .summary{color:var(--accent);font-weight:700}
         .sheet .error{color:var(--danger-600)}
-        @media(max-width:760px){.lecturer-workspace .campus-nav{overflow-x:auto;justify-content:safe space-around;gap:2px}.lecturer-workspace .campus-nav a{flex-shrink:0}.lecturer-workspace main{padding-bottom:110px}.matrix tbody th{min-width:112px}}
+        @media(max-width:760px){.lecturer-workspace main{padding-bottom:110px}.matrix tbody th{min-width:112px}}
     </style>
     <main class="campus-width">
         <div class="tools banner">

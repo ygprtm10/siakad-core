@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'teaching' => 'Teaching',
+    'guidance' => 'Advising',
+    'planning' => 'Schedules and exams',
     'excel' => 'Import and export Excel',
     'excel_hint' => 'Download saved scores. Fill columns E–H (0–100, up to two decimals). Blank cells and locked scores are skipped. Maximum 4 MB.',
     'export' => 'Download Excel',

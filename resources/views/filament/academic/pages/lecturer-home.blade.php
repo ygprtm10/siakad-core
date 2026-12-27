@@ -2,7 +2,22 @@
     @include('filament.student.home-styles')
     <style>
         .lecturer .campus-hero{background:linear-gradient(115deg,#103553,#12596a 62%,#258480)}
-        .lecturer .campus-links{grid-template-columns:repeat(6,1fr)}
+        .lecturer main{display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
+        .lecturer .service-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:12px}
+        .lecturer .service-groups h3{color:var(--muted);font-size:13px}
+        .lecturer .service-groups .campus-links{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+        .lecturer .service-groups .campus-links a{justify-content:center;padding:10px 6px}
+        .lecturer .service-groups .campus-links a:is(:hover,:focus-visible){border-color:var(--accent)}
+        @media(max-width:900px){
+            .lecturer .service-groups{grid-template-columns:100%}
+            .lecturer .service-groups .campus-links{grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))}
+            .lecturer .service-groups .campus-links a{flex-direction:row;text-align:left;justify-content:flex-start;font-size:12px}
+            .lecturer .service-groups .campus-links svg{flex:none;width:34px;height:34px;padding:8px;border-radius:10px}
+        }
+        @media(max-width:420px){
+            .lecturer .service-groups .campus-links{grid-template-columns:repeat(2,minmax(0,1fr))}
+            .lecturer .service-groups .campus-links a{gap:6px;font-size:11px}
+        }
         .lecturer .campus-links a{background:var(--paper);padding:16px 4px;border:1px solid var(--line)}
         .lecturer .teaching{display:grid;gap:18px;align-content:start;min-width:0}
         .lecturer .campus-card h3{font-size:17px;font-weight:700}
@@ -12,9 +27,9 @@
         .lecturer .campus-heading{flex-wrap:wrap}
         .lecturer .course-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
         .lecturer .course-actions a{font-weight:600;color:var(--accent);background:var(--bg);padding:10px 14px;border-radius:10px}
-        @media(max-width:760px){.lecturer .campus-nav{overflow-x:auto;justify-content:safe space-around;gap:2px}.lecturer .campus-nav a{flex-shrink:0}.lecturer .campus-links{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.lecturer .campus-stats{grid-template-columns:repeat(3,1fr)}}
+        @media(max-width:760px){.lecturer .campus-stats{grid-template-columns:repeat(3,1fr)}}
     </style>
-    @include('filament.academic.pages.lecturer-header', ['inClasses' => $this->showClasses || $this->section, 'links' => $this->services])
+    @include('filament.academic.pages.lecturer-header', ['inClasses' => $this->showClasses || $this->section, 'links' => $this->services, 'onHome' => ! $this->service && ! $this->showClasses && ! $this->section])
     <main class="campus-width">
         @if ($this->service === 'activities')
             @include('filament.academic.pages.lecturer-activities')
@@ -58,11 +73,21 @@
         </section>
         <section id="services">
             <h2>{{ __('lecturer_home.services') }}</h2>
-            <div class="campus-links">
-                @foreach ($this->services as $key => $link)
-                    <a href="{{ $link['url'] }}">
-                        <x-dynamic-component :component="$link['icon']" />{{ __('lecturer_home.'.$key) }}
-                    </a>
+            <div class="service-groups">
+                @foreach (['teaching' => ['attendance', 'grades', 'tasks', 'materials', 'forum', 'contract'], 'guidance' => ['advising', 'consult', 'proposals', 'thesis', 'activities'], 'planning' => ['timetable', 'calendar', 'exams']] as $group => $keys)
+                    <section>
+                        <h3>{{ __('lecturer_home.'.$group) }}</h3>
+                        <div class="campus-links">
+                            @foreach ($keys as $key)
+                                @isset($this->services[$key])
+                                    <a href="{{ $this->services[$key]['url'] }}">
+                                        <x-dynamic-component :component="$this->services[$key]['icon']" />
+                                        {{ __('lecturer_home.'.$key) }}
+                                    </a>
+                                @endisset
+                            @endforeach
+                        </div>
+                    </section>
                 @endforeach
             </div>
         </section>

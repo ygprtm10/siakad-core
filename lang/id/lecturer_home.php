@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'teaching' => 'Perkuliahan',
+    'guidance' => 'Bimbingan',
+    'planning' => 'Jadwal dan ujian',
     'excel' => 'Impor dan ekspor Excel',
     'excel_hint' => 'Unduh nilai tersimpan. Isi kolom E–H (0–100, maksimal dua desimal). Sel kosong dan nilai terkunci dilewati. Maksimal 4 MB.',
     'export' => 'Unduh Excel',

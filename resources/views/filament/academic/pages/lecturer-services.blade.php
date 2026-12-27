@@ -23,7 +23,7 @@
         .lecturer-workspace .fi-ta-ctn{max-width:100%;overflow:hidden}
         .lecturer-workspace .fi-ta-content{overflow-x:auto}
         .lecturer-workspace .fi-ta-table{min-width:100%}
-        @media(max-width:760px){.lecturer-workspace .campus-nav{overflow-x:auto;justify-content:safe space-around;gap:2px}.lecturer-workspace .campus-nav a{flex-shrink:0}.lecturer-workspace main{padding-bottom:110px}.service-head{padding:18px}.service-head nav a{font-size:12px;padding:8px}}
+        @media(max-width:760px){.lecturer-workspace main{padding-bottom:110px}.service-head{padding:18px}.service-head nav a{font-size:12px;padding:8px}}
     </style>
     <main class="campus-width">
         <header class="service-head">
