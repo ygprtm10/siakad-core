@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'materials' => 'Arsip materi',
+    'search_material' => 'Cari topik atau nama berkas',
+    'open_material' => 'Buka materi',
+    'no_material' => 'Belum ada materi untuk kelas ini.',
     'activities' => 'Kegiatan & KKN',
     'add_activity' => 'Catat kegiatan mahasiswa wali',
     'kind' => 'Jenis kegiatan',

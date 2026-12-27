@@ -128,6 +128,11 @@ class ClassAssignmentsSmokeTest extends TestCase
             'session_number' => 98, 'session_date' => today(), 'start_time' => '10:15', 'end_time' => '11:30',
             'planned_topic' => 'Scheduled lecture 98',
         ]);
+        $session->update(['material_url' => 'https://example.org/course-notes', 'material_attachments' => ['materials/week98.pdf']]);
+        $archive = '/academic?service=materials&lecture='.$class->id;
+        $this->get($archive)->assertOk()->assertSee('week98.pdf')->assertSee('https://example.org/course-notes');
+        $session->update(['material_url' => 'javascript:invalid']);
+        $this->get($archive)->assertOk()->assertDontSee('javascript:invalid');
         $agenda = '/academic?service=timetable&semester='.$class->ref_academic_period_id;
         $this->get($agenda)->assertOk()->assertSee('Scheduled lecture 98');
         $this->get($agenda.'&week='.today()->addWeek()->toDateString())->assertOk()->assertDontSee('Scheduled lecture 98');

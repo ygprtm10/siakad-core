@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'materials' => 'Materials',
+    'search_material' => 'Search topics or file names',
+    'open_material' => 'Open material',
+    'no_material' => 'No materials for this class.',
     'activities' => 'Activities & KKN',
     'add_activity' => 'Add advisee activity',
     'kind' => 'Activity type',

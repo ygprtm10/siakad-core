@@ -249,6 +249,7 @@ class Dashboard extends BaseDashboard
             'activities' => ['url' => '?service=activities', 'icon' => 'heroicon-o-map-pin'],
             'calendar' => ['url' => '?service=calendar', 'icon' => 'heroicon-o-calendar'],
             'exams' => ['url' => '?service=exams', 'icon' => 'heroicon-o-calendar-days'],
+            'materials' => ['url' => '?service=materials', 'icon' => 'heroicon-o-folder-open'],
             'contract' => ['url' => '?service=contract', 'icon' => 'heroicon-o-document-text'],
         ];
     }
@@ -285,6 +286,14 @@ class Dashboard extends BaseDashboard
             ->whereHas('lecturers', fn ($query) => $query->where('employee_id', auth()->user()->lecturer->id))
             ->with(['course', 'academicPeriod'])
             ->orderByDesc('ref_academic_period_id')->orderBy('name')->get();
+    }
+
+    #[Computed]
+    public function materials(): Collection
+    {
+        return $this->lecture?->sessions()->reorder('session_date', 'desc')
+            ->where(fn ($q) => $q->whereNotNull('material_url')->orWhereNotNull('material_attachments'))
+            ->get()->filter(fn ($session) => filled($session->material_url) || $session->material_attachment_items) ?? collect();
     }
 
     #[Computed]

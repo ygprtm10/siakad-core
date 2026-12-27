@@ -24,7 +24,7 @@
             @include('filament.academic.pages.lecturer-timetable')
         @elseif ($this->service === 'calendar')
             @include('filament.academic.pages.lecturer-calendar', $this->calendar)
-        @elseif (in_array($this->service, ['contract', 'exams'], true))
+        @elseif (in_array($this->service, ['contract', 'exams', 'materials'], true))
             @include('filament.academic.pages.lecturer-records', ['lecture' => $this->lecture])
         @elseif ($this->section || $this->showClasses)
             @include('filament.academic.pages.lecturer-classes', ['selected' => $this->selectedClass])

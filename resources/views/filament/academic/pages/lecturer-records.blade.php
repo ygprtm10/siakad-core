@@ -14,7 +14,9 @@
             <button class="pill">{{ __('lecturer_home.show') }}</button>
         </form>
         <h3>{{ $lecture->course?->name }} · {{ $lecture->name }}</h3>
-        @if ($this->service === 'contract')
+        @if ($this->service === 'materials')
+            @include('filament.academic.pages.lecturer-materials')
+        @elseif ($this->service === 'contract')
             <div style="white-space:pre-line;margin-block:16px">{{ html_entity_decode(strip_tags(str_ireplace(['</p>', '<br>', '<br/>', '<br />', '</li>'], "\n", (string) $lecture->contract_content))) }}</div>
             @if ($url = $lecture->contract_document_url)
                 <div class="course-actions"><a href="{{ $url }}" target="_blank" rel="noopener">{{ $lecture->contract_document_filename }} ↗</a></div>
