@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'exams' => 'Jadwal ujian',
+    'group' => 'Kelompok',
+    'seat' => 'Kursi',
+    'exam_students' => 'Peserta ujian',
+    'no_exam_students' => 'Peserta belum ditetapkan.',
+    'no_exams' => 'Belum ada jadwal ujian.',
     'contract' => 'Kontrak kuliah',
     'show' => 'Tampilkan',
     'no_contract' => 'Kontrak belum tersedia.',

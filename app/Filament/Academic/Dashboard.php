@@ -110,6 +110,7 @@ class Dashboard extends BaseDashboard
     public function services(): array
     {
         return LecturerServices::links() + [
+            'exams' => ['url' => '?service=exams', 'icon' => 'heroicon-o-calendar-days'],
             'contract' => ['url' => '?service=contract', 'icon' => 'heroicon-o-document-text'],
         ];
     }
@@ -123,6 +124,20 @@ class Dashboard extends BaseDashboard
             ->whereHas('lecturers', fn ($query) => $query->where('employee_id', auth()->user()->lecturer->id))
             ->with(['course', 'academicPeriod'])
             ->orderByDesc('ref_academic_period_id')->orderBy('name')->get();
+    }
+
+    #[Computed]
+    public function exams(): Collection
+    {
+        $lecture = $this->lecture;
+        if (! $lecture) {
+            return collect();
+        }
+
+        return $lecture->exams()->reorder('exam_date')->orderBy('start_time')
+            ->with(['room', 'participants' => fn ($query) => $query
+                ->whereHas('enrollment', fn ($q) => $q->where('lecture_class_id', $lecture->id))
+                ->with('enrollment')])->get();
     }
 
     #[Computed]

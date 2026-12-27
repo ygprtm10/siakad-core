@@ -21,6 +21,26 @@
             @elseif (blank($lecture->contract_content))
                 <p>{{ __('lecturer_home.no_contract') }}</p>
             @endif
+        @else
+            @forelse ($this->exams as $exam)
+                <details style="border-top:1px solid var(--line);padding:16px 0">
+                    <summary style="cursor:pointer">
+                        <strong>{{ strtoupper($exam->exam_type) }} · {{ __('lecturer_home.group') }} {{ $exam->group_number }}</strong>
+                        · {{ $exam->exam_date->format('d/m/Y') }} · {{ $exam->time_range }}
+                        · {{ $exam->room_display_label }} · {{ __('lecturer_home.exam_students') }} ({{ $exam->participants->count() }})
+                    </summary>
+                    @forelse ($exam->participants as $participant)
+                        <div class="campus-row">
+                            <strong>{{ __('lecturer_home.seat') }} {{ $participant->seat_number }}</strong>
+                            {{ $participant->enrollment->student_nim }} · {{ $participant->enrollment->student_name }}
+                        </div>
+                    @empty
+                        <p>{{ __('lecturer_home.no_exam_students') }}</p>
+                    @endforelse
+                </details>
+            @empty
+                <p>{{ __('lecturer_home.no_exams') }}</p>
+            @endforelse
         @endif
     </section>
 @else

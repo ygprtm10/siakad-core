@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'exams' => 'Exam schedule',
+    'group' => 'Group',
+    'seat' => 'Seat',
+    'exam_students' => 'Exam participants',
+    'no_exam_students' => 'No participants assigned yet.',
+    'no_exams' => 'No exams scheduled.',
     'contract' => 'Class contract',
     'show' => 'Show',
     'no_contract' => 'No contract available.',

@@ -110,12 +110,22 @@ class ClassAssignmentsSmokeTest extends TestCase
         $class->lecturers()->where('employee_id', $lecturer->id)->delete();
         $contractUrl = '/academic?service=contract&lecture='.$class->id;
         $this->get($contractUrl)->assertNotFound();
+        $examUrl = '/academic?service=exams&lecture='.$class->id;
+        $this->get($examUrl)->assertNotFound();
         Livewire::test($page)->assertCanNotSeeTableRecords([$answer])
             ->set('taskClassId', $class->id)->assertDontSee('Explain')
             ->mountAction('assignment')->assertForbidden();
         $class->lecturers()->create(['employee_id' => $lecturer->id]);
         $class->update(['contract_content' => '<p>Contract terms 101</p>']);
         $this->get($contractUrl)->assertOk()->assertSee('Contract terms 101');
+        $exam = $class->exams()->create([
+            'exam_type' => 'uts', 'group_number' => 91, 'exam_date' => today(), 'start_time' => '09:15', 'end_time' => '11:30',
+        ]);
+        $exam->participants()->create([
+            'lecture_class_enrollment_id' => $class->enrollments()->where('student_id', $student->id)->firstOrFail()->id,
+            'seat_number' => 17,
+        ]);
+        $this->get($examUrl)->assertOk()->assertSee('UTS')->assertSee('09:15 - 11:30')->assertSee($student->nim);
         Livewire::test($page)->assertSee('class="campus lecturer-workspace"', false)
             ->set('taskClassId', $class->id)->assertSee('Explain')
             ->set('taskId', $task->id)->assertCanSeeTableRecords([$answer]);
