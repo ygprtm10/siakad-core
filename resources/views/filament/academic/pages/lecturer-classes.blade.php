@@ -41,7 +41,7 @@
             </div>
         </div>
         <div x-show="panel === 'overview'" class="course-actions">
-            @foreach (['attendance', 'grades'] as $report)
+            @foreach (['attendance', 'grades', 'blocked'] as $report)
                 <a target="_blank" rel="noopener" href="{{ route('academic.lecturer.report', [$selected->id, $report]) }}">{{ __('lecturer_home.report_'.$report) }} ↗</a>
             @endforeach
         </div>

@@ -677,6 +677,26 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
                 ->assertSee($report === 'grades' ? '<td>A</td>' : '<td>1</td>', false);
         }
 
+        $blockedUrl = route('academic.lecturer.report', [$courseClass->id, 'blocked']);
+        $this->get(route('academic.lecturer.report', [$otherClass->id, 'blocked']))->assertNotFound();
+        $this->get($blockedUrl)->assertOk()->assertSee(__('lecturer_home.all_clear'))->assertDontSee($student->nim);
+        $finance = app(FinanceSettings::class);
+        $finance->block_exam_on_unpaid_invoice = true;
+        $finance->save();
+        $invoice = Invoice::create([
+            'invoice_number' => 'INV-EXAM-PRIVATE', 'academic_period_id' => $period->id,
+            'fee_type_id' => FeeType::where('code', 'UKT')->firstOrFail()->id,
+            'blocking_stage' => FeeBlockingStage::FinalExam, 'student_id' => $student->id,
+            'gross_amount' => 7654321, 'discount_amount' => 0, 'net_amount' => 7654321,
+            'admin_fee' => 0, 'total_payable' => 7654321, 'due_date' => today(), 'status' => InvoiceStatus::Unpaid,
+        ]);
+        $this->get($blockedUrl)->assertOk()->assertSee($student->nim)->assertSee(__('lecturer_home.card_hold'))
+            ->assertDontSee('INV-EXAM-PRIVATE')->assertDontSee('7654321')->assertDontSee('7.654.321');
+        $invoice->update(['status' => InvoiceStatus::Paid]);
+        $this->get($blockedUrl)->assertOk()->assertDontSee($student->nim);
+        $meeting->attendances()->where('student_id', $student->id)->update(['status' => AttendanceStatus::Absent->value]);
+        $this->get($blockedUrl)->assertOk()->assertSee($student->nim)->assertSee('0%')->assertDontSee($advisee->nim);
+
         // 3. Academic Advisory (Perwalian): open review & approve submitted KRS.
         Livewire::test(AcademicAdvisoryPage::class)
             ->assertOk()

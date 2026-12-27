@@ -317,7 +317,7 @@ Route::middleware(['auth'])->get('/academic/rep-rps/{lectureClass}', [LectureCla
     ->whereNumber('lectureClass')
     ->name('academic.class-rps.print');
 Route::middleware(['auth'])->get('/academic/lecturer/sections/{section}/reports/{report}', \App\Http\Controllers\Academic\LecturerClassReportController::class)
-    ->whereNumber('section')->whereIn('report', ['attendance', 'grades'])
+    ->whereNumber('section')->whereIn('report', ['attendance', 'grades', 'blocked'])
     ->name('academic.lecturer.report');
 Route::middleware(['auth'])->get('/academic/lecturer/sections/{section}/rps', [CourseRpsPrintController::class, 'forLecturer'])
     ->whereNumber('section')

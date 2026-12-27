@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'report_blocked' => 'Mahasiswa tercekal ujian',
+    'checked' => 'Tercekal / peserta KRS disetujui',
+    'cause' => 'Alasan',
+    'low_attendance' => 'Kehadiran di bawah :minimum%',
+    'card_hold' => 'Kartu ujian terblokir',
+    'all_clear' => 'Tidak ada mahasiswa tercekal ujian.',
     'calendar' => 'Kalender akademik',
     'empty_month' => 'Tidak ada kegiatan pada bulan ini.',
     'prev_month' => 'Bulan sebelumnya',

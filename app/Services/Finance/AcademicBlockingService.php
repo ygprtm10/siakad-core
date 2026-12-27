@@ -46,6 +46,19 @@ class AcademicBlockingService
         return $this->isEligible($student, 'exam_card', $period);
     }
 
+    public function blockedExamCardStudentIds(Collection $studentIds, AcademicPeriod $period): Collection
+    {
+        [, $stages, $enabled] = $this->resolveStagePolicy('exam_card');
+        if (! $enabled || $studentIds->isEmpty()) {
+            return collect();
+        }
+
+        return Invoice::query()->blockingUnsettled()->forPeriod($period->id)
+            ->whereIn('student_id', $studentIds)
+            ->whereIn('blocking_stage', array_map(fn (FeeBlockingStage $stage) => $stage->value, $stages))
+            ->distinct()->pluck('student_id');
+    }
+
     /**
      * Retrieve unpaid/expired invoices blocking a student for the given stage and academic period.
      *

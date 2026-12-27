@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'report_blocked' => 'Students with exam restrictions',
+    'checked' => 'Restricted / approved participants',
+    'cause' => 'Reason',
+    'low_attendance' => 'Attendance below :minimum%',
+    'card_hold' => 'Exam card blocked',
+    'all_clear' => 'No students with exam restrictions.',
     'calendar' => 'Academic calendar',
     'empty_month' => 'No events this month.',
     'prev_month' => 'Previous month',

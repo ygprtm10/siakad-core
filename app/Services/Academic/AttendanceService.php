@@ -152,7 +152,7 @@ class AttendanceService
         $unrecordedCount = max(0, $totalMeetings - $records->count());
         $absentCount = $recordedAbsentCount + $unrecordedCount;
 
-        $percentage = round(($presentCount / $totalMeetings) * 100.0, 2);
+        $eligibility = $this->examAttendance($presentCount, $totalMeetings);
 
         return [
             'total_meetings' => $totalMeetings,
@@ -160,9 +160,18 @@ class AttendanceService
             'excused_count' => $excusedCount,
             'sick_count' => $sickCount,
             'absent_count' => $absentCount,
+        ] + $eligibility;
+    }
+
+    public function examAttendance(int $presentCount, int $totalMeetings): array
+    {
+        $percentage = $totalMeetings ? round($presentCount / $totalMeetings * 100, 2) : 100.0;
+        $minimum = round((float) $this->academicSettings->min_attendance_percentage, 2);
+
+        return [
             'attendance_percentage' => $percentage,
-            'min_required_percentage' => $minRequired,
-            'is_exam_eligible' => $percentage >= $minRequired,
+            'min_required_percentage' => $minimum,
+            'is_exam_eligible' => $totalMeetings === 0 || $percentage >= $minimum,
         ];
     }
 

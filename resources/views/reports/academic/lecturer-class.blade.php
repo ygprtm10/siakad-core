@@ -23,6 +23,37 @@
 @endif
 @if ($items->isEmpty())
     <p>{{ __('lecturer_home.no_students') }}</p>
+@elseif ($report === 'blocked')
+    <p>{{ __('lecturer_home.checked') }} · {{ count($blocked) }} / {{ $items->count() }}</p>
+    @if ($blocked)
+        <table>
+            <thead><tr>
+                <th>{{ __('lecturer_home.students') }}</th>
+                <th>{{ __('lecturer_home.attendance') }}</th>
+                <th>{{ __('lecturer_home.missing') }}</th>
+                <th>{{ __('lecturer_home.cause') }}</th>
+            </tr></thead>
+            <tbody>
+                @foreach ($blocked as $row)
+                    <tr>
+                        <td>{{ $row['student']?->full_name }}<br>{{ $row['student']?->nim }}</td>
+                        <td>{{ $meetings->isEmpty() ? '—' : $row['summary']['attendance_percentage'].'%' }}</td>
+                        <td>{{ $row['missing'] }}</td>
+                        <td>
+                            @unless ($row['summary']['is_exam_eligible'])
+                                <div>{{ __('lecturer_home.low_attendance', ['minimum' => $row['summary']['min_required_percentage']]) }}</div>
+                            @endunless
+                            @if ($row['hold'])
+                                <div>{{ __('lecturer_home.card_hold') }}</div>
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    @else
+        <p>{{ __('lecturer_home.all_clear') }}</p>
+    @endif
 @else
 <table>
     <thead><tr>
