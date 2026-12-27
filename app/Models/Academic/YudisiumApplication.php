@@ -44,6 +44,7 @@ class YudisiumApplication extends Model
     protected $fillable = [
         'student_id',
         'yudisium_period_id',
+        'yudisium_decree_id',
         'verification_status',
         'is_participant',
         'is_eligible_snapshot',
@@ -56,6 +57,17 @@ class YudisiumApplication extends Model
         'photo_file_path',
         'photo_verification_status',
         'photo_updated_at',
+        'sk_number',
+        'sk_date',
+        'graduation_date',
+        'diploma_number',
+        'diploma_date',
+        'transcript_number',
+        'transcript_date',
+        'pisn_number',
+        'diploma_collected_at',
+        'skpi_number',
+        'skpi_date',
     ];
 
     /**
@@ -66,6 +78,7 @@ class YudisiumApplication extends Model
         return [
             'student_id' => 'integer',
             'yudisium_period_id' => 'integer',
+            'yudisium_decree_id' => 'integer',
             'is_participant' => 'boolean',
             'is_eligible_snapshot' => 'boolean',
             'registered_at' => 'datetime',
@@ -73,6 +86,12 @@ class YudisiumApplication extends Model
             'approved_by' => 'integer',
             'ktp_updated_at' => 'datetime',
             'photo_updated_at' => 'datetime',
+            'sk_date' => 'date',
+            'graduation_date' => 'date',
+            'diploma_date' => 'date',
+            'transcript_date' => 'date',
+            'diploma_collected_at' => 'date',
+            'skpi_date' => 'date',
         ];
     }
 
@@ -99,6 +118,14 @@ class YudisiumApplication extends Model
     public function yudisiumPeriod(): BelongsTo
     {
         return $this->belongsTo(YudisiumPeriod::class, 'yudisium_period_id');
+    }
+
+    /**
+     * @return BelongsTo<YudisiumDecree, $this>
+     */
+    public function decree(): BelongsTo
+    {
+        return $this->belongsTo(YudisiumDecree::class, 'yudisium_decree_id');
     }
 
     /**

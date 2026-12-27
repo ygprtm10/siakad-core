@@ -4,6 +4,8 @@ return [
     'parent_label' => 'Judicium Data',
 
     'actions' => [
+        'add' => 'Add',
+        'edit' => 'Edit',
         'save' => 'Save',
         'cancel' => 'Cancel',
         'close' => 'Close',
@@ -302,6 +304,196 @@ return [
             'document_deleted' => 'Requirement document deleted successfully.',
             'identity_uploaded' => 'Identity document updated successfully.',
             'identity_deleted' => 'Identity document deleted successfully.',
+        ],
+    ],
+
+    'decree' => [
+        'nav_label' => 'Judicium Decree',
+        'label' => 'Judicium Decree',
+        'plural_label' => 'Judicium Decrees',
+        'list_title' => 'Judicium Decree Determination',
+        'create_title' => 'Add Judicium Decree',
+        'edit_title' => 'Edit Judicium Decree',
+        'view_title' => 'Judicium Decree Detail',
+        'search_placeholder' => 'Search Judicium Decrees',
+        'empty_table' => 'No data available',
+
+        'statuses' => [
+            'draft' => 'Draft',
+            'finalized' => 'Finalized',
+        ],
+
+        'filters' => [
+            'academic_period' => 'Academic Period',
+            'all_academic_periods' => '-- All Academic Periods --',
+            'yudisium_period' => 'Judicium Period',
+            'all_yudisium_periods' => '-- All Judicium Periods --',
+            'choose_all' => '-- Select All --',
+            'unit' => 'Unit',
+            'status' => 'Status',
+            'all_statuses' => '-- All Statuses --',
+        ],
+
+        'columns' => [
+            'decree_number' => 'Judicium Decree Number',
+            'yudisium_period' => 'Judicium Period',
+            'decree_date' => 'Decree Date',
+            'ceremony_date' => 'Judicium Ceremony Date',
+            'status' => 'Status',
+            'participants_count' => 'Judicium Participants',
+            'actions' => 'Actions',
+        ],
+
+        'form' => [
+            'filter_section' => 'Filter Judicium Participants',
+            'decree_section' => 'Judicium Decree Data',
+            'ceremony_date' => 'Exit / Graduation Date',
+            'decree_number' => 'Judicium Decree Number',
+            'decree_date' => 'Decree Date',
+            'participants_section' => 'Judicium Participants (:count)',
+            'participants_notice' => 'This list only displays judicium participants who do not yet have a decree',
+            'search_participants_placeholder' => 'Search NIM or student name...',
+            'no_participants' => 'No judicium participants without a decree match the current filters.',
+            'columns' => [
+                'no' => 'No',
+                'nim' => 'NIM',
+                'student_name' => 'Student Name',
+                'study_program' => 'Study Program',
+                'entry_period' => 'Cohort',
+                'yudisium_period' => 'Judicium Period',
+            ],
+            'pagination' => [
+                'showing' => 'Showing :from - :to of :total records',
+                'previous' => 'Previous',
+                'next' => 'Next',
+                'page_of' => 'Page :page of :last',
+            ],
+        ],
+
+        'detail' => [
+            'summary_section' => 'Judicium Decree Information',
+            'participants_section' => 'Judicium Participants (:count)',
+            'fields' => [
+                'decree_number' => 'Judicium Decree Number',
+                'decree_date' => 'Decree Date',
+                'ceremony_date' => 'Exit / Ceremony Date',
+                'academic_period' => 'Academic Period',
+                'yudisium_period' => 'Judicium Period',
+                'status' => 'Determination Status',
+                'participants_count' => 'Participant Count',
+                'finalized_at' => 'Finalized At',
+                'finalized_by' => 'Finalized By',
+            ],
+            'columns' => [
+                'no' => 'No',
+                'nim' => 'NIM',
+                'student_name' => 'Student Name',
+                'study_program' => 'Study Program',
+                'entry_period' => 'Cohort',
+                'yudisium_period' => 'Judicium Period',
+                'student_status' => 'Student Status',
+                'sk_number' => 'Decree No.',
+                'sk_date' => 'Decree Date',
+            ],
+            'empty_participants' => 'No judicium participants are currently attached to this decree.',
+        ],
+
+        'actions' => [
+            'finalize' => 'Finalize Decree',
+            'revert_finalization' => 'Revert Finalization',
+        ],
+
+        'modals' => [
+            'finalize' => [
+                'heading' => 'Confirm Judicium Decree Finalization',
+                'description' => 'Are you sure you want to finalize this judicium decree? All attached participants will have their student status updated to Graduated.',
+                'submit' => 'Finalize Decree',
+            ],
+            'revert' => [
+                'heading' => 'Confirm Decree Finalization Reversal',
+                'description' => 'Are you sure you want to revert this finalized judicium decree? Its status will return to Draft and graduated participants will be restored to Active.',
+                'submit' => 'Revert Finalization',
+            ],
+            'delete' => [
+                'heading' => 'Delete Judicium Decree',
+                'description' => 'Are you sure you want to delete this judicium decree? All attached participants will be detached and return to without-decree status.',
+            ],
+        ],
+
+        'validation' => [
+            'participants_required' => 'Select at least 1 judicium participant to include in the decree.',
+            'decree_number_unique' => 'This judicium decree number is already in use.',
+        ],
+
+        'notifications' => [
+            'created' => 'Judicium decree saved successfully.',
+            'updated' => 'Judicium decree updated successfully.',
+            'finalized' => 'Judicium decree finalized and attached students marked as Graduated.',
+            'reverted' => 'Judicium decree finalization reverted to Draft.',
+            'deleted' => 'Judicium decree deleted successfully.',
+        ],
+    ],
+
+    'numbering' => [
+        'nav_label' => 'Document Numbering',
+        'title' => 'Document Numbering',
+        'subheading' => 'Judicium Document Numbering (Decree/Diploma/Transcript)',
+        'search_placeholder' => 'Search Document Numbering',
+        'empty_table' => 'No data available',
+
+        'filters' => [
+            'yudisium_period' => 'Judicium Period',
+            'all_yudisium_periods' => '-- All Judicium Periods --',
+            'study_program' => 'Study Program',
+        ],
+
+        'columns' => [
+            'nim' => 'NIM',
+            'student_name' => 'Student Name',
+            'sk_number' => 'Decree No.',
+            'sk_date' => 'Decree Date',
+            'diploma_number' => 'Diploma No.',
+            'diploma_date' => 'Diploma Date',
+            'transcript_number' => 'Transcript No.',
+            'transcript_date' => 'Transcript Date',
+            'pisn_number' => 'National Diploma No. (PISN)',
+            'diploma_collected_at' => 'Diploma Collection Date',
+            'skpi_number' => 'SKPI No.',
+            'skpi_date' => 'SKPI Date',
+        ],
+
+        'actions' => [
+            'sk' => 'Decree Numbering',
+            'diploma' => 'Diploma Numbering',
+            'transcript' => 'Transcript Numbering',
+            'skpi' => 'SKPI Numbering',
+        ],
+
+        'modals' => [
+            'sk_heading' => 'Judicium Decree Numbering',
+            'diploma_heading' => 'Diploma Numbering',
+            'transcript_heading' => 'Transcript Numbering',
+            'skpi_heading' => 'SKPI Numbering',
+            'doc_labels' => [
+                'sk' => 'Judicium Decree',
+                'diploma' => 'Diploma',
+                'transcript' => 'Transcript',
+                'skpi' => 'SKPI',
+            ],
+            'callout_line_1' => 'The * wildcard in Number will be replaced by a sequential number starting from Start based on participant NIM',
+            'callout_line_2' => 'Important: All :label Numbers in the table below will be Regenerated',
+            'fields' => [
+                'pattern' => 'Number',
+                'pattern_placeholder' => '15.***',
+                'start_number' => 'Start',
+                'document_date' => 'Date',
+            ],
+            'submit' => 'Set Number and Date',
+        ],
+
+        'notifications' => [
+            'generated' => 'Successfully numbered :count judicium participants for :label.',
+            'no_participants' => 'No judicium participants match the active filters to number.',
         ],
     ],
 ];

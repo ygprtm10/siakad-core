@@ -16,6 +16,7 @@ use App\Models\Academic\StudyProgramCurriculum;
 use App\Models\Academic\StudyProgramCurriculumCourse;
 use App\Models\Academic\YudisiumApplication;
 use App\Models\Academic\YudisiumApplicationDocument;
+use App\Models\Academic\YudisiumDecree;
 use App\Models\Academic\YudisiumPeriod;
 use App\Models\Academic\YudisiumRequirement;
 use App\Models\Reference\AcademicPeriod;
@@ -27,6 +28,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use UnitEnum;
 
@@ -1598,5 +1600,637 @@ class YudisiumService
             : Carbon::parse((string) $timestamp);
 
         return $carbon->locale(app()->getLocale())->translatedFormat('j F Y, H:i');
+    }
+
+    /**
+     * Canonical status options for YudisiumDecree (Penetapan SK Yudisium).
+     *
+     * @return array<string, string>
+     */
+    public static function decreeStatusOptions(): array
+    {
+        return [
+            YudisiumDecree::STATUS_DRAFT => __('yudisium.decree.statuses.draft'),
+            YudisiumDecree::STATUS_FINALIZED => __('yudisium.decree.statuses.finalized'),
+        ];
+    }
+
+    /**
+     * Resolve localized label for a YudisiumDecree status value.
+     */
+    public static function decreeStatusLabel(?string $status): string
+    {
+        $options = self::decreeStatusOptions();
+
+        if ($status === null || $status === '') {
+            return $options[YudisiumDecree::STATUS_DRAFT];
+        }
+
+        return $options[$status] ?? ucfirst(str_replace('_', ' ', $status));
+    }
+
+    /**
+     * Resolve semantic Filament color for a YudisiumDecree status value.
+     */
+    public static function decreeStatusColor(?string $status): string
+    {
+        return match ($status) {
+            YudisiumDecree::STATUS_FINALIZED => 'success',
+            default => 'gray',
+        };
+    }
+
+    /**
+     * Resolve default active YudisiumPeriod ID (preferring active YUDISIUM 20261, then active, then latest).
+     */
+    public function resolveDefaultActiveYudisiumPeriodId(): ?int
+    {
+        if (! Schema::hasTable('yudisium_periods')) {
+            return null;
+        }
+
+        $preferred = YudisiumPeriod::query()
+            ->where('is_active', true)
+            ->orderByDesc('registration_start_date')
+            ->orderByDesc('id')
+            ->value('id');
+
+        if ($preferred !== null) {
+            return (int) $preferred;
+        }
+
+        $fallback = YudisiumPeriod::query()
+            ->orderByDesc('registration_start_date')
+            ->orderByDesc('id')
+            ->value('id');
+
+        return $fallback !== null ? (int) $fallback : null;
+    }
+
+    /**
+     * Build query of selectable YudisiumApplication participants for Penetapan SK Yudisium:
+     * strictly is_participant = true and yudisium_decree_id IS NULL (plus already-attached rows when editing).
+     *
+     * @return Builder<YudisiumApplication>
+     */
+    public function buildSelectableDecreeParticipantsQuery(
+        ?int $academicPeriodId = null,
+        ?int $yudisiumPeriodId = null,
+        ?string $unitKey = null,
+        ?string $search = null,
+        ?int $editingDecreeId = null,
+    ): Builder {
+        $query = YudisiumApplication::query()
+            ->join('academic_students', 'academic_students.id', '=', 'yudisium_applications.student_id')
+            ->select('yudisium_applications.*')
+            ->with([
+                'student.studyProgram',
+                'student.entryPeriod',
+                'yudisiumPeriod.academicPeriod',
+            ])
+            ->where('yudisium_applications.is_participant', true);
+
+        if ($editingDecreeId !== null && $editingDecreeId > 0) {
+            $query->where(static function (Builder $inner) use ($editingDecreeId): void {
+                $inner->whereNull('yudisium_applications.yudisium_decree_id')
+                    ->orWhere('yudisium_applications.yudisium_decree_id', $editingDecreeId);
+            });
+        } else {
+            $query->whereNull('yudisium_applications.yudisium_decree_id');
+        }
+
+        if ($academicPeriodId !== null && $academicPeriodId > 0) {
+            $query->whereHas('yudisiumPeriod', static fn (Builder $q): Builder => $q
+                ->where('ref_academic_period_id', $academicPeriodId));
+        }
+
+        if ($yudisiumPeriodId !== null && $yudisiumPeriodId > 0) {
+            $query->where('yudisium_applications.yudisium_period_id', $yudisiumPeriodId);
+        }
+
+        $normalizedUnit = is_string($unitKey) ? trim($unitKey) : '';
+        if ($normalizedUnit !== '') {
+            $programIds = $this->resolveLeafStudyProgramIds($normalizedUnit);
+            if ($programIds === []) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->whereIn('academic_students.study_program_id', $programIds);
+            }
+        }
+
+        $normalizedSearch = is_string($search) ? trim($search) : '';
+        if ($normalizedSearch !== '') {
+            $like = '%'.$normalizedSearch.'%';
+            $query->where(static function (Builder $inner) use ($like): void {
+                $inner->where('academic_students.nim', 'like', $like)
+                    ->orWhere('academic_students.full_name', 'like', $like);
+            });
+        }
+
+        return $query
+            ->orderBy('academic_students.nim', 'asc')
+            ->orderBy('yudisium_applications.id', 'asc');
+    }
+
+    /**
+     * Create or update a YudisiumDecree and attach selected participants transactionally,
+     * stamping sk_number, sk_date, and graduation_date onto attached YudisiumApplication rows.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<int|string>  $applicationIds
+     */
+    public function createOrUpdateDecree(
+        array $data,
+        array $applicationIds,
+        ?YudisiumDecree $decree = null,
+        ?int $userId = null,
+    ): YudisiumDecree {
+        $normalizedIds = collect($applicationIds)
+            ->filter(static fn (mixed $id): bool => is_numeric($id) && (int) $id > 0)
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($normalizedIds === []) {
+            throw ValidationException::withMessages([
+                'selectedApplicationIds' => __('yudisium.decree.validation.participants_required'),
+            ]);
+        }
+
+        $decreeNumber = trim((string) ($data['decree_number'] ?? ''));
+        $decreeDate = (string) ($data['decree_date'] ?? '');
+        $ceremonyDate = (string) ($data['ceremony_date'] ?? '');
+
+        $duplicateExists = YudisiumDecree::query()
+            ->where('decree_number', $decreeNumber)
+            ->when(
+                $decree instanceof YudisiumDecree,
+                static fn (Builder $q): Builder => $q->whereKeyNot((int) $decree->getKey()),
+            )
+            ->exists();
+
+        if ($duplicateExists) {
+            throw ValidationException::withMessages([
+                'decreeFormData.decree_number' => __('yudisium.decree.validation.decree_number_unique'),
+            ]);
+        }
+
+        return DB::transaction(function () use ($data, $normalizedIds, $decree, $userId, $decreeNumber, $decreeDate, $ceremonyDate): YudisiumDecree {
+            $editingId = $decree instanceof YudisiumDecree ? (int) $decree->getKey() : null;
+
+            $validApplications = YudisiumApplication::query()
+                ->with(['yudisiumPeriod', 'student'])
+                ->whereIn('id', $normalizedIds)
+                ->where('is_participant', true)
+                ->where(static function (Builder $inner) use ($editingId): void {
+                    $inner->whereNull('yudisium_decree_id');
+                    if ($editingId !== null) {
+                        $inner->orWhere('yudisium_decree_id', $editingId);
+                    }
+                })
+                ->get();
+
+            if ($validApplications->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'selectedApplicationIds' => __('yudisium.decree.validation.participants_required'),
+                ]);
+            }
+
+            /** @var YudisiumApplication $firstApplication */
+            $firstApplication = $validApplications->first();
+            $validIds = $validApplications
+                ->pluck('id')
+                ->map(static fn (mixed $id): int => (int) $id)
+                ->values()
+                ->all();
+
+            $yudisiumPeriodId = is_numeric($data['yudisium_period_id'] ?? null) && (int) $data['yudisium_period_id'] > 0
+                ? (int) $data['yudisium_period_id']
+                : ($firstApplication->yudisium_period_id !== null ? (int) $firstApplication->yudisium_period_id : null);
+
+            $academicPeriodId = is_numeric($data['ref_academic_period_id'] ?? null) && (int) $data['ref_academic_period_id'] > 0
+                ? (int) $data['ref_academic_period_id']
+                : null;
+
+            if ($academicPeriodId === null && $yudisiumPeriodId !== null) {
+                $matchedYp = YudisiumPeriod::query()->find($yudisiumPeriodId);
+                $academicPeriodId = $matchedYp?->ref_academic_period_id;
+            }
+
+            if ($academicPeriodId === null) {
+                $academicPeriodId = $firstApplication->yudisiumPeriod?->ref_academic_period_id
+                    ?? $this->resolveDefaultAcademicPeriodId();
+            }
+
+            if ($decree instanceof YudisiumDecree) {
+                $wasFinalized = $decree->status === YudisiumDecree::STATUS_FINALIZED;
+
+                $decree->update([
+                    'decree_number' => $decreeNumber,
+                    'yudisium_period_id' => $yudisiumPeriodId,
+                    'ref_academic_period_id' => $academicPeriodId,
+                    'decree_date' => $decreeDate,
+                    'ceremony_date' => $ceremonyDate,
+                ]);
+
+                // Detach participants removed during edit
+                $removedApplications = YudisiumApplication::query()
+                    ->with('student')
+                    ->where('yudisium_decree_id', (int) $decree->getKey())
+                    ->whereNotIn('id', $validIds)
+                    ->get();
+
+                foreach ($removedApplications as $removed) {
+                    $removed->update([
+                        'yudisium_decree_id' => null,
+                        'sk_number' => null,
+                        'sk_date' => null,
+                        'graduation_date' => null,
+                    ]);
+
+                    if ($wasFinalized && $removed->student instanceof Student) {
+                        $currentStatus = self::unwrapEnumValue($removed->student->status);
+                        if ($currentStatus === StudentStatus::Graduated->value) {
+                            $removed->student->status = StudentStatus::Active;
+                            $removed->student->save();
+                        }
+                    }
+                }
+            } else {
+                /** @var YudisiumDecree $decree */
+                $decree = YudisiumDecree::query()->create([
+                    'decree_number' => $decreeNumber,
+                    'yudisium_period_id' => $yudisiumPeriodId,
+                    'ref_academic_period_id' => $academicPeriodId,
+                    'decree_date' => $decreeDate,
+                    'ceremony_date' => $ceremonyDate,
+                    'status' => YudisiumDecree::STATUS_DRAFT,
+                    'created_by' => $userId,
+                ]);
+            }
+
+            // Attach selected participants & stamp SK metadata cleanly
+            YudisiumApplication::query()
+                ->whereIn('id', $validIds)
+                ->update([
+                    'yudisium_decree_id' => (int) $decree->getKey(),
+                    'sk_number' => $decreeNumber,
+                    'sk_date' => $decreeDate,
+                    'graduation_date' => $ceremonyDate,
+                ]);
+
+            if ($decree->status === YudisiumDecree::STATUS_FINALIZED) {
+                foreach ($validApplications as $app) {
+                    if ($app->student instanceof Student) {
+                        $app->student->status = StudentStatus::Graduated;
+                        $app->student->save();
+                    }
+                }
+            }
+
+            return $decree->fresh([
+                'yudisiumPeriod.academicPeriod',
+                'academicPeriod',
+                'participants.student.studyProgram',
+                'finalizedByUser',
+                'createdByUser',
+            ]) ?? $decree;
+        });
+    }
+
+    /**
+     * Finalize a YudisiumDecree (status = finalized), ensure attached participants carry SK fields,
+     * and update attached students' status to graduated (syncing status_code automatically).
+     */
+    public function finalizeDecree(YudisiumDecree $decree, ?int $userId): YudisiumDecree
+    {
+        return DB::transaction(static function () use ($decree, $userId): YudisiumDecree {
+            $decree->update([
+                'status' => YudisiumDecree::STATUS_FINALIZED,
+                'finalized_by' => $userId,
+                'finalized_at' => now(),
+            ]);
+
+            $decreeDate = $decree->decree_date instanceof CarbonInterface
+                ? $decree->decree_date->toDateString()
+                : $decree->decree_date;
+            $ceremonyDate = $decree->ceremony_date instanceof CarbonInterface
+                ? $decree->ceremony_date->toDateString()
+                : $decree->ceremony_date;
+
+            $participants = YudisiumApplication::query()
+                ->with('student')
+                ->where('yudisium_decree_id', (int) $decree->getKey())
+                ->get();
+
+            foreach ($participants as $participant) {
+                $participant->update([
+                    'sk_number' => $participant->sk_number ?: $decree->decree_number,
+                    'sk_date' => $participant->sk_date ?? $decreeDate,
+                    'graduation_date' => $participant->graduation_date ?? $ceremonyDate,
+                ]);
+
+                if ($participant->student instanceof Student) {
+                    $participant->student->status = StudentStatus::Graduated;
+                    $participant->student->save();
+                }
+            }
+
+            return $decree->fresh([
+                'yudisiumPeriod.academicPeriod',
+                'academicPeriod',
+                'participants.student.studyProgram',
+                'finalizedByUser',
+                'createdByUser',
+            ]) ?? $decree;
+        });
+    }
+
+    /**
+     * Revert a finalized YudisiumDecree back to draft and restore graduated attached students to active.
+     */
+    public function revertDecreeFinalization(YudisiumDecree $decree): YudisiumDecree
+    {
+        return DB::transaction(static function () use ($decree): YudisiumDecree {
+            $decree->update([
+                'status' => YudisiumDecree::STATUS_DRAFT,
+                'finalized_by' => null,
+                'finalized_at' => null,
+            ]);
+
+            $participants = YudisiumApplication::query()
+                ->with('student')
+                ->where('yudisium_decree_id', (int) $decree->getKey())
+                ->get();
+
+            foreach ($participants as $participant) {
+                if (! $participant->student instanceof Student) {
+                    continue;
+                }
+
+                $currentStatus = self::unwrapEnumValue($participant->student->status);
+                if ($currentStatus === StudentStatus::Graduated->value) {
+                    $participant->student->status = StudentStatus::Active;
+                    $participant->student->save();
+                }
+            }
+
+            return $decree->fresh([
+                'yudisiumPeriod.academicPeriod',
+                'academicPeriod',
+                'participants.student.studyProgram',
+                'finalizedByUser',
+                'createdByUser',
+            ]) ?? $decree;
+        });
+    }
+
+    /**
+     * Delete a YudisiumDecree cleanly: detach participants, clear SK fields, restore graduated students
+     * if finalized, and delete the decree record.
+     */
+    public function deleteDecree(YudisiumDecree $decree): void
+    {
+        DB::transaction(static function () use ($decree): void {
+            $wasFinalized = $decree->status === YudisiumDecree::STATUS_FINALIZED;
+
+            $participants = YudisiumApplication::query()
+                ->with('student')
+                ->where('yudisium_decree_id', (int) $decree->getKey())
+                ->get();
+
+            foreach ($participants as $participant) {
+                if ($wasFinalized && $participant->student instanceof Student) {
+                    $currentStatus = self::unwrapEnumValue($participant->student->status);
+                    if ($currentStatus === StudentStatus::Graduated->value) {
+                        $participant->student->status = StudentStatus::Active;
+                        $participant->student->save();
+                    }
+                }
+            }
+
+            YudisiumApplication::query()
+                ->where('yudisium_decree_id', (int) $decree->getKey())
+                ->update([
+                    'yudisium_decree_id' => null,
+                    'sk_number' => null,
+                    'sk_date' => null,
+                    'graduation_date' => null,
+                ]);
+
+            $decree->delete();
+        });
+    }
+
+    /**
+     * Build logic-free view-model for ViewYudisiumDecree (Detail SK Yudisium).
+     *
+     * @return array{
+     *     status: string,
+     *     summary_left: list<array{label: string, value: string, badge: ?string}>,
+     *     summary_right: list<array{label: string, value: string, badge: ?string}>,
+     *     participants: list<array<string, mixed>>
+     * }
+     */
+    public function buildDecreeDetailViewData(YudisiumDecree $decree): array
+    {
+        $decree->load([
+            'yudisiumPeriod.academicPeriod',
+            'academicPeriod',
+            'finalizedByUser',
+            'createdByUser',
+            'participants.student.studyProgram',
+            'participants.student.entryPeriod',
+            'participants.yudisiumPeriod.academicPeriod',
+        ]);
+
+        $participants = $decree->participants
+            ->sortBy(static fn (YudisiumApplication $app): string => sprintf(
+                '%s-%010d',
+                (string) ($app->student?->nim ?? ''),
+                (int) $app->getKey(),
+            ))
+            ->values();
+
+        $participantRows = [];
+        $no = 1;
+
+        foreach ($participants as $app) {
+            $student = $app->student;
+            $statusLabel = '-';
+            $statusColor = 'gray';
+
+            if ($student instanceof Student) {
+                if ($student->status instanceof StudentStatus) {
+                    $statusLabel = $student->status->getLabel();
+                    $statusColor = is_string($student->status->getColor()) ? $student->status->getColor() : 'gray';
+                } elseif ($student->status_code instanceof StudentStatusCode) {
+                    $statusLabel = $student->status_code->getLabel();
+                    $statusColor = is_string($student->status_code->getColor()) ? $student->status_code->getColor() : 'gray';
+                } else {
+                    $rawStatus = self::unwrapEnumValue($student->status);
+                    $statusLabel = $rawStatus !== '' ? $rawStatus : '-';
+                }
+            }
+
+            $participantRows[] = [
+                'id' => (int) $app->getKey(),
+                'no' => $no++,
+                'nim' => (string) ($student?->nim ?? '-'),
+                'student_name' => (string) ($student?->full_name ?? '-'),
+                'study_program' => (string) ($student?->studyProgram?->formatted_name ?? '-'),
+                'entry_period' => $student instanceof Student ? $this->formatStudentCohortLabel($student) : '-',
+                'yudisium_period' => (string) ($app->yudisiumPeriod?->display_label ?? '-'),
+                'student_status_label' => $statusLabel,
+                'student_status_color' => $statusColor,
+                'sk_number' => filled($app->sk_number) ? (string) $app->sk_number : '-',
+                'sk_date' => AcademicPeriod::formatLocalizedDate($app->sk_date) ?? '-',
+            ];
+        }
+
+        $status = (string) ($decree->status ?: YudisiumDecree::STATUS_DRAFT);
+
+        return [
+            'status' => $status,
+            'summary_left' => [
+                [
+                    'label' => __('yudisium.decree.detail.fields.decree_number'),
+                    'value' => (string) $decree->decree_number,
+                    'badge' => null,
+                ],
+                [
+                    'label' => __('yudisium.decree.detail.fields.decree_date'),
+                    'value' => AcademicPeriod::formatLocalizedDate($decree->decree_date, true) ?? '-',
+                    'badge' => null,
+                ],
+                [
+                    'label' => __('yudisium.decree.detail.fields.ceremony_date'),
+                    'value' => AcademicPeriod::formatLocalizedDate($decree->ceremony_date, true) ?? '-',
+                    'badge' => null,
+                ],
+                [
+                    'label' => __('yudisium.decree.detail.fields.status'),
+                    'value' => self::decreeStatusLabel($status),
+                    'badge' => self::decreeStatusColor($status),
+                ],
+            ],
+            'summary_right' => [
+                [
+                    'label' => __('yudisium.decree.detail.fields.academic_period'),
+                    'value' => (string) ($decree->academicPeriod?->name ?? $decree->yudisiumPeriod?->academicPeriod?->name ?? '-'),
+                    'badge' => null,
+                ],
+                [
+                    'label' => __('yudisium.decree.detail.fields.yudisium_period'),
+                    'value' => (string) ($decree->yudisiumPeriod?->display_label ?? '-'),
+                    'badge' => null,
+                ],
+                [
+                    'label' => __('yudisium.decree.detail.fields.participants_count'),
+                    'value' => (string) count($participantRows),
+                    'badge' => 'info',
+                ],
+                [
+                    'label' => __('yudisium.decree.detail.fields.finalized_at'),
+                    'value' => $this->formatDateTime($decree->finalized_at),
+                    'badge' => null,
+                ],
+                [
+                    'label' => __('yudisium.decree.detail.fields.finalized_by'),
+                    'value' => (string) ($decree->finalizedByUser?->name ?? '-'),
+                    'badge' => null,
+                ],
+            ],
+            'participants' => $participantRows,
+        ];
+    }
+
+    /**
+     * Format a numbering pattern by replacing contiguous "*" runs with zero-padded sequence digits.
+     * Example: formatPatternNumber('15.***', 1) => '15.001'; if no "*" exists, returns pattern as-is.
+     */
+    public function formatPatternNumber(string $pattern, int $sequence): string
+    {
+        $trimmed = trim($pattern);
+
+        if ($trimmed === '' || ! str_contains($trimmed, '*')) {
+            return $trimmed;
+        }
+
+        return preg_replace_callback(
+            '/\*+/',
+            static fn (array $matches): string => str_pad((string) $sequence, strlen($matches[0]), '0', STR_PAD_LEFT),
+            $trimmed,
+        ) ?? $trimmed;
+    }
+
+    /**
+     * Generate document numbers & dates for all is_participant = true rows matching the active
+     * Yudisium Period and Study Program unit filters, ordered strictly by academic_students.nim ASC.
+     */
+    public function generateDocumentNumbers(
+        string $docType,
+        string $pattern,
+        int $startNumber,
+        string $date,
+        ?int $yudisiumPeriodId,
+        ?string $unitKey,
+    ): int {
+        $columnMap = [
+            'sk' => ['sk_number', 'sk_date'],
+            'diploma' => ['diploma_number', 'diploma_date'],
+            'transcript' => ['transcript_number', 'transcript_date'],
+            'skpi' => ['skpi_number', 'skpi_date'],
+        ];
+
+        if (! isset($columnMap[$docType])) {
+            throw new InvalidArgumentException(sprintf('Unsupported yudisium document numbering type [%s].', $docType));
+        }
+
+        [$numberColumn, $dateColumn] = $columnMap[$docType];
+        $sequence = max(1, $startNumber);
+
+        $query = YudisiumApplication::query()
+            ->join('academic_students', 'academic_students.id', '=', 'yudisium_applications.student_id')
+            ->select('yudisium_applications.*')
+            ->where('yudisium_applications.is_participant', true);
+
+        if ($yudisiumPeriodId !== null && $yudisiumPeriodId > 0) {
+            $query->where('yudisium_applications.yudisium_period_id', $yudisiumPeriodId);
+        }
+
+        $normalizedUnit = is_string($unitKey) ? trim($unitKey) : '';
+        if ($normalizedUnit !== '') {
+            $programIds = $this->resolveLeafStudyProgramIds($normalizedUnit);
+            if ($programIds === []) {
+                return 0;
+            }
+            $query->whereIn('academic_students.study_program_id', $programIds);
+        }
+
+        $applications = $query
+            ->orderBy('academic_students.nim', 'asc')
+            ->orderBy('yudisium_applications.id', 'asc')
+            ->get();
+
+        if ($applications->isEmpty()) {
+            return 0;
+        }
+
+        $updated = 0;
+
+        DB::transaction(function () use ($applications, $pattern, &$sequence, $date, $numberColumn, $dateColumn, &$updated): void {
+            foreach ($applications as $application) {
+                $application->update([
+                    $numberColumn => $this->formatPatternNumber($pattern, $sequence),
+                    $dateColumn => $date,
+                ]);
+                $sequence++;
+                $updated++;
+            }
+        });
+
+        return $updated;
     }
 }

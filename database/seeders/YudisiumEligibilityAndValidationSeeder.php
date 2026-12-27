@@ -120,7 +120,7 @@ class YudisiumEligibilityAndValidationSeeder extends Seeder
         $students = Student::query()
             ->withoutUnitScope()
             ->orderBy('id')
-            ->limit(5)
+            ->limit(6)
             ->get()
             ->values();
 
@@ -131,10 +131,18 @@ class YudisiumEligibilityAndValidationSeeder extends Seeder
         $adminId = User::query()->where('username', 'superadmin')->value('id');
         $yudisiumService = app(YudisiumService::class);
 
-        // Make the first 2 dummy students clearly ELIGIBLE (148 SKS, IPK 3.65, completed thesis, zero unpaid bills)
-        foreach ($students->take(2) as $eligibleIdx => $student) {
-            $credits = $eligibleIdx === 0 ? 148 : 146;
-            $ipk = $eligibleIdx === 0 ? 3.72 : 3.58;
+        // Make the first 3 dummy students clearly ELIGIBLE (148/146/145 SKS, IPK >= 3.45, completed thesis, zero unpaid bills)
+        foreach ($students->take(3) as $eligibleIdx => $student) {
+            $credits = match ($eligibleIdx) {
+                0 => 148,
+                1 => 146,
+                default => 145,
+            };
+            $ipk = match ($eligibleIdx) {
+                0 => 3.72,
+                1 => 3.58,
+                default => 3.45,
+            };
 
             $student->update([
                 'current_semester' => 8,
@@ -207,9 +215,22 @@ class YudisiumEligibilityAndValidationSeeder extends Seeder
             }
         }
 
-        // 4. Seed 3 sample YudisiumApplication records covering approved, pending_verification, and draft
+        // 4. Seed 5 sample YudisiumApplication records:
+        //    - 3 approved participants (is_participant = true, yudisium_decree_id = null) so Penetapan SK Yudisium
+        //      starts with "Data kosong" while Tambah SK Yudisium & Penomoran Dokumen are immediately populated
+        //    - 1 pending_verification & 1 draft for Validasi Pengajuan Yudisium
         $sampleConfigs = [
             0 => [
+                'verification_status' => YudisiumApplication::STATUS_APPROVED,
+                'is_participant' => true,
+                'is_eligible_snapshot' => true,
+                'approved_at' => now()->subDays(3),
+                'approved_by' => $adminId !== null ? (int) $adminId : null,
+                'ktp_verification_status' => YudisiumApplication::STATUS_APPROVED,
+                'photo_verification_status' => YudisiumApplication::STATUS_APPROVED,
+                'doc_status' => YudisiumApplication::STATUS_APPROVED,
+            ],
+            1 => [
                 'verification_status' => YudisiumApplication::STATUS_APPROVED,
                 'is_participant' => true,
                 'is_eligible_snapshot' => true,
@@ -219,7 +240,17 @@ class YudisiumEligibilityAndValidationSeeder extends Seeder
                 'photo_verification_status' => YudisiumApplication::STATUS_APPROVED,
                 'doc_status' => YudisiumApplication::STATUS_APPROVED,
             ],
-            1 => [
+            2 => [
+                'verification_status' => YudisiumApplication::STATUS_APPROVED,
+                'is_participant' => true,
+                'is_eligible_snapshot' => true,
+                'approved_at' => now()->subDay(),
+                'approved_by' => $adminId !== null ? (int) $adminId : null,
+                'ktp_verification_status' => YudisiumApplication::STATUS_APPROVED,
+                'photo_verification_status' => YudisiumApplication::STATUS_APPROVED,
+                'doc_status' => YudisiumApplication::STATUS_APPROVED,
+            ],
+            3 => [
                 'verification_status' => YudisiumApplication::STATUS_PENDING_VERIFICATION,
                 'is_participant' => false,
                 'is_eligible_snapshot' => true,
@@ -229,7 +260,7 @@ class YudisiumEligibilityAndValidationSeeder extends Seeder
                 'photo_verification_status' => YudisiumApplication::STATUS_PENDING_VERIFICATION,
                 'doc_status' => YudisiumApplication::STATUS_PENDING_VERIFICATION,
             ],
-            2 => [
+            4 => [
                 'verification_status' => YudisiumApplication::STATUS_DRAFT,
                 'is_participant' => false,
                 'is_eligible_snapshot' => false,

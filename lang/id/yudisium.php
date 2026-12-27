@@ -4,6 +4,8 @@ return [
     'parent_label' => 'Data Yudisium',
 
     'actions' => [
+        'add' => 'Tambah',
+        'edit' => 'Edit',
         'save' => 'Simpan',
         'cancel' => 'Batal',
         'close' => 'Tutup',
@@ -302,6 +304,196 @@ return [
             'document_deleted' => 'Berkas persyaratan berhasil dihapus.',
             'identity_uploaded' => 'Berkas identitas berhasil diperbarui.',
             'identity_deleted' => 'Berkas identitas berhasil dihapus.',
+        ],
+    ],
+
+    'decree' => [
+        'nav_label' => 'Penetapan Yudisium',
+        'label' => 'Penetapan SK Yudisium',
+        'plural_label' => 'Penetapan SK Yudisium',
+        'list_title' => 'Penetapan SK Yudisium',
+        'create_title' => 'Tambah SK Yudisium',
+        'edit_title' => 'Ubah SK Yudisium',
+        'view_title' => 'Detail SK Yudisium',
+        'search_placeholder' => 'Cari Penetapan SK Yudisium',
+        'empty_table' => 'Data kosong',
+
+        'statuses' => [
+            'draft' => 'Draft',
+            'finalized' => 'Ditetapkan',
+        ],
+
+        'filters' => [
+            'academic_period' => 'Periode Akademik',
+            'all_academic_periods' => '-- Semua Periode Akademik --',
+            'yudisium_period' => 'Periode Yudisium',
+            'all_yudisium_periods' => '-- Semua Periode Yudisium --',
+            'choose_all' => '-- Pilih Semua --',
+            'unit' => 'Unit',
+            'status' => 'Status',
+            'all_statuses' => '-- Semua Status --',
+        ],
+
+        'columns' => [
+            'decree_number' => 'Nomor SK Yudisium',
+            'yudisium_period' => 'Periode Yudisium',
+            'decree_date' => 'Tgl. SK Yudisium',
+            'ceremony_date' => 'Tgl. Prosesi Yudisium',
+            'status' => 'Status',
+            'participants_count' => 'Peserta Yudisium',
+            'actions' => 'Aksi',
+        ],
+
+        'form' => [
+            'filter_section' => 'Filter Peserta Yudisium',
+            'decree_section' => 'Data SK Yudisium',
+            'ceremony_date' => 'Tgl. Keluar',
+            'decree_number' => 'Nomor SK Yudisium',
+            'decree_date' => 'Tgl. SK Yudisium',
+            'participants_section' => 'Peserta Yudisium (:count)',
+            'participants_notice' => 'Daftar ini hanya menampilkan peserta yudisium yang masih Belum memiliki SK',
+            'search_participants_placeholder' => 'Cari NIM atau nama mahasiswa...',
+            'no_participants' => 'Tidak ada peserta yudisium yang belum memiliki SK sesuai filter.',
+            'columns' => [
+                'no' => 'No',
+                'nim' => 'NIM',
+                'student_name' => 'Nama Mahasiswa',
+                'study_program' => 'Program Studi',
+                'entry_period' => 'Angkatan',
+                'yudisium_period' => 'Periode Yudisium',
+            ],
+            'pagination' => [
+                'showing' => 'Menampilkan :from - :to dari :total data',
+                'previous' => 'Sebelumnya',
+                'next' => 'Berikutnya',
+                'page_of' => 'Halaman :page dari :last',
+            ],
+        ],
+
+        'detail' => [
+            'summary_section' => 'Informasi SK Yudisium',
+            'participants_section' => 'Peserta Yudisium (:count)',
+            'fields' => [
+                'decree_number' => 'Nomor SK Yudisium',
+                'decree_date' => 'Tgl. SK Yudisium',
+                'ceremony_date' => 'Tgl. Keluar / Prosesi Yudisium',
+                'academic_period' => 'Periode Akademik',
+                'yudisium_period' => 'Periode Yudisium',
+                'status' => 'Status Penetapan',
+                'participants_count' => 'Jumlah Peserta',
+                'finalized_at' => 'Tanggal Ditetapkan',
+                'finalized_by' => 'Ditetapkan Oleh',
+            ],
+            'columns' => [
+                'no' => 'No',
+                'nim' => 'NIM',
+                'student_name' => 'Nama Mahasiswa',
+                'study_program' => 'Program Studi',
+                'entry_period' => 'Angkatan',
+                'yudisium_period' => 'Periode Yudisium',
+                'student_status' => 'Status Mahasiswa',
+                'sk_number' => 'No. SK',
+                'sk_date' => 'Tgl. SK',
+            ],
+            'empty_participants' => 'Belum ada peserta yudisium yang terhubung pada SK ini.',
+        ],
+
+        'actions' => [
+            'finalize' => 'Tetapkan SK',
+            'revert_finalization' => 'Batalkan Penetapan',
+        ],
+
+        'modals' => [
+            'finalize' => [
+                'heading' => 'Konfirmasi Penetapan SK Yudisium',
+                'description' => 'Apakah Anda yakin ingin menetapkan SK Yudisium ini? Seluruh mahasiswa peserta pada SK ini akan diubah statusnya menjadi Lulus.',
+                'submit' => 'Tetapkan SK',
+            ],
+            'revert' => [
+                'heading' => 'Konfirmasi Pembatalan Penetapan SK',
+                'description' => 'Apakah Anda yakin ingin membatalkan penetapan SK Yudisium ini? Status SK akan kembali menjadi Draft dan status mahasiswa lulus akan dikembalikan ke Aktif.',
+                'submit' => 'Batalkan Penetapan',
+            ],
+            'delete' => [
+                'heading' => 'Hapus SK Yudisium',
+                'description' => 'Apakah Anda yakin ingin menghapus SK Yudisium ini? Seluruh peserta akan dilepas dari SK ini dan kembali berstatus belum memiliki SK.',
+            ],
+        ],
+
+        'validation' => [
+            'participants_required' => 'Pilih minimal 1 peserta yudisium untuk ditetapkan pada SK.',
+            'decree_number_unique' => 'Nomor SK Yudisium sudah digunakan.',
+        ],
+
+        'notifications' => [
+            'created' => 'SK Yudisium berhasil disimpan.',
+            'updated' => 'SK Yudisium berhasil diperbarui.',
+            'finalized' => 'SK Yudisium berhasil ditetapkan dan status peserta telah diubah menjadi Lulus.',
+            'reverted' => 'Penetapan SK Yudisium berhasil dibatalkan.',
+            'deleted' => 'SK Yudisium berhasil dihapus.',
+        ],
+    ],
+
+    'numbering' => [
+        'nav_label' => 'Penomoran Dokumen',
+        'title' => 'Penomoran Dokumen',
+        'subheading' => 'Penomoran Dokumen Yudisium (SK/Ijasah/Transkrip)',
+        'search_placeholder' => 'Cari Penomoran Dokumen',
+        'empty_table' => 'Data kosong',
+
+        'filters' => [
+            'yudisium_period' => 'Periode Yudisium',
+            'all_yudisium_periods' => '-- Semua Periode Yudisium --',
+            'study_program' => 'Program Studi',
+        ],
+
+        'columns' => [
+            'nim' => 'NIM',
+            'student_name' => 'Nama Mahasiswa',
+            'sk_number' => 'No. SK',
+            'sk_date' => 'Tgl. SK',
+            'diploma_number' => 'No. Ijasah',
+            'diploma_date' => 'Tgl. Ijasah',
+            'transcript_number' => 'No. Transkrip',
+            'transcript_date' => 'Tgl. Transkrip',
+            'pisn_number' => 'No. Ijasah Nasional (PISN)',
+            'diploma_collected_at' => 'Tgl. Pengambilan Ijazah',
+            'skpi_number' => 'No. SKPI',
+            'skpi_date' => 'Tgl. SKPI',
+        ],
+
+        'actions' => [
+            'sk' => 'Penomoran SK',
+            'diploma' => 'Penomoran Ijazah',
+            'transcript' => 'Penomoran Transkrip',
+            'skpi' => 'Penomoran SKPI',
+        ],
+
+        'modals' => [
+            'sk_heading' => 'Penomoran SK Yudisium',
+            'diploma_heading' => 'Penomoran Ijazah',
+            'transcript_heading' => 'Penomoran Transkrip',
+            'skpi_heading' => 'Penomoran SKPI',
+            'doc_labels' => [
+                'sk' => 'SK Yudisium',
+                'diploma' => 'Ijazah',
+                'transcript' => 'Transkrip',
+                'skpi' => 'SKPI',
+            ],
+            'callout_line_1' => 'Tanda * pada Nomor akan diganti oleh angka urut dimulai dari Mulai berdasarkan NIM peserta yudisium',
+            'callout_line_2' => 'Penting : Semua Nomor :label pada data dibawah akan digenerate Ulang',
+            'fields' => [
+                'pattern' => 'Nomor',
+                'pattern_placeholder' => '15.***',
+                'start_number' => 'Mulai',
+                'document_date' => 'Tanggal',
+            ],
+            'submit' => 'Set Nomor dan Tanggal',
+        ],
+
+        'notifications' => [
+            'generated' => 'Berhasil menomori :count peserta yudisium untuk :label.',
+            'no_participants' => 'Tidak ada peserta yudisium yang sesuai filter aktif untuk diberi nomor.',
         ],
     ],
 ];

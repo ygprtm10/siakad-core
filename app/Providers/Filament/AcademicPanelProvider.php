@@ -28,6 +28,7 @@ use App\Filament\Academic\Pages\RoomUsageRecapPage;
 use App\Filament\Academic\Pages\SemesterStatusPage;
 use App\Filament\Academic\Pages\StudentEvaluationPage;
 use App\Filament\Academic\Pages\UniversityProfilePage;
+use App\Filament\Academic\Pages\YudisiumDocumentNumberingPage;
 use App\Filament\Academic\Resources\AcademicAdvisors\AcademicAdvisorResource;
 use App\Filament\Academic\Resources\AcademicAdvisors\Pages\ListAcademicAdvisors;
 use App\Filament\Academic\Resources\AcademicYears\AcademicYearResource;
@@ -70,6 +71,7 @@ use App\Filament\Academic\Resources\ThesisProposalStageRules\ThesisProposalStage
 use App\Filament\Academic\Resources\ThesisProposalStages\ThesisProposalStageResource;
 use App\Filament\Academic\Resources\TransferStudents\TransferStudentResource;
 use App\Filament\Academic\Resources\UniversityEducationLevels\UniversityEducationLevelResource;
+use App\Filament\Academic\Resources\YudisiumDecrees\YudisiumDecreeResource;
 use App\Filament\Academic\Resources\YudisiumEligibilities\YudisiumEligibilityResource;
 use App\Filament\Academic\Resources\YudisiumValidations\YudisiumValidationResource;
 use App\Filament\Actions\SwitchModuleAction;
@@ -214,7 +216,9 @@ class AcademicPanelProvider extends PanelProvider
                     ->icon(Heroicon::OutlinedTrophy)
                     ->sort(6)
                     ->visible(static fn (): bool => YudisiumEligibilityResource::canViewAny()
-                        || YudisiumValidationResource::canViewAny()),
+                        || YudisiumValidationResource::canViewAny()
+                        || YudisiumDecreeResource::canViewAny()
+                        || YudisiumDocumentNumberingPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))
