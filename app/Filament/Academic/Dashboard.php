@@ -185,11 +185,68 @@ class Dashboard extends BaseDashboard
     }
 
     #[Computed]
+    public function advisees(): Collection
+    {
+        abort_unless($this->lecturerHome(), 403);
+
+        return \App\Models\Academic\Student::withoutUnitScope()
+            ->where('advisor_lecturer_id', auth()->user()->lecturer->id)
+            ->orderBy('full_name')->get(['id', 'nim', 'full_name']);
+    }
+
+    public array $activity = [];
+
+    public function addActivity(): void
+    {
+        abort_unless($this->lecturerHome() && $this->period, 403);
+        $data = $this->validate([
+            'activity.student_id' => 'required|integer',
+            'activity.title' => 'required|string|max:255',
+            'activity.kind' => 'required|in:KKN,other',
+            'activity.location' => 'required|string|max:255',
+            'activity.starts_on' => 'required|date_format:Y-m-d',
+            'activity.ends_on' => 'required|date_format:Y-m-d|after_or_equal:activity.starts_on',
+        ])['activity'];
+        abort_unless($this->advisees->find($data['student_id']), 403);
+        \Illuminate\Support\Facades\DB::table('student_field_activities')->insert($data + [
+            'period_id' => $this->period->id, 'lecturer_id' => auth()->user()->lecturer->id,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->activity = [];
+    }
+
+    private function fieldActivities(): \Illuminate\Database\Query\Builder
+    {
+        abort_unless($this->lecturerHome(), 403);
+
+        return \Illuminate\Support\Facades\DB::table('student_field_activities')
+            ->where('lecturer_id', auth()->user()->lecturer->id)
+            ->whereIn('student_id', $this->advisees->modelKeys())
+            ->where('period_id', $this->semester ?? $this->period?->id);
+    }
+
+    public function recordProgress(int $id, int $progress, string $notes): void
+    {
+        $data = validator(compact('progress', 'notes'), [
+            'progress' => 'integer|between:0,100', 'notes' => 'nullable|string|max:2000',
+        ])->validate();
+        abort_unless($this->fieldActivities()->where('id', $id)->exists(), 404);
+        $this->fieldActivities()->where('id', $id)->update($data + ['updated_at' => now()]);
+    }
+
+    #[Computed]
+    public function activities(): Collection
+    {
+        return $this->fieldActivities()->latest('starts_on')->get();
+    }
+
+    #[Computed]
     public function services(): array
     {
         return LecturerServices::links() + [
             'timetable' => ['url' => '?service=timetable', 'icon' => 'heroicon-o-calendar-days'],
             'proposals' => ['url' => '?service=proposals', 'icon' => 'heroicon-o-academic-cap'],
+            'activities' => ['url' => '?service=activities', 'icon' => 'heroicon-o-map-pin'],
             'calendar' => ['url' => '?service=calendar', 'icon' => 'heroicon-o-calendar'],
             'exams' => ['url' => '?service=exams', 'icon' => 'heroicon-o-calendar-days'],
             'contract' => ['url' => '?service=contract', 'icon' => 'heroicon-o-document-text'],

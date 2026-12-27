@@ -569,6 +569,13 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
             ->assertSee(__('lecturer_home.heading'))->assertSee($course->name)
             ->assertSee(url('/gate'))->assertDontSee('Unassigned section')
             ->assertSee('?class='.$courseClass->id)->assertSee('08:00');
+        $field = Livewire::withQueryParams(['service' => 'activities'])->test(\App\Filament\Academic\Dashboard::class)
+            ->set('activity', ['student_id' => $student->id, 'kind' => 'KKN', 'title' => 'Community workshop',
+                'location' => 'Village', 'starts_on' => '2026-10-01', 'ends_on' => '2026-10-20'])
+            ->call('addActivity')->assertHasNoErrors()->assertSee('Community workshop');
+        $id = \Illuminate\Support\Facades\DB::table('student_field_activities')->where('student_id', $student->id)->value('id');
+        $field->call('recordProgress', $id, 55, 'Field update')->assertSee('55%')->assertSee('Field update')
+            ->call('recordProgress', $id, 105, 'Invalid')->assertHasErrors('progress');
         $activity = \App\Models\Reference\RefAcademicActivity::firstOrCreate(['code' => 'EV101'], ['name' => 'Workshop', 'background_color' => '#007467']);
         $event = \App\Models\Reference\RefAcademicCalendar::create([
             'ref_academic_period_id' => $period->id, 'ref_academic_activity_id' => $activity->id,

@@ -1,6 +1,17 @@
 <?php
 
 return [
+    'activities' => 'Activities & KKN',
+    'add_activity' => 'Add advisee activity',
+    'kind' => 'Activity type',
+    'other' => 'Other activity',
+    'title' => 'Activity name',
+    'location' => 'Location',
+    'starts_on' => 'Start',
+    'ends_on' => 'End',
+    'progress' => 'Progress (%)',
+    'save' => 'Save',
+    'empty_activities' => 'No advisee activities yet.',
     'proposal_status' => ['active' => 'Active', 'approved' => 'Approved', 'rejected' => 'Rejected', 'revised' => 'Revised', 'cancelled' => 'Cancelled'],
     'proposals' => 'Thesis proposals',
     'no_proposals' => 'No assigned proposals.',

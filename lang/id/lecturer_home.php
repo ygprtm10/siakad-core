@@ -1,6 +1,17 @@
 <?php
 
 return [
+    'activities' => 'Kegiatan & KKN',
+    'add_activity' => 'Catat kegiatan mahasiswa wali',
+    'kind' => 'Jenis kegiatan',
+    'other' => 'Kegiatan lain',
+    'title' => 'Nama kegiatan',
+    'location' => 'Lokasi',
+    'starts_on' => 'Mulai',
+    'ends_on' => 'Selesai',
+    'progress' => 'Progres (%)',
+    'save' => 'Simpan',
+    'empty_activities' => 'Belum ada kegiatan mahasiswa wali.',
     'proposal_status' => ['active' => 'Aktif', 'approved' => 'Disetujui', 'rejected' => 'Ditolak', 'revised' => 'Revisi', 'cancelled' => 'Dibatalkan'],
     'proposals' => 'Proposal tugas akhir',
     'no_proposals' => 'Belum ada proposal bimbingan.',
