@@ -9,6 +9,7 @@ use App\Models\Academic\CourseClass;
 use App\Models\Academic\Lecturer;
 use App\Models\Academic\StudyPlanItem;
 use App\Models\User;
+use App\Services\Academic\CourseClassGradeWorkbook;
 use App\Services\Academic\GradeCalculationService;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -28,6 +29,39 @@ use Livewire\Attributes\Computed;
 class ClassGridGradingPage extends Page
 {
     use UsesLecturerWorkspace;
+    use \Livewire\WithFileUploads;
+
+    public $workbook = null;
+
+    public ?int $importCount = null;
+
+    public function downloadGrades(CourseClassGradeWorkbook $excel)
+    {
+        $class = $this->selectedClass;
+        abort_unless(static::canAccess() && $class, 403);
+        $items = $this->enrolledItems;
+
+        return response()->streamDownload(
+            fn () => $excel->write($class, $items, 'php://output'),
+            'grades-'.$class->id.'.xlsx',
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+        );
+    }
+
+    public function previewGrades(CourseClassGradeWorkbook $excel): void
+    {
+        $class = $this->selectedClass;
+        abort_unless(static::canAccess() && $class, 403);
+        $this->importCount = null;
+        $this->validate(['workbook' => 'required|file|max:4096|extensions:xlsx']);
+        $updates = $excel->read($class, $this->enrolledItems, $this->workbook->getRealPath());
+        foreach ($updates as $id => $scores) {
+            $this->gradeRows[$id] = array_replace($this->gradeRows[$id] ?? [], $scores);
+        }
+        $this->importCount = count($updates);
+        $this->workbook = null;
+        unset($this->gridRows);
+    }
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedAcademicCap;
 
@@ -82,6 +116,8 @@ class ClassGridGradingPage extends Page
      */
     public function updatedSelectedClassId(): void
     {
+        $this->reset('workbook', 'importCount');
+        $this->resetValidation();
         $this->loadGradeRows();
     }
 

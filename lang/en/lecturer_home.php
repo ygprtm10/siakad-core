@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'excel' => 'Import and export Excel',
+    'excel_hint' => 'Download saved scores. Fill columns E–H (0–100, up to two decimals). Blank cells and locked scores are skipped. Maximum 4 MB.',
+    'export' => 'Download Excel',
+    'preview' => 'Preview import',
+    'invalid_file' => 'Check the format, class, student number and scores at row :row.',
+    'import_count' => ':count rows loaded. Review before saving a draft.',
     'inbox' => 'Notifications and pending work',
     'refresh' => 'Refresh',
     'pending_tasks' => 'Submissions to grade',

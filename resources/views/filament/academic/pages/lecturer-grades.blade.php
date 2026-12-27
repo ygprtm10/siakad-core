@@ -6,6 +6,18 @@
     @endforeach
 </div>
 @if ($this->gridRows)
+    <details>
+        <summary style="cursor:pointer;font-weight:650">{{ __('lecturer_home.excel') }}</summary>
+        <p style="margin:12px 0">{{ __('lecturer_home.excel_hint') }}</p>
+        <form class="tools" wire:submit="previewGrades">
+            <button type="button" wire:click="downloadGrades" wire:loading.attr="disabled">{{ __('lecturer_home.export') }}</button>
+            <input type="file" accept=".xlsx" wire:model="workbook" aria-label="{{ __('lecturer_home.excel') }}">
+            <button class="primary" wire:loading.attr="disabled">{{ __('lecturer_home.preview') }}</button>
+        </form>
+    </details>
+    @if ($importCount !== null)
+        <p role="status">{{ __('lecturer_home.import_count', ['count' => $importCount]) }}</p>
+    @endif
     <div class="matrix">
         <table>
             <thead><tr>

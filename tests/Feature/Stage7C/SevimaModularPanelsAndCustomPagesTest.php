@@ -636,6 +636,25 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
             ->assertHasErrors(["gradeRows.{$planItem->id}.final_score"]);
         $this->assertFalse($planItem->refresh()->is_grade_locked);
 
+        $excel = app(\App\Services\Academic\CourseClassGradeWorkbook::class);
+        $file = \Illuminate\Http\UploadedFile::fake()->create('scores.xlsx');
+        $excel->write($courseClass, collect([$planItem]), $file->getRealPath());
+        $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($file->getRealPath());
+        $sheet = $book->getActiveSheet();
+        $this->assertSame($student->nim, $sheet->getCell('C2')->getValue());
+        $sheet->setCellValue('E2', 88.5);
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book);
+        $writer->save($file->getRealPath());
+        $grid = Livewire::test(ClassGridGradingPage::class)->set('selectedClassId', $courseClass->id)
+            ->call('downloadGrades')->assertFileDownloaded('grades-'.$courseClass->id.'.xlsx')
+            ->set('workbook', $file)->call('previewGrades')->assertHasNoErrors()
+            ->assertSet("gradeRows.{$planItem->id}.attendance_score", '88.5');
+        $this->assertNull($planItem->refresh()->attendance_score);
+        $sheet->setCellValue('A2', $otherClass->id);
+        $writer->save($file->getRealPath());
+        $grid->set('workbook', $file)->call('previewGrades')->assertHasErrors('workbook');
+        $book->disconnectWorksheets();
+
         // 1. Class Grid Grading: live preview -> Save Draft -> Finalize Grades.
         Livewire::test(ClassGridGradingPage::class)
             ->assertOk()

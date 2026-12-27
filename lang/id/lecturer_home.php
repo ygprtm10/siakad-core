@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'excel' => 'Impor dan ekspor Excel',
+    'excel_hint' => 'Unduh nilai tersimpan. Isi kolom E–H (0–100, maksimal dua desimal). Sel kosong dan nilai terkunci dilewati. Maksimal 4 MB.',
+    'export' => 'Unduh Excel',
+    'preview' => 'Pratinjau impor',
+    'invalid_file' => 'Periksa format, identitas kelas, NIM, dan nilai di baris :row.',
+    'import_count' => ':count baris dimuat. Periksa sebelum menyimpan draf.',
     'inbox' => 'Notifikasi dan pekerjaan tertunda',
     'refresh' => 'Perbarui',
     'pending_tasks' => 'Jawaban tugas belum dinilai',
