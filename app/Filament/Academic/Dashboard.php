@@ -5,6 +5,7 @@ namespace App\Filament\Academic;
 use App\Enums\StudyPlanStatus;
 use App\Enums\UserRole;
 use App\Models\Academic\CourseClass;
+use App\Models\Academic\LectureClass;
 use App\Models\Reference\AcademicPeriod;
 use Filament\Livewire\Concerns\HasUserMenu;
 use Filament\Pages\Dashboard as BaseDashboard;
@@ -26,8 +27,16 @@ class Dashboard extends BaseDashboard
     #[Locked]
     public ?int $section = null;
 
+    #[Locked]
+    public ?int $lectureId = null;
+
+    #[Locked]
+    public string $service = '';
+
     public function mount(): void
     {
+        $this->service = request()->string('service')->toString();
+        $this->lectureId = request()->has('lecture') ? request()->integer('lecture') : null;
         $this->showModules = request()->boolean('modules');
         $this->showClasses = request()->boolean('classes');
         if (request()->has('section')) {
@@ -100,6 +109,32 @@ class Dashboard extends BaseDashboard
     #[Computed]
     public function services(): array
     {
-        return LecturerServices::links();
+        return LecturerServices::links() + [
+            'contract' => ['url' => '?service=contract', 'icon' => 'heroicon-o-document-text'],
+        ];
+    }
+
+    #[Computed]
+    public function assignedLectures(): Collection
+    {
+        abort_unless($this->lecturerHome(), 403);
+
+        return LectureClass::withoutUnitScope()
+            ->whereHas('lecturers', fn ($query) => $query->where('employee_id', auth()->user()->lecturer->id))
+            ->with(['course', 'academicPeriod'])
+            ->orderByDesc('ref_academic_period_id')->orderBy('name')->get();
+    }
+
+    #[Computed]
+    public function lecture(): ?LectureClass
+    {
+        if ($this->lectureId === null) {
+            return $this->assignedLectures->first();
+        }
+
+        $lecture = $this->assignedLectures->find($this->lectureId);
+        abort_unless($lecture, 404);
+
+        return $lecture;
     }
 }

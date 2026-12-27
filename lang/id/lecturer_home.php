@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'contract' => 'Kontrak kuliah',
+    'show' => 'Tampilkan',
+    'no_contract' => 'Kontrak belum tersedia.',
+    'no_lectures' => 'Belum ada penugasan kelas.',
     'rps' => 'RPS',
     'print_rps' => 'Cetak RPS',
     'no_rps' => 'RPS mata kuliah ini belum tersedia.',

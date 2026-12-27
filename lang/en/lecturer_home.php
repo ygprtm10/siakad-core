@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'contract' => 'Class contract',
+    'show' => 'Show',
+    'no_contract' => 'No contract available.',
+    'no_lectures' => 'No classes assigned.',
     'rps' => 'Semester plan',
     'print_rps' => 'Print semester plan',
     'no_rps' => 'No semester plan is available for this course yet.',

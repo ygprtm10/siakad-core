@@ -108,10 +108,14 @@ class ClassAssignmentsSmokeTest extends TestCase
         $this->actingAs($lecturer->user);
         $page = \App\Filament\Academic\Pages\GradeAssignments::class;
         $class->lecturers()->where('employee_id', $lecturer->id)->delete();
+        $contractUrl = '/academic?service=contract&lecture='.$class->id;
+        $this->get($contractUrl)->assertNotFound();
         Livewire::test($page)->assertCanNotSeeTableRecords([$answer])
             ->set('taskClassId', $class->id)->assertDontSee('Explain')
             ->mountAction('assignment')->assertForbidden();
         $class->lecturers()->create(['employee_id' => $lecturer->id]);
+        $class->update(['contract_content' => '<p>Contract terms 101</p>']);
+        $this->get($contractUrl)->assertOk()->assertSee('Contract terms 101');
         Livewire::test($page)->assertSee('class="campus lecturer-workspace"', false)
             ->set('taskClassId', $class->id)->assertSee('Explain')
             ->set('taskId', $task->id)->assertCanSeeTableRecords([$answer]);

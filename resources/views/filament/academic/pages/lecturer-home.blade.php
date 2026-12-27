@@ -16,7 +16,9 @@
     </style>
     @include('filament.academic.pages.lecturer-header', ['inClasses' => $this->showClasses || $this->section, 'links' => $this->services])
     <main class="campus-width">
-        @if ($this->section || $this->showClasses)
+        @if ($this->service === 'contract')
+            @include('filament.academic.pages.lecturer-records', ['lecture' => $this->lecture])
+        @elseif ($this->section || $this->showClasses)
             @include('filament.academic.pages.lecturer-classes', ['selected' => $this->selectedClass])
         @else
         <section class="campus-hero">
