@@ -173,7 +173,9 @@ return [
         'statuses' => [
             'waiting' => 'Waiting',
             'quota_met' => 'Quota Met',
+            'held' => 'Held',
             'class_opened' => 'Class Opened',
+            'cancelled' => 'Cancelled',
             'closed' => 'Closed',
         ],
 
@@ -196,6 +198,9 @@ return [
             'import' => 'Import',
             'import_logs' => 'Import Logs',
             'download_template' => 'download',
+            'hold_courses' => 'Hold Courses',
+            'cancel_courses' => 'Cancel Offerings',
+            'create_classes' => 'Create Classes',
         ],
 
         'filters' => [
@@ -286,6 +291,28 @@ return [
                 'heading' => 'Remove Short Semester Registrant',
                 'description' => 'Are you sure you want to remove this student from the short semester course registrants?',
             ],
+            'hold_courses' => [
+                'heading' => 'Hold Selected Courses',
+                'description' => 'Are you sure you want to mark the selected short semester courses as Held?',
+            ],
+            'cancel_courses' => [
+                'heading' => 'Cancel Course Offerings',
+                'description' => 'Are you sure you want to cancel the selected course offerings? Offerings with active classes will be skipped.',
+            ],
+            'create_classes' => [
+                'heading' => 'Create Short Semester Classes',
+                'description' => 'Create short semester lecture classes for the selected Held / Quota Met course offerings.',
+                'fields' => [
+                    'class_name_prefix' => 'Class Name / Prefix',
+                    'capacity' => 'Class Capacity',
+                    'lecture_system' => 'Lecture System',
+                    'lecturer' => 'Lecturer',
+                ],
+                'placeholders' => [
+                    'lecture_system' => '-- Auto from Study Program Config --',
+                    'lecturer' => '-- Search Lecturer (Optional) --',
+                ],
+            ],
         ],
 
         'import_log' => [
@@ -315,6 +342,12 @@ return [
             'offering_deleted' => 'Short semester course offering deleted successfully.',
             'registration_deleted' => 'Registrant removed from short semester course.',
             'import_result' => 'Import finished: :success succeeded, :failed failed.',
+            'hold_result' => ':held course offerings marked as Held.',
+            'hold_skipped' => ':skipped skipped (classes already opened).',
+            'hold_below_min_warning' => 'Warning: :count offerings are still below minimum applicants.',
+            'cancel_result' => 'Cancellation finished: :cancelled cancelled, :blocked skipped.',
+            'cancel_blocked_hint' => 'Course offerings with active opened classes cannot be cancelled.',
+            'create_classes_result' => 'Class creation finished: :created classes created, :skipped offerings skipped.',
         ],
 
         'validation' => [
@@ -324,6 +357,116 @@ return [
             'select_student_first' => 'Please select a student before clicking Add.',
             'duplicate_staged_student' => 'This student is already in the staged registrants list.',
             'student_not_found' => 'Student record was not found.',
+        ],
+    ],
+
+    'participants' => [
+        'nav_label' => 'Generate Short Semester Class Participants',
+        'label' => 'Short Semester Class Participant',
+        'plural_label' => 'Generate Short Semester Class Participants',
+        'list_title' => 'Generate Short Semester Class Participants and Semester Status',
+        'search_placeholder' => 'Search Student',
+        'empty_table' => 'No data',
+        'no_active_period' => 'No active period',
+
+        'krs_statuses' => [
+            'not_filled' => 'KRS Not Filled',
+            'submitted' => 'KRS Submitted',
+            'needs_validation' => 'Needs KRS Validation',
+            'approved' => 'KRS Approved',
+        ],
+
+        'payment_statuses' => [
+            'paid' => 'Paid',
+            'unpaid' => 'Unpaid',
+            'no_bill' => 'No Bill Yet',
+        ],
+
+        'semester_statuses' => [
+            'active' => 'Active',
+            'inactive' => 'Inactive',
+            'not_created' => 'Not Created',
+        ],
+
+        'filters' => [
+            'period' => 'Short Semester Period',
+            'unit' => 'Unit/Study Program',
+            'entry_period' => 'Entry Period',
+            'krs_status' => 'KRS Status',
+            'choose_krs_status' => '-- Choose KRS Status --',
+            'payment_status' => 'Payment Status',
+            'choose_payment_status' => '-- Choose Payment Status --',
+        ],
+
+        'columns' => [
+            'student' => 'Student',
+            'study_program' => 'Study Program',
+            'offered_credits' => 'Offered Credits Taken',
+            'submitted_krs_credits' => 'Submitted KRS Credits',
+            'semester_status' => 'Semester Status',
+            'payment_status' => 'Payment Status',
+            'krs_status' => 'KRS Status',
+            'contact' => 'Email & Phone',
+        ],
+
+        'actions' => [
+            'generate_participants' => 'Generate Class Participants and Semester Status',
+            'approve_krs' => 'Approve KRS',
+        ],
+
+        'tooltips' => [
+            'select_active_period' => 'Please select an active period first (:period)',
+        ],
+
+        'kpi' => [
+            'total_registered' => [
+                'title' => 'Total Registered Participants',
+                'description' => 'Students registered for semester :period',
+            ],
+            'not_filled_krs' => [
+                'title' => 'KRS Not Filled',
+                'description' => 'Students who have not filled or submitted their KRS yet',
+            ],
+            'krs_submitted' => [
+                'title' => 'KRS Submitted',
+                'description' => 'Students who submitted KRS but have not yet met payment or academic finance rules.',
+                'warning' => 'Requires Follow-Up',
+            ],
+            'needs_validation' => [
+                'title' => 'Needs KRS Validation',
+                'description' => 'Students who submitted KRS and passed financial clearance. Waiting for academic validation',
+            ],
+            'active_students' => [
+                'title' => 'Active Students',
+                'description' => 'Students with active semester status attending the short semester period',
+            ],
+        ],
+
+        'modals' => [
+            'generate' => [
+                'heading' => 'Generate Class Participants and Semester Status',
+                'description' => 'Are you sure you want to activate semester status and enroll selected students into opened short semester classes?',
+            ],
+            'approve_krs' => [
+                'heading' => 'Approve Short Semester KRS',
+                'description' => 'Are you sure you want to approve short semester KRS for the selected students?',
+                'and_more' => '... and :count more students.',
+            ],
+            'detail' => [
+                'heading' => 'Short Semester Participant Details',
+                'akm_heading' => 'Semester Status (AKM) Created',
+                'akm_summary' => 'Semester :semester · :credits Credits · Generated at :generated_at',
+                'akm_not_created' => 'Semester status (AKM) for this short semester period has not been created yet for this student.',
+                'courses_heading' => 'Registered Short Semester Courses & Classes',
+                'credits_col' => 'Credits',
+                'courses_empty' => 'No short semester courses are registered for this student yet.',
+            ],
+        ],
+
+        'notifications' => [
+            'generate_result' => 'Generation finished: :generated students activated, :enrollments class enrollments created, :skipped skipped.',
+            'approve_krs_result' => 'KRS approval finished: :approved approved, :skipped skipped.',
+            'approve_krs_skipped_hint' => 'Only students who submitted KRS and have Paid payment status can be approved.',
         ],
     ],
 ];

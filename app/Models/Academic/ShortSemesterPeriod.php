@@ -79,6 +79,16 @@ class ShortSemesterPeriod extends Model
     }
 
     /**
+     * Student-level participant summaries belonging to this short semester period.
+     *
+     * @return HasMany<ShortSemesterParticipant, $this>
+     */
+    public function participants(): HasMany
+    {
+        return $this->hasMany(ShortSemesterParticipant::class, 'short_semester_period_id');
+    }
+
+    /**
      * Formatted offering date range ("dd-mm-YYYY - dd-mm-YYYY") or empty string when unset.
      */
     public function getOfferingDateRangeAttribute(): string

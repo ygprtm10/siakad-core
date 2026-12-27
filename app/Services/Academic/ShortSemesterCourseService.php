@@ -2,8 +2,12 @@
 
 namespace App\Services\Academic;
 
+use App\Enums\SemesterType;
 use App\Models\Academic\Course;
+use App\Models\Academic\Employee;
 use App\Models\Academic\LectureClass;
+use App\Models\Academic\LectureClassLecturer;
+use App\Models\Academic\ShortSemesterConfig;
 use App\Models\Academic\ShortSemesterCourse;
 use App\Models\Academic\ShortSemesterImportLog;
 use App\Models\Academic\ShortSemesterPeriod;
@@ -11,8 +15,12 @@ use App\Models\Academic\ShortSemesterRegistration;
 use App\Models\Academic\Student;
 use App\Models\Academic\StudyProgramCurriculum;
 use App\Models\Academic\StudyProgramCurriculumCourse;
+use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\RefCurriculumYear;
+use App\Models\Reference\RefLearningSystem;
+use App\Models\Reference\StudyProgram;
 use BackedEnum;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
@@ -52,7 +60,9 @@ class ShortSemesterCourseService
         return [
             ShortSemesterCourse::STATUS_WAITING => __('short_semester.courses.statuses.waiting'),
             ShortSemesterCourse::STATUS_QUOTA_MET => __('short_semester.courses.statuses.quota_met'),
+            ShortSemesterCourse::STATUS_HELD => __('short_semester.courses.statuses.held'),
             ShortSemesterCourse::STATUS_CLASS_OPENED => __('short_semester.courses.statuses.class_opened'),
+            ShortSemesterCourse::STATUS_CANCELLED => __('short_semester.courses.statuses.cancelled'),
             ShortSemesterCourse::STATUS_CLOSED => __('short_semester.courses.statuses.closed'),
         ];
     }
@@ -76,7 +86,9 @@ class ShortSemesterCourseService
     {
         return match ($status) {
             ShortSemesterCourse::STATUS_QUOTA_MET => 'info',
+            ShortSemesterCourse::STATUS_HELD => 'primary',
             ShortSemesterCourse::STATUS_CLASS_OPENED => 'success',
+            ShortSemesterCourse::STATUS_CANCELLED,
             ShortSemesterCourse::STATUS_CLOSED => 'danger',
             default => 'warning',
         };
@@ -167,20 +179,21 @@ class ShortSemesterCourseService
         $registeredCount = (int) ($counts[ShortSemesterRegistration::STATUS_REGISTERED] ?? 0);
         $participantCount = (int) ($counts[ShortSemesterRegistration::STATUS_PARTICIPANT] ?? 0);
 
-        $classesCount = (int) ShortSemesterRegistration::query()
-            ->where('short_semester_course_id', (int) $offering->getKey())
-            ->whereNotNull('lecture_class_id')
-            ->distinct('lecture_class_id')
-            ->count('lecture_class_id');
+        $linkedClassIds = $this->resolveLinkedLectureClassIds($offering);
+        $classesCount = count($linkedClassIds);
 
         $status = (string) $offering->status;
 
-        if ($status !== ShortSemesterCourse::STATUS_CLOSED) {
+        if ($classesCount > 0) {
+            $status = ShortSemesterCourse::STATUS_CLASS_OPENED;
+        } elseif (! in_array($status, [
+            ShortSemesterCourse::STATUS_CLOSED,
+            ShortSemesterCourse::STATUS_CANCELLED,
+            ShortSemesterCourse::STATUS_HELD,
+        ], true)) {
             $minApplicants = (int) $offering->min_applicants;
 
-            if ($classesCount > 0) {
-                $status = ShortSemesterCourse::STATUS_CLASS_OPENED;
-            } elseif ($minApplicants > 0 && $registeredCount >= $minApplicants) {
+            if ($minApplicants > 0 && ($registeredCount + $participantCount) >= $minApplicants) {
                 $status = ShortSemesterCourse::STATUS_QUOTA_MET;
             } else {
                 $status = ShortSemesterCourse::STATUS_WAITING;
@@ -196,6 +209,435 @@ class ShortSemesterCourseService
         ]);
 
         return $offering->fresh(['period', 'course', 'studyProgram']) ?? $offering;
+    }
+
+    /**
+     * Resolve unique LectureClass IDs linked to an offering via both the pivot table and registrations.
+     *
+     * @return list<int>
+     */
+    public function resolveLinkedLectureClassIds(ShortSemesterCourse $offering): array
+    {
+        $pivotIds = Schema::hasTable('short_semester_course_classes')
+            ? $offering->lectureClasses()
+                ->pluck('lecture_classes.id')
+                ->map(static fn (mixed $id): int => (int) $id)
+                ->all()
+            : [];
+
+        $regIds = ShortSemesterRegistration::query()
+            ->where('short_semester_course_id', (int) $offering->getKey())
+            ->whereNotNull('lecture_class_id')
+            ->distinct()
+            ->pluck('lecture_class_id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->all();
+
+        return array_values(array_unique(array_merge($pivotIds, $regIds)));
+    }
+
+    /**
+     * Find or create a canonical RefAcademicPeriod matching the given ShortSemesterPeriod code (e.g. 20263).
+     */
+    public function ensureAcademicPeriodForShortSemester(ShortSemesterPeriod $spPeriod): AcademicPeriod
+    {
+        $existing = AcademicPeriod::query()
+            ->where('code', (string) $spPeriod->code)
+            ->first();
+
+        if ($existing instanceof AcademicPeriod) {
+            return $existing;
+        }
+
+        /** @var AcademicPeriod $created */
+        $created = AcademicPeriod::query()->create([
+            'code' => (string) $spPeriod->code,
+            'name' => (string) $spPeriod->name,
+            'short_name' => $spPeriod->short_name ?: (string) $spPeriod->code,
+            'academic_year' => (string) $spPeriod->academic_year,
+            'semester_type' => SemesterType::Short,
+            'start_date' => $spPeriod->lecture_start_date ?? $spPeriod->offering_start_date,
+            'end_date' => $spPeriod->lecture_end_date ?? $spPeriod->offering_end_date,
+            'lecture_start_date' => $spPeriod->lecture_start_date,
+            'lecture_end_date' => $spPeriod->lecture_end_date,
+            'is_active' => false,
+        ]);
+
+        return $created;
+    }
+
+    /**
+     * Mark eligible ShortSemesterCourse offerings as 'held' (Diselenggarakan) and sync participant summaries.
+     *
+     * @param  Collection<int, ShortSemesterCourse>  $courses
+     * @return array{held: int, below_min_warning: int, skipped: int}
+     */
+    public function holdCourses(Collection $courses): array
+    {
+        return DB::transaction(function () use ($courses): array {
+            $held = 0;
+            $belowMinWarning = 0;
+            $skipped = 0;
+            $participantService = Schema::hasTable('short_semester_participants')
+                ? app(ShortSemesterParticipantService::class)
+                : null;
+
+            foreach ($courses as $course) {
+                if (! $course instanceof ShortSemesterCourse) {
+                    continue;
+                }
+
+                $offering = ShortSemesterCourse::query()->find($course->getKey());
+
+                if (! $offering instanceof ShortSemesterCourse) {
+                    continue;
+                }
+
+                if ($offering->status === ShortSemesterCourse::STATUS_CLASS_OPENED) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $effectiveApplicants = (int) $offering->registered_count + (int) $offering->participant_count;
+                if ((int) $offering->min_applicants > 0 && $effectiveApplicants < (int) $offering->min_applicants) {
+                    $belowMinWarning++;
+                }
+
+                $offering->update([
+                    'status' => ShortSemesterCourse::STATUS_HELD,
+                ]);
+                $held++;
+
+                if ($participantService instanceof ShortSemesterParticipantService) {
+                    $studentIds = ShortSemesterRegistration::query()
+                        ->where('short_semester_course_id', (int) $offering->getKey())
+                        ->pluck('student_id')
+                        ->map(static fn (mixed $id): int => (int) $id)
+                        ->unique()
+                        ->all();
+
+                    foreach ($studentIds as $studentId) {
+                        $participantService->syncParticipantSummary(
+                            (int) $offering->short_semester_period_id,
+                            $studentId,
+                        );
+                    }
+                }
+            }
+
+            return [
+                'held' => $held,
+                'below_min_warning' => $belowMinWarning,
+                'skipped' => $skipped,
+            ];
+        });
+    }
+
+    /**
+     * Cancel selected ShortSemesterCourse offerings when they have zero active opened classes.
+     *
+     * @param  Collection<int, ShortSemesterCourse>  $courses
+     * @return array{cancelled: int, blocked: int}
+     */
+    public function cancelCourses(Collection $courses): array
+    {
+        return DB::transaction(function () use ($courses): array {
+            $cancelled = 0;
+            $blocked = 0;
+
+            foreach ($courses as $course) {
+                if (! $course instanceof ShortSemesterCourse) {
+                    continue;
+                }
+
+                $offering = ShortSemesterCourse::query()->find($course->getKey());
+
+                if (! $offering instanceof ShortSemesterCourse) {
+                    continue;
+                }
+
+                $activeClassesCount = max(
+                    (int) $offering->classes_count,
+                    count($this->resolveLinkedLectureClassIds($offering)),
+                );
+
+                if ($activeClassesCount > 0) {
+                    $blocked++;
+
+                    continue;
+                }
+
+                $offering->update([
+                    'status' => ShortSemesterCourse::STATUS_CANCELLED,
+                ]);
+                $cancelled++;
+            }
+
+            return [
+                'cancelled' => $cancelled,
+                'blocked' => $blocked,
+            ];
+        });
+    }
+
+    /**
+     * Create real LectureClass records for eligible selected ShortSemesterCourse offerings,
+     * link them via short_semester_course_classes, optionally assign a lecturer, and mark class_opened.
+     *
+     * @param  Collection<int, ShortSemesterCourse>  $courses
+     * @param  array<string, mixed>  $options
+     * @return array{created: int, skipped: int}
+     */
+    public function createClassesForCourses(Collection $courses, array $options = []): array
+    {
+        $prefix = trim((string) ($options['class_name_prefix'] ?? 'SP-A'));
+        if ($prefix === '') {
+            $prefix = 'SP-A';
+        }
+        $prefix = substr($prefix, 0, 40);
+
+        $capacity = max(1, (int) ($options['capacity'] ?? 30));
+        $requestedSystemId = is_numeric($options['lecture_system_id'] ?? null) && (int) $options['lecture_system_id'] > 0
+            ? (int) $options['lecture_system_id']
+            : null;
+        $requestedLecturerId = is_numeric($options['lecturer_id'] ?? null) && (int) $options['lecturer_id'] > 0
+            ? (int) $options['lecturer_id']
+            : null;
+
+        if ($requestedLecturerId !== null && ! Employee::query()->withoutUnitScope()->whereKey($requestedLecturerId)->exists()) {
+            $requestedLecturerId = null;
+        }
+
+        return DB::transaction(function () use ($courses, $prefix, $capacity, $requestedSystemId, $requestedLecturerId): array {
+            $created = 0;
+            $skipped = 0;
+
+            $eligibleStatuses = [
+                ShortSemesterCourse::STATUS_HELD,
+                ShortSemesterCourse::STATUS_QUOTA_MET,
+                ShortSemesterCourse::STATUS_CLASS_OPENED,
+            ];
+
+            foreach ($courses as $course) {
+                if (! $course instanceof ShortSemesterCourse) {
+                    continue;
+                }
+
+                $offering = ShortSemesterCourse::query()
+                    ->with(['period', 'course'])
+                    ->find($course->getKey());
+
+                if (! $offering instanceof ShortSemesterCourse || ! $offering->period instanceof ShortSemesterPeriod) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                if (! in_array((string) $offering->status, $eligibleStatuses, true)) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $studyProgramId = $offering->study_program_id
+                    ?? $offering->course?->study_program_id
+                    ?? StudyProgram::query()->withoutUnitScope()->orderBy('id')->value('id');
+
+                if ($studyProgramId === null) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $lectureSystemId = $this->resolveLectureSystemIdForOffering((int) $studyProgramId, $requestedSystemId);
+
+                if ($lectureSystemId === null) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $academicPeriod = $this->ensureAcademicPeriodForShortSemester($offering->period);
+                $className = $this->resolveUniqueLectureClassName(
+                    academicPeriodId: (int) $academicPeriod->getKey(),
+                    studyProgramId: (int) $studyProgramId,
+                    curriculumYear: (string) $offering->curriculum_year,
+                    courseId: (int) $offering->course_id,
+                    prefix: $prefix,
+                );
+
+                /** @var LectureClass $lectureClass */
+                $lectureClass = LectureClass::query()->create([
+                    'ref_academic_period_id' => (int) $academicPeriod->getKey(),
+                    'study_program_id' => (int) $studyProgramId,
+                    'curriculum_year' => (string) $offering->curriculum_year,
+                    'course_id' => (int) $offering->course_id,
+                    'name' => $className,
+                    'lecture_system_id' => $lectureSystemId,
+                    'capacity' => $capacity,
+                    'enrolled_count' => 0,
+                    'start_date' => $offering->period->lecture_start_date,
+                    'end_date' => $offering->period->lecture_end_date,
+                ]);
+
+                if (Schema::hasTable('short_semester_course_classes')) {
+                    $offering->lectureClasses()->syncWithoutDetaching([(int) $lectureClass->getKey()]);
+                }
+
+                if ($requestedLecturerId !== null) {
+                    LectureClassLecturer::query()->firstOrCreate(
+                        [
+                            'lecture_class_id' => (int) $lectureClass->getKey(),
+                            'employee_id' => $requestedLecturerId,
+                        ],
+                        [
+                            'is_primary' => true,
+                            'sort_order' => 1,
+                        ],
+                    );
+                }
+
+                $this->recalculateOfferingMetrics($offering);
+                $created++;
+            }
+
+            return [
+                'created' => $created,
+                'skipped' => $skipped,
+            ];
+        });
+    }
+
+    /**
+     * Resolve a valid RefLearningSystem ID for creating an SP LectureClass.
+     */
+    public function resolveLectureSystemIdForOffering(int $studyProgramId, ?int $requestedSystemId): ?int
+    {
+        if ($requestedSystemId !== null && RefLearningSystem::query()->whereKey($requestedSystemId)->exists()) {
+            return $requestedSystemId;
+        }
+
+        if (Schema::hasTable('short_semester_configs') && Schema::hasTable('short_semester_config_systems')) {
+            $config = ShortSemesterConfig::query()
+                ->with('systemRules')
+                ->where('study_program_id', $studyProgramId)
+                ->first();
+
+            $firstConfigSystemId = $config?->systemRules?->first()?->lecture_system_id;
+
+            if ($firstConfigSystemId !== null) {
+                return (int) $firstConfigSystemId;
+            }
+        }
+
+        $fallbackId = RefLearningSystem::query()->orderBy('id')->value('id');
+
+        if ($fallbackId !== null) {
+            return (int) $fallbackId;
+        }
+
+        $created = RefLearningSystem::query()->create([
+            'code' => 'REG',
+            'name' => 'Reguler',
+            'is_active' => true,
+        ]);
+
+        return (int) $created->getKey();
+    }
+
+    /**
+     * Resolve a unique LectureClass name matching the unique constraint on lecture_classes.
+     */
+    public function resolveUniqueLectureClassName(
+        int $academicPeriodId,
+        int $studyProgramId,
+        string $curriculumYear,
+        int $courseId,
+        string $prefix,
+    ): string {
+        $candidate = substr($prefix, 0, 50);
+        $suffix = 2;
+
+        while (LectureClass::query()
+            ->withoutUnitScope()
+            ->where('ref_academic_period_id', $academicPeriodId)
+            ->where('study_program_id', $studyProgramId)
+            ->where('curriculum_year', $curriculumYear)
+            ->where('course_id', $courseId)
+            ->where('name', $candidate)
+            ->exists()) {
+            $candidate = substr($prefix, 0, 44).'-'.$suffix;
+            $suffix++;
+        }
+
+        return $candidate;
+    }
+
+    /**
+     * Return active lecture system options for the Buat Kelas modal Select.
+     *
+     * @return array<int, string>
+     */
+    public function getLectureSystemOptions(): array
+    {
+        if (! Schema::hasTable('ref_learning_systems')) {
+            return [];
+        }
+
+        return RefLearningSystem::query()
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->mapWithKeys(static fn (mixed $name, mixed $id): array => [(int) $id => (string) $name])
+            ->all();
+    }
+
+    /**
+     * Search active lecturers/employees for the Buat Kelas modal Dosen Pengampu Select.
+     *
+     * @return array<int, string>
+     */
+    public function searchLecturerOptions(?string $search = null, int $limit = 30): array
+    {
+        if (! Schema::hasTable('academic_lecturers')) {
+            return [];
+        }
+
+        $query = Employee::query()
+            ->withoutUnitScope()
+            ->where('is_active', true)
+            ->orderBy('full_name');
+
+        $term = trim((string) $search);
+
+        if ($term !== '') {
+            $like = '%'.$term.'%';
+            $query->where(static function ($inner) use ($like): void {
+                $inner->where('full_name', 'like', $like)
+                    ->orWhere('nip', 'like', $like)
+                    ->orWhere('nidn', 'like', $like);
+            });
+        }
+
+        return $query
+            ->limit($limit)
+            ->get()
+            ->mapWithKeys(fn (Employee $emp): array => [
+                (int) $emp->getKey() => $this->formatLecturerOptionLabel($emp),
+            ])
+            ->all();
+    }
+
+    /**
+     * Format lecturer option label as "{nip/nidn} - {full_name_with_titles}".
+     */
+    public function formatLecturerOptionLabel(Employee $employee): string
+    {
+        $identifier = filled($employee->nip)
+            ? (string) $employee->nip
+            : (filled($employee->nidn) ? (string) $employee->nidn : '-');
+
+        return sprintf('%s - %s', $identifier, $employee->full_name_with_titles);
     }
 
     /**
@@ -304,6 +746,13 @@ class ShortSemesterCourseService
 
             $offering = $this->recalculateOfferingMetrics($offering);
 
+            if (Schema::hasTable('short_semester_participants')) {
+                $participantService = app(ShortSemesterParticipantService::class);
+                foreach ($validStudentIds as $studentId) {
+                    $participantService->syncParticipantSummary((int) $period->getKey(), $studentId);
+                }
+            }
+
             return [
                 'offering' => $offering,
                 'added' => $added,
@@ -319,10 +768,18 @@ class ShortSemesterCourseService
     {
         DB::transaction(function () use ($registration): void {
             $offering = $registration->shortSemesterCourse;
+            $studentId = (int) $registration->student_id;
             $registration->delete();
 
             if ($offering instanceof ShortSemesterCourse) {
                 $this->recalculateOfferingMetrics($offering);
+
+                if (Schema::hasTable('short_semester_participants') && $studentId > 0) {
+                    app(ShortSemesterParticipantService::class)->syncParticipantSummary(
+                        (int) $offering->short_semester_period_id,
+                        $studentId,
+                    );
+                }
             }
         });
     }
@@ -560,13 +1017,7 @@ class ShortSemesterCourseService
     {
         $offering->loadMissing(['period', 'course', 'studyProgram']);
 
-        $classIds = ShortSemesterRegistration::query()
-            ->where('short_semester_course_id', (int) $offering->getKey())
-            ->whereNotNull('lecture_class_id')
-            ->distinct()
-            ->pluck('lecture_class_id')
-            ->map(static fn (mixed $id): int => (int) $id)
-            ->all();
+        $classIds = $this->resolveLinkedLectureClassIds($offering);
 
         $linkedClasses = [];
 

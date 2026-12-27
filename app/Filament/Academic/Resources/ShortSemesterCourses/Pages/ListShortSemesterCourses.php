@@ -24,8 +24,8 @@ use Illuminate\Support\Facades\Storage;
  * 1. Green "+ Tambah Pendaftar Semester Pendek"
  * 2. Cyan "Import" ActionGroup ("Import" modal + "Log Import" modal)
  *
- * Note: The "Aksi" dropdown (bulk class opening / status transition actions) is
- * intentionally deferred to the next prompt and omitted here.
+ * Bulk course lifecycle actions (Selenggarakan MK, Batalkan Penyelenggaraan, Buat Kelas)
+ * are rendered inside Filament's table toolbarActions() when >= 1 row is checked.
  */
 class ListShortSemesterCourses extends ListRecords
 {

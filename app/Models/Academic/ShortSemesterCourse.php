@@ -5,6 +5,7 @@ namespace App\Models\Academic;
 use App\Models\Reference\StudyProgram;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
@@ -21,7 +22,11 @@ class ShortSemesterCourse extends Model
 
     public const STATUS_QUOTA_MET = 'quota_met';
 
+    public const STATUS_HELD = 'held';
+
     public const STATUS_CLASS_OPENED = 'class_opened';
+
+    public const STATUS_CANCELLED = 'cancelled';
 
     public const STATUS_CLOSED = 'closed';
 
@@ -114,5 +119,22 @@ class ShortSemesterCourse extends Model
     public function registrations(): HasMany
     {
         return $this->hasMany(ShortSemesterRegistration::class, 'short_semester_course_id');
+    }
+
+    /**
+     * Generated lecture classes linked to this short semester course offering.
+     *
+     * @return BelongsToMany<LectureClass, $this>
+     */
+    public function lectureClasses(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            LectureClass::class,
+            'short_semester_course_classes',
+            'short_semester_course_id',
+            'lecture_class_id',
+        )
+            ->withoutUnitScope()
+            ->withTimestamps();
     }
 }
