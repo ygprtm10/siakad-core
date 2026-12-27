@@ -35,9 +35,13 @@
                         <th scope="row">{{ $row['student_name'] }}<small>{{ $row['nim'] }}</small></th>
                         @foreach ($this->effectiveWeights as $key => $weight)
                             <td>
-                                <input type="number" min="0" max="100" step="0.01" @disabled($row['is_locked'])
-                                    aria-label="{{ __('academic.grades.components.'.$key) }} · {{ $row['student_name'] }}"
-                                    wire:model.live.debounce.300ms="gradeRows.{{ $row['item_id'] }}.{{ $key }}_score">
+                                @if ($row['is_locked'])
+                                    {{ $gradeRows[$row['item_id']][$key.'_score'] !== '' ? $gradeRows[$row['item_id']][$key.'_score'] : '—' }}
+                                @else
+                                    <input type="number" min="0" max="100" step="0.01"
+                                        aria-label="{{ __('academic.grades.components.'.$key) }} · {{ $row['student_name'] }}"
+                                        wire:model.live.debounce.300ms="gradeRows.{{ $row['item_id'] }}.{{ $key }}_score">
+                                @endif
                             </td>
                         @endforeach
                         <td>{{ $row['preview_numeric'] }}</td>
