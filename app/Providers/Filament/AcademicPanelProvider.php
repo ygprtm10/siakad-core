@@ -55,6 +55,8 @@ use App\Filament\Academic\Resources\GraduationParticipants\GraduationParticipant
 use App\Filament\Academic\Resources\GraduationParticipants\Pages\ListGraduationParticipants;
 use App\Filament\Academic\Resources\GraduationPeriods\GraduationPeriodResource;
 use App\Filament\Academic\Resources\ShortSemesterConfigs\ShortSemesterConfigResource;
+use App\Filament\Academic\Resources\ShortSemesterCourses\ShortSemesterCourseResource;
+use App\Filament\Academic\Resources\ShortSemesterPeriods\ShortSemesterPeriodResource;
 use App\Filament\Academic\Resources\ThesisRequirementReferences\ThesisRequirementReferenceResource;
 use App\Filament\Academic\Resources\GradeConversions\GradeConversionListResource;
 use App\Filament\Academic\Resources\GradeWhitenings\GradeWhiteningResource;
@@ -261,7 +263,9 @@ class AcademicPanelProvider extends PanelProvider
                     ->group(static fn (): string => __('academic.nav_groups.perkuliahan'))
                     ->icon(Heroicon::OutlinedCalendarDays)
                     ->sort(10)
-                    ->visible(static fn (): bool => ShortSemesterConfigResource::canViewAny()),
+                    ->visible(static fn (): bool => ShortSemesterConfigResource::canViewAny()
+                        || ShortSemesterPeriodResource::canViewAny()
+                        || ShortSemesterCourseResource::canViewAny()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))

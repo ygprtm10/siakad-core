@@ -22,6 +22,7 @@ use App\Http\Controllers\Academic\LetterRequestPrintController;
 use App\Http\Controllers\Academic\LetterTemplatePreviewController;
 use App\Http\Controllers\Academic\MonitoringPerkuliahanPrintController;
 use App\Http\Controllers\Academic\OutcomeReportPrintController;
+use App\Http\Controllers\Academic\ShortSemesterCourseController;
 use App\Http\Controllers\Academic\StudentAcademicReportController;
 use App\Http\Controllers\Academic\StudentEvaluationReportController;
 use App\Http\Controllers\Academic\StudentPaymentReceiptController;
@@ -267,6 +268,10 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->grou
 // Authenticated 4-sheet Excel template download for Perkuliahan > Kegiatan Pendukung.
 Route::middleware(['auth'])->get('/academic/kegiatan-pendukung/template-import', [SupportingActivityController::class, 'templateImport'])
     ->name('academic.supporting-activities.template-import');
+
+// Authenticated 3-sheet Excel template download for Perkuliahan > Semester Pendek > Buka Mata Kuliah dan Kelas.
+Route::middleware(['auth'])->get('/academic/semester-pendek/template-import', [ShortSemesterCourseController::class, 'templateImport'])
+    ->name('academic.short-semester.template-import');
 
 // Authenticated printable A4 consultation recap for Proposal Tugas Akhir > Rekap Percakapan Bimbingan.
 Route::middleware(['auth'])->get('/academic/rep-bimbingan-proposal/{thesisProposal}', [ThesisProposalConsultationPrintController::class, 'show'])

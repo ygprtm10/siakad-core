@@ -79,6 +79,7 @@ class DatabaseSeeder extends Seeder
             SupportingActivitySeeder::class,
             QuestionnaireAndGraduationPeriodSeeder::class,
             GraduationParticipantsAndShortSemesterSeeder::class,
+            ShortSemesterPeriodsSeeder::class,
         ]);
 
         app(WorkUnitSyncService::class)->sync();
