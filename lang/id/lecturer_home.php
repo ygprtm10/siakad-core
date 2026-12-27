@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'edom' => 'EDOM',
+    'edom_mean' => 'Rata-rata evaluasi dosen',
+    'responses' => 'Respons',
+    'no_edom' => 'Belum ada evaluasi untuk Anda di kelas ini.',
     'exams' => 'Jadwal ujian',
     'group' => 'Kelompok',
     'seat' => 'Kursi',

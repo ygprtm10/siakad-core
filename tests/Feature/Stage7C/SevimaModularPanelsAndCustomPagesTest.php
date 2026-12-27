@@ -577,6 +577,17 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
             ->assertSee($student->full_name)->assertDontSee($advisee->full_name)
             ->assertSee('?class='.$courseClass->id);
         $this->get('/academic?section='.$otherClass->id)->assertNotFound();
+        $question = \App\Models\Academic\EvaluationQuestion::create([
+            'code' => 'EDTEST', 'question_id_text' => 'Evaluasi 101', 'question_en_text' => 'Evaluation 101', 'sort_order' => 1,
+        ]);
+        $response = $courseClass->evaluationResponses()->create([
+            'academic_period_id' => $period->id, 'student_id' => $student->id, 'lecturer_id' => $lecturer->id,
+            'answers' => [$question->id => 4], 'average_score' => 4, 'submitted_at' => now(), 'comment' => 'Private response',
+        ]);
+        $this->get('/academic?section='.$courseClass->id)->assertOk()->assertSee('4.00 / 5')
+            ->assertSee($question->getLocalizedText())->assertDontSee('Private response');
+        $response->update(['lecturer_id' => null]);
+        $this->get('/academic?section='.$courseClass->id)->assertDontSee('4.00 / 5');
         $printUrl = route('academic.lecturer.rps.print', $courseClass->id);
         $type = \App\Models\Reference\RefMeetingType::firstOrCreate(['code' => 'K'], ['name' => 'Kuliah', 'short_name' => 'K']);
         $course->learningPlans()->updateOrCreate(['session_number' => 1], [

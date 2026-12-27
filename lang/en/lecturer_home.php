@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'edom' => 'Course evaluation',
+    'edom_mean' => 'Mean lecturer rating',
+    'responses' => 'Responses',
+    'no_edom' => 'No evaluations for you in this class yet.',
     'exams' => 'Exam schedule',
     'group' => 'Group',
     'seat' => 'Seat',

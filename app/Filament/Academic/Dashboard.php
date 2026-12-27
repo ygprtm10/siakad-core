@@ -5,6 +5,7 @@ namespace App\Filament\Academic;
 use App\Enums\StudyPlanStatus;
 use App\Enums\UserRole;
 use App\Models\Academic\CourseClass;
+use App\Models\Academic\EvaluationQuestion;
 use App\Models\Academic\LectureClass;
 use App\Models\Reference\AcademicPeriod;
 use Filament\Livewire\Concerns\HasUserMenu;
@@ -104,6 +105,32 @@ class Dashboard extends BaseDashboard
                 ->whereHas('studyPlan', fn ($plans) => $plans->where('status', StudyPlanStatus::Approved->value))
                 ->with('studyPlan.student'),
         ]);
+    }
+
+    #[Computed]
+    public function evaluationSummary(): array
+    {
+        $class = $this->selectedClass;
+        abort_unless($class, 404);
+        $responses = $class->evaluationResponses()
+            ->where('academic_period_id', $class->academic_period_id)
+            ->where('lecturer_id', auth()->user()->lecturer->id)
+            ->whereNotNull('submitted_at')->get(['answers', 'average_score']);
+
+        $scores = [];
+        foreach ($responses as $response) {
+            foreach ($response->answers ?? [] as $id => $rating) {
+                $scores[$id][] = $rating;
+            }
+        }
+
+        $questions = EvaluationQuestion::whereKey(array_keys($scores))->orderBy('sort_order')->get()
+            ->map(fn ($question) => [
+                'label' => $question->getLocalizedText(),
+                'average' => collect($scores[$question->id])->avg(),
+            ]);
+
+        return ['count' => $responses->count(), 'average' => $responses->avg('average_score'), 'questions' => $questions];
     }
 
     #[Computed]

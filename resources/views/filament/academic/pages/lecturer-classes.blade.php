@@ -18,7 +18,7 @@
         <small>{{ $selected->course?->code }} · {{ $selected->studyProgram?->name }}</small>
         <h2>{{ $selected->course?->name }} · {{ $selected->name }}</h2>
         <div class="class-tabs">
-            @foreach (['overview', 'students', 'meetings', 'rps'] as $key)
+            @foreach (['overview', 'students', 'meetings', 'rps', 'edom'] as $key)
                 <button type="button" class="pill" x-on:click="panel = '{{ $key }}'" x-bind:aria-pressed="panel === '{{ $key }}'">
                     {{ __('lecturer_home.'.$key) }}
                     @if ($key === 'students') ({{ $selected->participants }}) @endif
@@ -39,6 +39,23 @@
                     @endisset
                 @endforeach
             </div>
+        </div>
+        <div x-cloak x-show="panel === 'edom'">
+            @php($summary = $this->evaluationSummary)
+            @if ($summary['count'])
+                <div class="campus-heading">
+                    <h3>{{ __('lecturer_home.edom_mean') }} · {{ number_format($summary['average'], 2) }} / 5</h3>
+                    <small>{{ __('lecturer_home.responses') }} · {{ $summary['count'] }}</small>
+                </div>
+                @foreach ($summary['questions'] as $question)
+                    <div class="campus-row">
+                        <strong>{{ number_format($question['average'], 2) }} / 5</strong>
+                        {{ $question['label'] }}
+                    </div>
+                @endforeach
+            @else
+                <p>{{ __('lecturer_home.no_edom') }}</p>
+            @endif
         </div>
         <div x-cloak x-show="panel === 'rps'">
             @include('filament.academic.pages.lecturer-rps', ['course' => $selected->course])
