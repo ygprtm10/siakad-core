@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'report_attendance' => 'Attendance report',
+    'report_grades' => 'Grade report',
+    'print' => 'Print / Save PDF',
+    'missing' => 'Unrecorded',
     'edom' => 'Course evaluation',
     'edom_mean' => 'Mean lecturer rating',
     'responses' => 'Responses',

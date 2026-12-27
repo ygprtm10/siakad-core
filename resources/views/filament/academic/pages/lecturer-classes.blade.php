@@ -40,6 +40,11 @@
                 @endforeach
             </div>
         </div>
+        <div x-show="panel === 'overview'" class="course-actions">
+            @foreach (['attendance', 'grades'] as $report)
+                <a target="_blank" rel="noopener" href="{{ route('academic.lecturer.report', [$selected->id, $report]) }}">{{ __('lecturer_home.report_'.$report) }} ↗</a>
+            @endforeach
+        </div>
         <div x-cloak x-show="panel === 'edom'">
             @php($summary = $this->evaluationSummary)
             @if ($summary['count'])

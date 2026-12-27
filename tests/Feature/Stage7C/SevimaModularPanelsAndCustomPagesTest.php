@@ -661,6 +661,13 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
             'status' => AttendanceStatus::Present->value,
         ]);
 
+        foreach (['attendance', 'grades'] as $report) {
+            $this->get(route('academic.lecturer.report', [$otherClass->id, $report]))->assertNotFound();
+            $this->get(route('academic.lecturer.report', [$courseClass->id, $report]))->assertOk()
+                ->assertSee($student->nim)->assertDontSee($advisee->nim)
+                ->assertSee($report === 'grades' ? '<td>A</td>' : '<td>1</td>', false);
+        }
+
         // 3. Academic Advisory (Perwalian): open review & approve submitted KRS.
         Livewire::test(AcademicAdvisoryPage::class)
             ->assertOk()

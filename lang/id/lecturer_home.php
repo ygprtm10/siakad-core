@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'report_attendance' => 'Laporan presensi',
+    'report_grades' => 'Laporan nilai',
+    'print' => 'Cetak / Simpan PDF',
+    'missing' => 'Belum dicatat',
     'edom' => 'EDOM',
     'edom_mean' => 'Rata-rata evaluasi dosen',
     'responses' => 'Respons',
