@@ -69,9 +69,7 @@ class Dashboard extends BaseDashboard
             return collect();
         }
 
-        return auth()->user()->lecturer->courseClasses()
-            ->where('academic_period_id', $this->period->id)
-            ->where('is_active', true)
+        return auth()->user()->lecturer->teachingInPeriod($this->period->id)
             ->with(['course', 'room'])
             ->withCount(['meetings', 'studyPlanItems as participants' => fn ($items) =>
                 $items->whereHas('studyPlan', fn ($plans) => $plans->where('status', StudyPlanStatus::Approved->value))])
@@ -89,6 +87,8 @@ class Dashboard extends BaseDashboard
         abort_unless($class, 404);
 
         return $class->load([
+            'course.rps',
+            'course.learningPlans',
             'meetings',
             'studyProgram',
             'studyPlanItems' => fn ($items) => $items

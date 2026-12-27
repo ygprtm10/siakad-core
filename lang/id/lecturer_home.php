@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'rps' => 'RPS',
+    'print_rps' => 'Cetak RPS',
+    'no_rps' => 'RPS mata kuliah ini belum tersedia.',
+    'sessions' => 'Rencana per pertemuan',
     'all_sections' => 'Semua kelas tugas',
     'all_answers' => 'Semua jawaban',
     'new_task' => 'Buat tugas',

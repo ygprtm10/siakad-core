@@ -577,6 +577,19 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
             ->assertSee($student->full_name)->assertDontSee($advisee->full_name)
             ->assertSee('?class='.$courseClass->id);
         $this->get('/academic?section='.$otherClass->id)->assertNotFound();
+        $printUrl = route('academic.lecturer.rps.print', $courseClass->id);
+        $type = \App\Models\Reference\RefMeetingType::firstOrCreate(['code' => 'K'], ['name' => 'Kuliah', 'short_name' => 'K']);
+        $course->learningPlans()->updateOrCreate(['session_number' => 1], [
+            'meeting_type_id' => $type->id,
+            'material_id' => '<p>Session material 101</p>',
+            'assessment_indicator' => 'Session indicator 101',
+        ]);
+        $course->rps()->updateOrCreate([], ['objectives' => '<p>Learning target 101</p>', 'compiled_date' => today()]);
+        $this->get('/academic?section='.$courseClass->id)->assertOk()
+            ->assertSee('Learning target 101')->assertSee($printUrl)
+            ->assertSee('Session material 101')->assertSee('Session indicator 101');
+        $this->get($printUrl)->assertOk()->assertSee('Learning target 101');
+        $this->get(route('academic.lecturer.rps.print', $otherClass->id))->assertNotFound();
         $this->get('/academic?modules=1')->assertOk()->assertDontSee('class="campus lecturer"', false);
         Livewire::withQueryParams(['class' => $courseClass->id])->test(BulkAttendanceBapPage::class)
             ->assertSee('class="campus lecturer-workspace"', false)

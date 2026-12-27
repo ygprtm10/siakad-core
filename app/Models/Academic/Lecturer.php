@@ -496,6 +496,13 @@ class Lecturer extends Model
         return $this->hasMany(ClassLecturer::class, 'lecturer_id');
     }
 
+    public function teachingInPeriod(int $periodId): BelongsToMany
+    {
+        return $this->courseClasses()
+            ->where('academic_period_id', $periodId)
+            ->where('is_active', true);
+    }
+
     /**
      * Get course classes assigned to this lecturer.
      *

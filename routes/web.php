@@ -316,6 +316,9 @@ Route::middleware(['auth'])->get('/academic/courses/learning-plans-template', Co
 Route::middleware(['auth'])->get('/academic/rep-rps/{lectureClass}', [LectureClassRpsPrintController::class, 'show'])
     ->whereNumber('lectureClass')
     ->name('academic.class-rps.print');
+Route::middleware(['auth'])->get('/academic/lecturer/sections/{section}/rps', [CourseRpsPrintController::class, 'forLecturer'])
+    ->whereNumber('section')
+    ->name('academic.lecturer.rps.print');
 Route::middleware(['auth'])->get('/academic/rep-rps/course/{course}', [CourseRpsPrintController::class, 'show'])
     ->whereNumber('course')
     ->name('academic.courses.rps.print');

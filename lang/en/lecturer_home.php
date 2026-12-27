@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'rps' => 'Semester plan',
+    'print_rps' => 'Print semester plan',
+    'no_rps' => 'No semester plan is available for this course yet.',
+    'sessions' => 'Session plans',
     'all_sections' => 'All assignment classes',
     'all_answers' => 'All submissions',
     'new_task' => 'New assignment',

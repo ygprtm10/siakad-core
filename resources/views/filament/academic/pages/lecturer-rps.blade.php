@@ -1,0 +1,57 @@
+@php
+    $rps = $course?->rps;
+    $plans = $course?->learningPlans ?? collect();
+    $prefix = 'academic.curriculum_management.courses.';
+    $english = app()->isLocale('en');
+    $description = ($english && filled($rps?->description_en)) || blank($rps?->description_id)
+        ? 'description_en' : 'description_id';
+    $plain = static fn ($value) => trim(html_entity_decode(strip_tags(
+        str_ireplace(['</p>', '<br>', '<br/>', '<br />', '</li>'], "\n", (string) $value)
+    )));
+@endphp
+@if (! $rps && $plans->isEmpty())
+    <p>{{ __('lecturer_home.no_rps') }}</p>
+@else
+    <style>
+        .lecturer .plan{display:grid;gap:16px}
+        .lecturer .plan dl{display:grid;gap:6px}
+        .lecturer .plan dt{font-weight:650;margin-top:8px}
+        .lecturer .plan dd{white-space:pre-line}
+        .lecturer .plan summary{cursor:pointer;font-weight:600;padding:12px 0}
+        .lecturer .plan details{border-top:1px solid var(--line)}
+    </style>
+    <div class="plan">
+        <div class="course-actions">
+            <a href="{{ route('academic.lecturer.rps.print', $selected->id) }}" target="_blank" rel="noopener">{{ __('lecturer_home.print_rps') }} ↗</a>
+            @if ($document = $rps?->document_url)
+                <a href="{{ $document }}" target="_blank" rel="noopener">{{ $rps->document_display_name }} ↗</a>
+            @endif
+        </div>
+        @if ($rps)
+            <dl>
+                @foreach (['compiled_date', 'rps_version', $description, 'objectives', 'learning_materials', 'primary_references', 'secondary_references', 'software_media', 'hardware_media'] as $field)
+                    @if (filled($rps->$field))
+                        <dt>{{ __($prefix.'rps.fields.'.$field) }}</dt>
+                        <dd>{{ $field === 'compiled_date' ? $rps->compiled_date->format('d/m/Y') : $plain($rps->$field) }}</dd>
+                    @endif
+                @endforeach
+            </dl>
+        @endif
+        @if ($plans->isNotEmpty())
+            <h3>{{ __('lecturer_home.sessions') }}</h3>
+            @foreach ($plans as $plan)
+                <details>
+                    <summary>{{ __('lecturer_home.meetings') }} #{{ $plan->session_number }} · {{ Str::limit($plain($english && filled($plan->material_en) ? $plan->material_en : $plan->material_id), 90) }}</summary>
+                    <dl>
+                        @foreach (['material_id', 'material_en', 'offline_method', 'online_method', 'assessment_indicator', 'assessment_criteria', 'assessment_weight'] as $field)
+                            @if (filled($plan->$field))
+                                <dt>{{ __($prefix.'learning_plans.fields.'.$field) }}</dt>
+                                <dd>{{ $plain($plan->$field) }}</dd>
+                            @endif
+                        @endforeach
+                    </dl>
+                </details>
+            @endforeach
+        @endif
+    </div>
+@endif

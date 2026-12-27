@@ -18,7 +18,7 @@
         <small>{{ $selected->course?->code }} · {{ $selected->studyProgram?->name }}</small>
         <h2>{{ $selected->course?->name }} · {{ $selected->name }}</h2>
         <div class="class-tabs">
-            @foreach (['overview', 'students', 'meetings'] as $key)
+            @foreach (['overview', 'students', 'meetings', 'rps'] as $key)
                 <button type="button" class="pill" x-on:click="panel = '{{ $key }}'" x-bind:aria-pressed="panel === '{{ $key }}'">
                     {{ __('lecturer_home.'.$key) }}
                     @if ($key === 'students') ({{ $selected->participants }}) @endif
@@ -39,6 +39,9 @@
                     @endisset
                 @endforeach
             </div>
+        </div>
+        <div x-cloak x-show="panel === 'rps'">
+            @include('filament.academic.pages.lecturer-rps', ['course' => $selected->course])
         </div>
         <ol x-cloak x-show="panel === 'students'">
             @forelse ($selected->studyPlanItems->sortBy('studyPlan.student.full_name') as $item)
