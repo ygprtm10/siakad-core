@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'proposal_status' => ['active' => 'Aktif', 'approved' => 'Disetujui', 'rejected' => 'Ditolak', 'revised' => 'Revisi', 'cancelled' => 'Dibatalkan'],
+    'proposals' => 'Proposal tugas akhir',
+    'no_proposals' => 'Belum ada proposal bimbingan.',
     'timetable' => 'Agenda mengajar',
     'week' => 'Mingguan',
     'semester' => 'Semester',

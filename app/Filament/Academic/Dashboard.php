@@ -174,10 +174,22 @@ class Dashboard extends BaseDashboard
     }
 
     #[Computed]
+    public function proposals(): Collection
+    {
+        abort_unless($this->lecturerHome(), 403);
+
+        return \App\Models\Academic\ThesisProposal::query()
+            ->whereHas('supervisors', fn ($q) => $q->where('employee_id', auth()->user()->lecturer->id))
+            ->with(['student', 'startAcademicPeriod', 'supervisions', 'exams'])
+            ->latest('submission_date')->get();
+    }
+
+    #[Computed]
     public function services(): array
     {
         return LecturerServices::links() + [
             'timetable' => ['url' => '?service=timetable', 'icon' => 'heroicon-o-calendar-days'],
+            'proposals' => ['url' => '?service=proposals', 'icon' => 'heroicon-o-academic-cap'],
             'calendar' => ['url' => '?service=calendar', 'icon' => 'heroicon-o-calendar'],
             'exams' => ['url' => '?service=exams', 'icon' => 'heroicon-o-calendar-days'],
             'contract' => ['url' => '?service=contract', 'icon' => 'heroicon-o-document-text'],

@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'proposal_status' => ['active' => 'Active', 'approved' => 'Approved', 'rejected' => 'Rejected', 'revised' => 'Revised', 'cancelled' => 'Cancelled'],
+    'proposals' => 'Thesis proposals',
+    'no_proposals' => 'No assigned proposals.',
     'timetable' => 'Teaching agenda',
     'week' => 'Week',
     'semester' => 'Semester',

@@ -108,6 +108,12 @@ class ClassAssignmentsSmokeTest extends TestCase
         $this->actingAs($lecturer->user);
         $page = \App\Filament\Academic\Pages\GradeAssignments::class;
         $class->lecturers()->where('employee_id', $lecturer->id)->delete();
+        $proposal = \App\Models\Academic\ThesisProposal::create([
+            'student_id' => $student->id, 'topic' => 'Study', 'title' => 'Private proposal 101', 'submission_date' => today(),
+        ]);
+        $this->get('/academic?service=proposals')->assertOk()->assertDontSee('Private proposal 101');
+        $proposal->supervisors()->create(['employee_id' => $lecturer->id, 'sort_order' => 1]);
+        $this->get('/academic?service=proposals')->assertOk()->assertSee('Private proposal 101');
         $contractUrl = '/academic?service=contract&lecture='.$class->id;
         $this->get($contractUrl)->assertNotFound();
         $examUrl = '/academic?service=exams&lecture='.$class->id;
