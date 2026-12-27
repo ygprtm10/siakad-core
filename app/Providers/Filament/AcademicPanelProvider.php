@@ -70,6 +70,8 @@ use App\Filament\Academic\Resources\ThesisProposalStageRules\ThesisProposalStage
 use App\Filament\Academic\Resources\ThesisProposalStages\ThesisProposalStageResource;
 use App\Filament\Academic\Resources\TransferStudents\TransferStudentResource;
 use App\Filament\Academic\Resources\UniversityEducationLevels\UniversityEducationLevelResource;
+use App\Filament\Academic\Resources\YudisiumEligibilities\YudisiumEligibilityResource;
+use App\Filament\Academic\Resources\YudisiumValidations\YudisiumValidationResource;
 use App\Filament\Actions\SwitchModuleAction;
 use App\Filament\Pages\Settings\ManageAcademicSettings;
 use App\Http\Middleware\AuthenticateToGate;
@@ -206,6 +208,13 @@ class AcademicPanelProvider extends PanelProvider
                         || FinalThesisStageRuleResource::canViewAny()
                         || FinalThesisGradeElementResource::canViewAny()
                         || ThesisRequirementReferenceResource::canViewAny()),
+                NavigationItem::make(static fn (): string => __('yudisium.parent_label'))
+                    ->key('academic.perkuliahan.data_yudisium')
+                    ->group(static fn (): string => __('academic.nav_groups.perkuliahan'))
+                    ->icon(Heroicon::OutlinedTrophy)
+                    ->sort(6)
+                    ->visible(static fn (): bool => YudisiumEligibilityResource::canViewAny()
+                        || YudisiumValidationResource::canViewAny()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))

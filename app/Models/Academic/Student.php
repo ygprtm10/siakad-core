@@ -934,6 +934,26 @@ class Student extends Model
     }
 
     /**
+     * Get all final thesis records (Data Tugas Akhir) belonging to this student.
+     *
+     * @return HasMany<FinalThesis, $this>
+     */
+    public function finalTheses(): HasMany
+    {
+        return $this->hasMany(FinalThesis::class, 'student_id')->orderByDesc('id');
+    }
+
+    /**
+     * Get all yudisium applications (Data Yudisium) belonging to this student.
+     *
+     * @return HasMany<YudisiumApplication, $this>
+     */
+    public function yudisiumApplications(): HasMany
+    {
+        return $this->hasMany(YudisiumApplication::class, 'student_id')->orderByDesc('id');
+    }
+
+    /**
      * Get the Judicium / graduation exit record for this student.
      *
      * @return HasOne<Graduation, $this>

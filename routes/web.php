@@ -30,6 +30,7 @@ use App\Http\Controllers\Academic\StudyProgramCurriculumPrintController;
 use App\Http\Controllers\Academic\ThesisProposalConsultationPrintController;
 use App\Http\Controllers\Academic\ThesisProposalReportController;
 use App\Http\Controllers\Academic\TransferStudentsReportController;
+use App\Http\Controllers\Academic\YudisiumReportController;
 use App\Http\Controllers\AcademicDocumentPdfController;
 use App\Http\Controllers\Admin\AdminImpersonationController;
 use App\Http\Controllers\Admin\LoginLogReportController;
@@ -269,6 +270,10 @@ Route::middleware(['auth'])->get('/academic/rep-bimbingan-ta/{finalThesis}', [Fi
 Route::middleware(['auth'])->get('/academic/rep-nilaita/{finalThesis}', [FinalThesisFinalGradePrintController::class, 'show'])
     ->whereNumber('finalThesis')
     ->name('academic.final-theses.final-grades.print');
+
+// Authenticated printable A4 MAHASISWA ELIGIBLE YUDISIUM for Perkuliahan > Data Yudisium > Eligible / Pengajuan Yudisium.
+Route::middleware(['auth'])->get('/academic/rep-eligibleyudisium', [YudisiumReportController::class, 'eligible'])
+    ->name('academic.yudisium.eligible.print');
 
 // Authenticated printable reports for Perkuliahan > Administrasi > Evaluasi Mahasiswa.
 Route::middleware(['auth'])->prefix('academic')->name('academic.evaluations.')->group(function (): void {
