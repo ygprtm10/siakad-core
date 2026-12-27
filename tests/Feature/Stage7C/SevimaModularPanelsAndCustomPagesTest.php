@@ -569,6 +569,15 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
             ->assertSee(__('lecturer_home.heading'))->assertSee($course->name)
             ->assertSee(url('/gate'))->assertDontSee('Unassigned section')
             ->assertSee('?class='.$courseClass->id)->assertSee('08:00');
+        $activity = \App\Models\Reference\RefAcademicActivity::firstOrCreate(['code' => 'EV101'], ['name' => 'Workshop', 'background_color' => '#007467']);
+        $event = \App\Models\Reference\RefAcademicCalendar::create([
+            'ref_academic_period_id' => $period->id, 'ref_academic_activity_id' => $activity->id,
+            'start_date' => '2026-09-30', 'end_date' => '2026-10-02', 'description' => 'October workshop 101',
+        ]);
+        $calendarUrl = '/academic?service=calendar&period='.$period->id.'&month=2026-10';
+        $this->get($calendarUrl)->assertOk()->assertSee('October workshop 101')->assertSee('#event-'.$event->id);
+        $event->update(['is_active' => false]);
+        $this->get($calendarUrl)->assertOk()->assertDontSee('October workshop 101')->assertDontSee('#event-'.$event->id);
         $this->get('/academic?classes=1')->assertOk()
             ->assertSee(__('lecturer_home.list'))->assertSee('?section='.$courseClass->id)
             ->assertDontSee('Unassigned section');

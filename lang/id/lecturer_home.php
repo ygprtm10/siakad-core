@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'calendar' => 'Kalender akademik',
+    'empty_month' => 'Tidak ada kegiatan pada bulan ini.',
+    'prev_month' => 'Bulan sebelumnya',
+    'next_month' => 'Bulan berikutnya',
+    'holiday' => 'Libur',
     'report_attendance' => 'Laporan presensi',
     'report_grades' => 'Laporan nilai',
     'print' => 'Cetak / Simpan PDF',

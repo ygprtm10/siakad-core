@@ -157,7 +157,7 @@ class AcademicCalendarGridService
      *     eventCount: int
      * }
      */
-    public function buildMonthGrid(?int $periodId, int $year, int $month): array
+    public function buildMonthGrid(?int $periodId, int $year, int $month, bool $activeOnly = false): array
     {
         $safeMonth = max(1, min(12, $month));
         $safeYear = max(1990, min(2100, $year));
@@ -172,6 +172,7 @@ class AcademicCalendarGridService
             ? RefAcademicCalendar::query()
                 ->with(['academicPeriod', 'activity'])
                 ->where('ref_academic_period_id', $periodId)
+                ->when($activeOnly, fn ($query) => $query->where('is_active', true))
                 ->whereDate('start_date', '<=', $gridEnd->toDateString())
                 ->whereDate('end_date', '>=', $gridStart->toDateString())
                 ->orderBy('start_date')

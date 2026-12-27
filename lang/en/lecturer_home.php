@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'calendar' => 'Academic calendar',
+    'empty_month' => 'No events this month.',
+    'prev_month' => 'Previous month',
+    'next_month' => 'Next month',
+    'holiday' => 'Holiday',
     'report_attendance' => 'Attendance report',
     'report_grades' => 'Grade report',
     'print' => 'Print / Save PDF',

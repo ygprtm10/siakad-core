@@ -8,6 +8,8 @@ use App\Models\Academic\CourseClass;
 use App\Models\Academic\EvaluationQuestion;
 use App\Models\Academic\LectureClass;
 use App\Models\Reference\AcademicPeriod;
+use App\Models\Reference\RefAcademicCalendar;
+use App\Services\Academic\AcademicCalendarGridService;
 use Filament\Livewire\Concerns\HasUserMenu;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Support\Components\Attributes\Unexposed;
@@ -34,9 +36,19 @@ class Dashboard extends BaseDashboard
     #[Locked]
     public string $service = '';
 
+    #[Locked]
+    public ?int $calendarPeriod = null;
+
+    #[Locked]
+    public string $month = '';
+
     public function mount(): void
     {
         $this->service = request()->string('service')->toString();
+        if ($this->service === 'calendar') {
+            $this->calendarPeriod = request()->integer('period') ?: app(AcademicCalendarGridService::class)->resolveDefaultPeriodId();
+            $this->month = request()->string('month')->toString();
+        }
         $this->lectureId = request()->has('lecture') ? request()->integer('lecture') : null;
         $this->showModules = request()->boolean('modules');
         $this->showClasses = request()->boolean('classes');
@@ -137,9 +149,33 @@ class Dashboard extends BaseDashboard
     public function services(): array
     {
         return LecturerServices::links() + [
+            'calendar' => ['url' => '?service=calendar', 'icon' => 'heroicon-o-calendar'],
             'exams' => ['url' => '?service=exams', 'icon' => 'heroicon-o-calendar-days'],
             'contract' => ['url' => '?service=contract', 'icon' => 'heroicon-o-document-text'],
         ];
+    }
+
+    #[Computed]
+    public function calendar(): array
+    {
+        abort_unless($this->lecturerHome(), 403);
+        $service = app(AcademicCalendarGridService::class);
+        $period = $this->calendarPeriod ? AcademicPeriod::findOrFail($this->calendarPeriod) : null;
+        $date = today()->startOfMonth();
+        if (preg_match('/^(199[0-9]|20[0-9]{2}|2100)-(0[1-9]|1[0-2])$/D', $this->month)) {
+            $date = \Illuminate\Support\Carbon::parse($this->month.'-01');
+        } elseif ($period && (! $period->start_date || ! $period->end_date || ! today()->between($period->start_date, $period->end_date))) {
+            $anchor = $service->resolvePeriodStartYearAndMonth($period);
+            $date->setDate($anchor['year'], $anchor['month'], 1);
+        }
+
+        $events = RefAcademicCalendar::with('activity')->where('is_active', true)
+            ->where('ref_academic_period_id', $this->calendarPeriod)
+            ->whereDate('start_date', '<=', $date->copy()->endOfMonth())
+            ->whereDate('end_date', '>=', $date)->orderBy('start_date')->get();
+
+        return $service->buildMonthGrid($this->calendarPeriod, $date->year, $date->month, activeOnly: true)
+            + ['periods' => $service->periodOptions(), 'date' => $date, 'events' => $events];
     }
 
     #[Computed]
