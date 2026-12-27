@@ -241,6 +241,33 @@ class Dashboard extends BaseDashboard
     }
 
     #[Computed]
+    public function pendingWork(): array
+    {
+        abort_unless($this->lecturerHome(), 403);
+        $user = auth()->user();
+        $lecturerId = $user->lecturer->id;
+        $counts = [
+            'tasks' => \App\Models\Academic\AssignmentSubmission::whereNull('graded_at')
+                ->whereHas('assignment.lectureClass.lecturers', fn ($q) => $q->where('employee_id', $lecturerId))->count(),
+            'consult' => \App\Models\Academic\AdvisorConsultation::where('employee_id', $lecturerId)
+                ->whereHas('student', fn ($q) => $q->where('advisor_lecturer_id', $lecturerId))
+                ->where('status', '!=', \App\Models\Academic\AdvisorConsultation::STATUS_COMPLETED)
+                ->whereRaw("(select sender_role from advisor_consultation_messages where advisor_consultation_id = advisor_consultations.id order by id desc limit 1) = ?", ['student'])
+                ->count(),
+        ];
+        if ($this->period) {
+            $counts['advising'] = \App\Models\Academic\StudyPlan::where('academic_period_id', $this->period->id)
+                ->where('status', StudyPlanStatus::Submitted->value)
+                ->whereHas('student', fn ($q) => $q->withoutUnitScope()->where('advisor_lecturer_id', $lecturerId))->count();
+            $counts['grades'] = \App\Models\Academic\StudyPlanItem::whereIn('course_class_id', $this->teaching->modelKeys())
+                ->whereHas('studyPlan', fn ($q) => $q->where('status', StudyPlanStatus::Approved->value))
+                ->where('is_grade_locked', false)->count();
+        }
+
+        return array_filter(array_intersect_key($counts, $this->services));
+    }
+
+    #[Computed]
     public function services(): array
     {
         return LecturerServices::links() + [

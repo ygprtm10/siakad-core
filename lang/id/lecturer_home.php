@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'inbox' => 'Notifikasi dan pekerjaan tertunda',
+    'refresh' => 'Perbarui',
+    'pending_tasks' => 'Jawaban tugas belum dinilai',
+    'pending_consult' => 'Konsultasi menunggu balasan',
+    'pending_advising' => 'KRS menunggu persetujuan',
+    'pending_grades' => 'Nilai belum dikunci',
+    'inbox_empty' => 'Tidak ada pekerjaan tertunda.',
     'forum' => 'Forum kelas',
     'topic' => 'Judul diskusi',
     'message' => 'Tulis pesan',

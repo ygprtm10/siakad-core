@@ -42,6 +42,20 @@
                 <div><dt>{{ __('lecturer_home.meetings') }}</dt><dd>{{ $this->teaching->sum('meetings_count') }}</dd></div>
             </dl>
         </section>
+        <section class="campus-card" wire:poll.120s.visible aria-live="polite">
+            <div class="campus-heading">
+                <h2>{{ __('lecturer_home.inbox') }}</h2>
+                <button class="pill" wire:click="$refresh">{{ __('lecturer_home.refresh') }}</button>
+            </div>
+            @forelse ($this->pendingWork as $key => $count)
+                <a class="campus-row" href="{{ $this->services[$key]['url'] }}">
+                    <strong>{{ $count }}</strong>
+                    {{ __('lecturer_home.pending_'.$key) }} →
+                </a>
+            @empty
+                <p>{{ __('lecturer_home.inbox_empty') }}</p>
+            @endforelse
+        </section>
         <section id="services">
             <h2>{{ __('lecturer_home.services') }}</h2>
             <div class="campus-links">

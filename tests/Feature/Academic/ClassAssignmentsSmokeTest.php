@@ -121,6 +121,7 @@ class ClassAssignmentsSmokeTest extends TestCase
         Livewire::test($page)->assertCanNotSeeTableRecords([$answer])
             ->set('taskClassId', $class->id)->assertDontSee('Explain')
             ->mountAction('assignment')->assertForbidden();
+        $this->get('/academic')->assertOk()->assertDontSee(__('lecturer_home.pending_tasks'));
         $forum = \App\Livewire\Academic\ClassForum::class;
         Livewire::test($forum, ['lectureId' => $class->id])->assertForbidden();
         $class->lecturers()->create(['employee_id' => $lecturer->id]);
@@ -128,6 +129,7 @@ class ClassAssignmentsSmokeTest extends TestCase
             ->set('body', 'Class question')->call('post')->assertSee('Class question');
         $topicId = \Illuminate\Support\Facades\DB::table('class_forum_posts')->where('lecture_class_id', $class->id)->value('id');
         $this->get('/academic?service=forum&lecture='.$class->id)->assertOk()->assertSee('Discuss chapter 4');
+        $this->get('/academic')->assertOk()->assertSee(__('lecturer_home.pending_tasks'));
         $class->update(['contract_content' => '<p>Contract terms 101</p>']);
         $this->get($contractUrl)->assertOk()->assertSee('Contract terms 101');
         $session = $class->sessions()->create([
@@ -156,6 +158,7 @@ class ClassAssignmentsSmokeTest extends TestCase
             ->set('taskId', $task->id)->assertCanSeeTableRecords([$answer]);
         Livewire::test($page)->callTableAction('grade', $answer, ['score' => 101])->assertHasTableActionErrors(['score']);
         Livewire::test($page)->callTableAction('grade', $answer, ['score' => 85, 'feedback' => 'Well argued']);
+        $this->get('/academic')->assertOk()->assertDontSee(__('lecturer_home.pending_tasks'));
         $this->assertEquals(85, $answer->refresh()->score);
         $this->assertEquals($lecturer->id, $answer->graded_by);
 

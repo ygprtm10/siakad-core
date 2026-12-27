@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'inbox' => 'Notifications and pending work',
+    'refresh' => 'Refresh',
+    'pending_tasks' => 'Submissions to grade',
+    'pending_consult' => 'Consultations awaiting a reply',
+    'pending_advising' => 'Study plans awaiting approval',
+    'pending_grades' => 'Grades awaiting finalization',
+    'inbox_empty' => 'No pending work.',
     'forum' => 'Class forum',
     'topic' => 'Discussion title',
     'message' => 'Write a message',

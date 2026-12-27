@@ -716,6 +716,7 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
             ->assertNotified();
 
         $this->assertSame(StudyPlanStatus::Approved, $submittedPlan->refresh()->status);
+        $this->get('/academic')->assertOk()->assertDontSee(__('lecturer_home.pending_advising'));
     }
 
     public function test_student_custom_pages_dashboard_krs_khs_inline_edom_and_billing_work_end_to_end(): void
