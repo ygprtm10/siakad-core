@@ -30,7 +30,7 @@
             <div class="campus-row">
                 <time>{{ $entry->time_range }}</time>
                 <div>{{ $entry->lectureClass->course?->name }} · {{ $entry->lectureClass->name }} · #{{ $entry->session_number }}
-                    <small>{{ $entry->room_display_label ?: $entry->location }} · {{ $entry->actual_topic ?: $entry->planned_topic }}</small>
+                    <small>{{ $entry->room_display_label ?: $entry->location }} · {{ html_entity_decode(strip_tags((string) ($entry->actual_topic ?: $entry->planned_topic))) }}</small>
                 </div>
             </div>
         @endforeach
