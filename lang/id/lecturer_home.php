@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'portal' => 'Portal Dosen',
+    'home' => 'Beranda',
+    'schedule' => 'Jadwal',
+    'attendance' => 'Presensi',
+    'grades' => 'Nilai',
+    'tasks' => 'Nilai tugas',
+    'advising' => 'Perwalian',
+    'consult' => 'Konsultasi',
+    'thesis' => 'Bimbingan TA',
+    'modules' => 'Semua menu',
+    'classes' => 'Kelas',
+    'students' => 'Peserta kelas',
+    'meetings' => 'Pertemuan',
+    'heading' => 'Jadwal mengajar',
+    'all' => 'Semua hari',
+    'today' => 'Hari ini',
+    'unset' => 'Belum terjadwal',
+    'empty' => 'Tidak ada jadwal mengajar hari ini.',
+    'no_classes' => 'Belum ada kelas aktif pada periode ini.',
+    'no_period' => 'Tidak ada periode aktif',
+    'services' => 'Layanan dosen',
+];

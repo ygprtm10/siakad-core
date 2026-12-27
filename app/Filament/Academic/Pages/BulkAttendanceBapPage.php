@@ -78,7 +78,11 @@ class BulkAttendanceBapPage extends Page
     public function mount(): void
     {
         $this->meetingDate = now()->toDateString();
-        $this->selectedClassId = $this->availableClasses->first()?->getKey();
+        $classes = $this->availableClasses;
+        $requested = request()->integer('class');
+        $this->selectedClassId = request()->has('class')
+            ? $classes->firstWhere('id', $requested)?->getKey()
+            : $classes->first()?->getKey();
         $this->prepareNewMeeting();
     }
 

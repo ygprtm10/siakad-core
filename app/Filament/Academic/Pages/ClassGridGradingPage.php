@@ -68,7 +68,10 @@ class ClassGridGradingPage extends Page
     public function mount(): void
     {
         $classes = $this->availableClasses;
-        $this->selectedClassId = $classes->first()?->getKey();
+        $requested = request()->integer('class');
+        $this->selectedClassId = request()->has('class')
+            ? $classes->firstWhere('id', $requested)?->getKey()
+            : $classes->first()?->getKey();
         $this->loadGradeRows();
     }
 

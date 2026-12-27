@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'portal' => 'Lecturer Portal',
+    'home' => 'Home',
+    'schedule' => 'Schedule',
+    'attendance' => 'Attendance',
+    'grades' => 'Grades',
+    'tasks' => 'Assignments',
+    'advising' => 'Advising',
+    'consult' => 'Consultations',
+    'thesis' => 'Supervision',
+    'modules' => 'All modules',
+    'classes' => 'Classes',
+    'students' => 'Enrollments',
+    'meetings' => 'Meetings',
+    'heading' => 'Teaching schedule',
+    'all' => 'All days',
+    'today' => 'Today',
+    'unset' => 'Unscheduled',
+    'empty' => 'No classes to teach today.',
+    'no_classes' => 'No active classes this period.',
+    'no_period' => 'No active period',
+    'services' => 'Lecturer services',
+];

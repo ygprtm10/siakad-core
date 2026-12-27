@@ -554,8 +554,30 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
             'credits' => 3,
         ]);
 
+        $otherClass = $courseClass->replicate();
+        $otherClass->name = 'Unassigned section';
+        $otherClass->save();
+        $admin = User::where('username', 'superadmin')->firstOrFail();
+        $this->actingAs($admin)->get('/academic')->assertOk()
+            ->assertDontSee('class="campus lecturer"', false);
+
+        $this->flushSession();
         $this->actingAs($lecturer->user);
         Filament::setCurrentPanel(Filament::getPanel('academic'));
+
+        $this->get('/academic')->assertOk()
+            ->assertSee(__('lecturer_home.heading'))->assertSee($course->name)
+            ->assertSee(url('/gate'))->assertDontSee('Unassigned section')
+            ->assertSee('?class='.$courseClass->id)->assertSee('08:00');
+        $this->get('/academic?modules=1')->assertOk()->assertDontSee('class="campus lecturer"', false);
+        Livewire::withQueryParams(['class' => $courseClass->id])->test(BulkAttendanceBapPage::class)
+            ->assertSet('selectedClassId', $courseClass->id);
+        Livewire::withQueryParams(['class' => $courseClass->id])->test(ClassGridGradingPage::class)
+            ->assertSet('selectedClassId', $courseClass->id);
+
+        foreach ([BulkAttendanceBapPage::class, ClassGridGradingPage::class] as $page) {
+            Livewire::withQueryParams(['class' => $otherClass->id])->test($page)->assertSet('selectedClassId', null);
+        }
 
         // 1. Class Grid Grading: live preview -> Save Draft -> Finalize Grades.
         Livewire::test(ClassGridGradingPage::class)
