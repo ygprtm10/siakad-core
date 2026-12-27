@@ -27,6 +27,8 @@ use Livewire\Attributes\Computed;
  */
 class ClassGridGradingPage extends Page
 {
+    use UsesLecturerWorkspace;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedAcademicCap;
 
     protected static ?int $navigationSort = 12;
@@ -86,16 +88,20 @@ class ClassGridGradingPage extends Page
     /**
      * Save all unlocked student grade rows as draft via GradeCalculationService.
      */
-    public function saveDraftGrades(): void
+    public function saveDraftGrades(): bool
     {
         $courseClass = $this->selectedClass;
 
         if ($courseClass === null) {
-            return;
+            return false;
         }
 
         /** @var User $actor */
         $actor = Auth::user();
+        $this->validate([
+            'gradeRows.*.*' => ['nullable', 'numeric', 'between:0,100'],
+        ]);
+
         $service = app(GradeCalculationService::class);
         $items = $this->enrolledItems;
         $savedCount = 0;
@@ -143,11 +149,15 @@ class ClassGridGradingPage extends Page
                 ->title(__('academic.lecturer_portal.grading.draft_saved', ['count' => $savedCount]))
                 ->success()
                 ->send();
+
+            return true;
         } catch (AcademicException $exception) {
             Notification::make()
                 ->title($exception->getMessage())
                 ->danger()
                 ->send();
+
+            return false;
         }
     }
 
@@ -162,7 +172,9 @@ class ClassGridGradingPage extends Page
             return;
         }
 
-        $this->saveDraftGrades();
+        if (! $this->saveDraftGrades()) {
+            return;
+        }
 
         /** @var User $actor */
         $actor = Auth::user();
@@ -461,4 +473,3 @@ class ClassGridGradingPage extends Page
             ->first();
     }
 }
-

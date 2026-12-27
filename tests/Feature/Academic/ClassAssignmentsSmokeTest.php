@@ -108,12 +108,27 @@ class ClassAssignmentsSmokeTest extends TestCase
         $this->actingAs($lecturer->user);
         $page = \App\Filament\Academic\Pages\GradeAssignments::class;
         $class->lecturers()->where('employee_id', $lecturer->id)->delete();
-        Livewire::test($page)->assertCanNotSeeTableRecords([$answer]);
+        Livewire::test($page)->assertCanNotSeeTableRecords([$answer])
+            ->set('taskClassId', $class->id)->assertDontSee('Explain')
+            ->mountAction('assignment')->assertForbidden();
         $class->lecturers()->create(['employee_id' => $lecturer->id]);
+        Livewire::test($page)->assertSee('class="campus lecturer-workspace"', false)
+            ->set('taskClassId', $class->id)->assertSee('Explain')
+            ->set('taskId', $task->id)->assertCanSeeTableRecords([$answer]);
         Livewire::test($page)->callTableAction('grade', $answer, ['score' => 101])->assertHasTableActionErrors(['score']);
         Livewire::test($page)->callTableAction('grade', $answer, ['score' => 85, 'feedback' => 'Well argued']);
         $this->assertEquals(85, $answer->refresh()->score);
         $this->assertEquals($lecturer->id, $answer->graded_by);
+
+        $lecturer->user->unitScopes()->firstOrCreate(['study_program_id' => $class->study_program_id]);
+        $lecturer->user->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('Update:LectureClass', 'web'));
+        $data = ['title' => 'Lab report', 'instructions' => 'Describe results', 'due_at' => now()->addDays(3)->format('Y-m-d H:i:s')];
+        $portal = Livewire::test($page)->set('taskClassId', $class->id)
+            ->callAction('assignment', data: $data)->assertHasNoActionErrors()->assertSee('Lab report');
+        $created = LectureClassAssignment::where('title', 'Lab report')->sole();
+        $this->assertEquals($class->id, $created->lecture_class_id);
+        $portal->callAction('assignment', data: ['title' => 'Updated report'] + $data, arguments: ['id' => $created->id])
+            ->assertHasNoActionErrors()->assertSee('Updated report');
         $this->actingAs($student->user);
         Filament::setCurrentPanel(Filament::getPanel('student'));
         Livewire::test(\App\Filament\Student\Pages\StudentAssignments::class)->assertSee('Well argued');

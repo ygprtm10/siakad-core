@@ -1,0 +1,76 @@
+<style>
+    .lecturer .sections{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr));gap:18px}
+    .lecturer .section-card{display:grid;gap:12px;align-content:start;overflow-wrap:anywhere}
+    .lecturer .section-card small{color:var(--muted)}
+    .lecturer .section-card a,.lecturer .back{color:var(--accent);font-weight:650}
+    .lecturer .section-card a:hover,.lecturer .back:hover{text-decoration:underline}
+    .lecturer .section-card .campus-row{gap:12px}
+    .lecturer .class-tabs{display:flex;gap:8px;flex-wrap:wrap}
+
+</style>
+<div class="campus-heading">
+    <h2>{{ __('lecturer_home.'.($selected ? 'detail' : 'list')) }}</h2>
+    <small>{{ $this->period?->name ?? __('lecturer_home.no_period') }}</small>
+</div>
+@if ($selected)
+    <a class="back" href="?classes=1">← {{ __('lecturer_home.list') }}</a>
+    <section class="campus-card section-card" x-data="{ panel: 'overview' }">
+        <small>{{ $selected->course?->code }} · {{ $selected->studyProgram?->name }}</small>
+        <h2>{{ $selected->course?->name }} · {{ $selected->name }}</h2>
+        <div class="class-tabs">
+            @foreach (['overview', 'students', 'meetings'] as $key)
+                <button type="button" class="pill" x-on:click="panel = '{{ $key }}'" x-bind:aria-pressed="panel === '{{ $key }}'">
+                    {{ __('lecturer_home.'.$key) }}
+                    @if ($key === 'students') ({{ $selected->participants }}) @endif
+                    @if ($key === 'meetings') ({{ $selected->meetings_count }}) @endif
+                </button>
+            @endforeach
+        </div>
+        <div x-show="panel === 'overview'">
+            <div class="campus-row">
+                <x-heroicon-o-calendar-days width="20" height="20" />
+                {{ $selected->schedule_label === '-' ? __('lecturer_home.unset') : $selected->schedule_label }}
+                · {{ $selected->room?->name ?? '—' }}
+            </div>
+            <div class="course-actions">
+                @foreach (['attendance', 'grades'] as $key)
+                    @isset($this->services[$key])
+                        <a href="{{ $this->services[$key]['url'] }}?class={{ $selected->id }}">{{ __('lecturer_home.'.$key) }} →</a>
+                    @endisset
+                @endforeach
+            </div>
+        </div>
+        <ol x-cloak x-show="panel === 'students'">
+            @forelse ($selected->studyPlanItems->sortBy('studyPlan.student.full_name') as $item)
+                <li class="campus-row">{{ $loop->iteration }}. {{ $item->studyPlan?->student?->full_name ?? '—' }}</li>
+            @empty
+                <li>{{ __('lecturer_home.no_students') }}</li>
+            @endforelse
+        </ol>
+        <ol x-cloak x-show="panel === 'meetings'">
+            @forelse ($selected->meetings as $meeting)
+                <li class="campus-row">
+                    <strong>#{{ $meeting->meeting_number }}</strong>
+                    <small>{{ $meeting->meeting_date?->format('d/m/Y') }}</small>
+                    {{ $meeting->topic }}
+                </li>
+            @empty
+                <li>{{ __('lecturer_home.no_meetings') }}</li>
+            @endforelse
+        </ol>
+    </section>
+@else
+    <div class="sections">
+        @forelse ($this->teaching as $class)
+            <article class="campus-card section-card">
+                <small>{{ $class->course?->code }} · {{ $class->name }}</small>
+                <h3>{{ $class->course?->name }}</h3>
+                <p>{{ $class->schedule_label === '-' ? __('lecturer_home.unset') : $class->schedule_label }} · {{ $class->room?->name ?? '—' }}</p>
+                <small>{{ __('lecturer_home.students') }} {{ $class->participants }} · {{ __('lecturer_home.meetings') }} {{ $class->meetings_count }}</small>
+                <a href="?section={{ $class->id }}">{{ __('lecturer_home.detail') }} →</a>
+            </article>
+        @empty
+            <p class="campus-card">{{ __('lecturer_home.no_classes') }}</p>
+        @endforelse
+    </div>
+@endif

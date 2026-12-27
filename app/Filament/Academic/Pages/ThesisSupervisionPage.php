@@ -32,6 +32,8 @@ use Illuminate\Support\Facades\Auth;
  */
 class ThesisSupervisionPage extends Page implements HasTable
 {
+    use UsesLecturerWorkspace;
+
     use InteractsWithTable;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBookOpen;
@@ -146,6 +148,11 @@ class ThesisSupervisionPage extends Page implements HasTable
                     ->options(FinalProjectStatus::class),
             ])
             ->recordActions([
+                Action::make('supervision_history')
+                    ->label(__('lecturer_home.history'))
+                    ->modalHeading(fn (FinalProject $record) => $record->title)
+                    ->modalContent(fn (FinalProject $record) => view('filament.academic.pages.lecturer-history', ['logs' => $record->logs]))
+                    ->modalSubmitAction(false),
                 Action::make('log_supervision')
                     ->button()
                     ->hiddenLabel()
@@ -271,4 +278,3 @@ class ThesisSupervisionPage extends Page implements HasTable
             ->first();
     }
 }
-

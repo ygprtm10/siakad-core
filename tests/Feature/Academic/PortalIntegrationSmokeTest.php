@@ -123,7 +123,7 @@ class PortalIntegrationSmokeTest extends TestCase
         Livewire::test(LecturerConsultations::class)->assertDontSee('Study choices')->call('openTopic', $topic->id)->assertNotFound();
         $this->actingAs($lecturer->user);
         Filament::setCurrentPanel(Filament::getPanel('academic'));
-        $advisor = Livewire::test(LecturerConsultations::class)->call('openTopic', $topic->id)
+        $advisor = Livewire::test(LecturerConsultations::class)->assertSee('class="campus lecturer-workspace"', false)->call('openTopic', $topic->id)
             ->assertSee('In semester two')->set('data.body', 'Yes, you can.')->call('sendMessage')->assertHasNoErrors();
         $this->assertSame('in_progress', $topic->refresh()->status);
         $advisor->call('completeTopic')->assertSee(__('academic.portal_details.closed'));

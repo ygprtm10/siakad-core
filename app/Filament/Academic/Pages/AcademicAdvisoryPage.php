@@ -27,6 +27,8 @@ use Livewire\Attributes\Computed;
  */
 class AcademicAdvisoryPage extends Page
 {
+    use UsesLecturerWorkspace;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;
 
     protected static ?int $navigationSort = 10;
@@ -313,4 +315,3 @@ class AcademicAdvisoryPage extends Page
             ->first();
     }
 }
-

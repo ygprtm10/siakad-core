@@ -4,12 +4,7 @@ namespace App\Filament\Academic;
 
 use App\Enums\StudyPlanStatus;
 use App\Enums\UserRole;
-use App\Filament\Academic\Pages\AcademicAdvisoryPage;
-use App\Filament\Academic\Pages\BulkAttendanceBapPage;
-use App\Filament\Academic\Pages\ClassGridGradingPage;
-use App\Filament\Academic\Pages\GradeAssignments;
-use App\Filament\Academic\Pages\LecturerConsultations;
-use App\Filament\Academic\Pages\ThesisSupervisionPage;
+use App\Models\Academic\CourseClass;
 use App\Models\Reference\AcademicPeriod;
 use Filament\Livewire\Concerns\HasUserMenu;
 use Filament\Pages\Dashboard as BaseDashboard;
@@ -25,9 +20,20 @@ class Dashboard extends BaseDashboard
     #[Locked]
     public bool $showModules = false;
 
+    #[Locked]
+    public bool $showClasses = false;
+
+    #[Locked]
+    public ?int $section = null;
+
     public function mount(): void
     {
         $this->showModules = request()->boolean('modules');
+        $this->showClasses = request()->boolean('classes');
+        if (request()->has('section')) {
+            abort_unless(request()->integer('section') > 0, 404);
+            $this->section = request()->integer('section');
+        }
     }
 
     private function lecturerHome(): bool
@@ -73,22 +79,27 @@ class Dashboard extends BaseDashboard
     }
 
     #[Computed]
-    public function services(): array
+    public function selectedClass(): ?CourseClass
     {
-        $links = [];
-        foreach ([
-            'attendance' => [BulkAttendanceBapPage::class, 'clipboard-document-check'],
-            'grades' => [ClassGridGradingPage::class, 'chart-bar'],
-            'tasks' => [GradeAssignments::class, 'document-check'],
-            'advising' => [AcademicAdvisoryPage::class, 'academic-cap'],
-            'consult' => [LecturerConsultations::class, 'chat-bubble-left-right'],
-            'thesis' => [ThesisSupervisionPage::class, 'book-open'],
-        ] as $key => [$page, $icon]) {
-            if ($page::canAccess()) {
-                $links[$key] = ['url' => $page::getUrl(panel: 'academic'), 'icon' => 'heroicon-o-'.$icon];
-            }
+        if ($this->section === null) {
+            return null;
         }
 
-        return $links;
+        $class = $this->teaching->firstWhere('id', $this->section);
+        abort_unless($class, 404);
+
+        return $class->load([
+            'meetings',
+            'studyProgram',
+            'studyPlanItems' => fn ($items) => $items
+                ->whereHas('studyPlan', fn ($plans) => $plans->where('status', StudyPlanStatus::Approved->value))
+                ->with('studyPlan.student'),
+        ]);
+    }
+
+    #[Computed]
+    public function services(): array
+    {
+        return LecturerServices::links();
     }
 }

@@ -129,6 +129,16 @@ class FinalProjectAndGraduationTest extends TestCase
         $this->assertSame('2026-10-15', $log->guidance_date->toDateString());
         $this->assertSame(FinalProjectStatus::InProgress, $project->refresh()->status);
 
+        $this->actingAs($supervisor1->user);
+        Filament::setCurrentPanel(Filament::getPanel('academic'));
+        $history = Livewire::test(ThesisSupervisionPage::class)
+            ->assertSee('class="campus lecturer-workspace"', false)
+            ->assertCanSeeTableRecords([$project])
+            ->mountTableAction('supervision_history', $project);
+        $this->assertStringContainsString($log->notes, $history->instance()->getMountedAction()->getModalContent()->render());
+        $this->actingAs($student->user);
+        Filament::setCurrentPanel(Filament::getPanel('student'));
+
         // 5. Defense grade recording resolves GradeScale (passing grade -> Passed).
         $project = $service->recordDefenseGrade($project, 88.50, '2026-11-20', $examiner1);
 

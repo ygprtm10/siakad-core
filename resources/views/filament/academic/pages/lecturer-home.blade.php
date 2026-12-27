@@ -12,33 +12,13 @@
         .lecturer .campus-heading{flex-wrap:wrap}
         .lecturer .course-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
         .lecturer .course-actions a{font-weight:600;color:var(--accent);background:var(--bg);padding:10px 14px;border-radius:10px}
-        @media(max-width:760px){.lecturer .campus-links{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.lecturer .campus-stats{grid-template-columns:repeat(3,1fr)}}
+        @media(max-width:760px){.lecturer .campus-nav{overflow-x:auto;justify-content:safe space-around;gap:2px}.lecturer .campus-nav a{flex-shrink:0}.lecturer .campus-links{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.lecturer .campus-stats{grid-template-columns:repeat(3,1fr)}}
     </style>
-    <header class="campus-top">
-        <div class="campus-width">
-            <a href="#home" class="campus-brand">
-                <x-heroicon-s-academic-cap />
-                <span>SIAKAD<small>{{ __('lecturer_home.portal') }}</small></span>
-            </a>
-            <nav class="campus-nav" aria-label="{{ __('lecturer_home.portal') }}">
-                <a href="#home"><x-heroicon-o-home />{{ __('lecturer_home.home') }}</a>
-                <a href="#schedule"><x-heroicon-o-calendar-days />{{ __('lecturer_home.schedule') }}</a>
-                @foreach (['attendance', 'grades'] as $key)
-                    @isset($this->services[$key])
-                        <a href="{{ $this->services[$key]['url'] }}">
-                            <x-dynamic-component :component="$this->services[$key]['icon']" />{{ __('lecturer_home.'.$key) }}
-                        </a>
-                    @endisset
-                @endforeach
-                <a href="{{ url('/academic') }}?modules=1"><x-heroicon-o-squares-2x2 />{{ __('lecturer_home.modules') }}</a>
-            </nav>
-            <div class="campus-user">
-                @include('filament.components.switch-module-action')
-                <x-filament-panels::user-menu />
-            </div>
-        </div>
-    </header>
+    @include('filament.academic.pages.lecturer-header', ['inClasses' => $this->showClasses || $this->section, 'links' => $this->services])
     <main class="campus-width">
+        @if ($this->section || $this->showClasses)
+            @include('filament.academic.pages.lecturer-classes', ['selected' => $this->selectedClass])
+        @else
         <section class="campus-hero">
             @include('filament.student.campus-art')
             <div class="campus-identity">
@@ -85,6 +65,7 @@
                                     {{ $class->course?->name }}
                                     <small>{{ __('lecturer_home.students') }} {{ $class->participants }} · {{ __('lecturer_home.meetings') }} {{ $class->meetings_count }}</small>
                                     <div class="course-actions">
+                                        <a href="?section={{ $class->id }}">{{ __('lecturer_home.detail') }}</a>
                                         @foreach (['attendance', 'grades'] as $key)
                                             @isset($this->services[$key])
                                                 <a href="{{ $this->services[$key]['url'] }}?class={{ $class->id }}">{{ __('lecturer_home.'.$key) }} →</a>
@@ -101,6 +82,7 @@
             </section>
             <div>@livewire(\App\Filament\Academic\Widgets\AnnouncementFeed::class)</div>
         </div>
+        @endif
     </main>
     <x-filament-actions::modals />
 </div>

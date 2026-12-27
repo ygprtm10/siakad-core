@@ -569,15 +569,32 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
             ->assertSee(__('lecturer_home.heading'))->assertSee($course->name)
             ->assertSee(url('/gate'))->assertDontSee('Unassigned section')
             ->assertSee('?class='.$courseClass->id)->assertSee('08:00');
+        $this->get('/academic?classes=1')->assertOk()
+            ->assertSee(__('lecturer_home.list'))->assertSee('?section='.$courseClass->id)
+            ->assertDontSee('Unassigned section');
+        $this->get('/academic?section='.$courseClass->id)->assertOk()
+            ->assertSee(__('lecturer_home.overview'))->assertSee($course->name)
+            ->assertSee($student->full_name)->assertDontSee($advisee->full_name)
+            ->assertSee('?class='.$courseClass->id);
+        $this->get('/academic?section='.$otherClass->id)->assertNotFound();
         $this->get('/academic?modules=1')->assertOk()->assertDontSee('class="campus lecturer"', false);
         Livewire::withQueryParams(['class' => $courseClass->id])->test(BulkAttendanceBapPage::class)
+            ->assertSee('class="campus lecturer-workspace"', false)
             ->assertSet('selectedClassId', $courseClass->id);
         Livewire::withQueryParams(['class' => $courseClass->id])->test(ClassGridGradingPage::class)
+            ->assertSee('class="campus lecturer-workspace"', false)
             ->assertSet('selectedClassId', $courseClass->id);
 
         foreach ([BulkAttendanceBapPage::class, ClassGridGradingPage::class] as $page) {
             Livewire::withQueryParams(['class' => $otherClass->id])->test($page)->assertSet('selectedClassId', null);
         }
+
+        Livewire::test(ClassGridGradingPage::class)
+            ->set('selectedClassId', $courseClass->id)
+            ->set("gradeRows.{$planItem->id}.final_score", '101')
+            ->call('finalizeGrades')
+            ->assertHasErrors(["gradeRows.{$planItem->id}.final_score"]);
+        $this->assertFalse($planItem->refresh()->is_grade_locked);
 
         // 1. Class Grid Grading: live preview -> Save Draft -> Finalize Grades.
         Livewire::test(ClassGridGradingPage::class)
@@ -623,6 +640,8 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
         // 3. Academic Advisory (Perwalian): open review & approve submitted KRS.
         Livewire::test(AcademicAdvisoryPage::class)
             ->assertOk()
+            ->assertSee('class="campus lecturer-workspace"', false)
+            ->set('search', 'Clara')->assertDontSee('Bima Sakti')
             ->assertSee('Clara Wijaya')
             ->call('openReview', $submittedPlan->id)
             ->assertSee('IF101')
@@ -819,4 +838,3 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
         $this->assertSame([], $offending, 'Forbidden @php directive found in: '.implode(', ', $offending));
     }
 }
-

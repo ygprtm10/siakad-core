@@ -29,6 +29,8 @@ use Livewire\Attributes\Computed;
  */
 class BulkAttendanceBapPage extends Page
 {
+    use UsesLecturerWorkspace;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCheckBadge;
 
     protected static ?int $navigationSort = 11;
@@ -424,4 +426,3 @@ class BulkAttendanceBapPage extends Page
             ->first();
     }
 }
-

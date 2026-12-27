@@ -1,6 +1,21 @@
 <?php
 
 return [
+    'all_sections' => 'All assignment classes',
+    'all_answers' => 'All submissions',
+    'new_task' => 'New assignment',
+    'edit_task' => 'Edit assignment',
+    'no_tasks' => 'No assignments in this class yet.',
+    'pick_section' => 'Select a class to see instructions, deadlines and submission counts.',
+    'history' => 'Supervision history',
+    'no_history' => 'No supervision notes yet.',
+    'score_hint' => 'Enter scores from 0 to 100. Once a score is entered, blank components in that row count as zero.',
+    'lock_confirm' => 'Save changes and lock grades for this class? Locked grades cannot be edited here.',
+    'list' => 'My classes',
+    'detail' => 'Class details',
+    'overview' => 'Overview',
+    'no_students' => 'No students with approved study plans yet.',
+    'no_meetings' => 'No meetings recorded yet.',
     'portal' => 'Lecturer Portal',
     'home' => 'Home',
     'schedule' => 'Schedule',

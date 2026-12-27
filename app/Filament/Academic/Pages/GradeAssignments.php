@@ -4,7 +4,12 @@ namespace App\Filament\Academic\Pages;
 
 use App\Enums\UserRole;
 use App\Models\Academic\AssignmentSubmission;
+use App\Models\Academic\LectureClass;
+use App\Models\Academic\LectureClassAssignment;
 use App\Models\Academic\LectureClassLecturer;
+use Filament\Forms\Components\DateTimePicker;
+use Illuminate\Support\Collection;
+use Livewire\Attributes\Computed;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -20,9 +25,89 @@ use Illuminate\Support\Facades\DB;
 
 class GradeAssignments extends Page implements HasTable
 {
+    use UsesLecturerWorkspace;
+
     use InteractsWithTable;
 
     protected static ?string $slug = 'penilaian-tugas';
+
+    public ?int $taskClassId = null;
+
+    public ?int $taskId = null;
+
+    #[Computed]
+    public function taskClasses(): Collection
+    {
+        return LectureClass::query()->withoutUnitScope()
+            ->whereHas('lecturers', fn ($query) => $query->where('employee_id', auth()->user()->lecturer->id))
+            ->with(['course', 'academicPeriod'])
+            ->orderByDesc('ref_academic_period_id')->orderBy('name')->get();
+    }
+
+    #[Computed]
+    public function taskClass(): ?LectureClass
+    {
+        return $this->taskClasses->firstWhere('id', $this->taskClassId);
+    }
+
+    #[Computed]
+    public function tasks(): Collection
+    {
+        if (! $this->taskClass) {
+            return collect();
+        }
+
+        return LectureClassAssignment::where('lecture_class_id', $this->taskClass->id)
+            ->withCount('submissions')->latest('due_at')->get();
+    }
+
+    public function updatedTaskClassId(): void
+    {
+        $this->taskId = null;
+        $this->resetTable();
+    }
+
+    public function updatedTaskId(): void
+    {
+        $this->resetTable();
+    }
+
+    private function editableClass(): LectureClass
+    {
+        $class = $this->taskClass;
+        abort_unless($class && auth()->user()->can('update', $class), 403);
+
+        return $class;
+    }
+
+    public function assignmentAction(): Action
+    {
+        return Action::make('assignment')
+            ->label(__('academic.class_data.assignments.label'))
+            ->fillForm(function (array $arguments): array {
+                $class = $this->editableClass();
+                if (! isset($arguments['id'])) {
+                    return [];
+                }
+
+                return LectureClassAssignment::where('lecture_class_id', $class->id)
+                    ->findOrFail($arguments['id'])->only(['title', 'instructions', 'due_at']);
+            })
+            ->schema([
+                TextInput::make('title')->label(__('academic.class_data.assignments.title'))->required()->maxLength(255),
+                Textarea::make('instructions')->label(__('academic.class_data.assignments.instructions'))->required()->rows(6)->maxLength(10000),
+                DateTimePicker::make('due_at')->label(__('academic.class_data.assignments.due'))->required()->seconds(false),
+            ])
+            ->action(function (array $arguments, array $data): void {
+                $class = $this->editableClass();
+                $task = isset($arguments['id'])
+                    ? LectureClassAssignment::where('lecture_class_id', $class->id)->findOrFail($arguments['id'])
+                    : new LectureClassAssignment;
+                $task->lecture_class_id = $class->id;
+                $task->fill($data)->save();
+                unset($this->tasks);
+            });
+    }
 
     public static function canAccess(): bool
     {
@@ -50,7 +135,9 @@ class GradeAssignments extends Page implements HasTable
         $classes = fn () => LectureClassLecturer::where('employee_id', $lecturer);
 
         return $table
-            ->query(AssignmentSubmission::query()->with(['assignment.lectureClass.course', 'student'])
+            ->query(fn () => AssignmentSubmission::query()->with(['assignment.lectureClass.course', 'student'])
+                ->when($this->taskClassId !== null, fn ($q) => $q->whereHas('assignment', fn ($a) => $a->where('lecture_class_id', $this->taskClassId)))
+                ->when($this->taskId !== null, fn ($q) => $q->where('assignment_id', $this->taskId))
                 ->whereHas('assignment', fn ($query) => $query->whereIn('lecture_class_id', $classes()->select('lecture_class_id'))))
             ->defaultSort('created_at', 'desc')
             ->columns([
