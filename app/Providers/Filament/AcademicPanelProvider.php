@@ -51,7 +51,10 @@ use App\Filament\Academic\Resources\FinalTheses\FinalThesisResource;
 use App\Filament\Academic\Resources\FinalThesisGradeElements\FinalThesisGradeElementResource;
 use App\Filament\Academic\Resources\FinalThesisStageRules\FinalThesisStageRuleResource;
 use App\Filament\Academic\Resources\FinalThesisStages\FinalThesisStageResource;
+use App\Filament\Academic\Resources\GraduationParticipants\GraduationParticipantResource;
+use App\Filament\Academic\Resources\GraduationParticipants\Pages\ListGraduationParticipants;
 use App\Filament\Academic\Resources\GraduationPeriods\GraduationPeriodResource;
+use App\Filament\Academic\Resources\ShortSemesterConfigs\ShortSemesterConfigResource;
 use App\Filament\Academic\Resources\ThesisRequirementReferences\ThesisRequirementReferenceResource;
 use App\Filament\Academic\Resources\GradeConversions\GradeConversionListResource;
 use App\Filament\Academic\Resources\GradeWhitenings\GradeWhiteningResource;
@@ -145,6 +148,11 @@ class AcademicPanelProvider extends PanelProvider
                 TablesRenderHook::TOOLBAR_BEFORE,
                 static fn (): View => view('filament.academic.components.thesis-proposal-grade-composition-notice'),
                 scopes: ListThesisProposalGradeCompositions::class,
+            )
+            ->renderHook(
+                TablesRenderHook::TOOLBAR_BEFORE,
+                static fn (): View => view('filament.academic.components.graduation-participant-ipk-warning'),
+                scopes: ListGraduationParticipants::class,
             )
             ->renderHook(
                 PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_AFTER,
@@ -246,7 +254,14 @@ class AcademicPanelProvider extends PanelProvider
                     ->group(static fn (): string => __('academic.nav_groups.perkuliahan'))
                     ->icon(Heroicon::OutlinedAcademicCap)
                     ->sort(9)
-                    ->visible(static fn (): bool => GraduationPeriodResource::canViewAny()),
+                    ->visible(static fn (): bool => GraduationPeriodResource::canViewAny()
+                        || GraduationParticipantResource::canViewAny()),
+                NavigationItem::make(static fn (): string => __('short_semester.parent_label'))
+                    ->key('academic.perkuliahan.semester_pendek')
+                    ->group(static fn (): string => __('academic.nav_groups.perkuliahan'))
+                    ->icon(Heroicon::OutlinedCalendarDays)
+                    ->sort(10)
+                    ->visible(static fn (): bool => ShortSemesterConfigResource::canViewAny()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))

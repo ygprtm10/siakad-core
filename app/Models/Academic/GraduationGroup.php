@@ -2,8 +2,11 @@
 
 namespace App\Models\Academic;
 
+use App\Models\Reference\StudyProgram;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -22,6 +25,9 @@ class GraduationGroup extends Model
     protected $attributes = [
         'quota' => 0,
         'participants_count' => 0,
+        'invitations_per_participant' => 2,
+        'seat_capacity' => 0,
+        'persons_per_invitation' => 1,
     ];
 
     /**
@@ -36,6 +42,9 @@ class GraduationGroup extends Model
         'end_time',
         'quota',
         'participants_count',
+        'invitations_per_participant',
+        'seat_capacity',
+        'persons_per_invitation',
     ];
 
     /**
@@ -48,6 +57,9 @@ class GraduationGroup extends Model
             'ceremony_date' => 'date',
             'quota' => 'integer',
             'participants_count' => 'integer',
+            'invitations_per_participant' => 'integer',
+            'seat_capacity' => 'integer',
+            'persons_per_invitation' => 'integer',
         ];
     }
 
@@ -66,6 +78,31 @@ class GraduationGroup extends Model
     public function graduationPeriod(): BelongsTo
     {
         return $this->belongsTo(GraduationPeriod::class, 'graduation_period_id');
+    }
+
+    /**
+     * Study programs assigned to this graduation ceremony group.
+     *
+     * @return BelongsToMany<StudyProgram, $this>
+     */
+    public function studyPrograms(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            StudyProgram::class,
+            'graduation_group_study_programs',
+            'graduation_group_id',
+            'study_program_id',
+        )->withoutUnitScope()->withTimestamps();
+    }
+
+    /**
+     * Graduation participants assigned to this ceremony group.
+     *
+     * @return HasMany<GraduationParticipant, $this>
+     */
+    public function participants(): HasMany
+    {
+        return $this->hasMany(GraduationParticipant::class, 'graduation_group_id');
     }
 
     /**

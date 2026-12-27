@@ -14,6 +14,7 @@ use App\Http\Controllers\Academic\FinalThesisFinalGradePrintController;
 use App\Http\Controllers\Academic\FinalThesisReportController;
 use App\Http\Controllers\Academic\FinalThesisSupervisionPrintController;
 use App\Http\Controllers\Academic\GraduateProfileExcelController;
+use App\Http\Controllers\Academic\GraduationParticipantPrintController;
 use App\Http\Controllers\Academic\LectureClassAttendanceReportController;
 use App\Http\Controllers\Academic\LectureClassExcelController;
 use App\Http\Controllers\Academic\LectureClassRpsPrintController;
@@ -285,6 +286,10 @@ Route::middleware(['auth'])->get('/academic/rep-nilaita/{finalThesis}', [FinalTh
 // Authenticated printable A4 MAHASISWA ELIGIBLE YUDISIUM for Perkuliahan > Data Yudisium > Eligible / Pengajuan Yudisium.
 Route::middleware(['auth'])->get('/academic/rep-eligibleyudisium', [YudisiumReportController::class, 'eligible'])
     ->name('academic.yudisium.eligible.print');
+
+// Authenticated printable A4 DAFTAR PESERTA WISUDA for Perkuliahan > Data Wisuda > Peserta Wisuda.
+Route::middleware(['auth'])->get('/academic/rep-pesertawisuda', [GraduationParticipantPrintController::class, 'show'])
+    ->name('academic.graduation.participants.print');
 
 // Authenticated Excel template & graduate photo ZIP routes for Perkuliahan > Data Yudisium > Daftar Yudisium.
 Route::middleware(['auth'])->prefix('academic/yudisium')->name('academic.yudisium.')->group(function (): void {

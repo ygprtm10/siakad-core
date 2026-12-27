@@ -2,6 +2,7 @@
 
 namespace App\Models\Reference;
 
+use App\Models\Academic\ShortSemesterConfig;
 use App\Models\Concerns\HasUnitScope;
 use App\Models\Gate\UserUnitScope;
 use App\Models\User;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
@@ -261,6 +263,16 @@ class StudyProgram extends Model
     public function concentrations(): HasMany
     {
         return $this->hasMany(RefStudyConcentration::class, 'ref_study_program_id');
+    }
+
+    /**
+     * Get the Short Semester configuration record for this study program.
+     *
+     * @return HasOne<ShortSemesterConfig, $this>
+     */
+    public function shortSemesterConfig(): HasOne
+    {
+        return $this->hasOne(ShortSemesterConfig::class, 'study_program_id');
     }
 
     /**

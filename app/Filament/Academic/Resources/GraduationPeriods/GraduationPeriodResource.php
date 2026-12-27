@@ -3,11 +3,14 @@
 namespace App\Filament\Academic\Resources\GraduationPeriods;
 
 use App\Enums\UserRole;
+use App\Filament\Academic\Resources\GraduationPeriods\Pages\CreateGraduationGroup;
 use App\Filament\Academic\Resources\GraduationPeriods\Pages\CreateGraduationPeriod;
+use App\Filament\Academic\Resources\GraduationPeriods\Pages\EditGraduationGroup;
 use App\Filament\Academic\Resources\GraduationPeriods\Pages\EditGraduationPeriod;
 use App\Filament\Academic\Resources\GraduationPeriods\Pages\ListGraduationPeriods;
 use App\Filament\Academic\Resources\GraduationPeriods\Pages\ManageGraduationGroups;
 use App\Filament\Academic\Resources\GraduationPeriods\Pages\ManageGraduationYudisiumPeriods;
+use App\Filament\Academic\Resources\GraduationPeriods\Pages\ViewGraduationGroup;
 use App\Filament\Academic\Resources\GraduationPeriods\Pages\ViewGraduationPeriod;
 use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
 use App\Models\Academic\GraduationPeriod;
@@ -147,6 +150,17 @@ class GraduationPeriodResource extends Resource
             $items[0]->isActiveWhen(static fn (): bool => true);
         }
 
+        if (
+            (
+                $page instanceof CreateGraduationGroup
+                || $page instanceof ViewGraduationGroup
+                || $page instanceof EditGraduationGroup
+            )
+            && isset($items[2])
+        ) {
+            $items[2]->isActiveWhen(static fn (): bool => true);
+        }
+
         return $items;
     }
 
@@ -276,6 +290,9 @@ class GraduationPeriodResource extends Resource
             'edit' => EditGraduationPeriod::route('/{record}/edit'),
             'yudisium-periods' => ManageGraduationYudisiumPeriods::route('/{record}/periode-yudisium'),
             'groups' => ManageGraduationGroups::route('/{record}/kelompok-wisuda'),
+            'create-group' => CreateGraduationGroup::route('/{record}/kelompok-wisuda/tambah'),
+            'view-group' => ViewGraduationGroup::route('/{record}/kelompok-wisuda/{group}'),
+            'edit-group' => EditGraduationGroup::route('/{record}/kelompok-wisuda/{group}/edit'),
         ];
     }
 }

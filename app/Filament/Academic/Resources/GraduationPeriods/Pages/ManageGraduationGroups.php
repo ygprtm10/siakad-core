@@ -5,10 +5,12 @@ namespace App\Filament\Academic\Resources\GraduationPeriods\Pages;
 use App\Filament\Academic\Resources\GraduationPeriods\GraduationPeriodResource;
 use App\Models\Academic\GraduationGroup;
 use App\Models\Academic\GraduationPeriod;
+use App\Services\Academic\GraduationManagementService;
 use App\Services\Academic\GraduationPeriodService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -22,9 +24,6 @@ use Illuminate\Database\Eloquent\Builder;
 /**
  * Record Sub-Navigation Tab 3 (Kelompok Wisuda) for GraduationPeriodResource
  * (list-wisuda/{record}/kelompok-wisuda).
- *
- * Intentionally exposes ONLY the "Kembali ke Daftar" header action (create/edit
- * form and "+ Tambah" button are deferred until the next milestone).
  */
 class ManageGraduationGroups extends Page implements HasTable
 {
@@ -94,7 +93,7 @@ class ManageGraduationGroups extends Page implements HasTable
     }
 
     /**
-     * Register ONLY Kembali ke Daftar in header (+ Tambah strictly skipped for now).
+     * Register header actions unconditionally (Kembali ke Daftar + green + Tambah).
      *
      * @return array<int, Action>
      */
@@ -106,6 +105,13 @@ class ManageGraduationGroups extends Page implements HasTable
                 ->color('gray')
                 ->icon(Heroicon::OutlinedArrowUturnLeft)
                 ->url(static fn (): string => GraduationPeriodResource::getUrl('index', panel: 'academic')),
+
+            Action::make('addGroup')
+                ->label(__('graduation_period.actions.add'))
+                ->color('success')
+                ->icon(Heroicon::OutlinedPlus)
+                ->visible(fn (): bool => $this->canManage())
+                ->url(fn (): string => GraduationPeriodResource::getUrl('create-group', ['record' => $this->record], panel: 'academic')),
         ];
     }
 
@@ -163,6 +169,18 @@ class ManageGraduationGroups extends Page implements HasTable
                     ->extraAttributes(['style' => 'white-space: nowrap;']),
             ])
             ->recordActions([
+                Action::make('detail')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->color('info')
+                    ->icon('heroicon-m-eye')
+                    ->tooltip(__('graduation_period.actions.detail'))
+                    ->url(fn (GraduationGroup $record): string => GraduationPeriodResource::getUrl('view-group', [
+                        'record' => $this->record,
+                        'group' => $record,
+                    ], panel: 'academic')),
+
                 DeleteAction::make()
                     ->button()
                     ->hiddenLabel()
@@ -176,7 +194,14 @@ class ManageGraduationGroups extends Page implements HasTable
                     ->modalHeading(__('graduation_period.modals.delete_group_heading'))
                     ->modalDescription(__('graduation_period.modals.delete_group_description'))
                     ->modalCancelActionLabel(__('graduation_period.actions.cancel'))
-                    ->successNotificationTitle(__('graduation_period.notifications.group_deleted')),
+                    ->action(static function (GraduationGroup $record): void {
+                        app(GraduationManagementService::class)->deleteGraduationGroup($record);
+
+                        Notification::make()
+                            ->success()
+                            ->title(__('graduation_period.notifications.group_deleted'))
+                            ->send();
+                    }),
             ])
             ->emptyStateHeading(__('graduation_period.groups.empty_table'));
     }

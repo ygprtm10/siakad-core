@@ -82,4 +82,14 @@ class GraduationPeriod extends Model
             ->orderBy('start_time')
             ->orderBy('id');
     }
+
+    /**
+     * Participants registered for this graduation period (Peserta Wisuda).
+     *
+     * @return HasMany<GraduationParticipant, $this>
+     */
+    public function participants(): HasMany
+    {
+        return $this->hasMany(GraduationParticipant::class, 'graduation_period_id');
+    }
 }
