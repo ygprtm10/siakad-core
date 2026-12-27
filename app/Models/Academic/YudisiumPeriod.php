@@ -111,6 +111,21 @@ class YudisiumPeriod extends Model
     }
 
     /**
+     * Graduation ceremony periods linked to this yudisium period.
+     *
+     * @return BelongsToMany<GraduationPeriod, $this>
+     */
+    public function graduationPeriods(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            GraduationPeriod::class,
+            'graduation_period_yudisium_period',
+            'yudisium_period_id',
+            'graduation_period_id',
+        )->withTimestamps();
+    }
+
+    /**
      * Determine whether this yudisium period is currently open/ongoing.
      */
     public function isOngoing(): bool

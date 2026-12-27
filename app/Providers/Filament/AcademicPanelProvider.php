@@ -42,6 +42,7 @@ use App\Filament\Academic\Resources\Classrooms\ClassroomResource;
 use App\Filament\Academic\Resources\Courses\CourseResource;
 use App\Filament\Academic\Resources\CurriculumYears\CurriculumYearResource;
 use App\Filament\Academic\Resources\Departments\DepartmentResource;
+use App\Filament\Academic\Resources\EdomCategories\EdomCategoryResource;
 use App\Filament\Academic\Resources\EducationLevels\EducationLevelResource;
 use App\Filament\Academic\Resources\EvaluationTemplates\EvaluationTemplateResource;
 use App\Filament\Academic\Resources\ExternalUniversities\ExternalUniversityResource;
@@ -50,6 +51,7 @@ use App\Filament\Academic\Resources\FinalTheses\FinalThesisResource;
 use App\Filament\Academic\Resources\FinalThesisGradeElements\FinalThesisGradeElementResource;
 use App\Filament\Academic\Resources\FinalThesisStageRules\FinalThesisStageRuleResource;
 use App\Filament\Academic\Resources\FinalThesisStages\FinalThesisStageResource;
+use App\Filament\Academic\Resources\GraduationPeriods\GraduationPeriodResource;
 use App\Filament\Academic\Resources\ThesisRequirementReferences\ThesisRequirementReferenceResource;
 use App\Filament\Academic\Resources\GradeConversions\GradeConversionListResource;
 use App\Filament\Academic\Resources\GradeWhitenings\GradeWhiteningResource;
@@ -61,6 +63,8 @@ use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
 use App\Filament\Academic\Resources\LectureSessions\LectureSessionResource;
 use App\Filament\Academic\Resources\MandatoryElectiveCourseGroups\MandatoryElectiveCourseGroupResource;
 use App\Filament\Academic\Resources\OutcomeManagements\OutcomeManagementResource;
+use App\Filament\Academic\Resources\QuestionnaireAnswers\QuestionnaireAnswerResource;
+use App\Filament\Academic\Resources\QuestionnaireQuestions\QuestionnaireQuestionResource;
 use App\Filament\Academic\Resources\StudentExits\StudentExitResource;
 use App\Filament\Academic\Resources\StudentHolds\StudentHoldResource;
 use App\Filament\Academic\Resources\StudyConcentrations\StudyConcentrationResource;
@@ -229,6 +233,20 @@ class AcademicPanelProvider extends PanelProvider
                         || YudisiumParticipantResource::canViewAny()
                         || YudisiumRequirementResource::canViewAny()
                         || YudisiumPeriodRequirementResource::canViewAny()),
+                NavigationItem::make(static fn (): string => __('questionnaire.parent_label'))
+                    ->key('academic.perkuliahan.kuesioner')
+                    ->group(static fn (): string => __('academic.nav_groups.perkuliahan'))
+                    ->icon(Heroicon::OutlinedChatBubbleLeftRight)
+                    ->sort(8)
+                    ->visible(static fn (): bool => QuestionnaireQuestionResource::canViewAny()
+                        || QuestionnaireAnswerResource::canViewAny()
+                        || EdomCategoryResource::canViewAny()),
+                NavigationItem::make(static fn (): string => __('graduation_period.parent_label'))
+                    ->key('academic.perkuliahan.data_wisuda')
+                    ->group(static fn (): string => __('academic.nav_groups.perkuliahan'))
+                    ->icon(Heroicon::OutlinedAcademicCap)
+                    ->sort(9)
+                    ->visible(static fn (): bool => GraduationPeriodResource::canViewAny()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))
