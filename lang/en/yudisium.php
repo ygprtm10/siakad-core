@@ -533,6 +533,9 @@ return [
         'actions' => [
             'action_group' => 'Actions',
             'print_group' => 'Print',
+            'check_pisn_status' => 'Check PISN Upload Status',
+            'add_new' => 'Add New',
+            'change_history' => 'Change History',
             'import_pisn' => 'Import PISN',
             'import_yudisium' => 'Import Judicium',
             'download_photos' => 'Download Graduated Student Photos',
@@ -570,6 +573,58 @@ return [
                 'skpi_number' => 'SKPI No.',
                 'skpi_date' => 'SKPI Date',
                 'pisn_number' => 'National Diploma No. (PISN/Professional Certificate)',
+                'is_diploma_collected' => 'Diploma Collected?',
+                'diploma_collected_at' => 'Diploma Collection Date',
+                'semester' => 'Semester',
+                'passed_credits' => 'Passed Credits',
+                'passed_ipk' => 'Passed GPA',
+            ],
+        ],
+
+        'pisn_status' => [
+            'modal_heading' => 'PISN Import Process List',
+            'empty' => 'No PISN import process is currently running',
+            'columns' => [
+                'started_at' => 'Request Start Time',
+                'total' => 'Total',
+                'success' => 'Succeeded',
+                'failed' => 'Failed',
+                'notes' => 'Notes',
+                'duration' => 'Duration',
+                'actions' => 'Action',
+            ],
+            'statuses' => [
+                'running' => 'Running',
+                'completed' => 'Completed',
+                'failed' => 'Failed',
+            ],
+            'row_skipped' => 'Row :row skipped because NIM or PISN is empty.',
+            'row_not_found' => 'Row :row: Participant with NIM ":nim" was not found.',
+        ],
+
+        'history' => [
+            'title' => 'Judicium History',
+            'subheading' => 'Judicium History Data',
+            'back_to_participant' => 'Back to Judicium Data',
+            'student_summary' => 'Student Information',
+            'show_all' => 'Show All',
+            'empty_table' => 'No judicium data change history recorded yet.',
+            'strip' => [
+                'nim' => 'NIM',
+                'student_name' => 'Student Name',
+                'study_program' => 'Study Program',
+                'credits_and_ipk' => 'Passed Credits / Passed GPA',
+                'curriculum_year' => 'Curriculum Year',
+                'semester' => 'Semester',
+                'student_status' => 'Student Status',
+                'entry_period' => 'Cohort',
+            ],
+            'columns' => [
+                'occurred_at' => 'Time',
+                'action' => 'Action',
+                'user' => 'User',
+                'old_values' => 'Initial Data',
+                'new_values' => 'New Data',
             ],
         ],
 
@@ -616,10 +671,124 @@ return [
         'notifications' => [
             'created' => 'Judicium participant added successfully.',
             'created_graduated' => 'Judicium participant added and student status automatically updated to Graduated.',
+            'updated' => 'Judicium participant updated successfully.',
+            'updated_graduated' => 'Judicium participant updated and student status automatically updated to Graduated.',
             'deleted' => 'Judicium participant deleted successfully.',
             'import_pisn_result' => 'PISN import completed: :updated updated, :skipped skipped, :not_found not found.',
             'import_yudisium_result' => 'Judicium import completed: :imported imported, :skipped skipped.',
             'no_photos' => 'No graduated student photo files were found for the selected period and work unit.',
+        ],
+    ],
+
+    'requirements' => [
+        'nav_label' => 'Judicium Requirements',
+        'label' => 'Judicium Requirement',
+        'plural_label' => 'Judicium Requirements',
+        'title' => 'Judicium Requirements',
+        'search_placeholder' => 'Search Judicium Requirements',
+        'empty_table' => 'No judicium requirements configured yet.',
+
+        'columns' => [
+            'no' => 'No.',
+            'name' => 'Requirement Name',
+            'description' => 'Description',
+            'is_active' => 'Active?',
+            'actions' => 'Actions',
+        ],
+
+        'fields' => [
+            'name' => 'Requirement Name',
+            'description' => 'Description',
+            'is_active_toggle' => 'Active?',
+        ],
+
+        'modals' => [
+            'create_heading' => 'Add Judicium Requirement',
+            'edit_heading' => 'Edit Judicium Requirement',
+            'delete_heading' => 'Delete Judicium Requirement',
+            'delete_description' => 'Are you sure you want to delete this judicium requirement?',
+        ],
+
+        'notifications' => [
+            'created' => 'Judicium requirement added successfully.',
+            'updated' => 'Judicium requirement updated successfully.',
+            'deleted' => 'Judicium requirement deleted successfully.',
+            'in_use' => 'This judicium requirement is currently used in Requirements by Study Program and cannot be deleted.',
+        ],
+    ],
+
+    'period_requirements' => [
+        'nav_label' => 'Requirements by Study Program',
+        'label' => 'Study Program Judicium Requirement',
+        'plural_label' => 'Requirements by Study Program',
+        'title' => 'Requirements by Study Program',
+        'detail_title' => 'Study Program Judicium Requirement Settings',
+        'search_placeholder' => 'Search Requirements by Study Program',
+        'empty_table' => 'No study program judicium requirement settings found.',
+        'empty_items' => 'No requirements have been added to this setting yet.',
+        'inheritance_note' => 'Settings will be applied to all units under :unit.',
+
+        'callout' => [
+            'bullet_1' => 'Requirement settings configured at University or Faculty level apply automatically to all child study programs unless overridden.',
+            'bullet_2_prefix' => 'If a requirement option does not appear, ensure the requirement is active',
+            'bullet_2_link' => 'here',
+        ],
+
+        'filters' => [
+            'academic_period' => 'Academic Period',
+            'unit' => 'Unit',
+        ],
+
+        'fields' => [
+            'academic_period' => 'Academic Period',
+            'unit' => 'Unit',
+        ],
+
+        'placeholders' => [
+            'select_period' => '-- Select Academic Period --',
+            'select_unit' => '-- Select Unit --',
+            'select_requirement' => '-- Select Judicium Requirement --',
+        ],
+
+        'sections' => [
+            'items_heading' => 'Judicium Requirements List',
+        ],
+
+        'columns' => [
+            'study_program' => 'Study Program',
+            'requirements' => 'Judicium Requirements',
+            'requirement_name' => 'Requirement Name',
+            'description' => 'Description',
+            'upload' => 'Upload',
+            'upload_question' => 'Upload?',
+            'is_required' => 'Mandatory?',
+            'actions' => 'Actions',
+        ],
+
+        'actions' => [
+            'add_setting' => 'Add Requirement Setting',
+            'add_requirement' => '+ Add Requirement',
+            'see_all' => 'View All',
+            'edit_requirements' => 'Edit Requirements',
+        ],
+
+        'modals' => [
+            'detail_heading' => 'Judicium Requirements Detail :unit',
+            'group_subheader' => ':unit Requirements',
+            'delete_heading' => 'Delete Study Program Requirement Setting',
+            'delete_description' => 'Are you sure you want to delete the judicium requirement setting for this unit?',
+        ],
+
+        'validation' => [
+            'header_required' => 'Academic Period and Unit are required.',
+            'duplicate_requirement' => 'Each judicium requirement may only be selected once per setting.',
+            'period_unit_unique' => 'A requirement setting for this Academic Period and Unit already exists.',
+        ],
+
+        'notifications' => [
+            'created' => 'Study program judicium requirement setting saved successfully.',
+            'updated' => 'Study program judicium requirement setting updated successfully.',
+            'deleted' => 'Study program judicium requirement setting deleted successfully.',
         ],
     ],
 

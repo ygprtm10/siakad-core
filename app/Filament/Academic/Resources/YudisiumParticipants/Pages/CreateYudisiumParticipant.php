@@ -59,6 +59,12 @@ class CreateYudisiumParticipant extends CreateRecord
                 ->icon(Heroicon::OutlinedCheck)
                 ->visible(static fn (): bool => YudisiumParticipantResource::canCreate())
                 ->action('create'),
+
+            Action::make('history')
+                ->label(__('yudisium.participants.actions.change_history'))
+                ->color('warning')
+                ->icon(Heroicon::OutlinedClock)
+                ->visible(false),
         ];
     }
 

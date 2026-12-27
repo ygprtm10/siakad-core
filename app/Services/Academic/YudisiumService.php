@@ -16,6 +16,7 @@ use App\Models\Academic\StudyProgramCurriculum;
 use App\Models\Academic\StudyProgramCurriculumCourse;
 use App\Models\Academic\YudisiumApplication;
 use App\Models\Academic\YudisiumApplicationDocument;
+use App\Models\Academic\YudisiumApplicationHistory;
 use App\Models\Academic\YudisiumDecree;
 use App\Models\Academic\YudisiumPeriod;
 use App\Models\Academic\YudisiumRequirement;
@@ -993,11 +994,26 @@ class YudisiumService
             return;
         }
 
-        $activeRequirements = YudisiumRequirement::query()
-            ->where('is_active', true)
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->get();
+        $application->loadMissing(['student', 'yudisiumPeriod']);
+        $academicPeriodId = (int) ($application->yudisiumPeriod?->ref_academic_period_id ?? 0);
+        $studyProgramId = (int) ($application->student?->study_program_id ?? 0);
+
+        if ($academicPeriodId > 0 && $studyProgramId > 0 && Schema::hasTable('yudisium_period_requirements')) {
+            $activeRequirements = app(YudisiumRequirementService::class)
+                ->resolveEffectiveRequirementsForStudent($academicPeriodId, $studyProgramId)
+                ->filter(static fn (YudisiumRequirement $req): bool => ! (bool) $req->is_system_default)
+                ->values();
+        } else {
+            $activeRequirements = YudisiumRequirement::query()
+                ->where('is_active', true)
+                ->when(
+                    Schema::hasColumn('yudisium_requirements', 'is_system_default'),
+                    static fn (Builder $q): Builder => $q->where('is_system_default', false),
+                )
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get();
+        }
 
         $existingRequirementIds = YudisiumApplicationDocument::query()
             ->where('yudisium_application_id', (int) $application->getKey())
@@ -2219,13 +2235,39 @@ class YudisiumService
         }
 
         $updated = 0;
+        $recordHistories = Schema::hasTable('yudisium_application_histories');
+        $participantService = $recordHistories ? app(YudisiumParticipantService::class) : null;
 
-        DB::transaction(function () use ($applications, $pattern, &$sequence, $date, $numberColumn, $dateColumn, &$updated): void {
+        DB::transaction(function () use (
+            $applications,
+            $pattern,
+            &$sequence,
+            $date,
+            $numberColumn,
+            $dateColumn,
+            &$updated,
+            $participantService,
+        ): void {
             foreach ($applications as $application) {
+                $before = $participantService?->extractTrackedAuditValues($application);
+
                 $application->update([
                     $numberColumn => $this->formatPatternNumber($pattern, $sequence),
                     $dateColumn => $date,
                 ]);
+
+                if ($participantService instanceof YudisiumParticipantService) {
+                    $after = $participantService->extractTrackedAuditValues($application->fresh() ?? $application);
+                    if ($before !== $after) {
+                        $participantService->recordHistory(
+                            app: $application,
+                            actionLabel: YudisiumApplicationHistory::ACTION_DOCUMENT_NUMBERING,
+                            oldValues: $before,
+                            newValues: $after,
+                        );
+                    }
+                }
+
                 $sequence++;
                 $updated++;
             }

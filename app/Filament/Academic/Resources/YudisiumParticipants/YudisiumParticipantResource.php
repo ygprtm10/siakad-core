@@ -5,7 +5,10 @@ namespace App\Filament\Academic\Resources\YudisiumParticipants;
 use App\Enums\UserRole;
 use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
 use App\Filament\Academic\Resources\YudisiumParticipants\Pages\CreateYudisiumParticipant;
+use App\Filament\Academic\Resources\YudisiumParticipants\Pages\EditYudisiumParticipant;
 use App\Filament\Academic\Resources\YudisiumParticipants\Pages\ListYudisiumParticipants;
+use App\Filament\Academic\Resources\YudisiumParticipants\Pages\ViewYudisiumParticipant;
+use App\Filament\Academic\Resources\YudisiumParticipants\Pages\ViewYudisiumParticipantHistory;
 use App\Models\Academic\Student;
 use App\Models\Academic\YudisiumApplication;
 use App\Models\User;
@@ -14,6 +17,8 @@ use App\Services\Academic\YudisiumService;
 use BackedEnum;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\ViewAction;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -21,6 +26,8 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
@@ -112,12 +119,12 @@ class YudisiumParticipantResource extends Resource
 
     public static function canEdit(Model $record): bool
     {
-        return false;
+        return self::canManage();
     }
 
     public static function canView(Model $record): bool
     {
-        return false;
+        return self::canViewAny();
     }
 
     public static function canDelete(Model $record): bool
@@ -135,6 +142,24 @@ class YudisiumParticipantResource extends Resource
         return parent::getEloquentQuery()
             ->join('academic_students', 'academic_students.id', '=', 'yudisium_applications.student_id')
             ->select('yudisium_applications.*')
+            ->with([
+                'student.studyProgram',
+                'student.entryPeriod',
+                'student.semesterStatuses.academicPeriod',
+                'yudisiumPeriod.academicPeriod',
+            ])
+            ->where('yudisium_applications.is_participant', true);
+    }
+
+    /**
+     * Avoid ambiguous unqualified "id" on /{record}, /{record}/edit, and /{record}/histori
+     * route model binding (Filament applies where(getRouteKeyName(), $key)).
+     *
+     * @return Builder<YudisiumApplication>
+     */
+    public static function getRecordRouteBindingEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()
             ->with([
                 'student.studyProgram',
                 'student.entryPeriod',
@@ -179,6 +204,8 @@ class YudisiumParticipantResource extends Resource
                                 ->placeholder(__('yudisium.participants.form.fields.student_placeholder'))
                                 ->searchable()
                                 ->native(false)
+                                ->disabled(static fn (string $operation): bool => $operation === 'edit')
+                                ->dehydrated(true)
                                 ->options(static fn (): array => app(YudisiumParticipantService::class)->searchStudentOptions('', 50))
                                 ->getSearchResultsUsing(static fn (string $search): array => app(YudisiumParticipantService::class)->searchStudentOptions($search, 50))
                                 ->getOptionLabelUsing(static function (mixed $value): ?string {
@@ -192,6 +219,12 @@ class YudisiumParticipantResource extends Resource
                                         : null;
                                 })
                                 ->required(),
+
+                            TextInput::make('student_status_display')
+                                ->label(__('yudisium.participants.columns.student_status'))
+                                ->disabled()
+                                ->dehydrated(false)
+                                ->visible(static fn (string $operation): bool => $operation === 'edit'),
 
                             Select::make('yudisium_period_id')
                                 ->label(__('yudisium.participants.form.fields.yudisium_period_id'))
@@ -223,9 +256,7 @@ class YudisiumParticipantResource extends Resource
                                 ->displayFormat('d-m-Y')
                                 ->format('Y-m-d')
                                 ->native(false),
-                        ]),
 
-                        Group::make([
                             TextInput::make('diploma_number')
                                 ->label(__('yudisium.participants.form.fields.diploma_number'))
                                 ->maxLength(120),
@@ -235,7 +266,9 @@ class YudisiumParticipantResource extends Resource
                                 ->displayFormat('d-m-Y')
                                 ->format('Y-m-d')
                                 ->native(false),
+                        ]),
 
+                        Group::make([
                             TextInput::make('transcript_number')
                                 ->label(__('yudisium.participants.form.fields.transcript_number'))
                                 ->maxLength(120),
@@ -253,6 +286,42 @@ class YudisiumParticipantResource extends Resource
                             TextInput::make('pisn_number')
                                 ->label(__('yudisium.participants.form.fields.pisn_number'))
                                 ->maxLength(120),
+
+                            Checkbox::make('is_diploma_collected')
+                                ->label(__('yudisium.participants.form.fields.is_diploma_collected'))
+                                ->default(false)
+                                ->live()
+                                ->afterStateUpdated(static function (mixed $state, Set $set): void {
+                                    if (! (bool) $state) {
+                                        $set('diploma_collected_at', null);
+                                    }
+                                }),
+
+                            DatePicker::make('diploma_collected_at')
+                                ->label(__('yudisium.participants.form.fields.diploma_collected_at'))
+                                ->displayFormat('d-m-Y')
+                                ->format('Y-m-d')
+                                ->native(false)
+                                ->disabled(static fn (Get $get): bool => ! (bool) $get('is_diploma_collected'))
+                                ->dehydrateStateUsing(static fn (mixed $state, Get $get): mixed => (bool) $get('is_diploma_collected') ? $state : null),
+
+                            TextInput::make('semester_display')
+                                ->label(__('yudisium.participants.form.fields.semester'))
+                                ->disabled()
+                                ->dehydrated(false)
+                                ->visible(static fn (string $operation): bool => $operation === 'edit'),
+
+                            TextInput::make('credits_display')
+                                ->label(__('yudisium.participants.form.fields.passed_credits'))
+                                ->disabled()
+                                ->dehydrated(false)
+                                ->visible(static fn (string $operation): bool => $operation === 'edit'),
+
+                            TextInput::make('ipk_display')
+                                ->label(__('yudisium.participants.form.fields.passed_ipk'))
+                                ->disabled()
+                                ->dehydrated(false)
+                                ->visible(static fn (string $operation): bool => $operation === 'edit'),
                         ]),
                     ]),
             ]);
@@ -455,7 +524,15 @@ class YudisiumParticipantResource extends Resource
                     ->modalCancelActionLabel(__('yudisium.actions.cancel')),
             ])
             ->recordActions([
-                // ONLY solid red Hapus action for now; Detail Eye button + View/Edit + Histori Perubahan deferred to next prompt.
+                ViewAction::make()
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->color('info')
+                    ->icon('heroicon-m-eye')
+                    ->tooltip(__('yudisium.actions.detail'))
+                    ->url(static fn (YudisiumApplication $record): string => self::getUrl('view', ['record' => $record], panel: 'academic')),
+
                 DeleteAction::make()
                     ->button()
                     ->hiddenLabel()
@@ -479,6 +556,9 @@ class YudisiumParticipantResource extends Resource
         return [
             'index' => ListYudisiumParticipants::route('/'),
             'create' => CreateYudisiumParticipant::route('/tambah'),
+            'view' => ViewYudisiumParticipant::route('/{record}'),
+            'edit' => EditYudisiumParticipant::route('/{record}/edit'),
+            'history' => ViewYudisiumParticipantHistory::route('/{record}/histori'),
         ];
     }
 }

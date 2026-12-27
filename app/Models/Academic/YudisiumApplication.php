@@ -147,4 +147,14 @@ class YudisiumApplication extends Model
     {
         return $this->hasMany(YudisiumApplicationDocument::class, 'yudisium_application_id');
     }
+
+    /**
+     * @return HasMany<YudisiumApplicationHistory, $this>
+     */
+    public function histories(): HasMany
+    {
+        return $this->hasMany(YudisiumApplicationHistory::class, 'yudisium_application_id')
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id');
+    }
 }

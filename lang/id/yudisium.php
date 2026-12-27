@@ -533,6 +533,9 @@ return [
         'actions' => [
             'action_group' => 'Aksi',
             'print_group' => 'Cetak',
+            'check_pisn_status' => 'Periksa Status Upload PISN',
+            'add_new' => 'Tambah Baru',
+            'change_history' => 'Histori Perubahan',
             'import_pisn' => 'Import PISN',
             'import_yudisium' => 'Import Yudisium',
             'download_photos' => 'Download Foto Mahasiswa Lulus',
@@ -570,6 +573,58 @@ return [
                 'skpi_number' => 'No. SKPI',
                 'skpi_date' => 'Tgl. SKPI',
                 'pisn_number' => 'No. Ijazah Nasional (PISN/Sertifikat Profesi)',
+                'is_diploma_collected' => 'Ijazah Sudah Diambil?',
+                'diploma_collected_at' => 'Tgl. Pengambilan Ijazah',
+                'semester' => 'Semester',
+                'passed_credits' => 'SKS Lulus',
+                'passed_ipk' => 'IPK Lulus',
+            ],
+        ],
+
+        'pisn_status' => [
+            'modal_heading' => 'Daftar Proses Impor PISN',
+            'empty' => 'Tidak ada proses import PISN yang sedang berjalan',
+            'columns' => [
+                'started_at' => 'Waktu Request Mulai',
+                'total' => 'Total',
+                'success' => 'Berhasil',
+                'failed' => 'Gagal',
+                'notes' => 'Keterangan',
+                'duration' => 'Durasi Waktu',
+                'actions' => 'Aksi',
+            ],
+            'statuses' => [
+                'running' => 'Berjalan',
+                'completed' => 'Selesai',
+                'failed' => 'Gagal',
+            ],
+            'row_skipped' => 'Baris :row dilewati karena NIM atau PISN kosong.',
+            'row_not_found' => 'Baris :row: Peserta dengan NIM ":nim" tidak ditemukan.',
+        ],
+
+        'history' => [
+            'title' => 'Histori Yudisium',
+            'subheading' => 'Data Histori Yudisium',
+            'back_to_participant' => 'Kembali ke Data Yudisium',
+            'student_summary' => 'Informasi Mahasiswa',
+            'show_all' => 'Tampilkan Semua',
+            'empty_table' => 'Belum ada histori perubahan data yudisium.',
+            'strip' => [
+                'nim' => 'NIM',
+                'student_name' => 'Nama Mahasiswa',
+                'study_program' => 'Program Studi',
+                'credits_and_ipk' => 'SKS Lulus / IPK Lulus',
+                'curriculum_year' => 'Tahun Kurikulum',
+                'semester' => 'Semester',
+                'student_status' => 'Status Mahasiswa',
+                'entry_period' => 'Angkatan',
+            ],
+            'columns' => [
+                'occurred_at' => 'Waktu',
+                'action' => 'Aksi',
+                'user' => 'User',
+                'old_values' => 'Data Awal',
+                'new_values' => 'Data Baru',
             ],
         ],
 
@@ -616,10 +671,124 @@ return [
         'notifications' => [
             'created' => 'Peserta yudisium berhasil ditambahkan.',
             'created_graduated' => 'Peserta yudisium berhasil ditambahkan dan status mahasiswa otomatis diubah menjadi Lulus.',
+            'updated' => 'Data peserta yudisium berhasil diperbarui.',
+            'updated_graduated' => 'Data peserta yudisium berhasil diperbarui dan status mahasiswa otomatis diubah menjadi Lulus.',
             'deleted' => 'Peserta yudisium berhasil dihapus.',
             'import_pisn_result' => 'Import PISN selesai: :updated diperbarui, :skipped dilewati, :not_found tidak ditemukan.',
             'import_yudisium_result' => 'Import Yudisium selesai: :imported berhasil diimpor, :skipped dilewati.',
             'no_photos' => 'Tidak ditemukan file foto mahasiswa lulus yang tersedia untuk periode dan unit kerja yang dipilih.',
+        ],
+    ],
+
+    'requirements' => [
+        'nav_label' => 'Syarat Yudisium',
+        'label' => 'Syarat Yudisium',
+        'plural_label' => 'Syarat Yudisium',
+        'title' => 'Syarat Yudisium',
+        'search_placeholder' => 'Cari Syarat Yudisium',
+        'empty_table' => 'Belum ada data syarat yudisium.',
+
+        'columns' => [
+            'no' => 'No.',
+            'name' => 'Nama Syarat',
+            'description' => 'Keterangan',
+            'is_active' => 'Aktif?',
+            'actions' => 'Aksi',
+        ],
+
+        'fields' => [
+            'name' => 'Nama Syarat',
+            'description' => 'Keterangan',
+            'is_active_toggle' => 'Aktif?',
+        ],
+
+        'modals' => [
+            'create_heading' => 'Tambah Syarat Yudisium',
+            'edit_heading' => 'Edit Syarat Yudisium',
+            'delete_heading' => 'Hapus Syarat Yudisium',
+            'delete_description' => 'Apakah Anda yakin ingin menghapus syarat yudisium ini?',
+        ],
+
+        'notifications' => [
+            'created' => 'Syarat yudisium berhasil ditambahkan.',
+            'updated' => 'Syarat yudisium berhasil diperbarui.',
+            'deleted' => 'Syarat yudisium berhasil dihapus.',
+            'in_use' => 'Syarat yudisium ini masih digunakan pada pengaturan Syarat Yudisium Per Prodi dan tidak dapat dihapus.',
+        ],
+    ],
+
+    'period_requirements' => [
+        'nav_label' => 'Syarat Yudisium Per Prodi',
+        'label' => 'Syarat Yudisium Per Prodi',
+        'plural_label' => 'Syarat Yudisium Per Prodi',
+        'title' => 'Syarat Yudisium Per Prodi',
+        'detail_title' => 'Data Pengaturan Periode Yudisium Per Prodi',
+        'search_placeholder' => 'Cari Syarat Yudisium Per Prodi',
+        'empty_table' => 'Belum ada data pengaturan syarat yudisium per prodi.',
+        'empty_items' => 'Belum ada syarat yudisium yang ditambahkan pada pengaturan ini.',
+        'inheritance_note' => 'Pengaturan akan diterapkan pada semua unit dibawah :unit.',
+
+        'callout' => [
+            'bullet_1' => 'Pengaturan pada tingkat Universitas atau Fakultas akan diterapkan secara otomatis pada seluruh program studi di bawahnya kecuali memiliki pengaturan khusus.',
+            'bullet_2_prefix' => 'Jika pilihan syarat tidak tampil, maka pastikan syarat telah aktif',
+            'bullet_2_link' => 'disini',
+        ],
+
+        'filters' => [
+            'academic_period' => 'Periode Akademik',
+            'unit' => 'Unit',
+        ],
+
+        'fields' => [
+            'academic_period' => 'Periode Akademik',
+            'unit' => 'Unit',
+        ],
+
+        'placeholders' => [
+            'select_period' => '-- Pilih Periode Akademik --',
+            'select_unit' => '-- Pilih Unit --',
+            'select_requirement' => '-- Pilih Syarat Yudisium --',
+        ],
+
+        'sections' => [
+            'items_heading' => 'Daftar Syarat Yudisium',
+        ],
+
+        'columns' => [
+            'study_program' => 'Program Studi',
+            'requirements' => 'Syarat Yudisium',
+            'requirement_name' => 'Nama Syarat',
+            'description' => 'Keterangan',
+            'upload' => 'Upload',
+            'upload_question' => 'Upload?',
+            'is_required' => 'Syarat Wajib?',
+            'actions' => 'Aksi',
+        ],
+
+        'actions' => [
+            'add_setting' => 'Tambah Pengaturan Syarat',
+            'add_requirement' => '+ Tambah Syarat',
+            'see_all' => 'Lihat Semua',
+            'edit_requirements' => 'Ubah Syarat',
+        ],
+
+        'modals' => [
+            'detail_heading' => 'Detail Syarat Yudisium :unit',
+            'group_subheader' => 'Syarat :unit',
+            'delete_heading' => 'Hapus Pengaturan Syarat Yudisium',
+            'delete_description' => 'Apakah Anda yakin ingin menghapus pengaturan syarat yudisium untuk unit ini?',
+        ],
+
+        'validation' => [
+            'header_required' => 'Periode Akademik dan Unit wajib dipilih.',
+            'duplicate_requirement' => 'Setiap syarat yudisium hanya dapat dipilih satu kali dalam satu pengaturan.',
+            'period_unit_unique' => 'Pengaturan syarat untuk Periode Akademik dan Unit tersebut sudah ada.',
+        ],
+
+        'notifications' => [
+            'created' => 'Pengaturan syarat yudisium per prodi berhasil disimpan.',
+            'updated' => 'Pengaturan syarat yudisium per prodi berhasil diperbarui.',
+            'deleted' => 'Pengaturan syarat yudisium per prodi berhasil dihapus.',
         ],
     ],
 

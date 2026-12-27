@@ -6,7 +6,11 @@ use App\Enums\StudentStatus;
 use App\Models\Academic\Student;
 use App\Models\Academic\StudentSemesterStatus;
 use App\Models\Academic\YudisiumApplication;
+use App\Models\Academic\YudisiumApplicationHistory;
 use App\Models\Academic\YudisiumPeriod;
+use App\Models\Academic\YudisiumPisnImportLog;
+use App\Models\Reference\AcademicPeriod;
+use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -182,7 +186,7 @@ class YudisiumParticipantService
      *
      * @param  array<string, mixed>  $data
      */
-    public function createOrUpdateParticipant(array $data): YudisiumApplication
+    public function createOrUpdateParticipant(array $data, ?string $historyActionLabel = null): YudisiumApplication
     {
         $studentId = (int) ($data['student_id'] ?? 0);
         $yudisiumPeriodId = (int) ($data['yudisium_period_id'] ?? 0);
@@ -196,11 +200,23 @@ class YudisiumParticipantService
         /** @var YudisiumPeriod $period */
         $period = YudisiumPeriod::query()->findOrFail($yudisiumPeriodId);
 
-        return DB::transaction(function () use ($student, $period, $data): YudisiumApplication {
+        return DB::transaction(function () use ($student, $period, $data, $historyActionLabel): YudisiumApplication {
             $existing = YudisiumApplication::query()
+                ->with('yudisiumPeriod.academicPeriod')
                 ->where('student_id', (int) $student->getKey())
                 ->where('yudisium_period_id', (int) $period->getKey())
                 ->first();
+
+            if (! $existing instanceof YudisiumApplication && is_numeric($data['application_id'] ?? null)) {
+                $existing = YudisiumApplication::query()
+                    ->with('yudisiumPeriod.academicPeriod')
+                    ->whereKey((int) $data['application_id'])
+                    ->where('student_id', (int) $student->getKey())
+                    ->first();
+            }
+
+            $wasExisting = $existing instanceof YudisiumApplication;
+            $beforeValues = $wasExisting ? $this->extractTrackedAuditValues($existing) : null;
 
             $now = now();
             $userId = Auth::id();
@@ -225,6 +241,10 @@ class YudisiumParticipantService
                 $isDiplomaCollected = true;
             }
 
+            if (! $isDiplomaCollected) {
+                $diplomaCollectedAt = null;
+            }
+
             $shouldGraduate = $skNumber !== null && $skDate !== null && $graduationDate !== null;
             $metrics = $this->resolveStudentMetrics($student);
 
@@ -236,6 +256,7 @@ class YudisiumParticipantService
             }
 
             $payload = [
+                'yudisium_period_id' => (int) $period->getKey(),
                 'verification_status' => YudisiumApplication::STATUS_APPROVED,
                 'is_participant' => true,
                 'registered_at' => $existing?->registered_at ?? $now,
@@ -261,7 +282,6 @@ class YudisiumParticipantService
                 $application = $existing;
             } else {
                 $payload['student_id'] = (int) $student->getKey();
-                $payload['yudisium_period_id'] = (int) $period->getKey();
                 $payload['is_eligible_snapshot'] = true;
 
                 /** @var YudisiumApplication $application */
@@ -277,11 +297,26 @@ class YudisiumParticipantService
 
             $this->yudisiumService->clearEvaluationCache();
 
-            return $application->fresh([
+            $fresh = $application->fresh([
                 'student.studyProgram',
                 'student.entryPeriod',
                 'yudisiumPeriod.academicPeriod',
             ]) ?? $application;
+
+            $afterValues = $this->extractTrackedAuditValues($fresh);
+            $resolvedAction = $historyActionLabel
+                ?? ($wasExisting ? YudisiumApplicationHistory::ACTION_UPDATE : YudisiumApplicationHistory::ACTION_CREATE);
+
+            if (! $wasExisting || $beforeValues !== $afterValues) {
+                $this->recordHistory(
+                    app: $fresh,
+                    actionLabel: $resolvedAction,
+                    oldValues: $beforeValues,
+                    newValues: $afterValues,
+                );
+            }
+
+            return $fresh;
         });
     }
 
@@ -347,7 +382,31 @@ class YudisiumParticipantService
         ?int $yudisiumPeriodId = null,
         ?string $unitKey = null,
     ): array {
+        $startedAt = now();
+        $log = null;
+
+        if (Schema::hasTable('yudisium_pisn_import_logs')) {
+            $log = YudisiumPisnImportLog::query()->create([
+                'yudisium_period_id' => $yudisiumPeriodId !== null && $yudisiumPeriodId > 0 ? $yudisiumPeriodId : null,
+                'unit_key' => filled($unitKey) ? trim((string) $unitKey) : null,
+                'started_at' => $startedAt,
+                'status' => YudisiumPisnImportLog::STATUS_RUNNING,
+                'created_by' => Auth::id(),
+            ]);
+        }
+
         if (! is_file($absolutePath)) {
+            $this->finalizePisnImportLog(
+                log: $log,
+                startedAt: $startedAt,
+                totalRows: 0,
+                successCount: 0,
+                failedCount: 0,
+                status: YudisiumPisnImportLog::STATUS_FAILED,
+                notes: __('yudisium.participants.import_errors.file_missing'),
+                errorDetails: [__('yudisium.participants.import_errors.file_missing')],
+            );
+
             return ['updated' => 0, 'skipped' => 0, 'not_found' => 0];
         }
 
@@ -359,6 +418,17 @@ class YudisiumParticipantService
             $highestRow = $sheet->getHighestDataRow();
 
             if ($highestRow < 2) {
+                $this->finalizePisnImportLog(
+                    log: $log,
+                    startedAt: $startedAt,
+                    totalRows: 0,
+                    successCount: 0,
+                    failedCount: 0,
+                    status: YudisiumPisnImportLog::STATUS_COMPLETED,
+                    notes: __('yudisium.participants.import_errors.empty_file'),
+                    errorDetails: [],
+                );
+
                 return ['updated' => 0, 'skipped' => 0, 'not_found' => 0];
             }
 
@@ -379,6 +449,7 @@ class YudisiumParticipantService
             $updated = 0;
             $skipped = 0;
             $notFound = 0;
+            $errorDetails = [];
 
             DB::transaction(function () use (
                 $sheet,
@@ -388,6 +459,7 @@ class YudisiumParticipantService
                 &$updated,
                 &$skipped,
                 &$notFound,
+                &$errorDetails,
             ): void {
                 for ($rowIndex = 2; $rowIndex <= $highestRow; $rowIndex++) {
                     $nim = $this->readCellString($sheet->getCell([1, $rowIndex])->getValue());
@@ -399,6 +471,7 @@ class YudisiumParticipantService
 
                     if ($nim === '' || $pisn === '') {
                         $skipped++;
+                        $errorDetails[] = __('yudisium.participants.pisn_status.row_skipped', ['row' => $rowIndex]);
 
                         continue;
                     }
@@ -407,23 +480,69 @@ class YudisiumParticipantService
 
                     if (! $participant instanceof YudisiumApplication) {
                         $notFound++;
+                        $errorDetails[] = __('yudisium.participants.pisn_status.row_not_found', [
+                            'row' => $rowIndex,
+                            'nim' => $nim,
+                        ]);
 
                         continue;
                     }
 
+                    $oldPisn = $participant->pisn_number;
                     $participant->update([
                         'pisn_number' => $pisn,
                     ]);
+
+                    if ((string) ($oldPisn ?? '') !== $pisn) {
+                        $pisnLabel = __('yudisium.participants.form.fields.pisn_number');
+                        $this->recordHistory(
+                            app: $participant,
+                            actionLabel: YudisiumApplicationHistory::ACTION_IMPORT_PISN,
+                            oldValues: [$pisnLabel => filled($oldPisn) ? (string) $oldPisn : '-'],
+                            newValues: [$pisnLabel => $pisn],
+                        );
+                    }
+
                     $updated++;
                 }
             });
+
+            $failedCount = $skipped + $notFound;
+            $totalRows = $updated + $failedCount;
+            $notes = __('yudisium.participants.notifications.import_pisn_result', [
+                'updated' => $updated,
+                'skipped' => $skipped,
+                'not_found' => $notFound,
+            ]);
+
+            $this->finalizePisnImportLog(
+                log: $log,
+                startedAt: $startedAt,
+                totalRows: $totalRows,
+                successCount: $updated,
+                failedCount: $failedCount,
+                status: YudisiumPisnImportLog::STATUS_COMPLETED,
+                notes: $notes,
+                errorDetails: $errorDetails,
+            );
 
             return [
                 'updated' => $updated,
                 'skipped' => $skipped,
                 'not_found' => $notFound,
             ];
-        } catch (Throwable) {
+        } catch (Throwable $e) {
+            $this->finalizePisnImportLog(
+                log: $log,
+                startedAt: $startedAt,
+                totalRows: 0,
+                successCount: 0,
+                failedCount: 0,
+                status: YudisiumPisnImportLog::STATUS_FAILED,
+                notes: $e->getMessage(),
+                errorDetails: [$e->getMessage()],
+            );
+
             return ['updated' => 0, 'skipped' => 0, 'not_found' => 0];
         } finally {
             $spreadsheet?->disconnectWorksheets();
@@ -611,7 +730,7 @@ class YudisiumParticipantService
                         'diploma_collected_at' => $diplomaCollectedAt,
                         'skpi_date' => $skpiDate,
                         'skpi_number' => $skpiNumber !== '' ? $skpiNumber : null,
-                    ]);
+                    ], YudisiumApplicationHistory::ACTION_IMPORT_YUDISIUM);
 
                     $imported++;
                 }
@@ -1065,5 +1184,419 @@ class YudisiumParticipantService
         }
 
         return filled($date) ? (string) $date : '';
+    }
+
+    /**
+     * Extract human-readable tracked participant fields for clean before/after Histori Perubahan diffs.
+     *
+     * @return array<string, string>
+     */
+    public function extractTrackedAuditValues(YudisiumApplication $app): array
+    {
+        $app->loadMissing('yudisiumPeriod.academicPeriod');
+
+        return [
+            __('yudisium.participants.form.fields.yudisium_period_id') => $this->formatYudisiumPeriodColumnLabel($app->yudisiumPeriod),
+            __('yudisium.participants.form.fields.graduation_date') => AcademicPeriod::formatLocalizedDate($app->graduation_date) ?? '-',
+            __('yudisium.participants.form.fields.sk_date') => AcademicPeriod::formatLocalizedDate($app->sk_date) ?? '-',
+            __('yudisium.participants.form.fields.sk_number') => filled($app->sk_number) ? (string) $app->sk_number : '-',
+            __('yudisium.participants.form.fields.diploma_date') => AcademicPeriod::formatLocalizedDate($app->diploma_date) ?? '-',
+            __('yudisium.participants.form.fields.diploma_number') => filled($app->diploma_number) ? (string) $app->diploma_number : '-',
+            __('yudisium.participants.form.fields.transcript_date') => AcademicPeriod::formatLocalizedDate($app->transcript_date) ?? '-',
+            __('yudisium.participants.form.fields.transcript_number') => filled($app->transcript_number) ? (string) $app->transcript_number : '-',
+            __('yudisium.participants.form.fields.skpi_number') => filled($app->skpi_number) ? (string) $app->skpi_number : '-',
+            __('yudisium.participants.form.fields.skpi_date') => AcademicPeriod::formatLocalizedDate($app->skpi_date) ?? '-',
+            __('yudisium.participants.form.fields.pisn_number') => filled($app->pisn_number) ? (string) $app->pisn_number : '-',
+            __('yudisium.participants.form.fields.is_diploma_collected') => $app->is_diploma_collected
+                ? __('yudisium.detail.yes')
+                : __('yudisium.detail.no'),
+            __('yudisium.participants.form.fields.diploma_collected_at') => AcademicPeriod::formatLocalizedDate($app->diploma_collected_at) ?? '-',
+        ];
+    }
+
+    /**
+     * Record a clean human-readable audit diff entry in yudisium_application_histories.
+     *
+     * @param  array<string, mixed>|null  $oldValues
+     * @param  array<string, mixed>|null  $newValues
+     */
+    public function recordHistory(
+        YudisiumApplication $app,
+        string $actionLabel,
+        ?array $oldValues,
+        ?array $newValues,
+        ?int $userId = null,
+        ?string $userName = null,
+    ): YudisiumApplicationHistory {
+        $resolvedOld = $oldValues;
+        $resolvedNew = $newValues;
+
+        if (is_array($oldValues) && is_array($newValues)) {
+            $diffOld = [];
+            $diffNew = [];
+            $allKeys = array_unique(array_merge(array_keys($oldValues), array_keys($newValues)));
+
+            foreach ($allKeys as $key) {
+                $before = $oldValues[$key] ?? '-';
+                $after = $newValues[$key] ?? '-';
+                if ((string) $before !== (string) $after) {
+                    $diffOld[$key] = $before;
+                    $diffNew[$key] = $after;
+                }
+            }
+
+            if ($diffOld !== [] || $diffNew !== []) {
+                $resolvedOld = $diffOld;
+                $resolvedNew = $diffNew;
+            }
+        }
+
+        $authUser = Auth::user();
+        $resolvedUserId = $userId ?? ($authUser instanceof User ? (int) $authUser->getKey() : null);
+        $resolvedUserName = $userName
+            ?? ($authUser instanceof User ? (string) $authUser->name : 'System');
+
+        return YudisiumApplicationHistory::query()->create([
+            'yudisium_application_id' => (int) $app->getKey(),
+            'action_label' => $actionLabel,
+            'user_id' => $resolvedUserId,
+            'user_name' => $resolvedUserName,
+            'old_values' => $resolvedOld,
+            'new_values' => $resolvedNew,
+            'occurred_at' => now(),
+        ]);
+    }
+
+    /**
+     * Format JSON history payload into readable multi-line "Field: Value" text for Data Awal / Data Baru columns.
+     *
+     * @param  array<string, mixed>|null  $payload
+     */
+    public function formatHistoryPayload(?array $payload): string
+    {
+        if (! is_array($payload) || $payload === []) {
+            return '-';
+        }
+
+        $lines = [];
+        foreach ($payload as $key => $value) {
+            $formattedValue = match (true) {
+                is_bool($value) => $value ? __('yudisium.detail.yes') : __('yudisium.detail.no'),
+                $value === null || $value === '' => '-',
+                is_array($value) => json_encode($value, JSON_UNESCAPED_UNICODE) ?: '-',
+                default => (string) $value,
+            };
+
+            $lines[] = sprintf('%s: %s', (string) $key, $formattedValue);
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * Finalize a YudisiumPisnImportLog row cleanly with duration and counts.
+     *
+     * @param  list<string>  $errorDetails
+     */
+    public function finalizePisnImportLog(
+        ?YudisiumPisnImportLog $log,
+        CarbonInterface $startedAt,
+        int $totalRows,
+        int $successCount,
+        int $failedCount,
+        string $status,
+        ?string $notes = null,
+        array $errorDetails = [],
+    ): void {
+        if (! $log instanceof YudisiumPisnImportLog) {
+            return;
+        }
+
+        $finishedAt = now();
+        $durationSeconds = max(0, (int) $startedAt->diffInSeconds($finishedAt));
+
+        $log->update([
+            'finished_at' => $finishedAt,
+            'duration_seconds' => $durationSeconds,
+            'total_rows' => $totalRows,
+            'success_count' => $successCount,
+            'failed_count' => $failedCount,
+            'status' => $status,
+            'notes' => $notes,
+            'error_details' => $errorDetails !== [] ? $errorDetails : null,
+        ]);
+    }
+
+    /**
+     * Build logic-free view-model rows for the "Daftar Proses Impor PISN" modal table.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function buildPisnImportLogsViewData(int $limit = 30): array
+    {
+        if (! Schema::hasTable('yudisium_pisn_import_logs')) {
+            return [];
+        }
+
+        $logs = YudisiumPisnImportLog::query()
+            ->with(['yudisiumPeriod', 'createdByUser'])
+            ->orderByDesc('started_at')
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get();
+
+        $rows = [];
+        foreach ($logs as $log) {
+            $status = (string) ($log->status ?: YudisiumPisnImportLog::STATUS_COMPLETED);
+            $statusColor = match ($status) {
+                YudisiumPisnImportLog::STATUS_RUNNING => 'info',
+                YudisiumPisnImportLog::STATUS_FAILED => 'danger',
+                default => 'success',
+            };
+            $statusLabel = match ($status) {
+                YudisiumPisnImportLog::STATUS_RUNNING => __('yudisium.participants.pisn_status.statuses.running'),
+                YudisiumPisnImportLog::STATUS_FAILED => __('yudisium.participants.pisn_status.statuses.failed'),
+                default => __('yudisium.participants.pisn_status.statuses.completed'),
+            };
+
+            $duration = (int) $log->duration_seconds;
+            $durationLabel = $duration >= 60
+                ? sprintf('%d m %d dtk', intdiv($duration, 60), $duration % 60)
+                : sprintf('%d dtk', $duration);
+
+            $errors = is_array($log->error_details) ? $log->error_details : [];
+
+            $rows[] = [
+                'id' => (int) $log->getKey(),
+                'started_at_label' => $this->yudisiumService->formatDateTime($log->started_at),
+                'total_rows' => (int) $log->total_rows,
+                'success_count' => (int) $log->success_count,
+                'failed_count' => (int) $log->failed_count,
+                'notes' => filled($log->notes) ? (string) $log->notes : '-',
+                'duration_label' => $durationLabel,
+                'status' => $status,
+                'status_label' => $statusLabel,
+                'status_color' => $statusColor,
+                'has_errors' => $errors !== [],
+                'errors_summary' => $errors !== [] ? implode(' | ', array_slice($errors, 0, 3)) : null,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Build logic-free 2-column detail view-model for ViewYudisiumParticipant (Data Yudisium).
+     *
+     * @return array{
+     *     left: list<array{label: string, value: string, badge: ?string, boolean: ?bool}>,
+     *     right: list<array{label: string, value: string, badge: ?string, boolean: ?bool}>
+     * }
+     */
+    public function buildParticipantDetailViewData(YudisiumApplication $app): array
+    {
+        $app->loadMissing([
+            'student.studyProgram',
+            'student.entryPeriod',
+            'student.semesterStatuses.academicPeriod',
+            'yudisiumPeriod.academicPeriod',
+        ]);
+
+        $student = $app->student;
+        $statusDisplay = $this->resolveStudentStatusDisplay($student);
+        $metrics = $student instanceof Student
+            ? $this->resolveStudentMetrics($student)
+            : ['semester' => '-', 'credits' => '-', 'ipk_formatted' => '-'];
+
+        $studentLabel = $student instanceof Student
+            ? sprintf('%s - %s', (string) $student->nim, (string) $student->full_name)
+            : '-';
+
+        return [
+            'left' => [
+                [
+                    'label' => __('yudisium.participants.form.fields.student_id'),
+                    'value' => $studentLabel,
+                    'badge' => null,
+                    'boolean' => null,
+                ],
+                [
+                    'label' => __('yudisium.participants.columns.student_status'),
+                    'value' => $statusDisplay['label'],
+                    'badge' => $statusDisplay['color'],
+                    'boolean' => null,
+                ],
+                [
+                    'label' => __('yudisium.participants.form.fields.yudisium_period_id'),
+                    'value' => $this->formatYudisiumPeriodColumnLabel($app->yudisiumPeriod),
+                    'badge' => null,
+                    'boolean' => null,
+                ],
+                [
+                    'label' => __('yudisium.participants.form.fields.graduation_date'),
+                    'value' => AcademicPeriod::formatLocalizedDate($app->graduation_date, true) ?? '-',
+                    'badge' => null,
+                    'boolean' => null,
+                ],
+                [
+                    'label' => __('yudisium.participants.form.fields.sk_date'),
+                    'value' => AcademicPeriod::formatLocalizedDate($app->sk_date, true) ?? '-',
+                    'badge' => null,
+                    'boolean' => null,
+                ],
+                [
+                    'label' => __('yudisium.participants.form.fields.sk_number'),
+                    'value' => filled($app->sk_number) ? (string) $app->sk_number : '-',
+                    'badge' => null,
+                    'boolean' => null,
+                ],
+                [
+                    'label' => __('yudisium.participants.form.fields.diploma_date'),
+                    'value' => AcademicPeriod::formatLocalizedDate($app->diploma_date, true) ?? '-',
+                    'badge' => null,
+                    'boolean' => null,
+                ],
+                [
+                    'label' => __('yudisium.participants.form.fields.diploma_number'),
+                    'value' => filled($app->diploma_number) ? (string) $app->diploma_number : '-',
+                    'badge' => null,
+                    'boolean' => null,
+                ],
+                [
+                    'label' => __('yudisium.participants.form.fields.transcript_date'),
+                    'value' => AcademicPeriod::formatLocalizedDate($app->transcript_date, true) ?? '-',
+                    'badge' => null,
+                    'boolean' => null,
+                ],
+            ],
+            'right' => [
+                [
+                    'label' => __('yudisium.participants.form.fields.transcript_number'),
+                    'value' => filled($app->transcript_number) ? (string) $app->transcript_number : '-',
+                    'badge' => null,
+                    'boolean' => null,
+                ],
+                [
+                    'label' => __('yudisium.participants.form.fields.skpi_number'),
+                    'value' => filled($app->skpi_number) ? (string) $app->skpi_number : '-',
+                    'badge' => null,
+                    'boolean' => null,
+                ],
+                [
+                    'label' => __('yudisium.participants.form.fields.skpi_date'),
+                    'value' => AcademicPeriod::formatLocalizedDate($app->skpi_date, true) ?? '-',
+                    'badge' => null,
+                    'boolean' => null,
+                ],
+                [
+                    'label' => __('yudisium.participants.form.fields.pisn_number'),
+                    'value' => filled($app->pisn_number) ? (string) $app->pisn_number : '-',
+                    'badge' => null,
+                    'boolean' => null,
+                ],
+                [
+                    'label' => __('yudisium.participants.form.fields.is_diploma_collected'),
+                    'value' => $app->is_diploma_collected ? __('yudisium.detail.yes') : __('yudisium.detail.no'),
+                    'badge' => null,
+                    'boolean' => (bool) $app->is_diploma_collected,
+                ],
+                [
+                    'label' => __('yudisium.participants.form.fields.diploma_collected_at'),
+                    'value' => AcademicPeriod::formatLocalizedDate($app->diploma_collected_at, true) ?? '-',
+                    'badge' => null,
+                    'boolean' => null,
+                ],
+                [
+                    'label' => __('yudisium.participants.form.fields.semester'),
+                    'value' => (string) $metrics['semester'],
+                    'badge' => null,
+                    'boolean' => null,
+                ],
+                [
+                    'label' => __('yudisium.participants.form.fields.passed_credits'),
+                    'value' => (string) $metrics['credits'],
+                    'badge' => null,
+                    'boolean' => null,
+                ],
+                [
+                    'label' => __('yudisium.participants.form.fields.passed_ipk'),
+                    'value' => (string) $metrics['ipk_formatted'],
+                    'badge' => null,
+                    'boolean' => null,
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Build logic-free 2-column student summary strip for ViewYudisiumParticipantHistory.
+     *
+     * @return array{
+     *     left: list<array{label: string, value: string, badge: ?string}>,
+     *     right: list<array{label: string, value: string, badge: ?string}>
+     * }
+     */
+    public function buildParticipantHistoryStudentStrip(YudisiumApplication $app): array
+    {
+        $app->loadMissing([
+            'student.studyProgram',
+            'student.entryPeriod',
+            'student.semesterStatuses.academicPeriod',
+        ]);
+
+        $student = $app->student;
+        $statusDisplay = $this->resolveStudentStatusDisplay($student);
+        $metrics = $student instanceof Student
+            ? $this->resolveStudentMetrics($student)
+            : ['semester' => '-', 'credits' => '-', 'ipk_formatted' => '-'];
+
+        return [
+            'left' => [
+                [
+                    'label' => __('yudisium.participants.history.strip.nim'),
+                    'value' => (string) ($student?->nim ?? '-'),
+                    'badge' => null,
+                ],
+                [
+                    'label' => __('yudisium.participants.history.strip.student_name'),
+                    'value' => (string) ($student?->full_name ?? '-'),
+                    'badge' => null,
+                ],
+                [
+                    'label' => __('yudisium.participants.history.strip.study_program'),
+                    'value' => (string) ($student?->studyProgram?->formatted_name ?? '-'),
+                    'badge' => null,
+                ],
+                [
+                    'label' => __('yudisium.participants.history.strip.credits_and_ipk'),
+                    'value' => sprintf('%s / %s', (string) $metrics['credits'], (string) $metrics['ipk_formatted']),
+                    'badge' => null,
+                ],
+            ],
+            'right' => [
+                [
+                    'label' => __('yudisium.participants.history.strip.curriculum_year'),
+                    'value' => filled($student?->curriculum_year) ? (string) $student->curriculum_year : '-',
+                    'badge' => null,
+                ],
+                [
+                    'label' => __('yudisium.participants.history.strip.semester'),
+                    'value' => (string) $metrics['semester'],
+                    'badge' => null,
+                ],
+                [
+                    'label' => __('yudisium.participants.history.strip.student_status'),
+                    'value' => $statusDisplay['label'],
+                    'badge' => $statusDisplay['color'],
+                ],
+                [
+                    'label' => __('yudisium.participants.history.strip.entry_period'),
+                    'value' => $student instanceof Student
+                        ? $this->yudisiumService->formatStudentCohortLabel($student)
+                        : '-',
+                    'badge' => null,
+                ],
+            ],
+        ];
     }
 }

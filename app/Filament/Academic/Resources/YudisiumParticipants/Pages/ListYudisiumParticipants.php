@@ -18,6 +18,7 @@ use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Callout;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -56,6 +57,22 @@ class ListYudisiumParticipants extends ListRecords
                 ->icon(Heroicon::OutlinedPlus)
                 ->color('success')
                 ->visible(static fn (): bool => YudisiumParticipantResource::canCreate()),
+
+            Action::make('checkPisnUploadStatus')
+                ->label(__('yudisium.participants.actions.check_pisn_status'))
+                ->icon(Heroicon::OutlinedClipboardDocumentList)
+                ->color('info')
+                ->visible(static fn (): bool => YudisiumParticipantResource::canViewAny())
+                ->modalHeading(__('yudisium.participants.pisn_status.modal_heading'))
+                ->modalWidth('5xl')
+                ->modalSubmitAction(false)
+                ->modalCancelActionLabel(__('yudisium.actions.close'))
+                ->modalContent(static fn (): View => view(
+                    'filament.academic.components.yudisium-pisn-import-logs-modal',
+                    [
+                        'logs' => app(YudisiumParticipantService::class)->buildPisnImportLogsViewData(),
+                    ],
+                )),
 
             ActionGroup::make([
                 Action::make('importPisn')

@@ -77,6 +77,8 @@ use App\Filament\Academic\Resources\UniversityEducationLevels\UniversityEducatio
 use App\Filament\Academic\Resources\YudisiumDecrees\YudisiumDecreeResource;
 use App\Filament\Academic\Resources\YudisiumEligibilities\YudisiumEligibilityResource;
 use App\Filament\Academic\Resources\YudisiumParticipants\YudisiumParticipantResource;
+use App\Filament\Academic\Resources\YudisiumPeriodRequirements\YudisiumPeriodRequirementResource;
+use App\Filament\Academic\Resources\YudisiumRequirements\YudisiumRequirementResource;
 use App\Filament\Academic\Resources\YudisiumValidations\YudisiumValidationResource;
 use App\Filament\Actions\SwitchModuleAction;
 use App\Filament\Pages\Settings\ManageAcademicSettings;
@@ -223,7 +225,9 @@ class AcademicPanelProvider extends PanelProvider
                         || YudisiumValidationResource::canViewAny()
                         || YudisiumDecreeResource::canViewAny()
                         || YudisiumDocumentNumberingPage::canAccess()
-                        || YudisiumParticipantResource::canViewAny()),
+                        || YudisiumParticipantResource::canViewAny()
+                        || YudisiumRequirementResource::canViewAny()
+                        || YudisiumPeriodRequirementResource::canViewAny()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))
