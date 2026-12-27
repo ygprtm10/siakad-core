@@ -22,6 +22,7 @@ use App\Filament\Academic\Pages\Reports\StudentGradesReportPage;
 use App\Filament\Academic\Pages\Reports\StudentProgramRecapReportPage;
 use App\Filament\Academic\Pages\Reports\StudentSemesterStatusReportPage;
 use App\Filament\Academic\Pages\Reports\StudentTranscriptReportPage;
+use App\Filament\Academic\Pages\Reports\SupportingActivityReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisProposalListReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisProposalMinutesReportPage;
 use App\Filament\Academic\Pages\Reports\TransferStudentsReportPage;
@@ -252,7 +253,8 @@ class AcademicPanelProvider extends PanelProvider
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))
                     ->icon(Heroicon::OutlinedAcademicCap)
                     ->sort(1)
-                    ->visible(static fn (): bool => ClassJournalReportPage::canAccess()),
+                    ->visible(static fn (): bool => ClassJournalReportPage::canAccess()
+                        || SupportingActivityReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.reports.parents.mahasiswa'))
                     ->key('academic.laporan.mahasiswa')
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))

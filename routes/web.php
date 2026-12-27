@@ -27,6 +27,7 @@ use App\Http\Controllers\Academic\StudentPaymentReceiptController;
 use App\Http\Controllers\Academic\StudentReportController;
 use App\Http\Controllers\Academic\StudentStudyProgressPrintController;
 use App\Http\Controllers\Academic\StudyProgramCurriculumPrintController;
+use App\Http\Controllers\Academic\SupportingActivityController;
 use App\Http\Controllers\Academic\ThesisProposalConsultationPrintController;
 use App\Http\Controllers\Academic\ThesisProposalReportController;
 use App\Http\Controllers\Academic\TransferStudentsReportController;
@@ -259,7 +260,12 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->grou
     Route::get('rep-yudisium', [YudisiumDocumentReportController::class, 'yudisiumList'])->name('yudisium-list');
     Route::get('rep-transkrip', [YudisiumDocumentReportController::class, 'studentTranscript'])->name('student-transcript');
     Route::get('rep-ijazah', [YudisiumDocumentReportController::class, 'studentDiploma'])->name('student-diploma');
+    Route::get('rep-kegiatanpendukung', [SupportingActivityController::class, 'report'])->name('supporting-activities');
 });
+
+// Authenticated 4-sheet Excel template download for Perkuliahan > Kegiatan Pendukung.
+Route::middleware(['auth'])->get('/academic/kegiatan-pendukung/template-import', [SupportingActivityController::class, 'templateImport'])
+    ->name('academic.supporting-activities.template-import');
 
 // Authenticated printable A4 consultation recap for Proposal Tugas Akhir > Rekap Percakapan Bimbingan.
 Route::middleware(['auth'])->get('/academic/rep-bimbingan-proposal/{thesisProposal}', [ThesisProposalConsultationPrintController::class, 'show'])
