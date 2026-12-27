@@ -250,6 +250,7 @@ class Dashboard extends BaseDashboard
             'calendar' => ['url' => '?service=calendar', 'icon' => 'heroicon-o-calendar'],
             'exams' => ['url' => '?service=exams', 'icon' => 'heroicon-o-calendar-days'],
             'materials' => ['url' => '?service=materials', 'icon' => 'heroicon-o-folder-open'],
+            'forum' => ['url' => '?service=forum', 'icon' => 'heroicon-o-chat-bubble-left-right'],
             'contract' => ['url' => '?service=contract', 'icon' => 'heroicon-o-document-text'],
         ];
     }

@@ -22,6 +22,7 @@ trait HasStudentNavigation
         $links = [];
         foreach ([
             'schedule' => [StudentScheduleAttendancePage::class, 'calendar-days'],
+            'forum' => [StudentForum::class, 'chat-bubble-left-right'],
             'tasks' => [StudentAssignments::class, 'clipboard-document-check'],
             'krs' => [StudentStudyPlanPage::class, 'document-plus'],
             'khs' => [StudentGradeReportPage::class, 'chart-bar'],

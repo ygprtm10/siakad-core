@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'forum' => 'Forum kelas',
     'home' => 'Beranda',
     'schedule' => 'Jadwal',
     'tasks' => 'Tugas',

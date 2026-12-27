@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'forum' => 'Class forum',
+    'topic' => 'Discussion title',
+    'message' => 'Write a message',
+    'start_thread' => 'Start discussion',
+    'reply' => 'Reply',
+    'no_threads' => 'No discussions in this class yet.',
     'materials' => 'Materials',
     'search_material' => 'Search topics or file names',
     'open_material' => 'Open material',

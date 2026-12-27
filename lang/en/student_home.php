@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'forum' => 'Class forum',
     'home' => 'Home',
     'schedule' => 'Schedule',
     'tasks' => 'Tasks',

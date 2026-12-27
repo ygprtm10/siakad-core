@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'forum' => 'Forum kelas',
+    'topic' => 'Judul diskusi',
+    'message' => 'Tulis pesan',
+    'start_thread' => 'Mulai diskusi',
+    'reply' => 'Balas',
+    'no_threads' => 'Belum ada diskusi di kelas ini.',
     'materials' => 'Arsip materi',
     'search_material' => 'Cari topik atau nama berkas',
     'open_material' => 'Buka materi',

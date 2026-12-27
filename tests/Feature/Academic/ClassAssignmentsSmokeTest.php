@@ -121,7 +121,13 @@ class ClassAssignmentsSmokeTest extends TestCase
         Livewire::test($page)->assertCanNotSeeTableRecords([$answer])
             ->set('taskClassId', $class->id)->assertDontSee('Explain')
             ->mountAction('assignment')->assertForbidden();
+        $forum = \App\Livewire\Academic\ClassForum::class;
+        Livewire::test($forum, ['lectureId' => $class->id])->assertForbidden();
         $class->lecturers()->create(['employee_id' => $lecturer->id]);
+        Livewire::test($forum, ['lectureId' => $class->id])->set('title', 'Discuss chapter 4')
+            ->set('body', 'Class question')->call('post')->assertSee('Class question');
+        $topicId = \Illuminate\Support\Facades\DB::table('class_forum_posts')->where('lecture_class_id', $class->id)->value('id');
+        $this->get('/academic?service=forum&lecture='.$class->id)->assertOk()->assertSee('Discuss chapter 4');
         $class->update(['contract_content' => '<p>Contract terms 101</p>']);
         $this->get($contractUrl)->assertOk()->assertSee('Contract terms 101');
         $session = $class->sessions()->create([
@@ -165,6 +171,9 @@ class ClassAssignmentsSmokeTest extends TestCase
         $this->actingAs($student->user);
         Filament::setCurrentPanel(Filament::getPanel('student'));
         Livewire::test(\App\Filament\Student\Pages\StudentAssignments::class)->assertSee('Well argued');
+        Livewire::test(\App\Filament\Student\Pages\StudentForum::class)->set('lectureId', $class->id)->assertSee('Discuss chapter 4');
+        Livewire::test($forum, ['lectureId' => $class->id])->set("replies.$topicId", 'Student reply')
+            ->call('post', $topicId)->assertSee('Student reply');
     }
 
     public function test_stale_attendance_does_not_replace_a_newer_answer(): void
