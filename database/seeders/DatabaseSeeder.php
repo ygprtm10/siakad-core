@@ -75,6 +75,7 @@ class DatabaseSeeder extends Seeder
             FinalThesisClosureSeeder::class,
             YudisiumEligibilityAndValidationSeeder::class,
             YudisiumDetailAndRequirementsSeeder::class,
+            YudisiumPeriodSeeder::class,
         ]);
 
         app(WorkUnitSyncService::class)->sync();

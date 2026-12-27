@@ -898,4 +898,88 @@ return [
             'empty' => 'No judicium participant records found to print on the diploma.',
         ],
     ],
+
+    'periods' => [
+        'nav_label' => 'Judicium Period',
+        'label' => 'Judicium Period',
+        'plural_label' => 'Judicium Periods',
+        'title' => 'Judicium Period',
+        'settings_title' => 'Judicium Period Settings',
+        'search_placeholder' => 'Search Judicium Periods',
+        'empty_table' => 'No judicium periods configured yet.',
+        'empty_study_programs' => 'No study programs are currently assigned to this judicium period.',
+        'participant_lock_notice' => 'This judicium period already has registered participants or graduates. Only Graduation Predicate, Registration Dates, and Study Programs without registered students can be modified.',
+        'locked_program_tooltip' => 'This study program already has registered participants in this period and cannot be unchecked.',
+        'selected_programs_counter' => ':selected / :total Study Programs selected',
+
+        'statuses' => [
+            'published' => 'Published',
+            'draft' => 'Draft',
+        ],
+
+        'filters' => [
+            'academic_period' => 'Academic Period',
+            'unit' => 'Unit',
+        ],
+
+        'columns' => [
+            'name' => 'Judicium Period',
+            'registration_dates' => 'Registration Dates',
+            'study_programs' => 'Study Program Distribution',
+            'auto_graduation_predicate' => 'Auto Graduation Predicate',
+            'status' => 'Period Status',
+            'actions' => 'Actions',
+        ],
+
+        'fields' => [
+            'academic_period' => 'Academic Period',
+            'name' => 'Judicium Period Name',
+            'status' => 'Period Status',
+            'registration_start_date' => 'Registration Start Date',
+            'registration_end_date' => 'Registration End Date',
+            'auto_graduation_predicate' => 'Auto Graduation Predicate',
+        ],
+
+        'placeholders' => [
+            'select_period' => '-- Select Academic Period --',
+        ],
+
+        'helpers' => [
+            'name_example' => 'Example: 2023/2024 Odd - Wave I',
+        ],
+
+        'sections' => [
+            'select_study_programs' => 'Select Study Programs*',
+            'select_study_programs_desc' => 'Settings will only be applied to the selected study programs',
+            'study_programs_distribution' => 'Study Program Distribution',
+        ],
+
+        'actions' => [
+            'add' => 'Add Judicium Period',
+            'see_all' => 'View All',
+            'edit_study_programs' => 'Edit Study Programs',
+        ],
+
+        'modals' => [
+            'study_programs_heading' => 'Study Program Distribution - :name',
+            'delete_heading' => 'Delete Judicium Period',
+            'delete_description' => 'Are you sure you want to delete this judicium period?',
+        ],
+
+        'validation' => [
+            'academic_period_required' => 'Academic Period is required.',
+            'name_required' => 'Judicium Period Name is required.',
+            'start_date_required' => 'Registration Start Date is required.',
+            'end_date_required' => 'Registration End Date is required.',
+            'end_date_after_or_equal' => 'Registration End Date must be on or after the Registration Start Date.',
+            'study_programs_required' => 'Select at least 1 study program for this judicium period.',
+            'cannot_delete_with_participants' => 'This judicium period cannot be deleted because it already has registered participants.',
+        ],
+
+        'notifications' => [
+            'created' => 'Judicium period created successfully.',
+            'updated' => 'Judicium period updated successfully.',
+            'deleted' => 'Judicium period deleted successfully.',
+        ],
+    ],
 ];
