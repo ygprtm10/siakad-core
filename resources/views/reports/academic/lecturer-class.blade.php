@@ -23,6 +23,16 @@
 @endif
 @if ($items->isEmpty())
     <p>{{ __('lecturer_home.no_students') }}</p>
+@elseif ($report === 'students')
+    <p>{{ __('lecturer_home.students') }} · {{ $items->count() }}</p>
+    <table>
+        <thead><tr><th>No.</th><th>NIM</th><th>{{ __('lecturer_home.students') }}</th></tr></thead>
+        <tbody>
+            @foreach ($items as $item)
+                <tr><td>{{ $loop->iteration }}</td><td>{{ $item->studyPlan->student?->nim }}</td><td>{{ $item->studyPlan->student?->full_name }}</td></tr>
+            @endforeach
+        </tbody>
+    </table>
 @elseif ($report === 'blocked')
     <p>{{ __('lecturer_home.checked') }} · {{ count($blocked) }} / {{ $items->count() }}</p>
     @if ($blocked)

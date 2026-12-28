@@ -27,7 +27,7 @@ class LecturerClassReportController
             ->where('academic_period_id', $period->id)->where('status', StudyPlanStatus::Approved->value))
             ->with('studyPlan.student')->get()->sortBy('studyPlan.student.full_name');
 
-        $meetings = $report !== 'grades' ? $class->meetings()->with('attendances')->get() : collect();
+        $meetings = in_array($report, ['attendance', 'blocked'], true) ? $class->meetings()->with('attendances')->get() : collect();
         $totals = $meetings->flatMap->attendances->groupBy('student_id')
             ->map(fn ($records) => $records->countBy(fn ($record) => $record->status->value));
         $statuses = AttendanceStatus::cases();

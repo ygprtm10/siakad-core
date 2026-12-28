@@ -65,13 +65,22 @@
         <div x-cloak x-show="panel === 'rps'">
             @include('filament.academic.pages.lecturer-rps', \App\Filament\Academic\LecturerServices::learningPlan($selected->course))
         </div>
-        <ol x-cloak x-show="panel === 'students'">
+        <div x-cloak x-show="panel === 'students'" x-data="{ search: '' }">
+            <div class="course-actions">
+                <input type="search" x-model="search" aria-label="{{ __('lecturer_home.search_students') }}"
+                    placeholder="{{ __('lecturer_home.search_students') }}" style="padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--paper);max-width:100%">
+                <a target="_blank" rel="noopener" href="{{ route('academic.lecturer.report', [$selected->id, 'students']) }}">{{ __('lecturer_home.print') }} ↗</a>
+            </div>
+        <ol>
             @forelse ($selected->studyPlanItems->sortBy('studyPlan.student.full_name') as $item)
-                <li class="campus-row">{{ $loop->iteration }}. {{ $item->studyPlan?->student?->full_name ?? '—' }}</li>
+                <li class="campus-row" x-show="$el.textContent.toLowerCase().includes(search.trim().toLowerCase())">
+                    {{ $loop->iteration }}. {{ $item->studyPlan?->student?->full_name ?? '—' }} · {{ $item->studyPlan?->student?->nim }}
+                </li>
             @empty
                 <li>{{ __('lecturer_home.no_students') }}</li>
             @endforelse
         </ol>
+        </div>
         <ol x-cloak x-show="panel === 'meetings'">
             @forelse ($selected->meetings as $meeting)
                 <li class="campus-row">
