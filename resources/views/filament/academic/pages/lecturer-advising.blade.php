@@ -1,4 +1,3 @@
-@php($prefix = 'academic.lecturer_portal.advising.')
 <section class="campus-card service-panel">
     <div class="service-tools">
         <select wire:model.live="selectedPeriodId" aria-label="{{ __('academic.fields.academic_period') }}">
@@ -7,14 +6,14 @@
             @endforeach
         </select>
         <select wire:model.live="statusFilter" aria-label="{{ __('academic.study_plans.fields.status') }}">
-            <option value="all">{{ __($prefix.'status_all') }}</option>
+            <option value="all">{{ __('academic.lecturer_portal.advising.status_all') }}</option>
             @foreach (['submitted','approved','rejected','draft'] as $status)
                 <option value="{{ $status }}">{{ __('academic.study_plan_statuses.'.$status) }}</option>
             @endforeach
         </select>
-        <input type="search" wire:model.live.debounce.300ms="search" aria-label="{{ __($prefix.'search_label') }}" placeholder="{{ __($prefix.'search_placeholder') }}">
+        <input type="search" wire:model.live.debounce.300ms="search" aria-label="{{ __('academic.lecturer_portal.advising.search_label') }}" placeholder="{{ __('academic.lecturer_portal.advising.search_placeholder') }}">
     </div>
-    <h2>{{ __($prefix.'list_heading') }} ({{ count($this->adviseeRows) }})</h2>
+    <h2>{{ __('academic.lecturer_portal.advising.list_heading') }} ({{ count($this->adviseeRows) }})</h2>
     @forelse ($this->adviseeRows as $row)
         <article class="entry" wire:key="plan-{{ $row['id'] }}">
             <div class="service-tools">
@@ -26,9 +25,9 @@
                     <small>{{ __('academic.student_portal.study_plan.financial_status') }} · {{ $row['is_financially_clear'] ? __('finance.blocking.eligible') : __('finance.blocking.blocked') }}</small>
                 </div>
                 @if ($reviewingStudyPlanId === $row['id'])
-                    <button class="service-button" wire:click="closeReview">{{ __($prefix.'close_review') }}</button>
+                    <button class="service-button" wire:click="closeReview">{{ __('academic.lecturer_portal.advising.close_review') }}</button>
                 @else
-                    <button class="service-button" wire:click="openReview({{ $row['id'] }})">{{ __($prefix.'review_krs') }}</button>
+                    <button class="service-button" wire:click="openReview({{ $row['id'] }})">{{ __('academic.lecturer_portal.advising.review_krs') }}</button>
                 @endif
             </div>
             @if ($reviewingStudyPlanId === $row['id'] && ($review = $this->reviewingDetail))
@@ -44,7 +43,7 @@
                 @endif
                 @if ($review['can_decide'])
                     <label>{{ __('academic.study_plans.fields.rejection_note') }}
-                        <textarea style="width:100%" maxlength="1000" wire:model="revisionNote" placeholder="{{ __($prefix.'revision_note_placeholder') }}"></textarea>
+                        <textarea style="width:100%" maxlength="1000" wire:model="revisionNote" placeholder="{{ __('academic.lecturer_portal.advising.revision_note_placeholder') }}"></textarea>
                     </label>
                     @error('revisionNote') <p role="alert">{{ $message }}</p> @enderror
                     <div class="service-tools">
@@ -55,6 +54,6 @@
             @endif
         </article>
     @empty
-        <p>{{ __($prefix.'empty_advisees') }}</p>
+        <p>{{ __('academic.lecturer_portal.advising.empty_advisees') }}</p>
     @endforelse
 </section>

@@ -1,8 +1,5 @@
 <div class="campus lecturer-workspace">
     @include('filament.student.home-styles')
-    @php
-        $links = \App\Filament\Academic\LecturerServices::links();
-    @endphp
     @include('filament.academic.pages.lecturer-header', ['inClasses' => false])
     <style>
         .lecturer-workspace main{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}

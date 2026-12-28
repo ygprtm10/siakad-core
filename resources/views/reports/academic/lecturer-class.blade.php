@@ -77,11 +77,10 @@
             <tr>
                 <td>{{ $item->studyPlan->student?->full_name }}<br>{{ $item->studyPlan->student?->nim }}</td>
                 @if ($report === 'attendance')
-                    @php($counts = $totals->get($item->studyPlan->student_id, collect()))
                     @foreach ($statuses as $status)
-                        <td>{{ $counts->get($status->value, 0) }}</td>
+                        <td>{{ $totals->get($item->studyPlan->student_id, collect())->get($status->value, 0) }}</td>
                     @endforeach
-                    <td>{{ $meetings->count() - $counts->sum() }}</td>
+                    <td>{{ $meetings->count() - $totals->get($item->studyPlan->student_id, collect())->sum() }}</td>
                 @else
                     @foreach (['attendance_score','assignment_score','midterm_score','final_score','numeric_score','grade_letter'] as $field)
                         <td>{{ $item->$field ?? '—' }}</td>

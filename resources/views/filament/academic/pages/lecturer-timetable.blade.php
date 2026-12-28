@@ -1,6 +1,3 @@
-@php
-    ['sessions' => $sessions, 'start' => $start, 'periods' => $periods, 'period' => $period] = $this->timetable;
-@endphp
 <div class="campus-heading">
     <h2>{{ __('lecturer_home.timetable') }}</h2>
     <a href="{{ url('/academic') }}#schedule">{{ __('lecturer_home.heading') }} →</a>

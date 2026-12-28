@@ -37,4 +37,26 @@ trait UsesLecturerWorkspace
             default => 'filament.academic.pages.lecturer-services',
         };
     }
+
+    protected function getViewData(): array
+    {
+        $data = parent::getViewData();
+        if (! $this->usesLecturerPortal()) {
+            return $data;
+        }
+
+        if (! in_array(static::class, [BulkAttendanceBapPage::class, ClassGridGradingPage::class], true)) {
+            return $data + ['links' => \App\Filament\Academic\LecturerServices::links()];
+        }
+
+        $grading = $this instanceof ClassGridGradingPage;
+        $class = $this->selectedClass;
+        $query = $class ? ['class' => $class->id] : [];
+        $links = [
+            'attendance' => ['url' => BulkAttendanceBapPage::getUrl($query, panel: 'academic'), 'icon' => 'heroicon-o-clipboard-document-check'],
+            'grades' => ['url' => ClassGridGradingPage::getUrl($query, panel: 'academic'), 'icon' => 'heroicon-o-chart-bar'],
+        ];
+
+        return $data + compact('grading', 'class', 'links');
+    }
 }

@@ -46,13 +46,12 @@
             @endforeach
         </div>
         <div x-cloak x-show="panel === 'edom'">
-            @php($summary = $this->evaluationSummary)
-            @if ($summary['count'])
+            @if ($this->evaluationSummary['count'])
                 <div class="campus-heading">
-                    <h3>{{ __('lecturer_home.edom_mean') }} · {{ number_format($summary['average'], 2) }} / 5</h3>
-                    <small>{{ __('lecturer_home.responses') }} · {{ $summary['count'] }}</small>
+                    <h3>{{ __('lecturer_home.edom_mean') }} · {{ number_format($this->evaluationSummary['average'], 2) }} / 5</h3>
+                    <small>{{ __('lecturer_home.responses') }} · {{ $this->evaluationSummary['count'] }}</small>
                 </div>
-                @foreach ($summary['questions'] as $question)
+                @foreach ($this->evaluationSummary['questions'] as $question)
                     <div class="campus-row">
                         <strong>{{ number_format($question['average'], 2) }} / 5</strong>
                         {{ $question['label'] }}
@@ -63,7 +62,7 @@
             @endif
         </div>
         <div x-cloak x-show="panel === 'rps'">
-            @include('filament.academic.pages.lecturer-rps', ['course' => $selected->course])
+            @include('filament.academic.pages.lecturer-rps', \App\Filament\Academic\LecturerServices::learningPlan($selected->course))
         </div>
         <ol x-cloak x-show="panel === 'students'">
             @forelse ($selected->studyPlanItems->sortBy('studyPlan.student.full_name') as $item)

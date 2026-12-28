@@ -1,7 +1,6 @@
-@php($prefix = 'academic.lecturer_portal.attendance.')
 <div class="tools">
-    <h2>{{ __($prefix.($selectedMeetingId ? 'edit_meeting_heading' : 'create_meeting_heading')) }}</h2>
-    <button wire:click="prepareNewMeeting" wire:loading.attr="disabled">+ {{ __($prefix.'new_meeting_button') }}</button>
+    <h2>{{ __('academic.lecturer_portal.attendance.'.($selectedMeetingId ? 'edit_meeting_heading' : 'create_meeting_heading')) }}</h2>
+    <button wire:click="prepareNewMeeting" wire:loading.attr="disabled">+ {{ __('academic.lecturer_portal.attendance.new_meeting_button') }}</button>
 </div>
 @if ($this->meetings)
     <div class="strip">
@@ -18,7 +17,7 @@
     <input type="date" wire:model="meetingDate" required>
 </label>
 <label>{{ __('academic.attendance.fields.topic') }}
-    <input wire:model="topic" maxlength="255" placeholder="{{ __($prefix.'topic_placeholder') }}" required>
+    <input wire:model="topic" maxlength="255" placeholder="{{ __('academic.lecturer_portal.attendance.topic_placeholder') }}" required>
 </label>
 <label>{{ __('academic.attendance.fields.notes') }}
     <textarea rows="2" maxlength="1000" wire:model="notes"></textarea>
@@ -26,7 +25,7 @@
 <div class="tools">
     <h2>{{ __('lecturer_home.students') }} ({{ count($this->studentRows) }})</h2>
     @if ($this->studentRows)
-        <button wire:click="markAllPresent">{{ __($prefix.'mark_all_present') }}</button>
+        <button wire:click="markAllPresent">{{ __('academic.lecturer_portal.attendance.mark_all_present') }}</button>
     @endif
 </div>
 @if ($this->studentRows)
@@ -71,5 +70,5 @@
     <p>{{ __('lecturer_home.no_students') }}</p>
 @endif
 <div class="tools">
-    <button class="primary" wire:loading.attr="disabled" wire:click="saveMeetingAndAttendance">{{ __($prefix.'save_bap_button') }}</button>
+    <button class="primary" wire:loading.attr="disabled" wire:click="saveMeetingAndAttendance">{{ __('academic.lecturer_portal.attendance.save_bap_button') }}</button>
 </div>

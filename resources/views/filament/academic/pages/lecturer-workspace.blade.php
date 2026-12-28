@@ -1,14 +1,5 @@
 <div class="campus lecturer-workspace">
     @include('filament.student.home-styles')
-    @php
-        $grading = $this instanceof \App\Filament\Academic\Pages\ClassGridGradingPage;
-        $class = $this->selectedClass;
-        $query = $class ? ['class' => $class->id] : [];
-        $links = [
-            'attendance' => ['url' => \App\Filament\Academic\Pages\BulkAttendanceBapPage::getUrl($query, panel: 'academic'), 'icon' => 'heroicon-o-clipboard-document-check'],
-            'grades' => ['url' => \App\Filament\Academic\Pages\ClassGridGradingPage::getUrl($query, panel: 'academic'), 'icon' => 'heroicon-o-chart-bar'],
-        ];
-    @endphp
     @include('filament.academic.pages.lecturer-header', ['inClasses' => false, 'active' => $grading ? 'grades' : 'attendance'])
     <style>
         .lecturer-workspace main{display:grid;gap:20px;min-width:0;grid-template-columns:minmax(0,1fr)}

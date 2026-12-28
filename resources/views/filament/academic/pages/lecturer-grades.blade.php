@@ -1,6 +1,5 @@
-@php($prefix = 'academic.lecturer_portal.grading.')
 <div class="tools">
-    <h2>{{ __($prefix.'grid_heading') }}</h2>
+    <h2>{{ __('academic.lecturer_portal.grading.grid_heading') }}</h2>
     @foreach ($this->getCachedHeaderActions() as $action)
         {{ $action }}
     @endforeach
@@ -47,7 +46,7 @@
                         <td>{{ $row['preview_numeric'] }}</td>
                         <td class="{{ $row['preview_passing'] ? 'summary' : '' }}">{{ $row['preview_letter'] }}</td>
                         <td>{{ $row['preview_point'] }}</td>
-                        <td>{{ __($prefix.($row['is_locked'] ? 'status_finalized' : 'status_draft')) }}</td>
+                        <td>{{ __('academic.lecturer_portal.grading.'.($row['is_locked'] ? 'status_finalized' : 'status_draft')) }}</td>
                     </tr>
                 @endforeach
             </tbody>
@@ -56,7 +55,7 @@
     @if (collect($this->gridRows)->contains('is_locked', false))
         <small>{{ __('lecturer_home.score_hint') }}</small>
         <div class="tools">
-            <button class="primary" wire:loading.attr="disabled" wire:click="saveDraftGrades">{{ __($prefix.'save_draft') }}</button>
+            <button class="primary" wire:loading.attr="disabled" wire:click="saveDraftGrades">{{ __('academic.lecturer_portal.grading.save_draft') }}</button>
             <button wire:loading.attr="disabled" wire:confirm="{{ __('lecturer_home.lock_confirm') }}" wire:click="finalizeGrades">
                 {{ __('academic.actions.finalize_grades') }}
             </button>

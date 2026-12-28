@@ -29,4 +29,19 @@ final class LecturerServices
 
         return $links;
     }
+
+    public static function learningPlan(?\App\Models\Academic\Course $course): array
+    {
+        $rps = $course?->rps;
+        $plans = $course?->learningPlans ?? collect();
+        $prefix = 'academic.curriculum_management.courses.';
+        $english = app()->isLocale('en');
+        $description = ($english && filled($rps?->description_en)) || blank($rps?->description_id)
+            ? 'description_en' : 'description_id';
+        $plain = static fn ($value) => trim(html_entity_decode(strip_tags(
+            str_ireplace(['</p>', '<br>', '<br/>', '<br />', '</li>'], "\n", (string) $value)
+        )));
+
+        return compact('rps', 'plans', 'prefix', 'english', 'description', 'plain');
+    }
 }

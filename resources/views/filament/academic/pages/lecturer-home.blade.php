@@ -36,7 +36,7 @@
         @elseif ($this->service === 'proposals')
             @include('filament.academic.pages.lecturer-proposals')
         @elseif ($this->service === 'timetable')
-            @include('filament.academic.pages.lecturer-timetable')
+            @include('filament.academic.pages.lecturer-timetable', $this->timetable)
         @elseif ($this->service === 'calendar')
             @include('filament.academic.pages.lecturer-calendar', $this->calendar)
         @elseif (in_array($this->service, ['contract', 'exams', 'forum', 'materials'], true))
