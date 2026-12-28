@@ -19,6 +19,14 @@
         @elseif ($this->service === 'materials')
             @include('filament.academic.pages.lecturer-materials')
         @elseif ($this->service === 'contract')
+            <h4>{{ __('lecturer_home.teachers') }}</h4>
+            @foreach ($lecture->lecturers()->with('employee')->get() as $teacher)
+                <div class="campus-row">
+                    <strong>{{ $teacher->employee?->full_name_with_titles ?? '—' }}</strong>
+                    @if ($teacher->is_primary) · {{ __('lecturer_home.primary_teacher') }} @endif
+                    · {{ $teacher->sks_load }} SKS
+                </div>
+            @endforeach
             <div style="white-space:pre-line;margin-block:16px">{{ html_entity_decode(strip_tags(str_ireplace(['</p>', '<br>', '<br/>', '<br />', '</li>'], "\n", (string) $lecture->contract_content))) }}</div>
             @if ($url = $lecture->contract_document_url)
                 <div class="course-actions"><a href="{{ $url }}" target="_blank" rel="noopener">{{ $lecture->contract_document_filename }} ↗</a></div>
