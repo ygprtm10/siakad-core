@@ -128,6 +128,14 @@ class Dashboard extends BaseDashboard
     }
 
     #[Computed]
+    public function eligibilityClasses(): Collection
+    {
+        abort_unless($this->lecturerHome(), 403);
+
+        return $this->teaching;
+    }
+
+    #[Computed]
     public function evaluationSummary(): array
     {
         $class = $this->selectedClass;
@@ -271,6 +279,7 @@ class Dashboard extends BaseDashboard
     public function services(): array
     {
         return LecturerServices::links() + [
+            'eligibility' => ['url' => '?service=eligibility', 'icon' => 'heroicon-o-clipboard-document-check'],
             'timetable' => ['url' => '?service=timetable', 'icon' => 'heroicon-o-calendar-days'],
             'proposals' => ['url' => '?service=proposals', 'icon' => 'heroicon-o-academic-cap'],
             'activities' => ['url' => '?service=activities', 'icon' => 'heroicon-o-map-pin'],

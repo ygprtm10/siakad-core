@@ -31,7 +31,9 @@
     </style>
     @include('filament.academic.pages.lecturer-header', ['inClasses' => $this->showClasses || $this->section, 'links' => $this->services, 'onHome' => ! $this->service && ! $this->showClasses && ! $this->section])
     <main class="campus-width">
-        @if ($this->service === 'activities')
+        @if ($this->service === 'eligibility')
+            @include('filament.academic.pages.lecturer-eligibility')
+        @elseif ($this->service === 'activities')
             @include('filament.academic.pages.lecturer-activities')
         @elseif ($this->service === 'proposals')
             @include('filament.academic.pages.lecturer-proposals')
