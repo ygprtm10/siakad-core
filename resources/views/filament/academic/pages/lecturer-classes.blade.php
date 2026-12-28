@@ -49,8 +49,9 @@
             @if ($this->evaluationSummary['count'])
                 <div class="campus-heading">
                     <h3>{{ __('lecturer_home.edom_mean') }} · {{ number_format($this->evaluationSummary['average'], 2) }} / 5</h3>
-                    <small>{{ __('lecturer_home.responses') }} · {{ $this->evaluationSummary['count'] }}</small>
+                    <small>{{ __('lecturer_home.responses') }} · {{ $this->evaluationSummary['count'] }} / {{ $this->evaluationSummary['participants'] }}</small>
                 </div>
+                <p>{{ __('lecturer_home.open_responses') }} · {{ $this->evaluationSummary['comments_count'] }}</p>
                 @foreach ($this->evaluationSummary['questions'] as $question)
                     <div class="campus-row">
                         <strong>{{ number_format($question['average'], 2) }} / 5</strong>

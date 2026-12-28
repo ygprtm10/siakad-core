@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'open_responses' => 'Jawaban terbuka',
     'teaching' => 'Perkuliahan',
     'guidance' => 'Bimbingan',
     'planning' => 'Jadwal dan ujian',

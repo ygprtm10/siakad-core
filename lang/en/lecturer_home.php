@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'open_responses' => 'Open responses',
     'teaching' => 'Teaching',
     'guidance' => 'Advising',
     'planning' => 'Schedules and exams',

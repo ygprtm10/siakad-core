@@ -143,7 +143,7 @@ class Dashboard extends BaseDashboard
         $responses = $class->evaluationResponses()
             ->where('academic_period_id', $class->academic_period_id)
             ->where('lecturer_id', auth()->user()->lecturer->id)
-            ->whereNotNull('submitted_at')->get(['answers', 'average_score']);
+            ->whereNotNull('submitted_at')->get(['answers', 'average_score', 'comment']);
 
         $scores = [];
         foreach ($responses as $response) {
@@ -158,7 +158,7 @@ class Dashboard extends BaseDashboard
                 'average' => collect($scores[$question->id])->avg(),
             ]);
 
-        return ['count' => $responses->count(), 'average' => $responses->avg('average_score'), 'questions' => $questions];
+        return ['participants' => $class->participants, 'comments_count' => $responses->filter(fn ($response) => filled($response->comment))->count(), 'count' => $responses->count(), 'average' => $responses->avg('average_score'), 'questions' => $questions];
     }
 
     #[Computed]
