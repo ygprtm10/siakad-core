@@ -13,6 +13,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -22,6 +23,7 @@ use Throwable;
  * - Kelompok Pelanggaran (ms-kelompokpelanggaran)
  * - Sanksi Pelanggaran (ms-sanksipelanggaran)
  * - Daftar Pelanggaran (list-pelanggaranmhs)
+ * - Validasi Pelanggaran (set-validasipelanggaran)
  */
 class StudentViolationService
 {
@@ -357,6 +359,231 @@ class StudentViolationService
 
         DB::transaction(static function () use ($sanction): void {
             $sanction->delete();
+        });
+    }
+
+    /**
+     * Build an empty placeholder student violation validation summary payload
+     * (zero @php logic needed in Blade).
+     *
+     * @return array<string, mixed>
+     */
+    public function emptyStudentViolationValidationSummary(): array
+    {
+        return [
+            'has_student' => false,
+            'student_id' => null,
+            'student_label' => '-',
+            'faculty_name' => '-',
+            'study_program_name' => '-',
+            'entry_period_label' => '-',
+            'semester_number' => '-',
+            'ipk_formatted' => '-',
+            'total_points' => 0,
+            'total_valid_points' => 0,
+            'summary_items' => [
+                ['label' => __('student_violation.validation_page.summary.name'), 'value' => '-'],
+                ['label' => __('student_violation.validation_page.summary.faculty'), 'value' => '-'],
+                ['label' => __('student_violation.validation_page.summary.study_program'), 'value' => '-'],
+                ['label' => __('student_violation.validation_page.summary.entry_period'), 'value' => '-'],
+                ['label' => __('student_violation.validation_page.summary.semester'), 'value' => '-'],
+                ['label' => __('student_violation.validation_page.summary.ipk'), 'value' => '-'],
+                ['label' => __('student_violation.validation_page.summary.total_points'), 'value' => '0', 'badge_color' => 'warning'],
+                ['label' => __('student_violation.validation_page.summary.total_valid_points'), 'value' => '0', 'badge_color' => 'danger'],
+            ],
+            'violations' => [],
+        ];
+    }
+
+    /**
+     * Build view-ready student summary and ordered violation list for Validasi Pelanggaran
+     * (zero @php logic needed in Blade).
+     *
+     * @return array{
+     *     has_student: bool,
+     *     student_id: int|null,
+     *     student_label: string,
+     *     faculty_name: string,
+     *     study_program_name: string,
+     *     entry_period_label: string,
+     *     semester_number: int|string,
+     *     ipk_formatted: string,
+     *     total_points: int,
+     *     total_valid_points: int,
+     *     summary_items: list<array{label: string, value: string, badge_color?: string}>,
+     *     violations: list<array<string, mixed>>,
+     * }
+     */
+    public function buildStudentViolationValidationSummary(int $studentId): array
+    {
+        $student = Student::query()
+            ->withoutUnitScope()
+            ->with([
+                'studyProgram.faculty',
+                'entryPeriod',
+                'semesterStatuses.academicPeriod',
+            ])
+            ->find($studentId);
+
+        if (! $student instanceof Student) {
+            return $this->emptyStudentViolationValidationSummary();
+        }
+
+        $violations = StudentViolation::query()
+            ->where('student_id', $student->getKey())
+            ->with([
+                'academicPeriod',
+                'violationType',
+                'violationGroup',
+                'sanction',
+                'validator',
+            ])
+            ->orderByDesc('ref_academic_period_id')
+            ->orderByDesc('violation_date')
+            ->orderByDesc('id')
+            ->get();
+
+        $totalPoints = 0;
+        $totalValidPoints = 0;
+        $rows = [];
+
+        foreach ($violations->values() as $idx => $violation) {
+            $points = max(0, (int) $violation->points);
+            $isValid = (bool) $violation->is_valid;
+
+            $totalPoints += $points;
+            if ($isValid) {
+                $totalValidPoints += $points;
+            }
+
+            $fileUrl = filled($violation->supporting_file_path)
+                ? Storage::disk('public')->url((string) $violation->supporting_file_path)
+                : null;
+            $fileName = filled($violation->supporting_file_path)
+                ? basename((string) $violation->supporting_file_path)
+                : null;
+
+            $typeAndGroup = trim(implode(' — ', array_filter([
+                (string) ($violation->violationType?->name ?? ''),
+                (string) ($violation->violationGroup?->name ?? ''),
+            ]))) ?: '-';
+
+            $rows[] = [
+                'id' => (int) $violation->getKey(),
+                'no' => $idx + 1,
+                'period_name' => (string) ($violation->academicPeriod?->name ?? '-'),
+                'type_and_group_label' => $typeAndGroup,
+                'name' => (string) $violation->name,
+                'sanction_name' => (string) ($violation->sanction?->name ?? '-'),
+                'date_formatted' => AcademicPeriod::formatLocalizedDate($violation->violation_date) ?? '-',
+                'points' => $points,
+                'file_url' => $fileUrl,
+                'file_name' => $fileName,
+                'is_valid' => $isValid,
+            ];
+        }
+
+        $latestStatus = $student->resolveLatestSemesterStatus();
+        $semesterNumber = (int) ($latestStatus?->semester_number ?? $student->current_semester ?? 1);
+        $ipkRaw = (float) ($latestStatus?->gpa ?? $student->gpa ?? 0.0);
+        $ipkFormatted = number_format($ipkRaw, 2, ',', '.');
+
+        $studentLabel = sprintf('%s - %s', (string) $student->nim, (string) $student->full_name);
+        $facultyName = (string) ($student->studyProgram?->faculty?->name ?? '-');
+        $studyProgramName = (string) ($student->studyProgram?->name ?? '-');
+        $entryPeriodLabel = (string) ($student->entryPeriod?->name ?? ($student->entry_period_code ?: '-'));
+
+        return [
+            'has_student' => true,
+            'student_id' => (int) $student->getKey(),
+            'student_label' => $studentLabel,
+            'faculty_name' => $facultyName,
+            'study_program_name' => $studyProgramName,
+            'entry_period_label' => $entryPeriodLabel,
+            'semester_number' => $semesterNumber,
+            'ipk_formatted' => $ipkFormatted,
+            'total_points' => $totalPoints,
+            'total_valid_points' => $totalValidPoints,
+            'summary_items' => [
+                ['label' => __('student_violation.validation_page.summary.name'), 'value' => $studentLabel],
+                ['label' => __('student_violation.validation_page.summary.faculty'), 'value' => $facultyName],
+                ['label' => __('student_violation.validation_page.summary.study_program'), 'value' => $studyProgramName],
+                ['label' => __('student_violation.validation_page.summary.entry_period'), 'value' => $entryPeriodLabel],
+                ['label' => __('student_violation.validation_page.summary.semester'), 'value' => (string) $semesterNumber],
+                ['label' => __('student_violation.validation_page.summary.ipk'), 'value' => $ipkFormatted],
+                ['label' => __('student_violation.validation_page.summary.total_points'), 'value' => (string) $totalPoints, 'badge_color' => 'warning'],
+                ['label' => __('student_violation.validation_page.summary.total_valid_points'), 'value' => (string) $totalValidPoints, 'badge_color' => 'danger'],
+            ],
+            'violations' => $rows,
+        ];
+    }
+
+    /**
+     * Persist inline violation validation checkboxes transactionally,
+     * stamping validated_by/validated_at when checked and clearing when unchecked.
+     *
+     * @param  array<int|string, mixed>  $rows
+     */
+    public function saveStudentViolationsValidation(
+        int $studentId,
+        array $rows,
+        ?int $userId,
+    ): int {
+        if ($studentId <= 0 || $rows === []) {
+            return 0;
+        }
+
+        return DB::transaction(static function () use ($studentId, $rows, $userId): int {
+            $violations = StudentViolation::query()
+                ->where('student_id', $studentId)
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            if ($violations->isEmpty()) {
+                return 0;
+            }
+
+            $updated = 0;
+
+            foreach ($rows as $violationId => $rowData) {
+                if (! is_numeric($violationId)) {
+                    continue;
+                }
+
+                /** @var StudentViolation|null $violation */
+                $violation = $violations->get((int) $violationId);
+                if (! $violation instanceof StudentViolation) {
+                    continue;
+                }
+
+                $isValid = is_array($rowData)
+                    ? filter_var($rowData['is_valid'] ?? false, FILTER_VALIDATE_BOOLEAN)
+                    : filter_var($rowData, FILTER_VALIDATE_BOOLEAN);
+
+                $validatedBy = $violation->validated_by;
+                $validatedAt = $violation->validated_at;
+
+                if ($isValid) {
+                    if (! (bool) $violation->is_valid || $validatedAt === null) {
+                        $validatedBy = $userId;
+                        $validatedAt = now();
+                    }
+                } else {
+                    $validatedBy = null;
+                    $validatedAt = null;
+                }
+
+                $violation->update([
+                    'is_valid' => $isValid,
+                    'validated_by' => $validatedBy,
+                    'validated_at' => $validatedAt,
+                ]);
+
+                $updated++;
+            }
+
+            return $updated;
         });
     }
 

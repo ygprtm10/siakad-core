@@ -23,6 +23,7 @@ use App\Http\Controllers\Academic\LetterTemplatePreviewController;
 use App\Http\Controllers\Academic\MonitoringPerkuliahanPrintController;
 use App\Http\Controllers\Academic\OutcomeReportPrintController;
 use App\Http\Controllers\Academic\ShortSemesterCourseController;
+use App\Http\Controllers\Academic\SkpiReportController;
 use App\Http\Controllers\Academic\StudentAcademicReportController;
 use App\Http\Controllers\Academic\StudentActivityController;
 use App\Http\Controllers\Academic\StudentEvaluationReportController;
@@ -277,6 +278,11 @@ Route::middleware(['auth'])->get('/academic/semester-pendek/template-import', [S
 // Authenticated 7-sheet Excel template download for Kemahasiswaan > Aktivitas > Aktivitas dan Prestasi.
 Route::middleware(['auth'])->get('/academic/kemahasiswaan/template-aktivitas-prestasi', [StudentActivityController::class, 'templateImport'])
     ->name('academic.student-activities.template-import');
+
+// Authenticated Bilingual A4 Printable SKPI Report for Kemahasiswaan > SKPI > SKPI Mahasiswa.
+Route::middleware(['auth'])->get('/academic/rep-skpi/{student}', [SkpiReportController::class, 'show'])
+    ->whereNumber('student')
+    ->name('academic.kemahasiswaan.skpi.print');
 
 // Authenticated printable A4 consultation recap for Proposal Tugas Akhir > Rekap Percakapan Bimbingan.
 Route::middleware(['auth'])->get('/academic/rep-bimbingan-proposal/{thesisProposal}', [ThesisProposalConsultationPrintController::class, 'show'])

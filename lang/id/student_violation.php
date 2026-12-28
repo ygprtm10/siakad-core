@@ -191,4 +191,46 @@ return [
             'sanction_type_mismatch' => 'Sanksi pelanggaran harus sesuai dengan jenis pelanggaran yang dipilih.',
         ],
     ],
+
+    'validation_page' => [
+        'nav_label' => 'Validasi Pelanggaran',
+        'heading' => 'Validasi Pelanggaran Mahasiswa',
+        'search' => [
+            'student_label' => 'Mahasiswa',
+            'student_placeholder' => 'Cari NIM atau Nama Mahasiswa',
+            'submit' => 'Cari Mahasiswa',
+            'empty_prompt' => 'Pilih mahasiswa terlebih dahulu untuk melihat dan memvalidasi data pelanggaran.',
+        ],
+        'summary' => [
+            'heading' => 'Informasi Mahasiswa',
+            'name' => 'Nama',
+            'faculty' => 'Fakultas',
+            'study_program' => 'Program Studi',
+            'entry_period' => 'Periode Masuk',
+            'semester' => 'Semester',
+            'ipk' => 'IPK',
+            'total_points' => 'Total Poin',
+            'total_valid_points' => 'Total Poin Valid',
+        ],
+        'violations' => [
+            'heading' => 'Data Pelanggaran',
+            'empty' => 'Mahasiswa ini belum memiliki data pelanggaran.',
+        ],
+        'table' => [
+            'no' => 'No.',
+            'period' => 'Periode',
+            'type_group' => 'Jenis & Kelompok',
+            'violation' => 'Pelanggaran',
+            'sanction' => 'Sanksi',
+            'date' => 'Tanggal',
+            'points' => 'Poin',
+            'file' => 'File',
+            'valid' => 'Valid?',
+            'download_file' => 'Unduh Berkas',
+        ],
+        'notifications' => [
+            'student_not_found' => 'Data mahasiswa tidak ditemukan.',
+            'saved' => 'Validasi :count data pelanggaran mahasiswa berhasil disimpan.',
+        ],
+    ],
 ];

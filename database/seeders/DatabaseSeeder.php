@@ -82,6 +82,8 @@ class DatabaseSeeder extends Seeder
             ShortSemesterPeriodsSeeder::class,
             StudentActivitySeeder::class,
             ActivityValidationAndViolationsSeeder::class,
+            SkpiProgramSettingSeeder::class,
+            ViolationValidationAndSkpiSeeder::class,
         ]);
 
         app(WorkUnitSyncService::class)->sync();

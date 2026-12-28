@@ -191,4 +191,46 @@ return [
             'sanction_type_mismatch' => 'Violation sanction must belong to the selected violation type.',
         ],
     ],
+
+    'validation_page' => [
+        'nav_label' => 'Violation Validation',
+        'heading' => 'Student Violation Validation',
+        'search' => [
+            'student_label' => 'Student',
+            'student_placeholder' => 'Search Student ID or Name',
+            'submit' => 'Find Student',
+            'empty_prompt' => 'Select a student first to view and validate their violation records.',
+        ],
+        'summary' => [
+            'heading' => 'Student Information',
+            'name' => 'Name',
+            'faculty' => 'Faculty',
+            'study_program' => 'Study Program',
+            'entry_period' => 'Entry Period',
+            'semester' => 'Semester',
+            'ipk' => 'GPA',
+            'total_points' => 'Total Points',
+            'total_valid_points' => 'Total Valid Points',
+        ],
+        'violations' => [
+            'heading' => 'Violation Records',
+            'empty' => 'This student has no recorded violations.',
+        ],
+        'table' => [
+            'no' => 'No.',
+            'period' => 'Period',
+            'type_group' => 'Type & Group',
+            'violation' => 'Violation',
+            'sanction' => 'Sanction',
+            'date' => 'Date',
+            'points' => 'Points',
+            'file' => 'File',
+            'valid' => 'Valid?',
+            'download_file' => 'Download File',
+        ],
+        'notifications' => [
+            'student_not_found' => 'Student record not found.',
+            'saved' => 'Validation for :count student violation record(s) saved successfully.',
+        ],
+    ],
 ];

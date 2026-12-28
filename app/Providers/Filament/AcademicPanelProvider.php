@@ -34,6 +34,8 @@ use App\Filament\Academic\Pages\RoomUsageRecapPage;
 use App\Filament\Academic\Pages\SemesterStatusPage;
 use App\Filament\Academic\Pages\StudentActivityValidationPage;
 use App\Filament\Academic\Pages\StudentEvaluationPage;
+use App\Filament\Academic\Pages\StudentSkpiReportPage;
+use App\Filament\Academic\Pages\StudentViolationValidationPage;
 use App\Filament\Academic\Pages\UniversityProfilePage;
 use App\Filament\Academic\Pages\YudisiumDocumentNumberingPage;
 use App\Filament\Academic\Resources\AcademicAdvisors\AcademicAdvisorResource;
@@ -61,6 +63,7 @@ use App\Filament\Academic\Resources\ShortSemesterConfigs\ShortSemesterConfigReso
 use App\Filament\Academic\Resources\ShortSemesterCourses\ShortSemesterCourseResource;
 use App\Filament\Academic\Resources\ShortSemesterParticipants\ShortSemesterParticipantResource;
 use App\Filament\Academic\Resources\ShortSemesterPeriods\ShortSemesterPeriodResource;
+use App\Filament\Academic\Resources\SkpiProgramSettings\SkpiProgramSettingResource;
 use App\Filament\Academic\Resources\ThesisRequirementReferences\ThesisRequirementReferenceResource;
 use App\Filament\Academic\Resources\GradeConversions\GradeConversionListResource;
 use App\Filament\Academic\Resources\GradeWhitenings\GradeWhiteningResource;
@@ -302,7 +305,15 @@ class AcademicPanelProvider extends PanelProvider
                     ->visible(static fn (): bool => StudentViolationTypeResource::canViewAny()
                         || StudentViolationGroupResource::canViewAny()
                         || StudentViolationSanctionResource::canViewAny()
-                        || StudentViolationResource::canViewAny()),
+                        || StudentViolationResource::canViewAny()
+                        || StudentViolationValidationPage::canAccess()),
+                NavigationItem::make(static fn (): string => __('skpi.parent_label'))
+                    ->key('academic.kemahasiswaan.skpi')
+                    ->group(static fn (): string => __('academic.nav_groups.kemahasiswaan'))
+                    ->icon(Heroicon::OutlinedDocumentCheck)
+                    ->sort(3)
+                    ->visible(static fn (): bool => SkpiProgramSettingResource::canViewAny()
+                        || StudentSkpiReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))
