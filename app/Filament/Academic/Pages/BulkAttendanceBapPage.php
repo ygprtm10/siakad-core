@@ -20,6 +20,8 @@ use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 
 /**
@@ -170,7 +172,10 @@ class BulkAttendanceBapPage extends Page
             return;
         }
 
+        $studentIds = $this->enrolledStudents->modelKeys();
         $this->validate([
+            'attendanceStatuses' => [Rule::array($studentIds), 'size:'.count($studentIds)],
+            'attendanceStatuses.*' => ['required', 'string', Rule::enum(AttendanceStatus::class)],
             'meetingDate' => ['required', 'date'],
             'topic' => ['required', 'string', 'min:3', 'max:255'],
             'notes' => ['nullable', 'string', 'max:1000'],
@@ -204,13 +209,15 @@ class BulkAttendanceBapPage extends Page
                     ->whereKey($this->selectedMeetingId)
                     ->firstOrFail();
 
-                $meeting->forceFill([
-                    'meeting_date' => $this->meetingDate,
-                    'topic' => trim($this->topic),
-                    'notes' => $this->notes !== '' ? trim($this->notes) : null,
-                ])->save();
+                DB::transaction(function () use ($meeting, $attendanceService): void {
+                    $meeting->forceFill([
+                        'meeting_date' => $this->meetingDate,
+                        'topic' => trim($this->topic),
+                        'notes' => $this->notes !== '' ? trim($this->notes) : null,
+                    ])->save();
 
-                $attendanceService->recordBulkAttendance($meeting, $this->attendanceStatuses);
+                    $attendanceService->recordBulkAttendance($meeting, $this->attendanceStatuses);
+                });
 
                 Notification::make()
                     ->title(__('academic.notifications.attendance_saved'))

@@ -720,7 +720,23 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
             ->assertDontSee('INV-EXAM-PRIVATE')->assertDontSee('7654321')->assertDontSee('7.654.321');
         $invoice->update(['status' => InvoiceStatus::Paid]);
         $this->get($blockedUrl)->assertOk()->assertDontSee($student->nim);
-        $meeting->attendances()->where('student_id', $student->id)->update(['status' => AttendanceStatus::Absent->value]);
+        $editor = Livewire::test(BulkAttendanceBapPage::class)
+            ->set('selectedClassId', $courseClass->id)
+            ->call('selectMeeting', $meeting->id)
+            ->assertSet("attendanceStatuses.{$student->id}", AttendanceStatus::Present->value)
+            ->set('topic', 'Revised topic')
+            ->set("attendanceStatuses.{$advisee->id}", AttendanceStatus::Absent->value)
+            ->call('saveMeetingAndAttendance')->assertHasErrors('attendanceStatuses');
+        $this->assertSame('Algorithms and Complexity Analysis', $meeting->refresh()->topic);
+        $this->assertFalse($meeting->attendances()->where('student_id', $advisee->id)->exists());
+
+        $editor->set('attendanceStatuses', [$student->id => 'invalid'])
+            ->call('saveMeetingAndAttendance')->assertHasErrors("attendanceStatuses.{$student->id}")
+            ->set("attendanceStatuses.{$student->id}", AttendanceStatus::Absent->value)
+            ->call('saveMeetingAndAttendance')->assertHasNoErrors()
+            ->call('prepareNewMeeting')->assertSet('selectedMeetingId', null)
+            ->call('selectMeeting', $meeting->id)->assertSet('topic', 'Revised topic')
+            ->assertSet("attendanceStatuses.{$student->id}", AttendanceStatus::Absent->value);
         $this->get($blockedUrl)->assertOk()->assertSee($student->nim)->assertSee('0%')->assertDontSee($advisee->nim);
 
         // 3. Academic Advisory (Perwalian): open review & approve submitted KRS.
