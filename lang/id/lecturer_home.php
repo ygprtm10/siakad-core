@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'search_activities' => 'Cari mahasiswa atau kegiatan',
+    'print_activities' => 'Cetak daftar',
     'all_statuses' => 'Semua status',
     'teachers' => 'Dosen pengajar',
     'primary_teacher' => 'Dosen utama',

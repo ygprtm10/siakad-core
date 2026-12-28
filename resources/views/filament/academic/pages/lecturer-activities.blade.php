@@ -1,3 +1,10 @@
+<style>
+    @media print {
+        .campus-nav,.campus-header,.field-form,.activity-controls,.campus-heading form{display:none!important}
+        .campus-card{break-inside:avoid}
+    }
+</style>
+<div x-data="{ search: '', kind: '' }">
 <div class="campus-heading">
     <h2>{{ __('lecturer_home.activities') }}</h2>
     <form>
@@ -39,8 +46,20 @@
         </form>
     </details>
 @endif
+<div class="activity-controls field-form">
+    <label>{{ __('lecturer_home.search_activities') }}<input type="search" x-model="search"></label>
+    <label>{{ __('lecturer_home.kind') }}
+        <select x-model="kind">
+            <option value="">{{ __('lecturer_home.all_statuses') }}</option>
+            <option value="KKN">KKN</option>
+            <option value="other">{{ __('lecturer_home.other') }}</option>
+        </select>
+    </label>
+    <button type="button" class="pill" x-on:click="window.print()">{{ __('lecturer_home.print_activities') }}</button>
+</div>
 @forelse ($this->activities as $row)
-    <article class="campus-card" wire:key="field-{{ $row->id }}">
+    <article class="campus-card" wire:key="field-{{ $row->id }}" data-kind="{{ $row->kind }}"
+        x-show="(!kind || kind === $el.dataset.kind) && $el.textContent.toLowerCase().includes(search.toLowerCase())">
         <small>{{ $this->advisees->find($row->student_id)->full_name }} · {{ $row->kind === 'KKN' ? 'KKN' : __('lecturer_home.other') }}</small>
         <h3>{{ $row->title }} · {{ $row->progress }}%</h3>
         <p>{{ $row->location }} · {{ $row->starts_on }} – {{ $row->ends_on }}</p>
@@ -53,3 +72,4 @@
 @empty
     <p class="campus-card">{{ __('lecturer_home.empty_activities') }}</p>
 @endforelse
+</div>

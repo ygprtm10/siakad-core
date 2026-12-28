@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'search_activities' => 'Search students or activities',
+    'print_activities' => 'Print list',
     'all_statuses' => 'All statuses',
     'teachers' => 'Teaching lecturers',
     'primary_teacher' => 'Primary lecturer',
