@@ -73,6 +73,9 @@ use App\Filament\Academic\Resources\MandatoryElectiveCourseGroups\MandatoryElect
 use App\Filament\Academic\Resources\OutcomeManagements\OutcomeManagementResource;
 use App\Filament\Academic\Resources\QuestionnaireAnswers\QuestionnaireAnswerResource;
 use App\Filament\Academic\Resources\QuestionnaireQuestions\QuestionnaireQuestionResource;
+use App\Filament\Academic\Resources\StudentActivities\StudentActivityResource;
+use App\Filament\Academic\Resources\StudentActivityGroups\StudentActivityGroupResource;
+use App\Filament\Academic\Resources\StudentActivityTypes\StudentActivityTypeResource;
 use App\Filament\Academic\Resources\StudentExits\StudentExitResource;
 use App\Filament\Academic\Resources\StudentHolds\StudentHoldResource;
 use App\Filament\Academic\Resources\StudyConcentrations\StudyConcentrationResource;
@@ -169,6 +172,7 @@ class AcademicPanelProvider extends PanelProvider
             ->navigationGroups([
                 NavigationGroup::make(static fn (): string => __('academic.nav_groups.portal')),
                 NavigationGroup::make(static fn (): string => __('academic.nav_groups.perkuliahan')),
+                NavigationGroup::make(static fn (): string => __('academic.nav_groups.kemahasiswaan')),
                 NavigationGroup::make(static fn (): string => __('academic.nav_groups.data_pelengkap')),
                 NavigationGroup::make(static fn (): string => __('academic.nav_groups.laporan')),
                 NavigationGroup::make(static fn (): string => __('academic.nav_groups.setting')),
@@ -268,6 +272,14 @@ class AcademicPanelProvider extends PanelProvider
                         || ShortSemesterPeriodResource::canViewAny()
                         || ShortSemesterCourseResource::canViewAny()
                         || ShortSemesterParticipantResource::canViewAny()),
+                NavigationItem::make(static fn (): string => __('student_activity.parent_label'))
+                    ->key('academic.kemahasiswaan.aktivitas')
+                    ->group(static fn (): string => __('academic.nav_groups.kemahasiswaan'))
+                    ->icon(Heroicon::OutlinedTrophy)
+                    ->sort(1)
+                    ->visible(static fn (): bool => StudentActivityTypeResource::canViewAny()
+                        || StudentActivityGroupResource::canViewAny()
+                        || StudentActivityResource::canViewAny()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))
