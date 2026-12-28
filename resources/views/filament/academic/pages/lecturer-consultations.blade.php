@@ -7,6 +7,7 @@
     .topics button:is(:hover,[aria-pressed=true]){background:var(--bg);color:var(--accent)}
     .threads .message{border-radius:15px;padding:14px;background:var(--bg);width:fit-content;max-width:93%}
     .threads .sent{margin-left:auto;background:color-mix(in srgb,var(--accent) 12%,var(--paper))}
+    @media(max-width:760px){.threads .topics{max-height:30vh}.threads button{min-height:44px}}
     .threads .message p{white-space:pre-wrap}
 </style>
 <div class="threads">

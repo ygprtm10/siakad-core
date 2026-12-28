@@ -24,6 +24,25 @@
         .lecturer-workspace .fi-ta-content{overflow-x:auto}
         .lecturer-workspace .fi-ta-table{min-width:100%}
         @media(max-width:760px){.lecturer-workspace main{padding-bottom:110px}.service-head{padding:18px}.service-head nav a{font-size:12px;padding:8px}}
+        .lecturer-workspace .fi-ta-actions{flex-wrap:wrap}
+        @media(max-width:1000px){
+            .lecturer-workspace .fi-ta-table,
+            .lecturer-workspace .fi-ta-table tbody{display:block;width:100%}
+            .lecturer-workspace .fi-ta-table thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+            .lecturer-workspace .fi-ta-table .fi-ta-row{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;padding:16px;background:var(--paper)}
+            .lecturer-workspace .fi-ta-row .fi-ta-cell{display:block;padding:0;min-width:0}
+            .lecturer-workspace .fi-ta-row .fi-ta-cell[data-label]{display:grid;grid-template-columns:36% minmax(0,1fr);align-items:center;gap:8px}
+            .lecturer-workspace .fi-ta-cell[data-label]::before{content:attr(data-label);color:var(--muted);font-size:12px}
+            .lecturer-workspace .fi-ta-cell .fi-ta-col{padding:0;white-space:normal;overflow-wrap:anywhere}
+            .lecturer-workspace .fi-ta-cell .fi-ta-text-item{white-space:normal}
+            .lecturer-workspace .fi-ta-cell .fi-ta-actions{justify-content:flex-start;padding:12px 0 0;border-top:1px solid var(--line)}
+        }
+        @media(max-width:600px){
+            .service-head nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+            .service-head nav svg{flex:none}
+            .service-tools :is(select,input,.service-button){width:100%;min-height:44px}
+            .service-panel .entry .service-tools{align-items:stretch;flex-direction:column}
+        }
     </style>
     <main class="campus-width">
         <header class="service-head">

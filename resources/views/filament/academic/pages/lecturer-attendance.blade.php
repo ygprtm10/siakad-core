@@ -30,7 +30,18 @@
     @endif
 </div>
 @if ($this->studentRows)
-    <div class="matrix">
+    <style>
+        @media(max-width:600px){
+            .attendance-list table,.attendance-list tbody{display:block}
+            .attendance-list thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+            .attendance-list tr{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
+            .matrix.attendance-list tr :is(th,td){position:static;padding:0;border:0;max-width:none;min-width:0}
+            .attendance-list th,.attendance-list td:first-of-type{grid-column:1/-1}
+            .attendance-list select{width:100%;min-height:44px}
+            .attendance-list td:last-child{text-align:right}
+        }
+    </style>
+    <div class="matrix attendance-list">
         <table>
             <thead><tr>
                 <th>{{ __('admission.applicants.fields.full_name') }}</th>

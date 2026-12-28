@@ -141,13 +141,18 @@ class GradeAssignments extends Page implements HasTable
                 ->whereHas('assignment', fn ($query) => $query->whereIn('lecture_class_id', $classes()->select('lecture_class_id'))))
             ->defaultSort('created_at', 'desc')
             ->columns([
-                TextColumn::make('assignment.lectureClass.course.name')->label(__('academic.class_data.assignments.course'))
+                TextColumn::make('assignment.lectureClass.course.name')
+                    ->extraCellAttributes(fn (TextColumn $column) => ['data-label' => e($column->getLabel())])->label(__('academic.class_data.assignments.course'))
                     ->description(fn ($record) => $record->assignment->lectureClass->name),
-                TextColumn::make('assignment.title')->label(__('academic.class_data.assignments.title'))->wrap(),
-                TextColumn::make('student.full_name')->label(__('academic.class_data.assignments.student'))
+                TextColumn::make('assignment.title')
+                    ->extraCellAttributes(fn (TextColumn $column) => ['data-label' => e($column->getLabel())])->label(__('academic.class_data.assignments.title'))->wrap(),
+                TextColumn::make('student.full_name')
+                    ->extraCellAttributes(fn (TextColumn $column) => ['data-label' => e($column->getLabel())])->label(__('academic.class_data.assignments.student'))
                     ->description(fn ($record) => $record->student?->nim)->searchable(),
-                TextColumn::make('created_at')->label(__('academic.class_data.assignments.sent'))->dateTime('d/m/Y H:i'),
-                TextColumn::make('score')->label(__('academic.class_data.assignments.score'))->placeholder('—'),
+                TextColumn::make('created_at')
+                    ->extraCellAttributes(fn (TextColumn $column) => ['data-label' => e($column->getLabel())])->label(__('academic.class_data.assignments.sent'))->dateTime('d/m/Y H:i'),
+                TextColumn::make('score')
+                    ->extraCellAttributes(fn (TextColumn $column) => ['data-label' => e($column->getLabel())])->label(__('academic.class_data.assignments.score'))->placeholder('—'),
             ])
             ->recordActions([
                 Action::make('grade')->label(__('academic.class_data.assignments.grade'))

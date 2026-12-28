@@ -97,20 +97,25 @@ class ThesisSupervisionPage extends Page implements HasTable
             })
             ->columns([
                 TextColumn::make('academicPeriod.code')
+                    ->extraCellAttributes(fn (TextColumn $column) => ['data-label' => e($column->getLabel())])
                     ->label(__('academic.fields.academic_period'))
                     ->sortable(),
                 TextColumn::make('student.nim')
+                    ->extraCellAttributes(fn (TextColumn $column) => ['data-label' => e($column->getLabel())])
                     ->label(__('admission.applicants.fields.nim'))
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('student.full_name')
+                    ->extraCellAttributes(fn (TextColumn $column) => ['data-label' => e($column->getLabel())])
                     ->label(__('admission.applicants.fields.full_name'))
                     ->searchable(),
                 TextColumn::make('title')
+                    ->extraCellAttributes(fn (TextColumn $column) => ['data-label' => e($column->getLabel())])
                     ->label(__('academic.final_projects.fields.title'))
                     ->limit(55)
                     ->wrap(),
                 TextColumn::make('role_label')
+                    ->extraCellAttributes(fn (TextColumn $column) => ['data-label' => e($column->getLabel())])
                     ->label(__('academic.final_projects.fields.lecturer_role'))
                     ->badge()
                     ->color('info')
@@ -128,17 +133,21 @@ class ThesisSupervisionPage extends Page implements HasTable
                         return __('academic.final_projects.roles.examiner');
                     }),
                 TextColumn::make('logs_count')
+                    ->extraCellAttributes(fn (TextColumn $column) => ['data-label' => e($column->getLabel())])
                     ->label(__('academic.final_projects.fields.supervision_count'))
                     ->state(static fn (FinalProject $record): int => $record->logs->count()),
                 TextColumn::make('final_score')
+                    ->extraCellAttributes(fn (TextColumn $column) => ['data-label' => e($column->getLabel())])
                     ->label(__('academic.final_projects.fields.final_score'))
                     ->numeric(2)
                     ->placeholder('-'),
                 TextColumn::make('grade_letter')
+                    ->extraCellAttributes(fn (TextColumn $column) => ['data-label' => e($column->getLabel())])
                     ->label(__('academic.grades.fields.grade_letter'))
                     ->badge()
                     ->placeholder('-'),
                 TextColumn::make('status')
+                    ->extraCellAttributes(fn (TextColumn $column) => ['data-label' => e($column->getLabel())])
                     ->label(__('academic.final_projects.fields.status'))
                     ->badge(),
             ])
@@ -155,7 +164,7 @@ class ThesisSupervisionPage extends Page implements HasTable
                     ->modalSubmitAction(false),
                 Action::make('log_supervision')
                     ->button()
-                    ->hiddenLabel()
+                    ->hiddenLabel(fn () => ! $this->usesLecturerPortal())
                     ->size('sm')
                     ->tooltip(__('academic.actions.log_supervision'))
                     ->label(__('academic.actions.log_supervision'))
@@ -211,7 +220,7 @@ class ThesisSupervisionPage extends Page implements HasTable
                     }),
                 Action::make('record_defense_grade')
                     ->button()
-                    ->hiddenLabel()
+                    ->hiddenLabel(fn () => ! $this->usesLecturerPortal())
                     ->size('sm')
                     ->tooltip(__('academic.actions.record_defense_grade'))
                     ->label(__('academic.actions.record_defense_grade'))
