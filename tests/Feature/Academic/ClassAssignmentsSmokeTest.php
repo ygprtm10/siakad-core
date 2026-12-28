@@ -127,6 +127,12 @@ class ClassAssignmentsSmokeTest extends TestCase
         $class->lecturers()->create(['employee_id' => $lecturer->id]);
         Livewire::test($forum, ['lectureId' => $class->id])->set('title', 'Discuss chapter 4')
             ->set('body', 'Class question')->call('post')->assertSee('Class question');
+        Livewire::test($forum, ['lectureId' => $class->id])
+            ->set('search', 'chapter 4')->assertSee('Discuss chapter 4')
+            ->set('search', 'unrelated discussion term')->assertDontSee('Discuss chapter 4')
+            ->call('loadMore')->assertSet('threadLimit', 40)
+            ->set('search', 'chapter 4')->assertSet('threadLimit', 20);
+
         $topicId = \Illuminate\Support\Facades\DB::table('class_forum_posts')->where('lecture_class_id', $class->id)->value('id');
         $this->get('/academic?service=forum&lecture='.$class->id)->assertOk()->assertSee('Discuss chapter 4');
         $this->get('/academic')->assertOk()->assertSee(__('lecturer_home.pending_tasks'));

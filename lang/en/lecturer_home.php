@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'search_threads' => 'Search discussions or replies',
+    'more_threads' => 'Load more discussions',
     'report_meetings' => 'Meeting log',
     'search_students' => 'Search name or student ID',
     'report_students' => 'Student roster',

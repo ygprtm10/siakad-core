@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'search_threads' => 'Cari diskusi atau balasan',
+    'more_threads' => 'Muat diskusi lainnya',
     'report_meetings' => 'Riwayat BAP',
     'search_students' => 'Cari nama atau NIM',
     'report_students' => 'Daftar mahasiswa',

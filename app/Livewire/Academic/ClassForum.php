@@ -20,6 +20,22 @@ class ClassForum extends Component
 
     public array $replies = [];
 
+    public string $search = '';
+
+    #[Locked]
+    public int $threadLimit = 20;
+
+    public function updatedSearch(): void
+    {
+        $this->threadLimit = 20;
+    }
+
+    public function loadMore(): void
+    {
+        $this->authorizeClass();
+        $this->threadLimit += 20;
+    }
+
     private function authorizeClass(): void
     {
         $user = auth()->user();
@@ -61,11 +77,34 @@ class ClassForum extends Component
     public function render()
     {
         $this->authorizeClass();
-        $posts = DB::table('class_forum_posts as p')->join('users as u', 'p.user_id', '=', 'u.id')
-            ->where('p.lecture_class_id', $this->lectureId)->orderBy('p.id')->get(['p.*', 'u.name']);
-        $threads = $posts->whereNull('parent_id')->reverse();
-        $answers = $posts->whereNotNull('parent_id')->groupBy('parent_id');
+        $term = trim(mb_substr($this->search, 0, 160));
+        $query = DB::table('class_forum_posts as p')
+            ->join('users as u', 'p.user_id', '=', 'u.id')
+            ->where('p.lecture_class_id', $this->lectureId)
+            ->whereNull('p.parent_id');
 
-        return view('livewire.academic.class-forum', compact('threads', 'answers'));
+        if ($term !== '') {
+            $pattern = '%'.$term.'%';
+            $query->where(function ($q) use ($pattern): void {
+                $q->where('p.title', 'like', $pattern)
+                    ->orWhere('p.body', 'like', $pattern)
+                    ->orWhere('u.name', 'like', $pattern)
+                    ->orWhereExists(function ($replies) use ($pattern): void {
+                        $replies->selectRaw('1')->from('class_forum_posts as r')
+                            ->whereColumn('r.parent_id', 'p.id')
+                            ->whereColumn('r.lecture_class_id', 'p.lecture_class_id')
+                            ->where('r.body', 'like', $pattern);
+                    });
+            });
+        }
+
+        $threads = $query->orderByDesc('p.id')->limit($this->threadLimit + 1)->get(['p.*', 'u.name']);
+        $hasMore = $threads->count() > $this->threadLimit;
+        $threads = $threads->take($this->threadLimit);
+        $answers = DB::table('class_forum_posts as p')->join('users as u', 'p.user_id', '=', 'u.id')
+            ->where('p.lecture_class_id', $this->lectureId)->whereIn('p.parent_id', $threads->pluck('id'))
+            ->orderBy('p.id')->get(['p.*', 'u.name'])->groupBy('parent_id');
+
+        return view('livewire.academic.class-forum', compact('threads', 'answers', 'hasMore'));
     }
 }

@@ -7,6 +7,10 @@
         .forum p{white-space:pre-wrap;margin:10px 0}
         .forum aside{padding:10px 14px;margin:10px 0;background:var(--bg);border-radius:12px}
     </style>
+    <label>
+        {{ __('lecturer_home.search_threads') }}
+        <input type="search" wire:model.live.debounce.400ms="search" maxlength="160" placeholder="{{ __('lecturer_home.search_threads') }}">
+    </label>
     <form wire:submit="post">
         <input wire:model="title" maxlength="160" required placeholder="{{ __('lecturer_home.topic') }}">
         <textarea wire:model="body" maxlength="4000" required placeholder="{{ __('lecturer_home.message') }}"></textarea>
@@ -32,4 +36,7 @@
     @empty
         <p>{{ __('lecturer_home.no_threads') }}</p>
     @endforelse
+    @if ($hasMore)
+        <button type="button" wire:click="loadMore" wire:loading.attr="disabled">{{ __('lecturer_home.more_threads') }}</button>
+    @endif
 </div>
