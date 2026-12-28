@@ -69,8 +69,11 @@ class FinalProjectAndGraduationTest extends TestCase
             'full_name' => 'Dr. Second Supervisor',
             'is_active' => true,
         ]);
+        $examinerUser = User::factory()->create();
+        $examinerUser->assignRole(UserRole::Lecturer->value);
         $examiner1 = Lecturer::query()->withoutUnitScope()->create([
             'homebase_program_id' => $program->id,
+            'user_id' => $examinerUser->id,
             'nidn' => '0411113333',
             'full_name' => 'Dr. First Examiner',
             'is_active' => true,
@@ -136,11 +139,29 @@ class FinalProjectAndGraduationTest extends TestCase
             ->assertCanSeeTableRecords([$project])
             ->mountTableAction('supervision_history', $project);
         $this->assertStringContainsString($log->notes, $history->instance()->getMountedAction()->getModalContent()->render());
+        Livewire::test(ThesisSupervisionPage::class)
+            ->callTableAction('log_supervision', $project, [
+                'guidance_date' => '2026-10-22',
+                'notes' => 'Reviewed final revisions.',
+            ])->assertHasNoTableActionErrors();
+        $this->assertTrue($project->logs()->where('lecturer_id', $supervisor1->id)
+            ->where('notes', 'Reviewed final revisions.')->where('is_verified', true)->exists());
+
+        // 5. The examiner can grade the defense but cannot log supervision.
+        $this->actingAs($examinerUser);
+        Livewire::test(ThesisSupervisionPage::class)
+            ->assertTableActionHidden('log_supervision', $project)
+            ->callTableAction('record_defense_grade', $project, [
+                'final_score' => 101, 'defense_date' => '2026-11-20',
+            ])->assertHasTableActionErrors(['final_score']);
+        $this->assertSame(FinalProjectStatus::InProgress, $project->refresh()->status);
+        Livewire::test(ThesisSupervisionPage::class)
+            ->callTableAction('record_defense_grade', $project, [
+                'final_score' => 88.50, 'defense_date' => '2026-11-20',
+            ])->assertHasNoTableActionErrors();
+        $project->refresh();
         $this->actingAs($student->user);
         Filament::setCurrentPanel(Filament::getPanel('student'));
-
-        // 5. Defense grade recording resolves GradeScale (passing grade -> Passed).
-        $project = $service->recordDefenseGrade($project, 88.50, '2026-11-20', $examiner1);
 
         $this->assertSame(FinalProjectStatus::Passed, $project->status);
         $this->assertTrue($project->is_passing);
@@ -149,7 +170,7 @@ class FinalProjectAndGraduationTest extends TestCase
         $this->assertTrue($project->hasPassingDefense());
         Livewire::test(StudentFinalProjectPage::class)
             ->assertSee('Dr. Second Supervisor')->assertSee('Dr. First Examiner')
-            ->assertSee($log->notes)->assertSee(__('student_home.verified'))
+            ->assertSee($log->notes)->assertSee('Reviewed final revisions.')->assertSee(__('student_home.verified'))
             ->assertSee('88.50 (A)');
     }
 
