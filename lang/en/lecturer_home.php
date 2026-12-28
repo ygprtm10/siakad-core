@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'pending_preview' => 'Showing the :count most recent items.',
+    'view_work' => 'Open work page',
     'comments_suppressed' => 'Comments are displayed when at least 5 are available.',
     'rps_conflict' => 'RPS has changed. Reload before saving.',
     'rps_edit' => 'Manage RPS',

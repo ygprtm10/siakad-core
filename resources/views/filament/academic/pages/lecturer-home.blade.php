@@ -75,10 +75,16 @@
                 <button class="pill" wire:click="$refresh">{{ __('lecturer_home.refresh') }}</button>
             </div>
             @forelse ($this->pendingWork as $key => $count)
-                <a class="campus-row" href="{{ $this->services[$key]['url'] }}">
-                    <strong>{{ $count }}</strong>
-                    {{ __('lecturer_home.pending_'.$key) }} →
-                </a>
+                <details class="campus-row">
+                    <summary style="cursor:pointer"><strong>{{ $count }}</strong> {{ __('lecturer_home.pending_'.$key) }}</summary>
+                    @foreach ($this->pendingDetails[$key] ?? [] as $item)
+                        <p><a href="{{ $item['url'] }}">{{ $item['label'] }} →</a></p>
+                    @endforeach
+                    @if ($count > 20)
+                        <small>{{ __('lecturer_home.pending_preview', ['count' => 20]) }}</small>
+                    @endif
+                    <p><a href="{{ $this->services[$key]['url'] }}">{{ __('lecturer_home.view_work') }} →</a></p>
+                </details>
             @empty
                 <p>{{ __('lecturer_home.inbox_empty') }}</p>
             @endforelse

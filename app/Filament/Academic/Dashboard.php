@@ -272,28 +272,55 @@ class Dashboard extends BaseDashboard
     #[Computed]
     public function pendingWork(): array
     {
+        return array_filter(array_map(fn ($query) => $query->count(), $this->pendingQueries()));
+    }
+
+    #[Computed]
+    public function pendingDetails(): array
+    {
+        $details = [];
+        foreach ($this->pendingQueries() as $key => $query) {
+            $records = match ($key) {
+                'tasks' => $query->with(['assignment', 'student'])->latest('id')->limit(20)->get()
+                    ->map(fn ($row) => ['label' => ($row->assignment?->title ?? '—').' · '.($row->student?->full_name ?? '—'), 'url' => $this->services[$key]['url']]),
+                'consult' => $query->latest('id')->limit(20)->get()
+                    ->map(fn ($row) => ['label' => $row->topic, 'url' => $this->services[$key]['url']]),
+                'advising' => $query->with('student')->latest('id')->limit(20)->get()
+                    ->map(fn ($row) => ['label' => $row->student?->full_name ?? '—', 'url' => $this->services[$key]['url']]),
+                'grades' => $query->with(['courseClass.course', 'studyPlan.student'])->latest('id')->limit(20)->get()
+                    ->map(fn ($row) => ['label' => ($row->courseClass?->course?->name ?? '—').' · '.($row->studyPlan?->student?->full_name ?? '—'),
+                        'url' => $this->services[$key]['url'].'?class='.$row->course_class_id]),
+            };
+            if ($records->isNotEmpty()) {
+                $details[$key] = $records;
+            }
+        }
+        return $details;
+    }
+
+    private function pendingQueries(): array
+    {
         abort_unless($this->lecturerHome(), 403);
         $user = auth()->user();
         $lecturerId = $user->lecturer->id;
         $counts = [
             'tasks' => \App\Models\Academic\AssignmentSubmission::whereNull('graded_at')
-                ->whereHas('assignment.lectureClass.lecturers', fn ($q) => $q->where('employee_id', $lecturerId))->count(),
+                ->whereHas('assignment.lectureClass.lecturers', fn ($q) => $q->where('employee_id', $lecturerId)),
             'consult' => \App\Models\Academic\AdvisorConsultation::where('employee_id', $lecturerId)
                 ->whereHas('student', fn ($q) => $q->where('advisor_lecturer_id', $lecturerId))
                 ->where('status', '!=', \App\Models\Academic\AdvisorConsultation::STATUS_COMPLETED)
-                ->whereRaw("(select sender_role from advisor_consultation_messages where advisor_consultation_id = advisor_consultations.id order by id desc limit 1) = ?", ['student'])
-                ->count(),
+                ->whereRaw("(select sender_role from advisor_consultation_messages where advisor_consultation_id = advisor_consultations.id order by id desc limit 1) = ?", ['student']),
         ];
         if ($this->period) {
             $counts['advising'] = \App\Models\Academic\StudyPlan::where('academic_period_id', $this->period->id)
                 ->where('status', StudyPlanStatus::Submitted->value)
-                ->whereHas('student', fn ($q) => $q->withoutUnitScope()->where('advisor_lecturer_id', $lecturerId))->count();
+                ->whereHas('student', fn ($q) => $q->withoutUnitScope()->where('advisor_lecturer_id', $lecturerId));
             $counts['grades'] = \App\Models\Academic\StudyPlanItem::whereIn('course_class_id', $this->teaching->modelKeys())
                 ->whereHas('studyPlan', fn ($q) => $q->where('status', StudyPlanStatus::Approved->value))
-                ->where('is_grade_locked', false)->count();
+                ->where('is_grade_locked', false);
         }
 
-        return array_filter(array_intersect_key($counts, $this->services));
+        return array_intersect_key($counts, $this->services);
     }
 
     #[Computed]

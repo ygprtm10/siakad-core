@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'pending_preview' => 'Menampilkan :count pekerjaan terbaru.',
+    'view_work' => 'Buka halaman pekerjaan',
     'comments_suppressed' => 'Jawaban ditampilkan jika tersedia minimal 5 komentar.',
     'rps_conflict' => 'RPS telah berubah. Muat ulang halaman sebelum menyimpan.',
     'rps_edit' => 'Kelola RPS',
