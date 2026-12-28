@@ -601,7 +601,8 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
             'answers' => [$question->id => 4], 'average_score' => 4, 'submitted_at' => now(), 'comment' => 'Private response',
         ]);
         $this->get('/academic?section='.$courseClass->id)->assertOk()->assertSee('4.00 / 5')
-            ->assertSee($question->getLocalizedText())->assertDontSee('Private response');
+            ->assertSee($question->getLocalizedText())->assertDontSee('Private response')
+            ->assertSee(__('lecturer_home.comments_suppressed'));
         $response->update(['lecturer_id' => null]);
         $this->get('/academic?section='.$courseClass->id)->assertDontSee('4.00 / 5');
         $printUrl = route('academic.lecturer.rps.print', $courseClass->id);

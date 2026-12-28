@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'comments_suppressed' => 'Comments are displayed when at least 5 are available.',
     'rps_conflict' => 'RPS has changed. Reload before saving.',
     'rps_edit' => 'Manage RPS',
     'no_rps_developers' => 'No assigned RPS development courses.',

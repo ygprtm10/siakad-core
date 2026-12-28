@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'comments_suppressed' => 'Jawaban ditampilkan jika tersedia minimal 5 komentar.',
     'rps_conflict' => 'RPS telah berubah. Muat ulang halaman sebelum menyimpan.',
     'rps_edit' => 'Kelola RPS',
     'no_rps_developers' => 'Belum ada mata kuliah dengan penugasan pengembang RPS.',

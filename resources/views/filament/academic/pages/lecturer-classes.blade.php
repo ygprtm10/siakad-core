@@ -52,6 +52,16 @@
                     <small>{{ __('lecturer_home.responses') }} · {{ $this->evaluationSummary['count'] }} / {{ $this->evaluationSummary['participants'] }}</small>
                 </div>
                 <p>{{ __('lecturer_home.open_responses') }} · {{ $this->evaluationSummary['comments_count'] }}</p>
+                @if ($this->evaluationSummary['comments']->isNotEmpty())
+                    <details>
+                        <summary>{{ __('lecturer_home.open_responses') }}</summary>
+                        @foreach ($this->evaluationSummary['comments'] as $comment)
+                            <p style="white-space:pre-wrap;overflow-wrap:anywhere">{{ $comment }}</p>
+                        @endforeach
+                    </details>
+                @elseif ($this->evaluationSummary['comments_count'] > 0)
+                    <small>{{ __('lecturer_home.comments_suppressed') }}</small>
+                @endif
                 @foreach ($this->evaluationSummary['questions'] as $question)
                     <div class="campus-row">
                         <strong>{{ number_format($question['average'], 2) }} / 5</strong>

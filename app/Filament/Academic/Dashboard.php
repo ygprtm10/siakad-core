@@ -168,7 +168,18 @@ class Dashboard extends BaseDashboard
                 'average' => collect($scores[$question->id])->avg(),
             ]);
 
-        return ['participants' => $class->participants, 'comments_count' => $responses->filter(fn ($response) => filled($response->comment))->count(), 'count' => $responses->count(), 'average' => $responses->avg('average_score'), 'questions' => $questions];
+        $comments = $responses->pluck('comment')->filter(fn ($comment) => filled($comment))->values();
+        // Suppress small groups and omit student identifiers and submission times.
+        $visibleComments = $comments->count() >= 5 ? $comments->shuffle() : collect();
+
+        return [
+            'participants' => $class->participants,
+            'comments_count' => $comments->count(),
+            'comments' => $visibleComments,
+            'count' => $responses->count(),
+            'average' => $responses->avg('average_score'),
+            'questions' => $questions,
+        ];
     }
 
     #[Computed]
