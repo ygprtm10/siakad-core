@@ -25,6 +25,12 @@
         .lecturer-workspace .fi-ta-table{min-width:100%}
         @media(max-width:760px){.lecturer-workspace main{padding-bottom:110px}.service-head{padding:18px}.service-head nav a{font-size:12px;padding:8px}}
         .lecturer-workspace .fi-ta-actions{flex-wrap:wrap}
+        @media(min-width:1001px){
+            .lecturer-workspace .fi-ta-table :is(th,td){padding-inline:6px}
+            .lecturer-workspace .fi-ta-table .fi-ta-actions{flex-direction:column;align-items:flex-start;gap:6px}
+            .lecturer-workspace .fi-ta-table .fi-ta-col{padding-inline:0;white-space:normal;overflow-wrap:anywhere}
+            .lecturer-workspace .fi-ta-table .fi-ta-header-cell-label{white-space:normal}
+        }
         @media(max-width:1000px){
             .lecturer-workspace .fi-ta-table,
             .lecturer-workspace .fi-ta-table tbody{display:block;width:100%}
