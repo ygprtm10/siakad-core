@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'total_weight' => 'Total session weight',
     'search_activities' => 'Search students or activities',
     'print_activities' => 'Print list',
     'all_statuses' => 'All statuses',

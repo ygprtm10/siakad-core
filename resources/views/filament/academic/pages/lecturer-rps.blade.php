@@ -28,9 +28,22 @@
         @endif
         @if ($plans->isNotEmpty())
             <h3>{{ __('lecturer_home.sessions') }}</h3>
+            @if ($weightedPlans)
+                <p>{{ __('lecturer_home.total_weight') }} · {{ number_format($weight, 2) }}%</p>
+            @endif
             @foreach ($plans as $plan)
                 <details>
                     <summary>{{ __('lecturer_home.meetings') }} #{{ $plan->session_number }} · {{ Str::limit($plain($english && filled($plan->material_en) ? $plan->material_en : $plan->material_id), 90) }}</summary>
+                    @if ($plan->meetingType)
+                        <p>{{ $plan->meetingType->name }}</p>
+                    @endif
+                    @if ($plan->cpmks->isNotEmpty())
+                        <ul>
+                            @foreach ($plan->cpmks as $outcome)
+                                <li><strong>{{ $outcome->code }}</strong> · {{ $plain($english && filled($outcome->description_en) ? $outcome->description_en : $outcome->description_id) }}</li>
+                            @endforeach
+                        </ul>
+                    @endif
                     <dl>
                         @foreach (['material_id', 'material_en', 'offline_method', 'online_method', 'assessment_indicator', 'assessment_criteria', 'assessment_weight'] as $field)
                             @if (filled($plan->$field))

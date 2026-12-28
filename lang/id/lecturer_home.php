@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'total_weight' => 'Total bobot pertemuan',
     'search_activities' => 'Cari mahasiswa atau kegiatan',
     'print_activities' => 'Cetak daftar',
     'all_statuses' => 'Semua status',

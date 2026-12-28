@@ -32,6 +32,7 @@ final class LecturerServices
 
     public static function learningPlan(?\App\Models\Academic\Course $course): array
     {
+        $course?->loadMissing(['learningPlans.cpmks', 'learningPlans.meetingType']);
         $rps = $course?->rps;
         $plans = $course?->learningPlans ?? collect();
         $prefix = 'academic.curriculum_management.courses.';
@@ -42,6 +43,9 @@ final class LecturerServices
             str_ireplace(['</p>', '<br>', '<br/>', '<br />', '</li>'], "\n", (string) $value)
         )));
 
-        return compact('rps', 'plans', 'prefix', 'english', 'description', 'plain');
+        $weight = $plans->sum(fn ($plan) => (float) $plan->assessment_weight);
+        $weightedPlans = $plans->filter(fn ($plan) => $plan->assessment_weight !== null)->count();
+
+        return compact('rps', 'plans', 'prefix', 'english', 'description', 'plain', 'weight', 'weightedPlans');
     }
 }
