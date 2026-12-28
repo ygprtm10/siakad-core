@@ -18,7 +18,10 @@ use App\Filament\Academic\Pages\Reports\FinalThesisSupervisionReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisTotalStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\GradeDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
+use App\Filament\Academic\Pages\Reports\SkkmReportPage;
+use App\Filament\Academic\Pages\Reports\SkpiListReportPage;
 use App\Filament\Academic\Pages\Reports\StudentAcademicStatusReportPage;
+use App\Filament\Academic\Pages\Reports\StudentAchievementRecapReportPage;
 use App\Filament\Academic\Pages\Reports\StudentDiplomaReportPage;
 use App\Filament\Academic\Pages\Reports\StudentGradesReportPage;
 use App\Filament\Academic\Pages\Reports\StudentProgramRecapReportPage;
@@ -314,6 +317,14 @@ class AcademicPanelProvider extends PanelProvider
                     ->sort(3)
                     ->visible(static fn (): bool => SkpiProgramSettingResource::canViewAny()
                         || StudentSkpiReportPage::canAccess()),
+                NavigationItem::make(static fn (): string => __('kemahasiswaan_reports.parent_label'))
+                    ->key('academic.kemahasiswaan.laporan')
+                    ->group(static fn (): string => __('academic.nav_groups.kemahasiswaan'))
+                    ->icon(Heroicon::OutlinedDocumentChartBar)
+                    ->sort(4)
+                    ->visible(static fn (): bool => StudentAchievementRecapReportPage::canAccess()
+                        || SkpiListReportPage::canAccess()
+                        || SkkmReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))

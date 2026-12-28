@@ -15,6 +15,7 @@ use App\Http\Controllers\Academic\FinalThesisReportController;
 use App\Http\Controllers\Academic\FinalThesisSupervisionPrintController;
 use App\Http\Controllers\Academic\GraduateProfileExcelController;
 use App\Http\Controllers\Academic\GraduationParticipantPrintController;
+use App\Http\Controllers\Academic\KemahasiswaanReportController;
 use App\Http\Controllers\Academic\LectureClassAttendanceReportController;
 use App\Http\Controllers\Academic\LectureClassExcelController;
 use App\Http\Controllers\Academic\LectureClassRpsPrintController;
@@ -283,6 +284,13 @@ Route::middleware(['auth'])->get('/academic/kemahasiswaan/template-aktivitas-pre
 Route::middleware(['auth'])->get('/academic/rep-skpi/{student}', [SkpiReportController::class, 'show'])
     ->whereNumber('student')
     ->name('academic.kemahasiswaan.skpi.print');
+
+// Authenticated Kemahasiswaan > Laporan printable & Excel export endpoints.
+Route::middleware(['auth'])->prefix('academic')->name('academic.kemahasiswaan.reports.')->group(function (): void {
+    Route::get('rep-prestasimhs', [KemahasiswaanReportController::class, 'achievementRecap'])->name('achievement-recap');
+    Route::get('rep-skpi-mahasiswa', [KemahasiswaanReportController::class, 'skpi'])->name('skpi');
+    Route::get('rep-skkm', [KemahasiswaanReportController::class, 'skkm'])->name('skkm');
+});
 
 // Authenticated printable A4 consultation recap for Proposal Tugas Akhir > Rekap Percakapan Bimbingan.
 Route::middleware(['auth'])->get('/academic/rep-bimbingan-proposal/{thesisProposal}', [ThesisProposalConsultationPrintController::class, 'show'])
