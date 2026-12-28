@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'search_sessions' => 'Cari pertemuan atau CPMK',
+    'expand_sessions' => 'Tampilkan semua',
+    'collapse_sessions' => 'Tutup semua',
     'total_weight' => 'Total bobot pertemuan',
     'search_activities' => 'Cari mahasiswa atau kegiatan',
     'print_activities' => 'Cetak daftar',

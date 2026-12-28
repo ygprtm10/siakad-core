@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'search_sessions' => 'Search sessions or outcomes',
+    'expand_sessions' => 'Expand all',
+    'collapse_sessions' => 'Collapse all',
     'total_weight' => 'Total session weight',
     'search_activities' => 'Search students or activities',
     'print_activities' => 'Print list',

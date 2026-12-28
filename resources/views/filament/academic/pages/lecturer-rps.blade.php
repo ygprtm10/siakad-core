@@ -31,8 +31,15 @@
             @if ($weightedPlans)
                 <p>{{ __('lecturer_home.total_weight') }} · {{ number_format($weight, 2) }}%</p>
             @endif
+            <div x-data="{ search: '', expanded: false }">
+            <div class="course-actions">
+                <input type="search" x-model="search" aria-label="{{ __('lecturer_home.search_sessions') }}"
+                    placeholder="{{ __('lecturer_home.search_sessions') }}" style="padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--paper);max-width:100%">
+                <button type="button" class="pill" x-on:click="expanded = !expanded; $el.closest('.plan').querySelectorAll('details').forEach(item => item.open = expanded)"
+                    x-text="expanded ? @js(__('lecturer_home.collapse_sessions')) : @js(__('lecturer_home.expand_sessions'))"></button>
+            </div>
             @foreach ($plans as $plan)
-                <details>
+                <details x-show="$el.textContent.toLowerCase().includes(search.trim().toLowerCase())">
                     <summary>{{ __('lecturer_home.meetings') }} #{{ $plan->session_number }} · {{ Str::limit($plain($english && filled($plan->material_en) ? $plan->material_en : $plan->material_id), 90) }}</summary>
                     @if ($plan->meetingType)
                         <p>{{ $plan->meetingType->name }}</p>
@@ -54,6 +61,7 @@
                     </dl>
                 </details>
             @endforeach
+            </div>
         @endif
     </div>
 @endif
