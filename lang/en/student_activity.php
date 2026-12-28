@@ -44,6 +44,7 @@ return [
         'set_hide_skpi' => 'Set Hide from SKPI',
         'add_supervisor' => 'Add Supervisor',
         'download_document' => 'Download Document',
+        'open_link' => 'Open Link',
     ],
 
     'columns' => [
@@ -240,6 +241,137 @@ return [
             'end_date_after_start' => 'End date must be on or after the start date.',
             'import_row_missing_required' => 'Row :row skipped: required fields (NIM, Period, Group, Activity Name, Level, Start/End Date, Document Type) are missing or could not be matched.',
             'import_row_competition_required' => 'Row :row skipped: Rank and Organizer are required for Competition (K) activities.',
+        ],
+    ],
+
+    'validation_page' => [
+        'nav_label' => 'Activity Validation',
+        'heading' => 'Student Activity Validation',
+        'search' => [
+            'student_label' => 'Student',
+            'student_placeholder' => 'Search Student ID (NIM) or Name',
+            'submit' => 'Search Student',
+            'empty_prompt' => 'Select a student by NIM or Name and click Search Student to validate activities.',
+        ],
+        'summary' => [
+            'heading' => 'Student Summary',
+            'name' => 'Name',
+            'study_program' => 'Study Program',
+            'semester' => 'Semester',
+            'total_points' => 'Total Points',
+            'faculty' => 'Faculty',
+            'entry_period' => 'Entry Period',
+            'ipk' => 'GPA',
+            'total_valid_points' => 'Total Valid Points',
+        ],
+        'activities' => [
+            'heading' => 'Activity Data',
+            'empty' => 'This student has no recorded activities or achievements yet.',
+        ],
+        'table' => [
+            'no' => 'No.',
+            'period' => 'Period',
+            'type_group' => 'Activity Type & Group',
+            'activity_name' => 'Activity Name',
+            'date' => 'Date',
+            'points' => 'Points',
+            'document' => 'Document',
+            'valid' => 'Valid?',
+            'show_in_skpi' => 'Show in SKPI?',
+            'notes' => 'Notes',
+            'notes_placeholder' => 'Validation notes...',
+        ],
+        'notifications' => [
+            'student_not_found' => 'Student record not found.',
+            'saved' => 'Activity validations saved successfully (:count records updated).',
+        ],
+    ],
+
+    'levels' => [
+        'nav_label' => 'Achievement Levels',
+        'heading' => 'Achievement Levels',
+        'label' => 'Achievement Level',
+        'plural_label' => 'Achievement Levels',
+        'search_placeholder' => 'Search Achievement Levels',
+        'empty_table' => 'No achievement levels available.',
+        'columns' => [
+            'code' => 'Code',
+            'name' => 'Achievement Level',
+        ],
+    ],
+
+    'achievement_types' => [
+        'nav_label' => 'Achievement Types',
+        'heading' => 'Achievement Types',
+        'label' => 'Achievement Type',
+        'plural_label' => 'Achievement Types',
+        'search_placeholder' => 'Search Achievement Types',
+        'empty_table' => 'No achievement types available.',
+        'columns' => [
+            'code' => 'Code',
+            'name' => 'Achievement Type',
+        ],
+    ],
+
+    'ranks' => [
+        'nav_label' => 'Activity Ranks',
+        'heading' => 'Ranks',
+        'label' => 'Rank',
+        'plural_label' => 'Activity Ranks',
+        'search_placeholder' => 'Search Ranks',
+        'empty_table' => 'No activity ranks available.',
+        'columns' => [
+            'code' => 'Code',
+            'name' => 'Rank Name',
+        ],
+        'fields' => [
+            'code' => 'Code',
+            'name' => 'Rank Name',
+        ],
+        'modals' => [
+            'create_heading' => 'Add Rank',
+            'edit_heading' => 'Edit Rank',
+            'delete_heading' => 'Delete Rank',
+            'delete_description' => 'Are you sure you want to delete this rank?',
+        ],
+        'notifications' => [
+            'created' => 'Activity rank created successfully.',
+            'updated' => 'Activity rank updated successfully.',
+            'deleted' => 'Activity rank deleted successfully.',
+        ],
+        'validation' => [
+            'system_default_protected' => 'System default ranks cannot be edited or deleted.',
+        ],
+    ],
+
+    'document_types' => [
+        'nav_label' => 'Supporting Document Types',
+        'heading' => 'Document Types',
+        'subheading' => 'List of Supporting Document Types',
+        'label' => 'Supporting Document Type',
+        'plural_label' => 'Supporting Document Types',
+        'search_placeholder' => 'Search Document Types',
+        'empty_table' => 'No supporting document types available.',
+        'columns' => [
+            'no' => 'No',
+            'name' => 'Document Type Name',
+        ],
+        'fields' => [
+            'name' => 'Document Type Name',
+        ],
+        'modals' => [
+            'create_heading' => 'Add Supporting Document Type',
+            'edit_heading' => 'Edit Supporting Document Type',
+            'delete_heading' => 'Delete Supporting Document Type',
+            'delete_description' => 'Are you sure you want to delete this supporting document type?',
+        ],
+        'notifications' => [
+            'created' => 'Supporting document type created successfully.',
+            'updated' => 'Supporting document type updated successfully.',
+            'deleted' => 'Supporting document type deleted successfully.',
+        ],
+        'validation' => [
+            'in_use' => 'This supporting document type cannot be deleted because it is still referenced by student activities.',
         ],
     ],
 ];

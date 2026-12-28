@@ -44,6 +44,7 @@ return [
         'set_hide_skpi' => 'Set Tidak Tampil di SKPI',
         'add_supervisor' => 'Tambah Penanggung Jawab',
         'download_document' => 'Unduh Dokumen',
+        'open_link' => 'Buka Tautan',
     ],
 
     'columns' => [
@@ -240,6 +241,137 @@ return [
             'end_date_after_start' => 'Tanggal akhir aktivitas harus sama dengan atau setelah tanggal mulai aktivitas.',
             'import_row_missing_required' => 'Baris :row dilewati: data wajib (NIM, Periode, Kelompok, Nama Aktivitas, Tingkat Prestasi, Tanggal Mulai/Akhir, Jenis Dokumen) tidak lengkap atau tidak ditemukan.',
             'import_row_competition_required' => 'Baris :row dilewati: Peringkat dan Penyelenggara wajib diisi untuk jenis aktivitas Kompetisi (K).',
+        ],
+    ],
+
+    'validation_page' => [
+        'nav_label' => 'Validasi Aktivitas',
+        'heading' => 'Validasi Aktivitas Mahasiswa',
+        'search' => [
+            'student_label' => 'Mahasiswa',
+            'student_placeholder' => 'Cari NIM atau Nama Mahasiswa',
+            'submit' => 'Cari Mahasiswa',
+            'empty_prompt' => 'Pilih mahasiswa berdasarkan NIM atau Nama lalu klik Cari Mahasiswa untuk memvalidasi aktivitas.',
+        ],
+        'summary' => [
+            'heading' => 'Informasi Mahasiswa',
+            'name' => 'Nama',
+            'study_program' => 'Program Studi',
+            'semester' => 'Semester',
+            'total_points' => 'Total Poin',
+            'faculty' => 'Fakultas',
+            'entry_period' => 'Periode Masuk',
+            'ipk' => 'IPK',
+            'total_valid_points' => 'Total Poin Valid',
+        ],
+        'activities' => [
+            'heading' => 'Data Aktivitas',
+            'empty' => 'Mahasiswa belum memiliki data aktivitas dan prestasi.',
+        ],
+        'table' => [
+            'no' => 'No.',
+            'period' => 'Periode',
+            'type_group' => 'Jenis & Kelompok Aktivitas',
+            'activity_name' => 'Nama Aktivitas',
+            'date' => 'Tanggal',
+            'points' => 'Poin',
+            'document' => 'Dokumen',
+            'valid' => 'Valid?',
+            'show_in_skpi' => 'Tampil di SKPI?',
+            'notes' => 'Keterangan',
+            'notes_placeholder' => 'Catatan validasi...',
+        ],
+        'notifications' => [
+            'student_not_found' => 'Data mahasiswa tidak ditemukan.',
+            'saved' => 'Validasi aktivitas berhasil disimpan (:count data diperbarui).',
+        ],
+    ],
+
+    'levels' => [
+        'nav_label' => 'Tingkat Prestasi',
+        'heading' => 'Tingkat Prestasi',
+        'label' => 'Tingkat Prestasi',
+        'plural_label' => 'Tingkat Prestasi',
+        'search_placeholder' => 'Cari Tingkat Prestasi',
+        'empty_table' => 'Belum ada data tingkat prestasi.',
+        'columns' => [
+            'code' => 'Kode',
+            'name' => 'Tingkat Prestasi',
+        ],
+    ],
+
+    'achievement_types' => [
+        'nav_label' => 'Jenis Prestasi',
+        'heading' => 'Jenis Prestasi',
+        'label' => 'Jenis Prestasi',
+        'plural_label' => 'Jenis Prestasi',
+        'search_placeholder' => 'Cari Jenis Prestasi',
+        'empty_table' => 'Belum ada data jenis prestasi.',
+        'columns' => [
+            'code' => 'Kode',
+            'name' => 'Jenis Prestasi',
+        ],
+    ],
+
+    'ranks' => [
+        'nav_label' => 'Peringkat Aktivitas',
+        'heading' => 'Peringkat',
+        'label' => 'Peringkat',
+        'plural_label' => 'Peringkat Aktivitas',
+        'search_placeholder' => 'Cari Peringkat',
+        'empty_table' => 'Belum ada data peringkat aktivitas.',
+        'columns' => [
+            'code' => 'Kode',
+            'name' => 'Nama Peringkat',
+        ],
+        'fields' => [
+            'code' => 'Kode',
+            'name' => 'Nama Peringkat',
+        ],
+        'modals' => [
+            'create_heading' => 'Tambah Peringkat',
+            'edit_heading' => 'Ubah Peringkat',
+            'delete_heading' => 'Hapus Peringkat',
+            'delete_description' => 'Apakah Anda yakin ingin menghapus data peringkat ini?',
+        ],
+        'notifications' => [
+            'created' => 'Peringkat aktivitas berhasil ditambahkan.',
+            'updated' => 'Peringkat aktivitas berhasil diperbarui.',
+            'deleted' => 'Peringkat aktivitas berhasil dihapus.',
+        ],
+        'validation' => [
+            'system_default_protected' => 'Peringkat bawaan sistem tidak dapat diubah atau dihapus.',
+        ],
+    ],
+
+    'document_types' => [
+        'nav_label' => 'Jenis Dokumen Pendukung',
+        'heading' => 'Jenis Dokumen',
+        'subheading' => 'Daftar Jenis Dokumen Pendukung',
+        'label' => 'Jenis Dokumen Pendukung',
+        'plural_label' => 'Jenis Dokumen Pendukung',
+        'search_placeholder' => 'Cari Jenis Dokumen',
+        'empty_table' => 'Belum ada data jenis dokumen pendukung.',
+        'columns' => [
+            'no' => 'No',
+            'name' => 'Nama Jenis Dokumen',
+        ],
+        'fields' => [
+            'name' => 'Nama Jenis Dokumen',
+        ],
+        'modals' => [
+            'create_heading' => 'Tambah Jenis Dokumen Pendukung',
+            'edit_heading' => 'Ubah Jenis Dokumen Pendukung',
+            'delete_heading' => 'Hapus Jenis Dokumen Pendukung',
+            'delete_description' => 'Apakah Anda yakin ingin menghapus jenis dokumen pendukung ini?',
+        ],
+        'notifications' => [
+            'created' => 'Jenis dokumen pendukung berhasil ditambahkan.',
+            'updated' => 'Jenis dokumen pendukung berhasil diperbarui.',
+            'deleted' => 'Jenis dokumen pendukung berhasil dihapus.',
+        ],
+        'validation' => [
+            'in_use' => 'Jenis dokumen pendukung tidak dapat dihapus karena masih digunakan oleh data aktivitas mahasiswa.',
         ],
     ],
 ];

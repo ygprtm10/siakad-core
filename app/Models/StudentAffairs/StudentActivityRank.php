@@ -16,6 +16,16 @@ class StudentActivityRank extends Model
     protected $table = 'student_activity_ranks';
 
     /**
+     * Default attribute values.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'sort_order' => 1,
+        'is_system_default' => false,
+    ];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
@@ -24,6 +34,7 @@ class StudentActivityRank extends Model
         'code',
         'name',
         'sort_order',
+        'is_system_default',
     ];
 
     /**
@@ -33,6 +44,7 @@ class StudentActivityRank extends Model
     {
         return [
             'sort_order' => 'integer',
+            'is_system_default' => 'boolean',
         ];
     }
 

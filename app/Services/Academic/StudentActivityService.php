@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -1459,6 +1460,338 @@ class StudentActivityService
         return in_array($normalized, ['1', 'ya', 'yes', 'true', 'akademik', 'academic'], true)
             ? true
             : $default;
+    }
+
+    /**
+     * Build view-ready student summary and ordered activity list for Validasi Aktivitas
+     * (zero @php logic needed in Blade).
+     *
+     * @return array{
+     *     has_student: bool,
+     *     student_id: int|null,
+     *     student_label: string,
+     *     study_program_name: string,
+     *     faculty_name: string,
+     *     entry_period_label: string,
+     *     semester_number: int|string,
+     *     ipk_formatted: string,
+     *     total_points: int,
+     *     total_valid_points: int,
+     *     summary_left: list<array{label: string, value: string, highlight?: bool}>,
+     *     summary_right: list<array{label: string, value: string, highlight?: bool}>,
+     *     activities: list<array<string, mixed>>,
+     * }
+     */
+    public function buildStudentValidationSummary(int $studentId): array
+    {
+        $student = Student::query()
+            ->withoutUnitScope()
+            ->with([
+                'studyProgram.faculty',
+                'entryPeriod',
+                'semesterStatuses.academicPeriod',
+            ])
+            ->find($studentId);
+
+        if (! $student instanceof Student) {
+            return $this->emptyStudentValidationSummary();
+        }
+
+        $activities = StudentActivity::query()
+            ->where('student_id', $student->getKey())
+            ->with([
+                'academicPeriod',
+                'activityType',
+                'group',
+                'documentType',
+            ])
+            ->orderByDesc('ref_academic_period_id')
+            ->orderByDesc('start_date')
+            ->orderByDesc('id')
+            ->get();
+
+        $totalPoints = 0;
+        $totalValidPoints = 0;
+        $rows = [];
+
+        foreach ($activities->values() as $idx => $activity) {
+            $points = (int) $activity->points;
+            $status = (int) $activity->validation_status;
+
+            $totalPoints += $points;
+            if ($status === StudentActivity::VALIDATION_VALID) {
+                $totalValidPoints += $points;
+            }
+
+            $fileUrl = filled($activity->document_file_path)
+                ? Storage::disk('public')->url((string) $activity->document_file_path)
+                : null;
+            $fileName = filled($activity->document_file_path)
+                ? basename((string) $activity->document_file_path)
+                : null;
+            $externalLink = filled($activity->document_link)
+                ? (string) $activity->document_link
+                : null;
+
+            $rows[] = [
+                'id' => (int) $activity->getKey(),
+                'no' => $idx + 1,
+                'period_name' => (string) ($activity->academicPeriod?->name ?? '-'),
+                'type_and_group_label' => (string) ($activity->group?->display_option_label
+                    ?? $activity->activityType?->name
+                    ?? $activity->activity_type_code),
+                'name' => (string) $activity->name,
+                'date_range' => $this->formatDateRange($activity->start_date, $activity->end_date),
+                'points' => $points,
+                'file_url' => $fileUrl,
+                'file_name' => $fileName,
+                'external_link' => $externalLink,
+                'document_type_name' => (string) ($activity->documentType?->name ?? ''),
+                'validation_status' => $status,
+                'show_in_skpi' => (bool) $activity->show_in_skpi,
+                'notes' => (string) ($activity->notes ?? ''),
+                'validator_name' => (string) ($activity->validator_name ?? ''),
+            ];
+        }
+
+        $latestStatus = $student->resolveLatestSemesterStatus();
+        $semesterNumber = (int) ($latestStatus?->semester_number ?? $student->current_semester ?? 1);
+        $ipkRaw = (float) ($latestStatus?->gpa ?? $student->gpa ?? 0.0);
+        $ipkFormatted = number_format($ipkRaw, 2, ',', '.');
+
+        $studentLabel = sprintf('%s - %s', (string) $student->nim, (string) $student->full_name);
+        $studyProgramName = (string) ($student->studyProgram?->name ?? '-');
+        $facultyName = (string) ($student->studyProgram?->faculty?->name ?? '-');
+        $entryPeriodLabel = (string) ($student->entryPeriod?->name ?? ($student->entry_period_code ?: '-'));
+
+        return [
+            'has_student' => true,
+            'student_id' => (int) $student->getKey(),
+            'student_label' => $studentLabel,
+            'study_program_name' => $studyProgramName,
+            'faculty_name' => $facultyName,
+            'entry_period_label' => $entryPeriodLabel,
+            'semester_number' => $semesterNumber,
+            'ipk_formatted' => $ipkFormatted,
+            'total_points' => $totalPoints,
+            'total_valid_points' => $totalValidPoints,
+            'summary_left' => [
+                ['label' => __('student_activity.validation_page.summary.name'), 'value' => $studentLabel],
+                ['label' => __('student_activity.validation_page.summary.study_program'), 'value' => $studyProgramName],
+                ['label' => __('student_activity.validation_page.summary.semester'), 'value' => (string) $semesterNumber],
+                ['label' => __('student_activity.validation_page.summary.total_points'), 'value' => (string) $totalPoints, 'highlight' => true],
+            ],
+            'summary_right' => [
+                ['label' => __('student_activity.validation_page.summary.faculty'), 'value' => $facultyName],
+                ['label' => __('student_activity.validation_page.summary.entry_period'), 'value' => $entryPeriodLabel],
+                ['label' => __('student_activity.validation_page.summary.ipk'), 'value' => $ipkFormatted],
+                ['label' => __('student_activity.validation_page.summary.total_valid_points'), 'value' => (string) $totalValidPoints, 'highlight' => true],
+            ],
+            'activities' => $rows,
+        ];
+    }
+
+    /**
+     * Build an empty placeholder student validation summary payload.
+     *
+     * @return array<string, mixed>
+     */
+    public function emptyStudentValidationSummary(): array
+    {
+        return [
+            'has_student' => false,
+            'student_id' => null,
+            'student_label' => '-',
+            'study_program_name' => '-',
+            'faculty_name' => '-',
+            'entry_period_label' => '-',
+            'semester_number' => '-',
+            'ipk_formatted' => '-',
+            'total_points' => 0,
+            'total_valid_points' => 0,
+            'summary_left' => [
+                ['label' => __('student_activity.validation_page.summary.name'), 'value' => '-'],
+                ['label' => __('student_activity.validation_page.summary.study_program'), 'value' => '-'],
+                ['label' => __('student_activity.validation_page.summary.semester'), 'value' => '-'],
+                ['label' => __('student_activity.validation_page.summary.total_points'), 'value' => '0', 'highlight' => true],
+            ],
+            'summary_right' => [
+                ['label' => __('student_activity.validation_page.summary.faculty'), 'value' => '-'],
+                ['label' => __('student_activity.validation_page.summary.entry_period'), 'value' => '-'],
+                ['label' => __('student_activity.validation_page.summary.ipk'), 'value' => '-'],
+                ['label' => __('student_activity.validation_page.summary.total_valid_points'), 'value' => '0', 'highlight' => true],
+            ],
+            'activities' => [],
+        ];
+    }
+
+    /**
+     * Persist inline validation status, SKPI flag, and notes for all activities belonging to a student
+     * inside a single DB::transaction, stamping or clearing validator metadata accurately.
+     *
+     * @param  array<int|string, array<string, mixed>>  $rows
+     */
+    public function saveStudentActivitiesValidation(
+        int $studentId,
+        array $rows,
+        ?int $userId,
+        ?string $userName,
+    ): int {
+        if ($studentId <= 0 || $rows === []) {
+            return 0;
+        }
+
+        return DB::transaction(static function () use ($studentId, $rows, $userId, $userName): int {
+            $activities = StudentActivity::query()
+                ->where('student_id', $studentId)
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            if ($activities->isEmpty()) {
+                return 0;
+            }
+
+            $updated = 0;
+
+            foreach ($rows as $activityId => $rowData) {
+                if (! is_numeric($activityId) || ! is_array($rowData)) {
+                    continue;
+                }
+
+                /** @var StudentActivity|null $activity */
+                $activity = $activities->get((int) $activityId);
+                if (! $activity instanceof StudentActivity) {
+                    continue;
+                }
+
+                $status = is_numeric($rowData['validation_status'] ?? null)
+                    ? (int) $rowData['validation_status']
+                    : StudentActivity::VALIDATION_PENDING;
+
+                if (! in_array($status, [
+                    StudentActivity::VALIDATION_PENDING,
+                    StudentActivity::VALIDATION_VALID,
+                    StudentActivity::VALIDATION_INVALID,
+                ], true)) {
+                    $status = StudentActivity::VALIDATION_PENDING;
+                }
+
+                $showInSkpi = (bool) ($rowData['show_in_skpi'] ?? false);
+                $notes = filled($rowData['notes'] ?? null) ? trim((string) $rowData['notes']) : null;
+
+                $validatorUserId = $activity->validator_user_id;
+                $validatorName = $activity->validator_name;
+                $validatedAt = $activity->validated_at;
+
+                if ($status === StudentActivity::VALIDATION_PENDING) {
+                    $validatorUserId = null;
+                    $validatorName = null;
+                    $validatedAt = null;
+                } else {
+                    $statusChanged = (int) $activity->validation_status !== $status;
+                    if ($statusChanged || blank($validatorName) || $validatedAt === null) {
+                        $validatorUserId = $userId;
+                        $validatorName = $userName;
+                        $validatedAt = now();
+                    }
+                }
+
+                $activity->update([
+                    'validation_status' => $status,
+                    'show_in_skpi' => $showInSkpi,
+                    'notes' => $notes,
+                    'validator_user_id' => $validatorUserId,
+                    'validator_name' => $validatorName,
+                    'validated_at' => $validatedAt,
+                ]);
+
+                $updated++;
+            }
+
+            return $updated;
+        });
+    }
+
+    /**
+     * Resolve next sort_order value for StudentActivityRank.
+     */
+    public function nextRankSortOrder(): int
+    {
+        return ((int) StudentActivityRank::query()->max('sort_order')) + 1;
+    }
+
+    /**
+     * Delete a StudentActivityRank while strictly protecting system default ranks (1, 2, 3).
+     */
+    public function deleteRank(StudentActivityRank $rank): void
+    {
+        if ((bool) $rank->is_system_default) {
+            throw ValidationException::withMessages([
+                'rank' => __('student_activity.ranks.validation.system_default_protected'),
+            ]);
+        }
+
+        DB::transaction(static function () use ($rank): void {
+            $rank->delete();
+        });
+    }
+
+    /**
+     * Resolve next sort_order value for StudentActivityDocumentType.
+     */
+    public function nextDocumentTypeSortOrder(): int
+    {
+        return ((int) StudentActivityDocumentType::query()->max('sort_order')) + 1;
+    }
+
+    /**
+     * Generate a clean unique code (max 20 chars) for a newly created StudentActivityDocumentType.
+     */
+    public function generateNextDocumentTypeCode(string $name): string
+    {
+        $words = preg_split('/[^A-Za-z0-9]+/', trim($name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $prefix = '';
+
+        foreach ($words as $word) {
+            $prefix .= Str::upper(Str::substr($word, 0, 1));
+            if (strlen($prefix) >= 6) {
+                break;
+            }
+        }
+
+        if ($prefix === '') {
+            $prefix = 'DOC';
+        }
+
+        $candidate = Str::substr($prefix, 0, 14);
+        if (! StudentActivityDocumentType::query()->where('code', $candidate)->exists()) {
+            return $candidate;
+        }
+
+        $counter = 1;
+        do {
+            $candidate = Str::substr($prefix, 0, 14).str_pad((string) $counter, 2, '0', STR_PAD_LEFT);
+            $counter++;
+        } while (StudentActivityDocumentType::query()->where('code', $candidate)->exists());
+
+        return $candidate;
+    }
+
+    /**
+     * Delete a StudentActivityDocumentType while blocking deletion if referenced by student_activities.
+     */
+    public function deleteDocumentType(StudentActivityDocumentType $documentType): void
+    {
+        if ($documentType->activities()->exists()) {
+            throw ValidationException::withMessages([
+                'document_type' => __('student_activity.document_types.validation.in_use'),
+            ]);
+        }
+
+        DB::transaction(static function () use ($documentType): void {
+            $documentType->delete();
+        });
     }
 
     /**

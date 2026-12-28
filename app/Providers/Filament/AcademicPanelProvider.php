@@ -32,6 +32,7 @@ use App\Filament\Academic\Pages\Reports\YudisiumListReportPage;
 use App\Filament\Academic\Pages\RoomMonitoringPage;
 use App\Filament\Academic\Pages\RoomUsageRecapPage;
 use App\Filament\Academic\Pages\SemesterStatusPage;
+use App\Filament\Academic\Pages\StudentActivityValidationPage;
 use App\Filament\Academic\Pages\StudentEvaluationPage;
 use App\Filament\Academic\Pages\UniversityProfilePage;
 use App\Filament\Academic\Pages\YudisiumDocumentNumberingPage;
@@ -73,11 +74,19 @@ use App\Filament\Academic\Resources\MandatoryElectiveCourseGroups\MandatoryElect
 use App\Filament\Academic\Resources\OutcomeManagements\OutcomeManagementResource;
 use App\Filament\Academic\Resources\QuestionnaireAnswers\QuestionnaireAnswerResource;
 use App\Filament\Academic\Resources\QuestionnaireQuestions\QuestionnaireQuestionResource;
+use App\Filament\Academic\Resources\StudentAchievementTypes\StudentAchievementTypeResource;
 use App\Filament\Academic\Resources\StudentActivities\StudentActivityResource;
+use App\Filament\Academic\Resources\StudentActivityDocumentTypes\StudentActivityDocumentTypeResource;
 use App\Filament\Academic\Resources\StudentActivityGroups\StudentActivityGroupResource;
+use App\Filament\Academic\Resources\StudentActivityLevels\StudentActivityLevelResource;
+use App\Filament\Academic\Resources\StudentActivityRanks\StudentActivityRankResource;
 use App\Filament\Academic\Resources\StudentActivityTypes\StudentActivityTypeResource;
 use App\Filament\Academic\Resources\StudentExits\StudentExitResource;
 use App\Filament\Academic\Resources\StudentHolds\StudentHoldResource;
+use App\Filament\Academic\Resources\StudentViolationGroups\StudentViolationGroupResource;
+use App\Filament\Academic\Resources\StudentViolations\StudentViolationResource;
+use App\Filament\Academic\Resources\StudentViolationSanctions\StudentViolationSanctionResource;
+use App\Filament\Academic\Resources\StudentViolationTypes\StudentViolationTypeResource;
 use App\Filament\Academic\Resources\StudyConcentrations\StudyConcentrationResource;
 use App\Filament\Academic\Resources\StudyLeaveApprovals\StudyLeaveApprovalResource;
 use App\Filament\Academic\Resources\StudyProgramCurricula\StudyProgramCurriculumResource;
@@ -279,7 +288,21 @@ class AcademicPanelProvider extends PanelProvider
                     ->sort(1)
                     ->visible(static fn (): bool => StudentActivityTypeResource::canViewAny()
                         || StudentActivityGroupResource::canViewAny()
-                        || StudentActivityResource::canViewAny()),
+                        || StudentActivityResource::canViewAny()
+                        || StudentActivityValidationPage::canAccess()
+                        || StudentActivityLevelResource::canViewAny()
+                        || StudentAchievementTypeResource::canViewAny()
+                        || StudentActivityRankResource::canViewAny()
+                        || StudentActivityDocumentTypeResource::canViewAny()),
+                NavigationItem::make(static fn (): string => __('student_violation.parent_label'))
+                    ->key('academic.kemahasiswaan.pelanggaran')
+                    ->group(static fn (): string => __('academic.nav_groups.kemahasiswaan'))
+                    ->icon(Heroicon::OutlinedExclamationTriangle)
+                    ->sort(2)
+                    ->visible(static fn (): bool => StudentViolationTypeResource::canViewAny()
+                        || StudentViolationGroupResource::canViewAny()
+                        || StudentViolationSanctionResource::canViewAny()
+                        || StudentViolationResource::canViewAny()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))
