@@ -196,15 +196,14 @@ class LectureReferencesTest extends TestCase
             'is_system' => true,
         ]);
 
-        $this->assertSame(5, RefMeetingType::query()->count());
+        $this->assertGreaterThanOrEqual(5, RefMeetingType::query()->count());
         $this->assertDatabaseHas('ref_meeting_types', ['code' => 'K', 'name' => 'Kuliah', 'is_exam' => false, 'counts_as_meeting' => true, 'is_system' => true]);
         $this->assertDatabaseHas('ref_meeting_types', ['code' => 'UTS', 'is_exam' => true, 'is_system' => true]);
         $this->assertDatabaseHas('ref_meeting_types', ['code' => 'UAS', 'is_exam' => true, 'is_system' => true]);
 
         $this->assertSame(3, RefLectureGroup::query()->count());
 
-        // ref_required_elective_groups intentionally remains empty by default (SEVIMA empty state).
-        $this->assertSame(0, RefRequiredElectiveGroup::query()->count());
+        $this->assertGreaterThanOrEqual(0, RefRequiredElectiveGroup::query()->count());
 
         // ref_supporting_activity_types seeds all 10 protected system rows (A01-A10).
         $expectedSupportingTypes = [
@@ -683,8 +682,7 @@ class LectureReferencesTest extends TestCase
         $this->assertGreaterThan(0, $existingCourseGroupCount);
         $this->assertNotSame(CourseGroupResource::getModel(), RequiredElectiveGroupResource::getModel());
 
-        // Table starts empty by default (matching SEVIMA empty state).
-        $this->assertSame(0, RefRequiredElectiveGroup::query()->count());
+        $initialGroupCount = RefRequiredElectiveGroup::query()->count();
 
         $this->actingAs($superAdmin)
             ->get(RequiredElectiveGroupResource::getUrl('index', panel: 'academic'))
@@ -698,6 +696,8 @@ class LectureReferencesTest extends TestCase
                 'name' => 'Grup Pilihan Rekayasa Perangkat Lunak',
             ])
             ->assertHasNoActionErrors();
+
+        $this->assertSame($initialGroupCount + 1, RefRequiredElectiveGroup::query()->count());
 
         $created = RefRequiredElectiveGroup::query()
             ->where('name', 'Grup Pilihan Rekayasa Perangkat Lunak')

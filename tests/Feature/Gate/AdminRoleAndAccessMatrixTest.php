@@ -4,10 +4,10 @@ namespace Tests\Feature\Gate;
 
 use App\Enums\AdminLevel;
 use App\Enums\UserRole;
+use App\Filament\Academic\Resources\Courses\CourseResource;
 use App\Filament\Admin\Pages\RoleAccessMatrixPage;
 use App\Filament\Admin\Resources\RoleResource;
 use App\Filament\Admin\Resources\RoleResource\Pages\ManageRoles;
-use App\Filament\Resources\Academic\Courses\CourseResource;
 use App\Models\Gate\Role;
 use App\Models\Gate\RoleMenuPermission;
 use App\Models\User;
@@ -209,7 +209,7 @@ class AdminRoleAndAccessMatrixTest extends TestCase
             ->where('role_id', $customRole->id)
             ->where('panel_id', 'academic')
             ->where('is_group_header', false)
-            ->where('menu_key', 'like', '%courses')
+            ->where('menu_key', 'list_matakuliah')
             ->firstOrFail();
 
         $courseMenuKey = (string) $savedCourse->menu_key;

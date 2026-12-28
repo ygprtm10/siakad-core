@@ -5,12 +5,14 @@ namespace App\Filament\Academic\Pages;
 use App\Enums\UserRole;
 use App\Models\Academic\AssignmentSubmission;
 use App\Models\Academic\LectureClassLecturer;
+use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
@@ -23,6 +25,20 @@ class GradeAssignments extends Page implements HasTable
     use InteractsWithTable;
 
     protected static ?string $slug = 'penilaian-tugas';
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;
+
+    protected static ?int $navigationSort = 7;
+
+    public static function getNavigationGroup(): ?string
+    {
+        return __('academic.nav_groups.perkuliahan');
+    }
+
+    public static function getNavigationParentItem(): ?string
+    {
+        return __('academic.class_data.parent_label');
+    }
 
     public static function canAccess(): bool
     {

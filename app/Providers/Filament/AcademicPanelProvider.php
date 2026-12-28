@@ -3,6 +3,8 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Academic\Pages\CoursePackagePage;
+use App\Filament\Academic\Pages\CourseReportPage;
+use App\Filament\Academic\Pages\GradeAssignments;
 use App\Filament\Academic\Pages\Reports\AdvisorDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\AdvisorStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceSheetReportPage;
@@ -92,7 +94,6 @@ use App\Filament\Academic\Resources\YudisiumPeriodRequirements\YudisiumPeriodReq
 use App\Filament\Academic\Resources\YudisiumRequirements\YudisiumRequirementResource;
 use App\Filament\Academic\Resources\YudisiumValidations\YudisiumValidationResource;
 use App\Filament\Actions\SwitchModuleAction;
-use App\Filament\Pages\Settings\ManageAcademicSettings;
 use App\Http\Middleware\AuthenticateToGate;
 use App\Services\Gate\AdminImpersonationService;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -168,8 +169,6 @@ class AcademicPanelProvider extends PanelProvider
             ->navigationGroups([
                 NavigationGroup::make(static fn (): string => __('academic.nav_groups.portal')),
                 NavigationGroup::make(static fn (): string => __('academic.nav_groups.perkuliahan')),
-                NavigationGroup::make(static fn (): string => __('academic.nav_groups.kemahasiswaan')),
-                NavigationGroup::make(static fn (): string => __('academic.nav_groups.kampus_berdampak')),
                 NavigationGroup::make(static fn (): string => __('academic.nav_groups.data_pelengkap')),
                 NavigationGroup::make(static fn (): string => __('academic.nav_groups.laporan')),
                 NavigationGroup::make(static fn (): string => __('academic.nav_groups.setting')),
@@ -197,7 +196,8 @@ class AcademicPanelProvider extends PanelProvider
                         || GradeWhiteningResource::canViewAny()
                         || AcademicYearResource::canViewAny()
                         || RoomMonitoringPage::canAccess()
-                        || RoomUsageRecapPage::canAccess()),
+                        || RoomUsageRecapPage::canAccess()
+                        || GradeAssignments::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.administrasi.parent_label'))
                     ->key('academic.perkuliahan.administrasi')
                     ->group(static fn (): string => __('academic.nav_groups.perkuliahan'))
@@ -293,7 +293,8 @@ class AcademicPanelProvider extends PanelProvider
                     ->icon(Heroicon::OutlinedAcademicCap)
                     ->sort(1)
                     ->visible(static fn (): bool => ClassJournalReportPage::canAccess()
-                        || SupportingActivityReportPage::canAccess()),
+                        || SupportingActivityReportPage::canAccess()
+                        || CourseReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.reports.parents.mahasiswa'))
                     ->key('academic.laporan.mahasiswa')
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))
@@ -343,12 +344,10 @@ class AcademicPanelProvider extends PanelProvider
                         || YudisiumListReportPage::canAccess()),
             ])
             ->discoverClusters(in: app_path('Filament/Academic/Clusters'), for: 'App\Filament\Academic\Clusters')
-            ->discoverResources(in: app_path('Filament/Resources/Academic'), for: 'App\Filament\Resources\Academic')
             ->discoverResources(in: app_path('Filament/Academic/Resources'), for: 'App\Filament\Academic\Resources')
             ->discoverPages(in: app_path('Filament/Academic/Pages'), for: 'App\Filament\Academic\Pages')
             ->pages([
                 Dashboard::class,
-                ManageAcademicSettings::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Academic/Widgets'), for: 'App\Filament\Academic\Widgets')
             ->widgets([

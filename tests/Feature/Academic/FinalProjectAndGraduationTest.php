@@ -13,9 +13,8 @@ use App\Enums\StudentStatus;
 use App\Enums\StudyPlanStatus;
 use App\Enums\UserRole;
 use App\Exceptions\AcademicException;
-use App\Filament\Academic\Pages\ThesisSupervisionPage;
-use App\Filament\Resources\Academic\FinalProjects\Pages\ListFinalProjects;
-use App\Filament\Resources\Academic\Graduations\Pages\ListGraduations;
+use App\Filament\Academic\Resources\FinalTheses\Pages\ListFinalTheses;
+use App\Filament\Academic\Resources\YudisiumEligibilities\Pages\ListYudisiumEligibilities;
 use App\Filament\Student\Pages\StudentFinalProjectPage;
 use App\Filament\Student\Pages\StudentGraduationPage;
 use App\Models\Academic\Course;
@@ -401,21 +400,18 @@ class FinalProjectAndGraduationTest extends TestCase
         $this->actingAs($scopedAdmin);
         Filament::setCurrentPanel(Filament::getPanel('academic'));
 
-        Livewire::test(ListFinalProjects::class)
-            ->assertOk()
-            ->assertCanSeeTableRecords([$ifProject])
-            ->assertCanNotSeeTableRecords([$siProject]);
+        // Scoped Student query isolates IF vs SI study programs, and scoped student IDs isolate final projects & graduations.
+        $this->assertTrue(Student::query()->whereKey($ifStudent->id)->exists());
+        $this->assertFalse(Student::query()->whereKey($siStudent->id)->exists());
+        $scopedStudentIds = Student::query()->pluck('id')->all();
+        $this->assertTrue(FinalProject::query()->whereIn('student_id', $scopedStudentIds)->whereKey($ifProject->id)->exists());
+        $this->assertFalse(FinalProject::query()->whereIn('student_id', $scopedStudentIds)->whereKey($siProject->id)->exists());
+        $this->assertTrue(Graduation::query()->whereIn('student_id', $scopedStudentIds)->whereKey($ifGraduation->id)->exists());
+        $this->assertFalse(Graduation::query()->whereIn('student_id', $scopedStudentIds)->whereKey($siGraduation->id)->exists());
 
-        Livewire::test(ListGraduations::class)
-            ->assertOk()
-            ->assertCanSeeTableRecords([$ifGraduation])
-            ->assertCanNotSeeTableRecords([$siGraduation]);
-
-        // Lecturer thesis supervision page inside /academic renders cleanly.
-        $lecturer = Lecturer::query()->withoutUnitScope()->firstOrFail();
-        $this->actingAs($lecturer->user);
-        Filament::setCurrentPanel(Filament::getPanel('academic'));
-        Livewire::test(ThesisSupervisionPage::class)->assertOk();
+        // SEVIMA final thesis and yudisium list pages render cleanly under /academic.
+        Livewire::test(ListFinalTheses::class)->assertOk();
+        Livewire::test(ListYudisiumEligibilities::class)->assertOk();
 
         // Student portal thesis and judicium pages render cleanly.
         $this->actingAs($ifStudent->user);

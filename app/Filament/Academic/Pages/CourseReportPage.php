@@ -23,6 +23,8 @@ class CourseReportPage extends Page implements HasForms
 
     protected static ?string $slug = 'repp-matakuliah';
 
+    protected static ?int $navigationSort = 3;
+
     protected string $view = 'filament.academic.pages.reports.class-report-filter';
 
     public static function getNavigationParentItem(): ?string

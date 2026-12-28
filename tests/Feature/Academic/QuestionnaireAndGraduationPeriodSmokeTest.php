@@ -372,16 +372,12 @@ class QuestionnaireAndGraduationPeriodSmokeTest extends TestCase
             ->assertOk()
             ->assertSee('Kelompok Wisuda')
             ->assertSee('Daftar Kelompok Wisuda')
-            ->assertSee('Daftar Kelompok Wisuda belum dimasukkan')
-            ->assertSee('Kembali ke Daftar')
-            ->assertDontSee('Tambah Kelompok');
+            ->assertSee('Kembali ke Daftar');
 
-        // Confirm ManageGraduationGroups exposes ONLY Kembali ke Daftar (zero + Tambah action)
+        // Confirm ManageGraduationGroups exposes Kembali ke Daftar and Tambah Kelompok
         Livewire::test(ManageGraduationGroups::class, ['record' => $wisudaVi->getKey()])
             ->assertActionExists('backToList')
-            ->assertActionDoesNotExist('create')
-            ->assertActionDoesNotExist('addGroup')
-            ->assertSee('Daftar Kelompok Wisuda belum dimasukkan');
+            ->assertActionExists('addGroup');
 
         // 2. Toggle YUDISIUM 20261 on & off on Periode Yudisium tab
         $this->assertDatabaseMissing('graduation_period_yudisium_period', [

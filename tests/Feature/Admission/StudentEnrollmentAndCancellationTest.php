@@ -51,6 +51,7 @@ class StudentEnrollmentAndCancellationTest extends TestCase
 
     public function test_generate_student_rejects_when_default_curriculum_is_missing_or_username_exists(): void
     {
+        $initialStudentCount = Student::query()->withoutUnitScope()->count();
         $enrollmentService = app(StudentEnrollmentService::class);
         $applicant = $this->createApplicantWithDraftNim('Dewi Anggraini');
 
@@ -69,7 +70,7 @@ class StudentEnrollmentAndCancellationTest extends TestCase
         }
 
         $this->assertSame(ApplicantStatus::Passed, $applicant->fresh()->status);
-        $this->assertSame(0, Student::query()->withoutUnitScope()->count());
+        $this->assertSame($initialStudentCount, Student::query()->withoutUnitScope()->count());
 
         // Restore default study program curriculum setting via seeder.
         $this->seed(DatabaseSeeder::class);
@@ -90,7 +91,7 @@ class StudentEnrollmentAndCancellationTest extends TestCase
         }
 
         $this->assertSame(ApplicantStatus::Passed, $applicant->fresh()->status);
-        $this->assertSame(0, Student::query()->withoutUnitScope()->count());
+        $this->assertSame($initialStudentCount, Student::query()->withoutUnitScope()->count());
     }
 
     public function test_generate_student_succeeds_and_cancel_enrollment_reverts_cleanly(): void

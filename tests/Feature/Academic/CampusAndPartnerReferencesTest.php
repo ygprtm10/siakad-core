@@ -73,7 +73,6 @@ class CampusAndPartnerReferencesTest extends TestCase
 
         $expectedHierarchy = [
             [ClassroomResource::class, 7, 'Ruang Kuliah', 'ms-ruang'],
-            [AcademicActivityResource::class, 8, 'Kegiatan Akademik', 'ms-kegiatan'],
             [ExternalUniversityResource::class, 9, 'Universitas Luar', 'ms-universitas'],
             [InstitutionResource::class, 10, 'Instansi', 'ms-perusahaan'],
             [InstitutionContactResource::class, 11, 'Contact Person', 'list-cp'],
@@ -87,11 +86,17 @@ class CampusAndPartnerReferencesTest extends TestCase
             $this->assertSame($slug, $resourceClass::getSlug());
         }
 
+        // AcademicActivityResource was relocated under Portal > Kegiatan (ActivityCluster).
+        $this->assertSame(\App\Filament\Academic\Clusters\ActivityCluster::class, AcademicActivityResource::getCluster());
+        $this->assertSame(1, AcademicActivityResource::getNavigationSort());
+        $this->assertSame('Kegiatan Akademik', AcademicActivityResource::getNavigationLabel());
+        $this->assertSame('ms-kegiatan', AcademicActivityResource::getSlug());
+
         $this->assertSame(SubNavigationPosition::Start, InstitutionResource::getSubNavigationPosition());
 
         // Confirm all 5 resource index routes return HTTP 200.
         $this->actingAs($superAdmin)->get('/academic/ms-ruang')->assertOk();
-        $this->actingAs($superAdmin)->get('/academic/ms-kegiatan')->assertOk();
+        $this->actingAs($superAdmin)->get('/academic/activities/ms-kegiatan')->assertOk();
         $this->actingAs($superAdmin)->get('/academic/ms-universitas')->assertOk();
         $this->actingAs($superAdmin)->get('/academic/ms-perusahaan')->assertOk();
         $this->actingAs($superAdmin)->get('/academic/list-cp')->assertOk();

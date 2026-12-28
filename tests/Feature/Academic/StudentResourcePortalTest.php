@@ -69,8 +69,6 @@ class StudentResourcePortalTest extends TestCase
         $this->assertSame([
             'Portal',
             'Perkuliahan',
-            'Kemahasiswaan',
-            'Kampus Berdampak',
             'Data Pelengkap',
             'Laporan',
             'Setting',
@@ -139,6 +137,7 @@ class StudentResourcePortalTest extends TestCase
 
         Livewire::test(ListStudents::class)
             ->assertOk()
+            ->set('tableRecordsPerPage', 'all')
             ->assertCanSeeTableRecords([$studentA, $studentB])
             ->filterTable('study_program_id', $ifProgram->getKey())
             ->assertCanSeeTableRecords([$studentA])
@@ -332,11 +331,11 @@ class StudentResourcePortalTest extends TestCase
         $response = $this->actingAs($superAdmin)->get('/academic/students/'.$student->getKey());
         $response->assertOk();
 
-        // Confirm left sub-navigation renders Biodata and Status Semester while future SEVIMA tabs remain omitted.
+        // Confirm left sub-navigation renders Biodata, Status Semester, and Kemajuan Belajar tabs.
         $response->assertSee('Biodata');
         $response->assertSee('Status Semester');
+        $response->assertSee('Kemajuan Belajar');
         $response->assertDontSee('Data per Semester Mahasiswa');
-        $response->assertDontSee('Kemajuan Belajar');
 
         Livewire::test(ViewStudent::class, ['record' => $student->getRouteKey()])
             ->assertOk()

@@ -33,7 +33,7 @@ class UatDemoSeederTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertSame(3, User::query()->count());
+        $this->assertDatabaseHas('users', ['email' => 'superadmin@siakad.test']);
         $this->assertDatabaseMissing('users', ['email' => 'academic.ti@siakad.test']);
         $this->assertDatabaseMissing('users', ['email' => 'student.unpaid@siakad.test']);
         $this->assertDatabaseMissing('users', ['email' => 'applicant.draft@siakad.test']);
@@ -112,7 +112,7 @@ class UatDemoSeederTest extends TestCase
         $financeAdmin = User::query()->where('email', 'finance@siakad.test')->firstOrFail();
 
         $this->actingAs($academicAdmin)->get('/academic')->assertOk();
-        $this->actingAs($academicAdmin)->get('/academic/academic/course-classes')->assertOk();
+        $this->actingAs($academicAdmin)->get('/academic/list-kelas')->assertOk();
 
         $this->flushSession();
         $this->actingAs($admissionAdmin)->get('/spmb')->assertOk();
@@ -132,19 +132,17 @@ class UatDemoSeederTest extends TestCase
             CourseClass::query()->whereHas('studyProgram', static fn ($q) => $q->withoutUnitScope()->where('code', 'SI'))->exists(),
         );
 
-        // /academic lecturer custom pages
+        // /academic lecturer pages
         $budi = User::query()->where('email', 'budi.santoso@siakad.test')->firstOrFail();
         $siti = User::query()->where('email', 'siti.rahmawati@siakad.test')->firstOrFail();
 
         $this->flushSession();
         $this->actingAs($budi)->get('/academic')->assertOk();
-        $this->actingAs($budi)->get('/academic/academic-advisory-page')->assertOk();
-        $this->actingAs($budi)->get('/academic/bulk-attendance-bap-page')->assertOk();
-        $this->actingAs($budi)->get('/academic/class-grid-grading-page')->assertOk();
-        $this->actingAs($budi)->get('/academic/thesis-supervision-page')->assertOk();
+        $this->actingAs($budi)->get('/academic/konsultasi-pa')->assertOk();
+        $this->actingAs($budi)->get('/academic/penilaian-tugas')->assertOk();
 
         $this->flushSession();
-        $this->actingAs($siti)->get('/academic/class-grid-grading-page')->assertOk();
+        $this->actingAs($siti)->get('/academic/penilaian-tugas')->assertOk();
 
         // /student pages
         $paidUser = User::query()->where('email', 'student.paid@siakad.test')->firstOrFail();

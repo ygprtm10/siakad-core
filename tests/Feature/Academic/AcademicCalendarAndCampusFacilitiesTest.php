@@ -72,7 +72,6 @@ class AcademicCalendarAndCampusFacilitiesTest extends TestCase
         $this->assertFalse($panel->hasTopNavigation());
 
         $expectedHierarchy = [
-            [AcademicCalendarResource::class, 12, 'Kalender Akademik', 'ms-kalender'],
             [EducationLevelResource::class, 13, 'Tingkat Pendidikan', 'ms-tingkatpendidikan'],
             [DepartmentResource::class, 14, 'Jurusan', 'list-jurusan'],
             [BuildingResource::class, 15, 'Gedung', 'list-gedung'],
@@ -87,8 +86,14 @@ class AcademicCalendarAndCampusFacilitiesTest extends TestCase
             $this->assertSame($slug, $resourceClass::getSlug());
         }
 
+        // AcademicCalendarResource was relocated under Portal > Kegiatan (ActivityCluster).
+        $this->assertSame(\App\Filament\Academic\Clusters\ActivityCluster::class, AcademicCalendarResource::getCluster());
+        $this->assertSame(2, AcademicCalendarResource::getNavigationSort());
+        $this->assertSame('Kalender Akademik', AcademicCalendarResource::getNavigationLabel());
+        $this->assertSame('ms-kalender', AcademicCalendarResource::getSlug());
+
         // Confirm all 5 resource index routes return HTTP 200.
-        $this->actingAs($superAdmin)->get('/academic/ms-kalender')->assertOk();
+        $this->actingAs($superAdmin)->get('/academic/activities/ms-kalender')->assertOk();
         $this->actingAs($superAdmin)->get('/academic/ms-tingkatpendidikan')->assertOk();
         $this->actingAs($superAdmin)->get('/academic/list-jurusan')->assertOk();
         $this->actingAs($superAdmin)->get('/academic/list-gedung')->assertOk();
@@ -170,13 +175,10 @@ class AcademicCalendarAndCampusFacilitiesTest extends TestCase
         $this->actingAs($superAdmin)
             ->get(AcademicCalendarResource::getUrl('index', panel: 'academic'))
             ->assertOk()
-            ->assertSee('Daftar Kalender Akademik')
+            ->assertSee('Kalender Akademik')
             ->assertSee('Periode Akademik')
-            ->assertSee('Kegiatan Akademik')
-            ->assertSee('Tanggal Awal')
-            ->assertSee('Tanggal Akhir')
+            ->assertSee('Jenis Kegiatan')
             ->assertSee('Keterangan')
-            ->assertSee('Aktif?')
             ->assertSee('Perkuliahan');
 
         $livewire = Livewire::test(ManageAcademicCalendars::class)
@@ -191,12 +193,12 @@ class AcademicCalendarAndCampusFacilitiesTest extends TestCase
             'ref_academic_activity_id' => $activityWorkshop->getKey(),
             'start_date' => '2026-10-05',
             'end_date' => '2026-10-07',
-            'notes' => 'Workshop Kurikulum OBE Fakultas',
-            'is_active' => true,
+            'description' => 'Workshop Kurikulum OBE Fakultas',
+            'is_holiday' => false,
         ])->assertHasNoActionErrors();
 
         $created = RefAcademicCalendar::query()
-            ->where('notes', 'Workshop Kurikulum OBE Fakultas')
+            ->where('description', 'Workshop Kurikulum OBE Fakultas')
             ->firstOrFail();
         $this->assertSame('2026-10-05', $created->start_date->format('Y-m-d'));
         $this->assertSame('2026-10-07', $created->end_date->format('Y-m-d'));
@@ -206,13 +208,13 @@ class AcademicCalendarAndCampusFacilitiesTest extends TestCase
             'ref_academic_activity_id' => $activityWorkshop->getKey(),
             'start_date' => '2026-10-06',
             'end_date' => '2026-10-08',
-            'notes' => 'Workshop Kurikulum OBE Terpadu',
-            'is_active' => false,
+            'description' => 'Workshop Kurikulum OBE Terpadu',
+            'is_holiday' => true,
         ])->assertHasNoTableActionErrors();
 
         $created->refresh();
-        $this->assertSame('Workshop Kurikulum OBE Terpadu', $created->notes);
-        $this->assertFalse($created->is_active);
+        $this->assertSame('Workshop Kurikulum OBE Terpadu', $created->description);
+        $this->assertTrue($created->is_holiday);
 
         $livewire->callTableAction(DeleteAction::class, $created)
             ->assertHasNoTableActionErrors();
@@ -487,9 +489,9 @@ class AcademicCalendarAndCampusFacilitiesTest extends TestCase
 
         $this->actingAs($superAdmin->fresh())
             ->withSession(['locale' => 'en'])
-            ->get('/academic/ms-kalender')
+            ->get('/academic/activities/ms-kalender')
             ->assertOk()
-            ->assertSee('Academic Calendars');
+            ->assertSee('Academic Calendar');
 
         $this->actingAs($superAdmin->fresh())
             ->withSession(['locale' => 'en'])

@@ -9,9 +9,12 @@ use App\Enums\StudyPlanStatus;
 use App\Enums\UserRole;
 use App\Filament\Academic\Resources\StudentResource;
 use App\Filament\Academic\Resources\StudentResource\Pages\CreateStudent;
+use App\Filament\Academic\Resources\StudentResource\Pages\CreateStudentSemesterStatus;
 use App\Filament\Academic\Resources\StudentResource\Pages\EditStudent;
+use App\Filament\Academic\Resources\StudentResource\Pages\EditStudentSemesterStatus;
 use App\Filament\Academic\Resources\StudentResource\Pages\ManageStudentSemesters;
 use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudent;
+use App\Filament\Academic\Resources\StudentResource\Pages\ViewStudentSemesterStatus;
 use App\Models\Academic\Course;
 use App\Models\Academic\CourseClass;
 use App\Models\Academic\Curriculum;
@@ -92,8 +95,8 @@ class StudentSemesterStatusTest extends TestCase
         $viewResponse->assertSee('18 / 3.85');
         $viewResponse->assertSee('20 / 3.75');
         $viewResponse->assertSee('data:image/svg+xml;base64,', false);
+        $viewResponse->assertSee('Kemajuan Belajar');
         $viewResponse->assertDontSee('Data per Semester Mahasiswa');
-        $viewResponse->assertDontSee('Kemajuan Belajar');
 
         // EditStudent also renders left sub-navigation and ONLY the 5 horizontal Biodata tabs.
         $editResponse = $this->actingAs($superAdmin)->get('/academic/students/'.$student->getKey().'/edit');
@@ -118,7 +121,7 @@ class StudentSemesterStatusTest extends TestCase
         $semestersResponse->assertSee('Hitung Ulang');
         $semestersResponse->assertSee('Cetak Surat Aktif');
         $semestersResponse->assertSee('Pengajuan Berhenti Studi');
-        $semestersResponse->assertDontSee('Kemajuan Belajar');
+        $semestersResponse->assertSee('Kemajuan Belajar');
 
         // CreateStudent does not render semester table.
         Livewire::test(CreateStudent::class)
@@ -214,17 +217,20 @@ class StudentSemesterStatusTest extends TestCase
             ->assertSee('Hitung Ulang')
             ->assertSee('20252');
 
-        // 2. Create a new semester status via + Tambah modal.
-        $component
-            ->callTableAction('create', data: [
+        // 2. Create a new semester status via dedicated CreateStudentSemesterStatus page.
+        Livewire::test(CreateStudentSemesterStatus::class, [
+            'record' => $student->getRouteKey(),
+        ])
+            ->assertOk()
+            ->fillForm([
                 'ref_academic_period_id' => $period20261->getKey(),
-                'status_code' => StudentStatusCode::KampusMerdeka->value,
-                'semester_number' => 2,
-                'sk_number' => 'SK-KM/2026/002',
-                'sk_date' => '2026-09-05',
-                'notes' => 'Peserta MSIB Batch 7',
+                'status' => StudentSemesterStatus::STATUS_IMPACTFUL_CAMPUS,
+                'semester_package' => 2,
+                'advisor_sk_number' => 'SK-KM/2026/002',
+                'advisor_sk_date' => '2026-09-05',
             ])
-            ->assertHasNoTableActionErrors();
+            ->call('save')
+            ->assertHasNoFormErrors();
 
         $created = StudentSemesterStatus::query()
             ->where('student_id', $student->getKey())
@@ -235,48 +241,57 @@ class StudentSemesterStatusTest extends TestCase
         $this->assertSame(2, (int) $created->semester_number);
         $this->assertSame(StudentStatusCode::KampusMerdeka, $created->status_code);
         $this->assertSame('SK-KM/2026/002', $created->sk_number);
-        $this->assertSame('Peserta MSIB Batch 7', $created->notes);
-        $this->assertSame($student->advisorLecturer?->user_id, $created->academic_advisor_id);
 
-        // Duplicate period for the same student must fail validation cleanly.
-        $component
-            ->callTableAction('create', data: [
+        // Duplicate period for the same student is rejected cleanly with notification (no duplicate created).
+        $countBeforeDuplicate = StudentSemesterStatus::query()
+            ->where('student_id', $student->getKey())
+            ->where('ref_academic_period_id', $period20261->getKey())
+            ->count();
+
+        Livewire::test(CreateStudentSemesterStatus::class, [
+            'record' => $student->getRouteKey(),
+        ])
+            ->fillForm([
                 'ref_academic_period_id' => $period20261->getKey(),
-                'status_code' => StudentStatusCode::Active->value,
-                'semester_number' => 3,
+                'status' => StudentSemesterStatus::STATUS_ACTIVE,
+                'semester_package' => 3,
             ])
-            ->assertHasTableActionErrors(['ref_academic_period_id' => 'unique'])
-            ->unmountTableAction();
+            ->call('save')
+            ->assertNotified();
 
-        // 3. View Detail modal and edit via nested Edit action inside Detail modal.
-        $component->mountTableAction('view', $created);
-        $detailModalHtml = $component->getMountedActionModalHtml();
-        $this->assertStringContainsString('Detail Status Semester Mahasiswa', $detailModalHtml);
-        $this->assertStringContainsString('SK-KM/2026/002', $detailModalHtml);
-        $this->assertStringContainsString('Peserta MSIB Batch 7', $detailModalHtml);
-        $component->unmountTableAction();
+        $this->assertSame(
+            $countBeforeDuplicate,
+            StudentSemesterStatus::query()
+                ->where('student_id', $student->getKey())
+                ->where('ref_academic_period_id', $period20261->getKey())
+                ->count(),
+        );
 
-        $component
-            ->callAction(
-                [
-                    TestAction::make('view')->table($created),
-                    TestAction::make('edit'),
-                ],
-                data: [
-                    'ref_academic_period_id' => $period20261->getKey(),
-                    'status_code' => StudentStatusCode::Leave->value,
-                    'semester_number' => 2,
-                    'sk_number' => 'SK-CUTI/2026/099',
-                    'sk_date' => '2026-09-10',
-                    'notes' => 'Cuti disetujui Dekan',
-                ],
-            )
-            ->assertHasNoActionErrors();
+        // 3. View Detail page and edit via dedicated EditStudentSemesterStatus page.
+        Livewire::test(ViewStudentSemesterStatus::class, [
+            'record' => $student->getRouteKey(),
+            'semesterStatus' => $created->getKey(),
+        ])
+            ->assertOk()
+            ->assertSee('SK-KM/2026/002');
+
+        Livewire::test(EditStudentSemesterStatus::class, [
+            'record' => $student->getRouteKey(),
+            'semesterStatus' => $created->getKey(),
+        ])
+            ->assertOk()
+            ->fillForm([
+                'status' => StudentSemesterStatus::STATUS_LEAVE,
+                'semester_package' => 2,
+                'advisor_sk_number' => 'SK-CUTI/2026/099',
+                'advisor_sk_date' => '2026-09-10',
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
 
         $created->refresh();
         $this->assertSame(StudentStatusCode::Leave, $created->status_code);
         $this->assertSame('SK-CUTI/2026/099', $created->sk_number);
-        $this->assertSame('Cuti disetujui Dekan', $created->notes);
 
         // 4. Delete row via Hapus row action.
         $component
