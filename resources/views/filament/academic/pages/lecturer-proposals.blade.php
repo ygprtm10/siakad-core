@@ -2,10 +2,16 @@
     <h2>{{ __('lecturer_home.proposals') }} ({{ $this->proposals->count() }})</h2>
     <a href="{{ $this->services['thesis']['url'] }}">{{ __('lecturer_home.thesis') }} →</a>
 </div>
-<section class="campus-card" x-data="{ search: '' }">
+<section class="campus-card" x-data="{ search: '', status: '' }">
     <input type="search" x-model="search" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px" placeholder="{{ __('academic.lecturer_portal.advising.search_placeholder') }}">
+    <select x-model="status" aria-label="{{ __('academic.fields.status') }}" style="padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--paper)">
+        <option value="">{{ __('lecturer_home.all_statuses') }}</option>
+        @foreach (['active','approved','revised','rejected','cancelled'] as $state)
+            <option value="{{ $state }}">{{ __('lecturer_home.proposal_status.'.$state) }}</option>
+        @endforeach
+    </select>
     @forelse ($this->proposals as $proposal)
-        <details style="padding:16px 0;border-bottom:1px solid var(--line)" x-show="$el.textContent.toLowerCase().includes(search.toLowerCase())">
+        <details style="padding:16px 0;border-bottom:1px solid var(--line)" x-show="(!status || status === $el.dataset.status) && $el.textContent.toLowerCase().includes(search.toLowerCase())" data-status="{{ $proposal->status }}">
             <summary style="cursor:pointer">
                 <strong>{{ $proposal->student?->full_name }} · {{ $proposal->student?->nim }}</strong>
                 · {{ __('lecturer_home.proposal_status.'.$proposal->status) }} · {{ $proposal->submission_date->format('d/m/Y') }}

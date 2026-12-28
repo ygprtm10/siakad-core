@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'all_statuses' => 'All statuses',
     'teachers' => 'Teaching lecturers',
     'primary_teacher' => 'Primary lecturer',
     'open_responses' => 'Open responses',

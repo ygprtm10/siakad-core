@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'all_statuses' => 'Semua status',
     'teachers' => 'Dosen pengajar',
     'primary_teacher' => 'Dosen utama',
     'open_responses' => 'Jawaban terbuka',
