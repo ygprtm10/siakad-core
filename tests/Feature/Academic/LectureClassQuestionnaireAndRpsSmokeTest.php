@@ -352,4 +352,23 @@ class LectureClassQuestionnaireAndRpsSmokeTest extends TestCase
             ->assertSee('Dr. Ir. Siti Rahmawati, M.P.')
             ->assertSee('UAS');
     }
+    public function test_lecturer_rps_displays_session_outcomes_and_weight(): void
+    {
+        $data = \App\Filament\Academic\LecturerServices::learningPlan($this->course);
+        $this->assertEquals(10, $data['weight']);
+        $this->assertSame(1, $data['weightedPlans']);
+        $this->assertSame('CPMK-1', $data['plans']->first()->cpmks->first()->code);
+
+        $html = view('filament.academic.pages.lecturer-rps', $data + [
+            'selected' => $this->lectureClass,
+        ])->render();
+
+        $this->assertStringContainsString('CPMK-1', $html);
+        $this->assertStringContainsString('10.00%', $html);
+        $this->assertStringContainsString('Pengantar Ekonomi Makro', $html);
+
+        $empty = \App\Filament\Academic\LecturerServices::learningPlan(null);
+        $this->assertTrue($empty['plans']->isEmpty());
+        $this->assertSame(0, $empty['weightedPlans']);
+    }
 }
