@@ -712,6 +712,15 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
         $this->get(route('academic.lecturer.report', [$courseClass->id, 'meetings']))->assertOk()
             ->assertSee('Algorithms and Complexity Analysis');
 
+        foreach (['students', 'attendance', 'grades', 'blocked', 'meetings'] as $report) {
+            $this->get(route('academic.lecturer.report', [$otherClass->id, $report, 'format' => 'xlsx']))->assertNotFound();
+            $this->get(route('academic.lecturer.report', [$courseClass->id, $report, 'format' => 'xlsx']))
+                ->assertOk()->assertDownload("lecturer-{$courseClass->id}-{$report}.xlsx");
+        }
+        $this->get(route('academic.lecturer.report', [$courseClass->id, 'students', 'format' => 'pdf']))
+            ->assertOk()->assertDownload("lecturer-{$courseClass->id}-students.pdf");
+        $this->get(route('academic.lecturer.report', [$courseClass->id, 'students', 'format' => 'invalid']))->assertUnprocessable();
+
         $blockedUrl = route('academic.lecturer.report', [$courseClass->id, 'blocked']);
         $this->get(route('academic.lecturer.report', [$otherClass->id, 'blocked']))->assertNotFound();
         $this->get($blockedUrl)->assertOk()->assertSee(__('lecturer_home.all_clear'))->assertDontSee($student->nim);

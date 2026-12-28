@@ -7,15 +7,23 @@
     <style>
         body{font:14px/1.5 system-ui;color:#193540;max-width:1150px;margin:32px auto;padding:0 18px}
         button{float:right;background:#007467;color:white;border:0;border-radius:8px;padding:12px;cursor:pointer}
+        .report-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px}
+        .report-actions a{color:#007467;font-weight:600}
         table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
         th,td{padding:9px;border:1px solid #bacbce;text-align:center}
         th{background:#e8f4f1}td:first-child{text-align:left}tr{break-inside:avoid}
         @page{size:A4 landscape;margin:12mm}
-        @media print{button{display:none}body{margin:0;padding:0;font-size:10pt}th,td{padding:5px}}
+        @media print{.report-actions{display:none}body{margin:0;padding:0;font-size:10pt}th,td{padding:5px}}
     </style>
 </head>
 <body>
-<button onclick="window.print()">{{ __('lecturer_home.print') }}</button>
+@unless ($isPdf ?? false)
+    <div class="report-actions">
+        <button onclick="window.print()">{{ __('lecturer_home.print') }}</button>
+        <a href="{{ request()->fullUrlWithQuery(['format' => 'pdf']) }}">PDF</a>
+        <a href="{{ request()->fullUrlWithQuery(['format' => 'xlsx']) }}">Excel</a>
+    </div>
+@endunless
 <h1>{{ __('lecturer_home.report_'.$report) }}</h1>
 <p>{{ $period->name }} · {{ $class->course?->code }} · {{ $class->course?->name }} · {{ $class->name }}</p>
 @if ($report === 'attendance')
