@@ -76,7 +76,7 @@
         <section id="services">
             <h2>{{ __('lecturer_home.services') }}</h2>
             <div class="service-groups">
-                @foreach (['teaching' => ['attendance', 'grades', 'tasks', 'materials', 'forum', 'contract'], 'guidance' => ['advising', 'consult', 'proposals', 'thesis', 'activities'], 'planning' => ['timetable', 'calendar', 'exams']] as $group => $keys)
+                @foreach (['teaching' => ['attendance', 'grades', 'tasks', 'materials', 'forum', 'contract'], 'guidance' => ['advising', 'consult', 'proposals', 'thesis', 'activities'], 'planning' => ['timetable', 'calendar', 'exams', 'eligibility']] as $group => $keys)
                     <section>
                         <h3>{{ __('lecturer_home.'.$group) }}</h3>
                         <div class="campus-links">
@@ -84,7 +84,7 @@
                                 @isset($this->services[$key])
                                     <a href="{{ $this->services[$key]['url'] }}">
                                         <x-dynamic-component :component="$this->services[$key]['icon']" />
-                                        {{ __('lecturer_home.'.$key) }}
+                                        {{ __('lecturer_home.'.($key === 'eligibility' ? 'report_blocked' : $key)) }}
                                     </a>
                                 @endisset
                             @endforeach
@@ -119,7 +119,7 @@
                                         <a href="?section={{ $class->id }}">{{ __('lecturer_home.detail') }}</a>
                                         @foreach (['attendance', 'grades'] as $key)
                                             @isset($this->services[$key])
-                                                <a href="{{ $this->services[$key]['url'] }}?class={{ $class->id }}">{{ __('lecturer_home.'.$key) }} →</a>
+                                                <a href="{{ $this->services[$key]['url'] }}?class={{ $class->id }}">{{ __('lecturer_home.'.($key === 'eligibility' ? 'report_blocked' : $key)) }} →</a>
                                             @endisset
                                         @endforeach
                                     </div>
