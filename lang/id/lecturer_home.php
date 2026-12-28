@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'report_meetings' => 'Riwayat BAP',
     'search_students' => 'Cari nama atau NIM',
     'report_students' => 'Daftar mahasiswa',
     'search_sessions' => 'Cari pertemuan atau CPMK',

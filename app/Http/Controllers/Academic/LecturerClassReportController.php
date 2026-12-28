@@ -28,7 +28,10 @@ class LecturerClassReportController
             ->with('studyPlan.student')->get()->sortBy('studyPlan.student.full_name');
 
         $meetings = in_array($report, ['attendance', 'blocked'], true) ? $class->meetings()->with('attendances')->get() : collect();
-        $totals = $meetings->flatMap->attendances->groupBy('student_id')
+        if ($report === 'meetings') {
+            $meetings = $class->meetings()->orderBy('meeting_number')->get();
+        }
+        $totals = ($report === 'meetings' ? collect() : $meetings->flatMap->attendances)->groupBy('student_id')
             ->map(fn ($records) => $records->countBy(fn ($record) => $record->status->value));
         $statuses = AttendanceStatus::cases();
         $blocked = [];

@@ -21,8 +21,28 @@
 @if ($report === 'attendance')
     <p>{{ __('lecturer_home.meetings') }} · {{ $meetings->count() }}</p>
 @endif
-@if ($items->isEmpty())
+@if ($items->isEmpty() && $report !== 'meetings')
     <p>{{ __('lecturer_home.no_students') }}</p>
+@elseif ($report === 'meetings')
+    <p>{{ __('lecturer_home.meetings') }} · {{ $meetings->count() }}</p>
+    <table>
+        <thead><tr>
+            <th>{{ __('lecturer_home.meetings') }}</th>
+            <th>{{ __('academic.attendance.fields.meeting_date') }}</th>
+            <th>{{ __('academic.attendance.fields.topic') }}</th>
+            <th>{{ __('academic.attendance.fields.notes') }}</th>
+        </tr></thead>
+        <tbody>
+            @foreach ($meetings as $meeting)
+                <tr>
+                    <td>{{ $meeting->meeting_number }}</td>
+                    <td>{{ $meeting->meeting_date?->format('d/m/Y') }}</td>
+                    <td>{{ $meeting->topic }}</td>
+                    <td>{{ $meeting->notes }}</td>
+                </tr>
+            @endforeach
+        </tbody>
+    </table>
 @elseif ($report === 'students')
     <p>{{ __('lecturer_home.students') }} · {{ $items->count() }}</p>
     <table>

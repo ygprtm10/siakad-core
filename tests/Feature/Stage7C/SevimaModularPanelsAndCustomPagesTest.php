@@ -707,6 +707,10 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
         $this->get(route('academic.lecturer.report', [$courseClass->id, 'students']))->assertOk()
             ->assertSee($student->nim)->assertDontSee($advisee->nim);
 
+        $this->get(route('academic.lecturer.report', [$otherClass->id, 'meetings']))->assertNotFound();
+        $this->get(route('academic.lecturer.report', [$courseClass->id, 'meetings']))->assertOk()
+            ->assertSee('Algorithms and Complexity Analysis');
+
         $blockedUrl = route('academic.lecturer.report', [$courseClass->id, 'blocked']);
         $this->get(route('academic.lecturer.report', [$otherClass->id, 'blocked']))->assertNotFound();
         $this->get($blockedUrl)->assertOk()->assertSee(__('lecturer_home.all_clear'))->assertDontSee($student->nim);

@@ -81,17 +81,30 @@
             @endforelse
         </ol>
         </div>
-        <ol x-cloak x-show="panel === 'meetings'">
+        <div x-cloak x-show="panel === 'meetings'" x-data="{ search: '' }">
+            <div class="course-actions">
+                <input type="search" x-model="search" aria-label="{{ __('lecturer_home.search_sessions') }}"
+                    placeholder="{{ __('lecturer_home.search_sessions') }}" style="padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--paper);max-width:100%">
+                <a target="_blank" rel="noopener" href="{{ route('academic.lecturer.report', [$selected->id, 'meetings']) }}">{{ __('lecturer_home.print') }} ↗</a>
+                @isset($this->services['attendance'])
+                    <a href="{{ $this->services['attendance']['url'] }}?class={{ $selected->id }}">{{ __('lecturer_home.attendance') }} →</a>
+                @endisset
+            </div>
+        <ol>
             @forelse ($selected->meetings as $meeting)
-                <li class="campus-row">
+                <li class="campus-row" x-show="$el.textContent.toLowerCase().includes(search.trim().toLowerCase())">
                     <strong>#{{ $meeting->meeting_number }}</strong>
                     <small>{{ $meeting->meeting_date?->format('d/m/Y') }}</small>
-                    {{ $meeting->topic }}
+                    <details>
+                        <summary>{{ $meeting->topic }}</summary>
+                        <p>{{ $meeting->notes ?: '—' }}</p>
+                    </details>
                 </li>
             @empty
                 <li>{{ __('lecturer_home.no_meetings') }}</li>
             @endforelse
         </ol>
+        </div>
     </section>
 @else
     <div class="sections">

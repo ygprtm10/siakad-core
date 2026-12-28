@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'report_meetings' => 'Meeting log',
     'search_students' => 'Search name or student ID',
     'report_students' => 'Student roster',
     'search_sessions' => 'Search sessions or outcomes',
