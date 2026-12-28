@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'teachers' => 'Dosen pengajar',
+    'primary_teacher' => 'Dosen utama',
     'open_responses' => 'Jawaban terbuka',
     'teaching' => 'Perkuliahan',
     'guidance' => 'Bimbingan',

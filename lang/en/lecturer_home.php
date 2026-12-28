@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'teachers' => 'Teaching lecturers',
+    'primary_teacher' => 'Primary lecturer',
     'open_responses' => 'Open responses',
     'teaching' => 'Teaching',
     'guidance' => 'Advising',
