@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'rps_conflict' => 'RPS telah berubah. Muat ulang halaman sebelum menyimpan.',
+    'rps_edit' => 'Kelola RPS',
+    'no_rps_developers' => 'Belum ada mata kuliah dengan penugasan pengembang RPS.',
+    'save_rps' => 'Simpan RPS',
+    'rps_saved' => 'RPS berhasil disimpan.',
+
     'search_threads' => 'Cari diskusi atau balasan',
     'more_threads' => 'Muat diskusi lainnya',
     'report_meetings' => 'Riwayat BAP',

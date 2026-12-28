@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'rps_conflict' => 'RPS has changed. Reload before saving.',
+    'rps_edit' => 'Manage RPS',
+    'no_rps_developers' => 'No assigned RPS development courses.',
+    'save_rps' => 'Save RPS',
+    'rps_saved' => 'RPS saved.',
+
     'search_threads' => 'Search discussions or replies',
     'more_threads' => 'Load more discussions',
     'report_meetings' => 'Meeting log',

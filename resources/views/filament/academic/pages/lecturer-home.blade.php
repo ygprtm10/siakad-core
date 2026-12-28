@@ -31,7 +31,17 @@
     </style>
     @include('filament.academic.pages.lecturer-header', ['inClasses' => $this->showClasses || $this->section, 'links' => $this->services, 'onHome' => ! $this->service && ! $this->showClasses && ! $this->section])
     <main class="campus-width">
-        @if ($this->service === 'eligibility')
+        @if ($this->service === 'rps_edit')
+            <h2>{{ __('lecturer_home.rps_edit') }}</h2>
+            @forelse ($this->developedCourses as $course)
+                <article class="campus-card" wire:key="rps-course-{{ $course->id }}">
+                    <h3>{{ $course->code }} · {{ $course->name }}</h3>
+                    @livewire(\App\Livewire\Academic\LecturerRpsEditor::class, ['courseId' => $course->id], key('rps-editor-'.$course->id))
+                </article>
+            @empty
+                <p>{{ __('lecturer_home.no_rps_developers') }}</p>
+            @endforelse
+        @elseif ($this->service === 'eligibility')
             @include('filament.academic.pages.lecturer-eligibility')
         @elseif ($this->service === 'activities')
             @include('filament.academic.pages.lecturer-activities')
@@ -76,7 +86,7 @@
         <section id="services">
             <h2>{{ __('lecturer_home.services') }}</h2>
             <div class="service-groups">
-                @foreach (['teaching' => ['attendance', 'grades', 'tasks', 'materials', 'forum', 'contract'], 'guidance' => ['advising', 'consult', 'proposals', 'thesis', 'activities'], 'planning' => ['timetable', 'calendar', 'exams', 'eligibility']] as $group => $keys)
+                @foreach (['teaching' => ['attendance', 'grades', 'tasks', 'materials', 'forum', 'contract', 'rps_edit'], 'guidance' => ['advising', 'consult', 'proposals', 'thesis', 'activities'], 'planning' => ['timetable', 'calendar', 'exams', 'eligibility']] as $group => $keys)
                     <section>
                         <h3>{{ __('lecturer_home.'.$group) }}</h3>
                         <div class="campus-links">

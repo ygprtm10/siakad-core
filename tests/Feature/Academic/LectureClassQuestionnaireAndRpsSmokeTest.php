@@ -371,4 +371,27 @@ class LectureClassQuestionnaireAndRpsSmokeTest extends TestCase
         $this->assertTrue($empty['plans']->isEmpty());
         $this->assertSame(0, $empty['weightedPlans']);
     }
+    public function test_assigned_lecturer_can_edit_rps_with_conflict_and_access_protection(): void
+    {
+        Role::firstOrCreate(['name' => UserRole::Lecturer->value, 'guard_name' => 'web']);
+        $developer = User::factory()->create();
+        $developer->assignRole(UserRole::Lecturer->value);
+        $this->primaryLecturer->update(['user_id' => $developer->id]);
+        $this->course->rpsDevelopers()->create(['employee_id' => $this->primaryLecturer->id]);
+
+        $this->actingAs($developer);
+        $editor = \Livewire\Livewire::test(\App\Livewire\Academic\LecturerRpsEditor::class, ['courseId' => $this->course->id]);
+        $editor->set('form.objectives', 'Tujuan baru')->call('save')->assertHasNoErrors();
+        $this->assertSame('Tujuan baru', $this->course->rps()->firstOrFail()->objectives);
+
+        $this->course->rps()->update(['objectives' => 'Perubahan lain']);
+        $editor->set('form.objectives', 'Versi lama')->call('save')->assertHasErrors('form');
+        $this->assertSame('Perubahan lain', $this->course->rps()->firstOrFail()->objectives);
+
+        $other = User::factory()->create();
+        $other->assignRole(UserRole::Lecturer->value);
+        $this->secondLecturer->update(['user_id' => $other->id]);
+        $this->actingAs($other);
+        \Livewire\Livewire::test(\App\Livewire\Academic\LecturerRpsEditor::class, ['courseId' => $this->course->id])->assertNotFound();
+    }
 }

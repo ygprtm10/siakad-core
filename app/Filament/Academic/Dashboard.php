@@ -128,6 +128,16 @@ class Dashboard extends BaseDashboard
     }
 
     #[Computed]
+    public function developedCourses(): Collection
+    {
+        abort_unless($this->lecturerHome(), 403);
+
+        return \App\Models\Academic\Course::withoutUnitScope()
+            ->whereHas('rpsDevelopers', fn ($query) => $query->where('employee_id', auth()->user()->lecturer->id))
+            ->orderBy('name')->get();
+    }
+
+    #[Computed]
     public function eligibilityClasses(): Collection
     {
         abort_unless($this->lecturerHome(), 403);
@@ -279,6 +289,7 @@ class Dashboard extends BaseDashboard
     public function services(): array
     {
         return LecturerServices::links() + [
+            'rps_edit' => ['url' => '?service=rps_edit', 'icon' => 'heroicon-o-pencil-square'],
             'eligibility' => ['url' => '?service=eligibility', 'icon' => 'heroicon-o-clipboard-document-check'],
             'timetable' => ['url' => '?service=timetable', 'icon' => 'heroicon-o-calendar-days'],
             'proposals' => ['url' => '?service=proposals', 'icon' => 'heroicon-o-academic-cap'],
