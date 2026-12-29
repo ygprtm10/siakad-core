@@ -5,6 +5,7 @@ namespace App\Livewire\Academic;
 use App\Enums\UserRole;
 use App\Models\Academic\Course;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -21,6 +22,8 @@ class LecturerRpsSessionEditor extends Component
     public ?int $planId = null;
 
     public array $form = [];
+
+    public array $cpmkIds = [];
 
     public function mount(int $courseId): void
     {
@@ -40,13 +43,16 @@ class LecturerRpsSessionEditor extends Component
 
     private function fingerprint($plan): string
     {
-        return hash('sha256', json_encode($plan->only([...self::TEXT_FIELDS, 'assessment_weight'])));
+        $ids = $plan->cpmks()->pluck('course_cpmks.id')->sort()->values()->all();
+
+        return hash('sha256', json_encode([$plan->only([...self::TEXT_FIELDS, 'assessment_weight']), $ids]));
     }
 
     public function updatedPlanId(): void
     {
         $this->resetValidation();
         $this->form = [];
+        $this->cpmkIds = [];
         $this->revision = '';
         if ($this->planId === null) {
             return;
@@ -58,12 +64,19 @@ class LecturerRpsSessionEditor extends Component
             )), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         }
         $this->form['assessment_weight'] = $plan->assessment_weight;
+        $this->cpmkIds = $plan->cpmks()->pluck('course_cpmks.id')->map(fn ($id) => (int) $id)->all();
         $this->revision = $this->fingerprint($plan);
     }
 
     public function save(): void
     {
-        $rules = ['planId' => ['required', 'integer'], 'form.assessment_weight' => ['nullable', 'numeric', 'min:0', 'max:100']];
+        $allowed = $this->course()->cpmks()->pluck('id')->all();
+        $rules = [
+            'planId' => ['required', 'integer'],
+            'form.assessment_weight' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'cpmkIds' => ['array'],
+            'cpmkIds.*' => ['integer', 'distinct', Rule::in($allowed)],
+        ];
         foreach (self::TEXT_FIELDS as $field) {
             $rules['form.'.$field] = ['present', 'nullable', 'string', 'max:20000'];
         }
@@ -89,6 +102,7 @@ class LecturerRpsSessionEditor extends Component
             $values['assessment_weight'] = filled($this->form['assessment_weight'] ?? null)
                 ? $this->form['assessment_weight'] : null;
             $plan->update($values);
+            $plan->cpmks()->sync($this->cpmkIds);
             $this->revision = $this->fingerprint($plan->refresh());
         });
         if (! $this->getErrorBag()->has('form')) {
@@ -98,8 +112,10 @@ class LecturerRpsSessionEditor extends Component
 
     public function render()
     {
-        $plans = $this->course()->learningPlans()->get();
+        $course = $this->course();
+        $plans = $course->learningPlans()->get();
+        $cpmks = $course->cpmks()->get();
 
-        return view('livewire.academic.lecturer-rps-session-editor', compact('plans'));
+        return view('livewire.academic.lecturer-rps-session-editor', compact('plans', 'cpmks'));
     }
 }

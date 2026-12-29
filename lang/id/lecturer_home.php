@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'no_cpmk' => 'Belum ada CPMK untuk mata kuliah ini.',
     'thesis_summary' => 'Rekap bimbingan TA',
     'assigned_projects' => 'Total penugasan',
     'my_logs' => 'Catatan saya',

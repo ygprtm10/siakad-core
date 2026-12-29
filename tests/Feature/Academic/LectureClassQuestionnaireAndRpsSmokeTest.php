@@ -392,10 +392,14 @@ class LectureClassQuestionnaireAndRpsSmokeTest extends TestCase
         $sessions = \Livewire\Livewire::test(\App\Livewire\Academic\LecturerRpsSessionEditor::class, ['courseId' => $this->course->id])
             ->set('planId', $plan->id)->set('form.assessment_weight', 101)
             ->call('save')->assertHasErrors('form.assessment_weight')
+            ->set('cpmkIds', [999999])->set('form.assessment_weight', 15)
+            ->call('save')->assertHasErrors('cpmkIds.0')
+            ->set('cpmkIds', $plan->cpmks()->pluck('course_cpmks.id')->all())
             ->set('form.material_id', 'Materi revisi')->set('form.assessment_weight', 15)
             ->call('save')->assertHasNoErrors();
         $this->assertSame('Materi revisi', $plan->refresh()->material_id);
         $this->assertEquals(15, $plan->assessment_weight);
+        $this->assertCount(1, $plan->cpmks);
         $plan->update(['assessment_weight' => 20]);
         $sessions->set('form.assessment_weight', 30)->call('save')->assertHasErrors('form');
         $this->assertEquals(20, $plan->refresh()->assessment_weight);

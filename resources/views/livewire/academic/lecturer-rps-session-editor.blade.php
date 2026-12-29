@@ -8,6 +8,19 @@
     </select>
     @if ($planId && $form)
         <form wire:submit="save" x-on:input="saved = false" style="display:grid;gap:12px">
+            <fieldset>
+                <legend>CPMK</legend>
+                @forelse ($cpmks as $cpmk)
+                    <label style="display:flex;align-items:start;gap:8px">
+                        <input type="checkbox" value="{{ $cpmk->id }}" wire:model="cpmkIds">
+                        <span>{{ $cpmk->code }} · {{ app()->isLocale('en') && filled($cpmk->description_en) ? $cpmk->description_en : $cpmk->description_id }}</span>
+                    </label>
+                @empty
+                    <p>{{ __('lecturer_home.no_cpmk') }}</p>
+                @endforelse
+                @error('cpmkIds') <small role="alert">{{ $message }}</small> @enderror
+                @error('cpmkIds.*') <small role="alert">{{ $message }}</small> @enderror
+            </fieldset>
             @foreach (['material_id','material_en','assessment_indicator','assessment_criteria','offline_method','online_method'] as $field)
                 <label>{{ __('academic.curriculum_management.courses.learning_plans.fields.'.$field) }}
                     <textarea wire:model="form.{{ $field }}" rows="3" maxlength="20000" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--paper)"></textarea>

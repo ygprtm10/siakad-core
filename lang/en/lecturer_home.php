@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'no_cpmk' => 'No course outcomes are defined yet.',
     'thesis_summary' => 'Thesis supervision summary',
     'assigned_projects' => 'Assigned projects',
     'my_logs' => 'My supervision logs',
