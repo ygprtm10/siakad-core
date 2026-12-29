@@ -147,6 +147,18 @@ class ClassAssignmentsSmokeTest extends TestCase
         $this->get($archive)->assertOk()->assertSee('week98.pdf')->assertSee('https://example.org/course-notes');
         $session->update(['material_url' => 'javascript:invalid']);
         $this->get($archive)->assertOk()->assertDontSee('javascript:invalid');
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $materials = Livewire::test(\App\Livewire\Academic\LecturerMaterialsEditor::class, ['lectureId' => $class->id])
+            ->set('sessionId', $session->id)
+            ->set('url', 'javascript:invalid')->call('save')->assertHasErrors('url')
+            ->set('url', 'https://example.org/new-notes')
+            ->set('file', \Illuminate\Http\UploadedFile::fake()->create('notes.pdf', 100, 'application/pdf'))
+            ->call('save')->assertHasNoErrors();
+        $session->refresh();
+        $this->assertSame('https://example.org/new-notes', $session->material_url);
+        $this->assertCount(2, $session->material_attachments);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($session->material_attachments[1]);
+        $materials->set('sessionId', -1)->set('url', 'https://example.org/invalid-session')->call('save')->assertNotFound();
         $agenda = '/academic?service=timetable&semester='.$class->ref_academic_period_id;
         $this->get($agenda)->assertOk()->assertSee('Scheduled lecture 98')->assertDontSee('<p>Scheduled lecture 98</p>');
         $this->get($agenda.'&week='.today()->addWeek()->toDateString())->assertOk()->assertDontSee('Scheduled lecture 98');

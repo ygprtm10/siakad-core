@@ -1,3 +1,7 @@
+<details class="campus-card">
+    <summary style="cursor:pointer">{{ __('lecturer_home.manage_materials') }}</summary>
+    @livewire(\App\Livewire\Academic\LecturerMaterialsEditor::class, ['lectureId' => $lecture->id], key('materials-editor-'.$lecture->id))
+</details>
 <div x-data="{ term: '' }">
     <input type="search" x-model="term" style="width:100%;padding:12px;margin:14px 0;border:1px solid var(--line);border-radius:10px" placeholder="{{ __('lecturer_home.search_material') }}">
     @forelse ($this->materials as $session)

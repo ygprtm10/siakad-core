@@ -374,6 +374,12 @@ class Dashboard extends BaseDashboard
             ->orderByDesc('ref_academic_period_id')->orderBy('name')->get();
     }
 
+    #[\Livewire\Attributes\On('materials-updated')]
+    public function refreshMaterials(): void
+    {
+        unset($this->materials);
+    }
+
     #[Computed]
     public function materials(): Collection
     {

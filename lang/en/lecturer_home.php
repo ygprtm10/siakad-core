@@ -1,6 +1,14 @@
 <?php
 
 return [
+    'manage_materials' => 'Manage materials',
+    'material_file' => 'File (up to 10 MB)',
+    'material_link' => 'Material link',
+    'material_uploading' => 'Uploading…',
+    'material_saved' => 'Material saved.',
+    'material_required' => 'Select a file or link.',
+    'material_failed' => 'File could not be saved.',
+
     'pending_preview' => 'Showing the :count most recent items.',
     'view_work' => 'Open work page',
     'comments_suppressed' => 'Comments are displayed when at least 5 are available.',

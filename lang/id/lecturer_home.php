@@ -1,6 +1,14 @@
 <?php
 
 return [
+    'manage_materials' => 'Kelola materi',
+    'material_file' => 'Berkas (maksimal 10 MB)',
+    'material_link' => 'Tautan materi',
+    'material_uploading' => 'Mengunggah…',
+    'material_saved' => 'Materi tersimpan.',
+    'material_required' => 'Pilih berkas atau tautan.',
+    'material_failed' => 'Berkas gagal disimpan.',
+
     'pending_preview' => 'Menampilkan :count pekerjaan terbaru.',
     'view_work' => 'Buka halaman pekerjaan',
     'comments_suppressed' => 'Jawaban ditampilkan jika tersedia minimal 5 komentar.',
