@@ -181,6 +181,12 @@ class ClassAssignmentsSmokeTest extends TestCase
             ->assertSee(__('lecturer_home.agenda'))->assertSee('Scheduled lecture 98')->assertSee('UTS');
         $this->get('/academic?service=agenda&week='.today()->addWeek()->toDateString())->assertOk()
             ->assertDontSee('Scheduled lecture 98');
+        $calendar = $this->get(route('academic.lecturer.agenda.export', ['week' => today()->toDateString()]))
+            ->assertOk()->assertDownload('agenda-'.today()->startOfWeek(1)->toDateString().'.ics');
+        $this->assertStringContainsString('BEGIN:VCALENDAR', $calendar->getContent());
+        $this->assertStringContainsString('BEGIN:VEVENT', $calendar->getContent());
+        $this->assertStringContainsString('Scheduled lecture 98', str_replace("\r\n ", '', $calendar->getContent()));
+        $this->get(route('academic.lecturer.agenda.export', ['week' => 'invalid']))->assertSessionHasErrors('week');
         Livewire::test($page)->assertSee('class="campus lecturer-workspace"', false)
             ->set('taskClassId', $class->id)->assertSee('Explain')
             ->set('taskId', $task->id)->assertSee($student->full_name);

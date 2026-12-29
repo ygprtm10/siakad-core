@@ -135,44 +135,8 @@ class Dashboard extends BaseDashboard
         if ($this->week && validator(['week' => $this->week], ['week' => 'date_format:Y-m-d'])->passes()) {
             $start = \Illuminate\Support\Carbon::parse($this->week)->startOfWeek(1);
         }
-        $end = $start->copy()->addWeek();
-        $classes = $this->assignedLectures;
-        $ids = $classes->modelKeys();
-        $events = collect();
-
-        $sessions = \App\Models\Academic\LectureClassSession::query()->whereIn('lecture_class_id', $ids)
-            ->whereBetween('session_date', [$start->toDateString(), $end->copy()->subDay()->toDateString()])
-            ->with('lectureClass.course')->get();
-        foreach ($sessions as $session) {
-            $class = $session->lectureClass;
-            $events->push(['date' => $session->session_date->toDateString(), 'time' => $session->time_range,
-                'type' => 'timetable', 'label' => ($class->course?->name ?? '—').' · '.$class->name
-                    .' · '.html_entity_decode(strip_tags((string) ($session->actual_topic ?: $session->planned_topic))),
-                'url' => '?service=timetable&semester='.$class->ref_academic_period_id.'&week='.$start->toDateString(),
-                'location' => $session->room_display_label ?: $session->location]);
-        }
-
-        $exams = \App\Models\Academic\LectureClassExam::query()->whereIn('lecture_class_id', $ids)
-            ->whereBetween('exam_date', [$start->toDateString(), $end->copy()->subDay()->toDateString()])
-            ->with('lectureClass.course')->get();
-        foreach ($exams as $exam) {
-            $class = $exam->lectureClass;
-            $events->push(['date' => $exam->exam_date->toDateString(), 'time' => $exam->time_range,
-                'type' => 'exams', 'label' => strtoupper($exam->exam_type).' · '.($class->course?->name ?? '—').' · '.$class->name,
-                'url' => '?service=exams&lecture='.$class->id, 'location' => $exam->room_display_label]);
-        }
-
-        $lecturerId = auth()->user()->lecturer->id;
-        $defenses = \App\Models\Academic\FinalProject::query()->whereNotNull('defense_date')
-            ->whereBetween('defense_date', [$start->toDateString(), $end->copy()->subDay()->toDateString()])
-            ->where(function ($q) use ($lecturerId): void {
-                $q->where('first_supervisor_id', $lecturerId)->orWhere('second_supervisor_id', $lecturerId)
-                    ->orWhere('first_examiner_id', $lecturerId)->orWhere('second_examiner_id', $lecturerId);
-            })->get();
-        foreach ($defenses as $project) {
-            $events->push(['date' => $project->defense_date->toDateString(), 'time' => '',
-                'type' => 'thesis', 'label' => $project->title, 'url' => $this->services['thesis']['url'] ?? null, 'location' => null]);
-        }
+        $events = app(\App\Services\Academic\LecturerAgendaService::class)
+            ->events(auth()->user()->lecturer, $start);
 
         return ['start' => $start, 'events' => $events->sortBy(['date', 'time'])->groupBy('date')];
     }

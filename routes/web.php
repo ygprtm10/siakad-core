@@ -358,3 +358,6 @@ Route::middleware(['auth'])->prefix('documents')->name('documents.')->group(func
     Route::get('/exam-card/{student}/{period}/pdf', [AcademicDocumentPdfController::class, 'examCard'])
         ->name('exam-card.pdf');
 });
+
+Route::middleware(['auth'])->get('/academic/lecturer/agenda.ics', \App\Http\Controllers\Academic\LecturerAgendaExportController::class)
+    ->name('academic.lecturer.agenda.export');

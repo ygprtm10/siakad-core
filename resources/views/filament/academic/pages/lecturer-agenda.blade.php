@@ -3,6 +3,9 @@
     <a href="{{ url('/academic') }}#services">← {{ __('lecturer_home.services') }}</a>
 </div>
 <section class="campus-card">
+    <div class="course-actions">
+        <a href="{{ route('academic.lecturer.agenda.export', ['week' => $start->toDateString()]) }}">ICS ↓</a>
+    </div>
     <div class="campus-heading">
         <a href="?service=agenda&amp;week={{ $start->copy()->subWeek()->toDateString() }}">← {{ __('lecturer_home.previous') }}</a>
         <strong>{{ $start->format('d/m/Y') }} – {{ $start->copy()->addDays(6)->format('d/m/Y') }}</strong>
