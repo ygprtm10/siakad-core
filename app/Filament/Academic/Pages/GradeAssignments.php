@@ -35,6 +35,51 @@ class GradeAssignments extends Page implements HasTable
 
     public ?int $taskId = null;
 
+    public ?int $editingTaskId = null;
+
+    public bool $editingTask = false;
+
+    public array $taskForm = ['title' => '', 'instructions' => '', 'due_at' => ''];
+
+    public function editTask(?int $id = null): void
+    {
+        $class = $this->editableClass();
+        $task = $id ? LectureClassAssignment::where('lecture_class_id', $class->id)->findOrFail($id) : null;
+        $this->editingTaskId = $task?->id;
+        $this->taskForm = [
+            'title' => $task?->title ?? '',
+            'instructions' => $task?->instructions ?? '',
+            'due_at' => $task?->due_at?->format('Y-m-d\TH:i') ?? '',
+        ];
+        $this->editingTask = true;
+        $this->resetValidation();
+    }
+
+    public function saveTask(): void
+    {
+        $class = $this->editableClass();
+        $data = $this->validate([
+            'taskForm.title' => 'required|string|max:255',
+            'taskForm.instructions' => 'required|string|max:10000',
+            'taskForm.due_at' => 'required|date',
+        ])['taskForm'];
+        $task = $this->editingTaskId
+            ? LectureClassAssignment::where('lecture_class_id', $class->id)->findOrFail($this->editingTaskId)
+            : new LectureClassAssignment;
+        $task->lecture_class_id = $class->id;
+        $task->fill($data)->save();
+        $this->editingTask = false;
+        $this->editingTaskId = null;
+        unset($this->tasks);
+    }
+
+    public function cancelTask(): void
+    {
+        $this->editingTask = false;
+        $this->editingTaskId = null;
+        $this->resetValidation();
+    }
+
     #[Computed]
     public function taskClasses(): Collection
     {
@@ -64,6 +109,7 @@ class GradeAssignments extends Page implements HasTable
     public function updatedTaskClassId(): void
     {
         $this->taskId = null;
+        $this->cancelTask();
         $this->resetTable();
     }
 

@@ -65,11 +65,15 @@
             @include('filament.academic.pages.lecturer-advising')
         @elseif ($this instanceof \App\Filament\Academic\Pages\LecturerConsultations)
             @include('filament.academic.pages.lecturer-consultations')
+        @elseif ($this instanceof \App\Filament\Academic\Pages\ThesisSupervisionPage)
+            @livewire(\App\Livewire\Academic\LecturerThesisWorkspace::class)
         @else
             @if ($this instanceof \App\Filament\Academic\Pages\GradeAssignments)
                 @include('filament.academic.pages.lecturer-tasks')
+                @livewire(\App\Livewire\Academic\LecturerSubmissionGrader::class, ['classId' => $taskClassId, 'taskId' => $taskId], key('submission-grader-'.($taskClassId ?? 'all').'-'.($taskId ?? 'all')))
+            @else
+                {{ $this->table }}
             @endif
-            {{ $this->table }}
         @endif
     </main>
     <x-filament-actions::modals />

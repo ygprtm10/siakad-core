@@ -134,31 +134,21 @@ class FinalProjectAndGraduationTest extends TestCase
 
         $this->actingAs($supervisor1->user);
         Filament::setCurrentPanel(Filament::getPanel('academic'));
-        $history = Livewire::test(ThesisSupervisionPage::class)
-            ->assertSee('class="campus lecturer-workspace"', false)
-            ->assertCanSeeTableRecords([$project])
-            ->mountTableAction('supervision_history', $project);
-        $this->assertStringContainsString($log->notes, $history->instance()->getMountedAction()->getModalContent()->render());
         Livewire::test(ThesisSupervisionPage::class)
-            ->callTableAction('log_supervision', $project, [
-                'guidance_date' => '2026-10-22',
-                'notes' => 'Reviewed final revisions.',
-            ])->assertHasNoTableActionErrors();
+            ->assertSee('class="campus lecturer-workspace"', false)->assertSee($project->title);
+        Livewire::test(\App\Livewire\Academic\LecturerThesisWorkspace::class)
+            ->call('open', $project->id, 'history')->assertSee($log->notes)
+            ->call('open', $project->id, 'log')->set('notes', 'Reviewed final revisions.')
+            ->call('save')->assertHasNoErrors();
         $this->assertTrue($project->logs()->where('lecturer_id', $supervisor1->id)
             ->where('notes', 'Reviewed final revisions.')->where('is_verified', true)->exists());
 
-        // 5. The examiner can grade the defense but cannot log supervision.
         $this->actingAs($examinerUser);
-        Livewire::test(ThesisSupervisionPage::class)
-            ->assertTableActionHidden('log_supervision', $project)
-            ->callTableAction('record_defense_grade', $project, [
-                'final_score' => 101, 'defense_date' => '2026-11-20',
-            ])->assertHasTableActionErrors(['final_score']);
-        $this->assertSame(FinalProjectStatus::InProgress, $project->refresh()->status);
-        Livewire::test(ThesisSupervisionPage::class)
-            ->callTableAction('record_defense_grade', $project, [
-                'final_score' => 88.50, 'defense_date' => '2026-11-20',
-            ])->assertHasNoTableActionErrors();
+        Livewire::test(\App\Livewire\Academic\LecturerThesisWorkspace::class)
+            ->call('open', $project->id, 'log')->assertForbidden();
+        Livewire::test(\App\Livewire\Academic\LecturerThesisWorkspace::class)
+            ->call('open', $project->id, 'grade')->set('score', 101)->call('save')->assertHasErrors('score')
+            ->set('score', 88.50)->set('date', '2026-11-20')->call('save')->assertHasNoErrors();
         $project->refresh();
         $this->actingAs($student->user);
         Filament::setCurrentPanel(Filament::getPanel('student'));

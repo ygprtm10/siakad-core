@@ -179,9 +179,11 @@ class ClassAssignmentsSmokeTest extends TestCase
         $this->get($examUrl)->assertOk()->assertSee('UTS')->assertSee('09:15 - 11:30')->assertSee($student->nim);
         Livewire::test($page)->assertSee('class="campus lecturer-workspace"', false)
             ->set('taskClassId', $class->id)->assertSee('Explain')
-            ->set('taskId', $task->id)->assertCanSeeTableRecords([$answer]);
-        Livewire::test($page)->callTableAction('grade', $answer, ['score' => 101])->assertHasTableActionErrors(['score']);
-        Livewire::test($page)->callTableAction('grade', $answer, ['score' => 85, 'feedback' => 'Well argued']);
+            ->set('taskId', $task->id)->assertSee($student->full_name);
+        Livewire::test(\App\Livewire\Academic\LecturerSubmissionGrader::class, ['classId' => $class->id])
+            ->set('search', $student->nim)->assertSee($student->full_name)
+            ->call('edit', $answer->id)->set('score', 101)->call('save')->assertHasErrors('score')
+            ->set('score', 85)->set('feedback', 'Well argued')->call('save')->assertHasNoErrors();
         $this->get('/academic')->assertOk()->assertDontSee(__('lecturer_home.pending_tasks'));
         $this->assertEquals(85, $answer->refresh()->score);
         $this->assertEquals($lecturer->id, $answer->graded_by);
@@ -190,11 +192,11 @@ class ClassAssignmentsSmokeTest extends TestCase
         $lecturer->user->givePermissionTo(\Spatie\Permission\Models\Permission::findOrCreate('Update:LectureClass', 'web'));
         $data = ['title' => 'Lab report', 'instructions' => 'Describe results', 'due_at' => now()->addDays(3)->format('Y-m-d H:i:s')];
         $portal = Livewire::test($page)->set('taskClassId', $class->id)
-            ->callAction('assignment', data: $data)->assertHasNoActionErrors()->assertSee('Lab report');
+            ->call('editTask')->set('taskForm', $data)->call('saveTask')->assertHasNoErrors()->assertSee('Lab report');
         $created = LectureClassAssignment::where('title', 'Lab report')->sole();
         $this->assertEquals($class->id, $created->lecture_class_id);
-        $portal->callAction('assignment', data: ['title' => 'Updated report'] + $data, arguments: ['id' => $created->id])
-            ->assertHasNoActionErrors()->assertSee('Updated report');
+        $portal->call('editTask', $created->id)->set('taskForm.title', 'Updated report')
+            ->call('saveTask')->assertHasNoErrors()->assertSee('Updated report');
         $this->actingAs($student->user);
         Filament::setCurrentPanel(Filament::getPanel('student'));
         Livewire::test(\App\Filament\Student\Pages\StudentAssignments::class)->assertSee('Well argued');
