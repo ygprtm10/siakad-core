@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'new_session_plan' => 'Add session plan',
+    'session_number' => 'Session number',
+    'meeting_type' => 'Meeting type',
+    'session_exists' => 'This session number is already in use.',
     'no_cpmk' => 'No course outcomes are defined yet.',
     'thesis_summary' => 'Thesis supervision summary',
     'assigned_projects' => 'Assigned projects',

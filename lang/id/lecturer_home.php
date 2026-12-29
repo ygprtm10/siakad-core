@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'new_session_plan' => 'Tambah rencana pertemuan',
+    'session_number' => 'Nomor pertemuan',
+    'meeting_type' => 'Jenis pertemuan',
+    'session_exists' => 'Nomor pertemuan sudah digunakan.',
     'no_cpmk' => 'Belum ada CPMK untuk mata kuliah ini.',
     'thesis_summary' => 'Rekap bimbingan TA',
     'assigned_projects' => 'Total penugasan',

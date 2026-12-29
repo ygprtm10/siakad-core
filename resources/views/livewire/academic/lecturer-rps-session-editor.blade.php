@@ -1,13 +1,29 @@
 <section x-data="{ saved: false }" x-on:session-plan-saved="saved = true">
     <h3>{{ __('lecturer_home.sessions') }}</h3>
+    <button type="button" class="pill" wire:click="newPlan">{{ __('lecturer_home.new_session_plan') }}</button>
     <select wire:model.live="planId" aria-label="{{ __('lecturer_home.meetings') }}" style="padding:10px;background:var(--paper);border:1px solid var(--line)">
         <option value="">—</option>
         @foreach ($plans as $plan)
             <option value="{{ $plan->id }}">#{{ $plan->session_number }}</option>
         @endforeach
     </select>
-    @if ($planId && $form)
-        <form wire:submit="save" x-on:input="saved = false" style="display:grid;gap:12px">
+    @if (($planId || $creating) && $form)
+        <form wire:submit="{{ $creating ? 'createPlan' : 'save' }}" x-on:input="saved = false" style="display:grid;gap:12px">
+            @if ($creating)
+                <label>{{ __('lecturer_home.session_number') }}
+                    <input type="number" min="1" max="65535" wire:model="sessionNumber" required>
+                </label>
+                @error('sessionNumber') <small role="alert">{{ $message }}</small> @enderror
+                <label>{{ __('lecturer_home.meeting_type') }}
+                    <select wire:model="meetingTypeId" required>
+                        <option value="">—</option>
+                        @foreach ($meetingTypes as $type)
+                            <option value="{{ $type->id }}">{{ $type->name }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                @error('meetingTypeId') <small role="alert">{{ $message }}</small> @enderror
+            @endif
             <fieldset>
                 <legend>CPMK</legend>
                 @forelse ($cpmks as $cpmk)
