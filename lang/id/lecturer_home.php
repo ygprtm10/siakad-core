@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'thesis_summary' => 'Rekap bimbingan TA',
+    'assigned_projects' => 'Total penugasan',
+    'my_logs' => 'Catatan saya',
+    'all_periods' => 'Semua periode',
     'agenda' => 'Agenda dosen',
     'graded' => 'Sudah dinilai',
     'grade_history_limit' => 'Maksimal 100 perubahan nilai dari 500 aktivitas terbaru.',

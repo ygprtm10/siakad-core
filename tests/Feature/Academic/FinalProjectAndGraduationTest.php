@@ -137,11 +137,15 @@ class FinalProjectAndGraduationTest extends TestCase
         Livewire::test(ThesisSupervisionPage::class)
             ->assertSee('class="campus lecturer-workspace"', false)->assertSee($project->title);
         Livewire::test(\App\Livewire\Academic\LecturerThesisWorkspace::class)
+            ->set('periodId', $project->academic_period_id)
+            ->assertSee(__('lecturer_home.thesis_summary'))
             ->call('open', $project->id, 'history')->assertSee($log->notes)
             ->call('open', $project->id, 'log')->set('notes', 'Reviewed final revisions.')
             ->call('save')->assertHasNoErrors();
         $this->assertTrue($project->logs()->where('lecturer_id', $supervisor1->id)
             ->where('notes', 'Reviewed final revisions.')->where('is_verified', true)->exists());
+        Livewire::test(\App\Livewire\Academic\LecturerThesisWorkspace::class)
+            ->set('periodId', 999999)->assertNotFound();
 
         $this->actingAs($examinerUser);
         Livewire::test(\App\Livewire\Academic\LecturerThesisWorkspace::class)

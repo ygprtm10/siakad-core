@@ -1,5 +1,29 @@
 <section class="campus-card service-panel">
+    <section class="campus-card" aria-label="{{ __('lecturer_home.thesis_summary') }}">
+        <h2>{{ __('lecturer_home.thesis_summary') }}</h2>
+        <div class="service-tools">
+            <span>{{ __('lecturer_home.assigned_projects') }} · <strong>{{ $summary['projects'] }}</strong></span>
+            <span>{{ __('academic.final_projects.roles.supervisor') }} · <strong>{{ $summary['supervised'] }}</strong></span>
+            <span>{{ __('lecturer_home.my_logs') }} · <strong>{{ $summary['logs'] }}</strong></span>
+        </div>
+        <details>
+            <summary style="cursor:pointer">{{ __('academic.fields.academic_period') }}</summary>
+            @foreach ($breakdown as $row)
+                <div class="campus-row">
+                    <strong>{{ $row['name'] }}</strong>
+                    <span>{{ __('lecturer_home.assigned_projects') }} · {{ $row['projects'] }}</span>
+                    <span>{{ __('lecturer_home.my_logs') }} · {{ $row['logs'] }}</span>
+                </div>
+            @endforeach
+        </details>
+    </section>
     <div class="service-tools">
+        <select wire:model.live="periodId" aria-label="{{ __('academic.fields.academic_period') }}">
+            <option value="">{{ __('lecturer_home.all_periods') }}</option>
+            @foreach ($periods as $period)
+                <option value="{{ $period->id }}">{{ $period->name }}</option>
+            @endforeach
+        </select>
         <input type="search" wire:model.live.debounce.400ms="search" maxlength="160" placeholder="{{ __('lecturer_home.search_students') }}">
         <select wire:model.live="status" aria-label="{{ __('academic.fields.status') }}">
             <option value="all">{{ __('lecturer_home.all_statuses') }}</option>

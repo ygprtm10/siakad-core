@@ -6,6 +6,8 @@ use App\Enums\FinalProjectStatus;
 use App\Enums\UserRole;
 use App\Exceptions\AcademicException;
 use App\Models\Academic\FinalProject;
+use App\Models\Academic\FinalProjectLog;
+use App\Models\Reference\AcademicPeriod;
 use App\Services\Academic\FinalProjectService;
 use Livewire\Component;
 
@@ -14,6 +16,8 @@ class LecturerThesisWorkspace extends Component
     public string $search = '';
 
     public string $status = 'all';
+
+    public ?int $periodId = null;
 
     public ?int $selectedId = null;
 
@@ -90,6 +94,34 @@ class LecturerThesisWorkspace extends Component
     public function render()
     {
         $query = $this->projects()->with(['student', 'academicPeriod', 'logs']);
+        $periods = AcademicPeriod::query()
+            ->whereIn('id', $this->projects()->select('academic_period_id')->distinct())
+            ->orderByDesc('id')->get();
+        abort_if($this->periodId && ! $periods->contains('id', $this->periodId), 404);
+        $summaryProjects = $this->projects()->when($this->periodId, fn ($q) => $q->where('academic_period_id', $this->periodId));
+        $summary = [
+            'projects' => (clone $summaryProjects)->count(),
+            'supervised' => (clone $summaryProjects)->where(fn ($q) => $q
+                ->where('first_supervisor_id', $this->lecturer()->id)
+                ->orWhere('second_supervisor_id', $this->lecturer()->id))->count(),
+            'logs' => FinalProjectLog::query()->where('lecturer_id', $this->lecturer()->id)
+                ->whereIn('final_project_id', (clone $summaryProjects)->select('id'))->count(),
+        ];
+        $lecturerId = $this->lecturer()->id;
+        $projectCounts = $this->projects()->selectRaw('academic_period_id, COUNT(*) as total')
+            ->groupBy('academic_period_id')->pluck('total', 'academic_period_id');
+        $logCounts = FinalProjectLog::query()
+            ->join('academic_final_projects as projects', 'projects.id', '=', 'academic_final_project_logs.final_project_id')
+            ->where('academic_final_project_logs.lecturer_id', $lecturerId)
+            ->whereIn('projects.id', $this->projects()->select('id'))
+            ->selectRaw('projects.academic_period_id as period_id, COUNT(*) as total')
+            ->groupBy('projects.academic_period_id')->pluck('total', 'period_id');
+        $breakdown = $periods->map(fn ($period) => [
+            'name' => $period->name,
+            'projects' => $projectCounts->get($period->id, 0),
+            'logs' => $logCounts->get($period->id, 0),
+        ]);
+        $query->when($this->periodId, fn ($q) => $q->where('academic_period_id', $this->periodId));
         if ($this->status !== 'all' && FinalProjectStatus::tryFrom($this->status)) {
             $query->where('status', $this->status);
         }
@@ -102,6 +134,9 @@ class LecturerThesisWorkspace extends Component
         return view('livewire.academic.lecturer-thesis-workspace', [
             'projects' => $query->latest('id')->limit(100)->get(),
             'lecturer' => $this->lecturer(),
+            'periods' => $periods,
+            'summary' => $summary,
+            'breakdown' => $breakdown,
             'selected' => $this->selectedId ? $this->projects()->with('logs')->findOrFail($this->selectedId) : null,
         ]);
     }

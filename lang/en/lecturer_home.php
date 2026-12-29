@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'thesis_summary' => 'Thesis supervision summary',
+    'assigned_projects' => 'Assigned projects',
+    'my_logs' => 'My supervision logs',
+    'all_periods' => 'All periods',
     'agenda' => 'Lecturer agenda',
     'graded' => 'Graded',
     'grade_history_limit' => 'Up to 100 grade changes from the latest 500 activities.',
