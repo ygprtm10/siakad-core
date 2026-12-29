@@ -39,7 +39,11 @@
                 <p>{{ $labels['closed'] }}</p>
             @else
                 <form wire:submit="sendMessage" class="service-panel">
-                    {{ $this->form }}
+                    <label>{{ __('academic.portal_details.message') }}
+                        <textarea wire:model="data.body" rows="4" maxlength="4000" required
+                            style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink)"></textarea>
+                    </label>
+                    @error('data.body') <p role="alert">{{ $message }}</p> @enderror
                     <div class="service-tools">
                         <button class="service-button primary" type="submit" wire:loading.attr="disabled">{{ $labels['send'] }}</button>
                         @if ($canComplete)

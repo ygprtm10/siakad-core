@@ -76,5 +76,4 @@
             @endif
         @endif
     </main>
-    <x-filament-actions::modals />
 </div>

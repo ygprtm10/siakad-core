@@ -56,5 +56,4 @@
             <p class="campus-card">{{ $this->classOptions ? __('academic.course_classes.label') : __('lecturer_home.no_classes') }}</p>
         @endif
     </main>
-    <x-filament-actions::modals />
 </div>
