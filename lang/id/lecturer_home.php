@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'agenda' => 'Agenda dosen',
     'graded' => 'Sudah dinilai',
     'grade_history_limit' => 'Maksimal 100 perubahan nilai dari 500 aktivitas terbaru.',
     'grade_history' => 'Riwayat perubahan nilai',

@@ -177,6 +177,10 @@ class ClassAssignmentsSmokeTest extends TestCase
             'seat_number' => 17,
         ]);
         $this->get($examUrl)->assertOk()->assertSee('UTS')->assertSee('09:15 - 11:30')->assertSee($student->nim);
+        $this->get('/academic?service=agenda&week='.today()->toDateString())->assertOk()
+            ->assertSee(__('lecturer_home.agenda'))->assertSee('Scheduled lecture 98')->assertSee('UTS');
+        $this->get('/academic?service=agenda&week='.today()->addWeek()->toDateString())->assertOk()
+            ->assertDontSee('Scheduled lecture 98');
         Livewire::test($page)->assertSee('class="campus lecturer-workspace"', false)
             ->set('taskClassId', $class->id)->assertSee('Explain')
             ->set('taskId', $task->id)->assertSee($student->full_name);

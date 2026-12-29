@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'agenda' => 'Lecturer agenda',
     'graded' => 'Graded',
     'grade_history_limit' => 'Up to 100 grade changes from the latest 500 activities.',
     'grade_history' => 'Grade change history',

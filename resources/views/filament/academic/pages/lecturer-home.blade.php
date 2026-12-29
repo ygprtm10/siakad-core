@@ -31,7 +31,9 @@
     </style>
     @include('filament.academic.pages.lecturer-header', ['inClasses' => $this->showClasses || $this->section, 'links' => $this->services, 'onHome' => ! $this->service && ! $this->showClasses && ! $this->section])
     <main class="campus-width">
-        @if ($this->service === 'grade_history')
+        @if ($this->service === 'agenda')
+            @include('filament.academic.pages.lecturer-agenda', $this->agenda)
+        @elseif ($this->service === 'grade_history')
             @include('filament.academic.pages.lecturer-grade-history')
         @elseif ($this->service === 'workload')
             @include('filament.academic.pages.lecturer-workload', $this->workload)
@@ -96,7 +98,7 @@
         <section id="services">
             <h2>{{ __('lecturer_home.services') }}</h2>
             <div class="service-groups">
-                @foreach (['teaching' => ['attendance', 'grades', 'tasks', 'materials', 'forum', 'contract', 'rps_edit', 'grade_history'], 'guidance' => ['advising', 'consult', 'proposals', 'thesis', 'activities'], 'planning' => ['timetable', 'calendar', 'exams', 'eligibility', 'workload']] as $group => $keys)
+                @foreach (['teaching' => ['attendance', 'grades', 'tasks', 'materials', 'forum', 'contract', 'rps_edit', 'grade_history'], 'guidance' => ['advising', 'consult', 'proposals', 'thesis', 'activities'], 'planning' => ['agenda', 'timetable', 'calendar', 'exams', 'eligibility', 'workload']] as $group => $keys)
                     <section>
                         <h3>{{ __('lecturer_home.'.$group) }}</h3>
                         <div class="campus-links">
