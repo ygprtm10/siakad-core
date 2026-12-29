@@ -41,6 +41,7 @@
             </div>
         </div>
         <div x-show="panel === 'overview'" class="course-actions">
+            <a href="?service=grade_history&amp;section={{ $selected->id }}">{{ __('lecturer_home.grade_history') }} →</a>
             @foreach (['attendance', 'grades', 'blocked'] as $report)
                 <a target="_blank" rel="noopener" href="{{ route('academic.lecturer.report', [$selected->id, $report]) }}">{{ __('lecturer_home.report_'.$report) }} ↗</a>
             @endforeach

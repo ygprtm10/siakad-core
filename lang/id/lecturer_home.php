@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'grade_history_limit' => 'Maksimal 100 perubahan nilai dari 500 aktivitas terbaru.',
+    'grade_history' => 'Riwayat perubahan nilai',
+    'no_grade_history' => 'Belum ada perubahan nilai yang tercatat.',
     'workload' => 'Beban mengajar',
     'total_load' => 'Total beban mengajar',
     'default_load' => 'Menggunakan SKS mata kuliah',

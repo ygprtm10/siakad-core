@@ -677,6 +677,9 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
             ->assertNotified();
 
         $this->assertTrue($planItem->refresh()->is_grade_locked);
+        $this->get('/academic?service=grade_history&section='.$courseClass->id)->assertOk()
+            ->assertSee($student->full_name)->assertSee(__('lecturer_home.grade_history'));
+        $this->get('/academic?service=grade_history&section='.$otherClass->id)->assertNotFound();
 
         // 2. Bulk Attendance & BAP: Mark All Present + Save BAP Session.
         Livewire::test(BulkAttendanceBapPage::class)

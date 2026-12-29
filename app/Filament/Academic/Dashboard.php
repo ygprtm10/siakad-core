@@ -128,6 +128,38 @@ class Dashboard extends BaseDashboard
     }
 
     #[Computed]
+    public function gradeHistory(): \Illuminate\Support\Collection
+    {
+        abort_unless($this->lecturerHome(), 403);
+        $class = $this->selectedClass;
+        if (! $class) {
+            return collect();
+        }
+
+        $fields = ['attendance_score', 'assignment_score', 'midterm_score', 'final_score',
+            'numeric_score', 'grade_letter', 'grade_point', 'is_grade_locked'];
+        $items = $class->studyPlanItems->keyBy('id');
+        $subjectType = (new \App\Models\Academic\StudyPlanItem)->getMorphClass();
+
+        return \Spatie\Activitylog\Models\Activity::query()
+            ->where('subject_type', $subjectType)->whereIn('subject_id', $items->keys())
+            ->latest('id')->limit(500)->get()
+            ->map(function ($activity) use ($items, $fields) {
+                $changes = $activity->attribute_changes?->toArray() ?? [];
+                $new = array_intersect_key($changes['attributes'] ?? [], array_flip($fields));
+                $old = array_intersect_key($changes['old'] ?? [], array_flip($fields));
+
+                return [
+                    'student' => $items->get($activity->subject_id)?->studyPlan?->student?->full_name,
+                    'date' => $activity->created_at,
+                    'old' => $old,
+                    'new' => $new,
+                ];
+            })->filter(fn ($row) => $row['old'] !== [] || $row['new'] !== [])
+            ->take(100)->values();
+    }
+
+    #[Computed]
     public function workload(): array
     {
         abort_unless($this->lecturerHome(), 403);
@@ -353,6 +385,7 @@ class Dashboard extends BaseDashboard
     public function services(): array
     {
         return LecturerServices::links() + [
+            'grade_history' => ['url' => '?service=grade_history', 'icon' => 'heroicon-o-clock'],
             'workload' => ['url' => '?service=workload', 'icon' => 'heroicon-o-chart-bar'],
             'rps_edit' => ['url' => '?service=rps_edit', 'icon' => 'heroicon-o-pencil-square'],
             'eligibility' => ['url' => '?service=eligibility', 'icon' => 'heroicon-o-clipboard-document-check'],

@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'grade_history_limit' => 'Up to 100 grade changes from the latest 500 activities.',
+    'grade_history' => 'Grade change history',
+    'no_grade_history' => 'No grade changes recorded yet.',
     'workload' => 'Teaching workload',
     'total_load' => 'Total teaching load',
     'default_load' => 'Course credits used',
