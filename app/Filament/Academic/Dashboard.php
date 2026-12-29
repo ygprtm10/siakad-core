@@ -128,6 +128,32 @@ class Dashboard extends BaseDashboard
     }
 
     #[Computed]
+    public function workload(): array
+    {
+        abort_unless($this->lecturerHome(), 403);
+        $classes = $this->assignedLectures;
+        $periods = $classes->pluck('academicPeriod')->filter()->unique('id')->sortByDesc('id')->values();
+        $periodId = $this->semester ?? $this->period?->id;
+        abort_if($this->semester && ! $periods->contains('id', $this->semester), 404);
+        $classes = $classes->where('ref_academic_period_id', $periodId);
+        $assignments = \App\Models\Academic\LectureClassLecturer::query()
+            ->where('employee_id', auth()->user()->lecturer->id)
+            ->whereIn('lecture_class_id', $classes->modelKeys())
+            ->get()->keyBy('lecture_class_id');
+        $rows = $classes->map(function ($class) use ($assignments) {
+            $assignment = $assignments->get($class->id);
+            return [
+                'class' => $class,
+                'load' => $assignment?->sks_load !== null ? (float) $assignment->sks_load : $class->effective_credits,
+                'estimated' => $assignment?->sks_load === null,
+                'primary' => (bool) $assignment?->is_primary,
+            ];
+        })->values();
+
+        return ['periods' => $periods, 'periodId' => $periodId, 'rows' => $rows, 'total' => $rows->sum('load')];
+    }
+
+    #[Computed]
     public function developedCourses(): Collection
     {
         abort_unless($this->lecturerHome(), 403);
@@ -327,6 +353,7 @@ class Dashboard extends BaseDashboard
     public function services(): array
     {
         return LecturerServices::links() + [
+            'workload' => ['url' => '?service=workload', 'icon' => 'heroicon-o-chart-bar'],
             'rps_edit' => ['url' => '?service=rps_edit', 'icon' => 'heroicon-o-pencil-square'],
             'eligibility' => ['url' => '?service=eligibility', 'icon' => 'heroicon-o-clipboard-document-check'],
             'timetable' => ['url' => '?service=timetable', 'icon' => 'heroicon-o-calendar-days'],

@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'workload' => 'Teaching workload',
+    'total_load' => 'Total teaching load',
+    'default_load' => 'Course credits used',
+
     'manage_materials' => 'Manage materials',
     'material_file' => 'File (up to 10 MB)',
     'material_link' => 'Material link',

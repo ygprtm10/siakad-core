@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'workload' => 'Beban mengajar',
+    'total_load' => 'Total beban mengajar',
+    'default_load' => 'Menggunakan SKS mata kuliah',
+
     'manage_materials' => 'Kelola materi',
     'material_file' => 'Berkas (maksimal 10 MB)',
     'material_link' => 'Tautan materi',

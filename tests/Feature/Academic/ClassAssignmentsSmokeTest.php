@@ -146,6 +146,12 @@ class ClassAssignmentsSmokeTest extends TestCase
         $archive = '/academic?service=materials&lecture='.$class->id;
         $this->get($archive)->assertOk()->assertSee('week98.pdf')->assertSee('https://example.org/course-notes');
         $session->update(['material_url' => 'javascript:invalid']);
+        $class->lecturers()->where('employee_id', $lecturer->id)->update(['sks_load' => 1.5]);
+        \Livewire\Livewire::withQueryParams(['service' => 'workload', 'semester' => $class->ref_academic_period_id])
+            ->test(\App\Filament\Academic\Dashboard::class)
+            ->assertOk()->assertSee('1.50 SKS')->assertSee(__('lecturer_home.total_load'));
+        \Livewire\Livewire::withQueryParams(['service' => 'workload', 'semester' => 999999])
+            ->test(\App\Filament\Academic\Dashboard::class)->assertNotFound();
         $this->get($archive)->assertOk()->assertDontSee('javascript:invalid');
         \Illuminate\Support\Facades\Storage::fake('public');
         $materials = Livewire::test(\App\Livewire\Academic\LecturerMaterialsEditor::class, ['lectureId' => $class->id])
