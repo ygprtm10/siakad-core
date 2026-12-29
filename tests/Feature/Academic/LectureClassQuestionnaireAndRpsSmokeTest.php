@@ -388,10 +388,23 @@ class LectureClassQuestionnaireAndRpsSmokeTest extends TestCase
         $editor->set('form.objectives', 'Versi lama')->call('save')->assertHasErrors('form');
         $this->assertSame('Perubahan lain', $this->course->rps()->firstOrFail()->objectives);
 
+        $plan = $this->course->learningPlans()->firstOrFail();
+        $sessions = \Livewire\Livewire::test(\App\Livewire\Academic\LecturerRpsSessionEditor::class, ['courseId' => $this->course->id])
+            ->set('planId', $plan->id)->set('form.assessment_weight', 101)
+            ->call('save')->assertHasErrors('form.assessment_weight')
+            ->set('form.material_id', 'Materi revisi')->set('form.assessment_weight', 15)
+            ->call('save')->assertHasNoErrors();
+        $this->assertSame('Materi revisi', $plan->refresh()->material_id);
+        $this->assertEquals(15, $plan->assessment_weight);
+        $plan->update(['assessment_weight' => 20]);
+        $sessions->set('form.assessment_weight', 30)->call('save')->assertHasErrors('form');
+        $this->assertEquals(20, $plan->refresh()->assessment_weight);
+
         $other = User::factory()->create();
         $other->assignRole(UserRole::Lecturer->value);
         $this->secondLecturer->update(['user_id' => $other->id]);
         $this->actingAs($other);
         \Livewire\Livewire::test(\App\Livewire\Academic\LecturerRpsEditor::class, ['courseId' => $this->course->id])->assertNotFound();
+        \Livewire\Livewire::test(\App\Livewire\Academic\LecturerRpsSessionEditor::class, ['courseId' => $this->course->id])->assertNotFound();
     }
 }

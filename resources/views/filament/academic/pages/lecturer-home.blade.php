@@ -43,6 +43,7 @@
                 <article class="campus-card" wire:key="rps-course-{{ $course->id }}">
                     <h3>{{ $course->code }} · {{ $course->name }}</h3>
                     @livewire(\App\Livewire\Academic\LecturerRpsEditor::class, ['courseId' => $course->id], key('rps-editor-'.$course->id))
+                    @livewire(\App\Livewire\Academic\LecturerRpsSessionEditor::class, ['courseId' => $course->id], key('rps-session-editor-'.$course->id))
                 </article>
             @empty
                 <p>{{ __('lecturer_home.no_rps_developers') }}</p>
