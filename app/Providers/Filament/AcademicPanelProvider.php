@@ -17,6 +17,8 @@ use App\Filament\Academic\Pages\Reports\FinalThesisStudentRecapReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisSupervisionReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisTotalStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\GradeDistributionReportPage;
+use App\Filament\Academic\Pages\Reports\KmGradesByClassReportPage;
+use App\Filament\Academic\Pages\Reports\KmGradesByStudentReportPage;
 use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
 use App\Filament\Academic\Pages\Reports\SkkmReportPage;
 use App\Filament\Academic\Pages\Reports\SkpiListReportPage;
@@ -188,6 +190,7 @@ class AcademicPanelProvider extends PanelProvider
                 NavigationGroup::make(static fn (): string => __('academic.nav_groups.portal')),
                 NavigationGroup::make(static fn (): string => __('academic.nav_groups.perkuliahan')),
                 NavigationGroup::make(static fn (): string => __('academic.nav_groups.kemahasiswaan')),
+                NavigationGroup::make(static fn (): string => __('academic.nav_groups.kampus_berdampak')),
                 NavigationGroup::make(static fn (): string => __('academic.nav_groups.data_pelengkap')),
                 NavigationGroup::make(static fn (): string => __('academic.nav_groups.laporan')),
                 NavigationGroup::make(static fn (): string => __('academic.nav_groups.setting')),
@@ -325,6 +328,13 @@ class AcademicPanelProvider extends PanelProvider
                     ->visible(static fn (): bool => StudentAchievementRecapReportPage::canAccess()
                         || SkpiListReportPage::canAccess()
                         || SkkmReportPage::canAccess()),
+                NavigationItem::make(static fn (): string => __('kampus_berdampak.reports.parent_label'))
+                    ->key('academic.kampus_berdampak.laporan')
+                    ->group(static fn (): string => __('academic.nav_groups.kampus_berdampak'))
+                    ->icon(Heroicon::OutlinedDocumentChartBar)
+                    ->sort(3)
+                    ->visible(static fn (): bool => KmGradesByStudentReportPage::canAccess()
+                        || KmGradesByClassReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))

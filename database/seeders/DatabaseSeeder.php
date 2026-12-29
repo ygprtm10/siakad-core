@@ -84,6 +84,7 @@ class DatabaseSeeder extends Seeder
             ActivityValidationAndViolationsSeeder::class,
             SkpiProgramSettingSeeder::class,
             ViolationValidationAndSkpiSeeder::class,
+            KampusBerdampakSeeder::class,
         ]);
 
         app(WorkUnitSyncService::class)->sync();

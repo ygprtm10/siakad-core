@@ -15,6 +15,7 @@ use App\Http\Controllers\Academic\FinalThesisReportController;
 use App\Http\Controllers\Academic\FinalThesisSupervisionPrintController;
 use App\Http\Controllers\Academic\GraduateProfileExcelController;
 use App\Http\Controllers\Academic\GraduationParticipantPrintController;
+use App\Http\Controllers\Academic\KampusBerdampakController;
 use App\Http\Controllers\Academic\KemahasiswaanReportController;
 use App\Http\Controllers\Academic\LectureClassAttendanceReportController;
 use App\Http\Controllers\Academic\LectureClassExcelController;
@@ -290,6 +291,15 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.kemahasiswaan.re
     Route::get('rep-prestasimhs', [KemahasiswaanReportController::class, 'achievementRecap'])->name('achievement-recap');
     Route::get('rep-skpi-mahasiswa', [KemahasiswaanReportController::class, 'skpi'])->name('skpi');
     Route::get('rep-skkm', [KemahasiswaanReportController::class, 'skkm'])->name('skkm');
+});
+
+// Authenticated Kampus Berdampak 6-sheet Excel template & printable/exportable report endpoints.
+Route::middleware(['auth'])->get('/academic/kampus-berdampak/template-mahasiswa', [KampusBerdampakController::class, 'studentImportTemplate'])
+    ->name('academic.kampus-berdampak.students.template-import');
+
+Route::middleware(['auth'])->prefix('academic')->name('academic.kampus-berdampak.reports.')->group(function (): void {
+    Route::get('rep-nilaimhskm', [KampusBerdampakController::class, 'gradesByStudent'])->name('grades-by-student');
+    Route::get('rep-nilaikelaskm', [KampusBerdampakController::class, 'gradesByClass'])->name('grades-by-class');
 });
 
 // Authenticated printable A4 consultation recap for Proposal Tugas Akhir > Rekap Percakapan Bimbingan.
