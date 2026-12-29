@@ -92,14 +92,13 @@ class FinalThesisAndReportsSmokeTest extends TestCase
             ->assertSee('Detail Tugas Akhir')
             ->assertSee('Progres tahapan ditampilkan setelah data tugas akhir disimpan. Status awal otomatis berada di tahap pertama.');
 
-        // 2. Verify zero row action buttons and filters on ListFinalTheses
-        $this->assertFalse(FinalThesisResource::canEdit($seededActive));
+        // 2. Verify row actions and filters on ListFinalTheses
+        $this->assertTrue(FinalThesisResource::canEdit($seededActive));
 
         Livewire::test(ListFinalTheses::class)
             ->assertCanSeeTableRecords([$seededActive])
-            ->assertTableActionDoesNotExist('view')
-            ->assertTableActionDoesNotExist('edit')
-            ->assertTableActionDoesNotExist('delete')
+            ->assertTableActionExists('view')
+            ->assertTableActionExists('delete')
             ->filterTable('stage_rule_status', 'changed')
             ->assertCanSeeTableRecords(FinalThesis::query()->where('is_rule_changed', true)->where('status', FinalThesis::STATUS_ACTIVE)->get())
             ->resetTableFilters()

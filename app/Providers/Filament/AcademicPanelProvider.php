@@ -3,6 +3,8 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Academic\Pages\CoursePackagePage;
+use App\Filament\Academic\Pages\CourseReportPage;
+use App\Filament\Academic\Pages\GradeAssignments;
 use App\Filament\Academic\Pages\Reports\AdvisorDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\AdvisorStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceSheetReportPage;
@@ -15,13 +17,20 @@ use App\Filament\Academic\Pages\Reports\FinalThesisStudentRecapReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisSupervisionReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisTotalStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\GradeDistributionReportPage;
+use App\Filament\Academic\Pages\Reports\KmGradesByClassReportPage;
+use App\Filament\Academic\Pages\Reports\KmGradesByStudentReportPage;
+use App\Filament\Academic\Pages\Reports\KmStudentKrsReportPage;
 use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
+use App\Filament\Academic\Pages\Reports\SkkmReportPage;
+use App\Filament\Academic\Pages\Reports\SkpiListReportPage;
 use App\Filament\Academic\Pages\Reports\StudentAcademicStatusReportPage;
+use App\Filament\Academic\Pages\Reports\StudentAchievementRecapReportPage;
 use App\Filament\Academic\Pages\Reports\StudentDiplomaReportPage;
 use App\Filament\Academic\Pages\Reports\StudentGradesReportPage;
 use App\Filament\Academic\Pages\Reports\StudentProgramRecapReportPage;
 use App\Filament\Academic\Pages\Reports\StudentSemesterStatusReportPage;
 use App\Filament\Academic\Pages\Reports\StudentTranscriptReportPage;
+use App\Filament\Academic\Pages\Reports\SupportingActivityReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisProposalListReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisProposalMinutesReportPage;
 use App\Filament\Academic\Pages\Reports\TransferStudentsReportPage;
@@ -29,7 +38,10 @@ use App\Filament\Academic\Pages\Reports\YudisiumListReportPage;
 use App\Filament\Academic\Pages\RoomMonitoringPage;
 use App\Filament\Academic\Pages\RoomUsageRecapPage;
 use App\Filament\Academic\Pages\SemesterStatusPage;
+use App\Filament\Academic\Pages\StudentActivityValidationPage;
 use App\Filament\Academic\Pages\StudentEvaluationPage;
+use App\Filament\Academic\Pages\StudentSkpiReportPage;
+use App\Filament\Academic\Pages\StudentViolationValidationPage;
 use App\Filament\Academic\Pages\UniversityProfilePage;
 use App\Filament\Academic\Pages\YudisiumDocumentNumberingPage;
 use App\Filament\Academic\Resources\AcademicAdvisors\AcademicAdvisorResource;
@@ -41,6 +53,7 @@ use App\Filament\Academic\Resources\Classrooms\ClassroomResource;
 use App\Filament\Academic\Resources\Courses\CourseResource;
 use App\Filament\Academic\Resources\CurriculumYears\CurriculumYearResource;
 use App\Filament\Academic\Resources\Departments\DepartmentResource;
+use App\Filament\Academic\Resources\EdomCategories\EdomCategoryResource;
 use App\Filament\Academic\Resources\EducationLevels\EducationLevelResource;
 use App\Filament\Academic\Resources\EvaluationTemplates\EvaluationTemplateResource;
 use App\Filament\Academic\Resources\ExternalUniversities\ExternalUniversityResource;
@@ -49,6 +62,14 @@ use App\Filament\Academic\Resources\FinalTheses\FinalThesisResource;
 use App\Filament\Academic\Resources\FinalThesisGradeElements\FinalThesisGradeElementResource;
 use App\Filament\Academic\Resources\FinalThesisStageRules\FinalThesisStageRuleResource;
 use App\Filament\Academic\Resources\FinalThesisStages\FinalThesisStageResource;
+use App\Filament\Academic\Resources\GraduationParticipants\GraduationParticipantResource;
+use App\Filament\Academic\Resources\GraduationParticipants\Pages\ListGraduationParticipants;
+use App\Filament\Academic\Resources\GraduationPeriods\GraduationPeriodResource;
+use App\Filament\Academic\Resources\ShortSemesterConfigs\ShortSemesterConfigResource;
+use App\Filament\Academic\Resources\ShortSemesterCourses\ShortSemesterCourseResource;
+use App\Filament\Academic\Resources\ShortSemesterParticipants\ShortSemesterParticipantResource;
+use App\Filament\Academic\Resources\ShortSemesterPeriods\ShortSemesterPeriodResource;
+use App\Filament\Academic\Resources\SkpiProgramSettings\SkpiProgramSettingResource;
 use App\Filament\Academic\Resources\ThesisRequirementReferences\ThesisRequirementReferenceResource;
 use App\Filament\Academic\Resources\GradeConversions\GradeConversionListResource;
 use App\Filament\Academic\Resources\GradeWhitenings\GradeWhiteningResource;
@@ -60,8 +81,21 @@ use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
 use App\Filament\Academic\Resources\LectureSessions\LectureSessionResource;
 use App\Filament\Academic\Resources\MandatoryElectiveCourseGroups\MandatoryElectiveCourseGroupResource;
 use App\Filament\Academic\Resources\OutcomeManagements\OutcomeManagementResource;
+use App\Filament\Academic\Resources\QuestionnaireAnswers\QuestionnaireAnswerResource;
+use App\Filament\Academic\Resources\QuestionnaireQuestions\QuestionnaireQuestionResource;
+use App\Filament\Academic\Resources\StudentAchievementTypes\StudentAchievementTypeResource;
+use App\Filament\Academic\Resources\StudentActivities\StudentActivityResource;
+use App\Filament\Academic\Resources\StudentActivityDocumentTypes\StudentActivityDocumentTypeResource;
+use App\Filament\Academic\Resources\StudentActivityGroups\StudentActivityGroupResource;
+use App\Filament\Academic\Resources\StudentActivityLevels\StudentActivityLevelResource;
+use App\Filament\Academic\Resources\StudentActivityRanks\StudentActivityRankResource;
+use App\Filament\Academic\Resources\StudentActivityTypes\StudentActivityTypeResource;
 use App\Filament\Academic\Resources\StudentExits\StudentExitResource;
 use App\Filament\Academic\Resources\StudentHolds\StudentHoldResource;
+use App\Filament\Academic\Resources\StudentViolationGroups\StudentViolationGroupResource;
+use App\Filament\Academic\Resources\StudentViolations\StudentViolationResource;
+use App\Filament\Academic\Resources\StudentViolationSanctions\StudentViolationSanctionResource;
+use App\Filament\Academic\Resources\StudentViolationTypes\StudentViolationTypeResource;
 use App\Filament\Academic\Resources\StudyConcentrations\StudyConcentrationResource;
 use App\Filament\Academic\Resources\StudyLeaveApprovals\StudyLeaveApprovalResource;
 use App\Filament\Academic\Resources\StudyProgramCurricula\StudyProgramCurriculumResource;
@@ -81,7 +115,6 @@ use App\Filament\Academic\Resources\YudisiumPeriodRequirements\YudisiumPeriodReq
 use App\Filament\Academic\Resources\YudisiumRequirements\YudisiumRequirementResource;
 use App\Filament\Academic\Resources\YudisiumValidations\YudisiumValidationResource;
 use App\Filament\Actions\SwitchModuleAction;
-use App\Filament\Pages\Settings\ManageAcademicSettings;
 use App\Http\Middleware\AuthenticateToGate;
 use App\Services\Gate\AdminImpersonationService;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -142,6 +175,11 @@ class AcademicPanelProvider extends PanelProvider
                 scopes: ListThesisProposalGradeCompositions::class,
             )
             ->renderHook(
+                TablesRenderHook::TOOLBAR_BEFORE,
+                static fn (): View => view('filament.academic.components.graduation-participant-ipk-warning'),
+                scopes: ListGraduationParticipants::class,
+            )
+            ->renderHook(
                 PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_AFTER,
                 static fn (): View => view('filament.academic.components.academic-advisor-bottom-notice'),
                 scopes: ListAcademicAdvisors::class,
@@ -181,7 +219,8 @@ class AcademicPanelProvider extends PanelProvider
                         || GradeWhiteningResource::canViewAny()
                         || AcademicYearResource::canViewAny()
                         || RoomMonitoringPage::canAccess()
-                        || RoomUsageRecapPage::canAccess()),
+                        || RoomUsageRecapPage::canAccess()
+                        || GradeAssignments::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.administrasi.parent_label'))
                     ->key('academic.perkuliahan.administrasi')
                     ->group(static fn (): string => __('academic.nav_groups.perkuliahan'))
@@ -228,6 +267,76 @@ class AcademicPanelProvider extends PanelProvider
                         || YudisiumParticipantResource::canViewAny()
                         || YudisiumRequirementResource::canViewAny()
                         || YudisiumPeriodRequirementResource::canViewAny()),
+                NavigationItem::make(static fn (): string => __('questionnaire.parent_label'))
+                    ->key('academic.perkuliahan.kuesioner')
+                    ->group(static fn (): string => __('academic.nav_groups.perkuliahan'))
+                    ->icon(Heroicon::OutlinedChatBubbleLeftRight)
+                    ->sort(8)
+                    ->visible(static fn (): bool => QuestionnaireQuestionResource::canViewAny()
+                        || QuestionnaireAnswerResource::canViewAny()
+                        || EdomCategoryResource::canViewAny()),
+                NavigationItem::make(static fn (): string => __('graduation_period.parent_label'))
+                    ->key('academic.perkuliahan.data_wisuda')
+                    ->group(static fn (): string => __('academic.nav_groups.perkuliahan'))
+                    ->icon(Heroicon::OutlinedAcademicCap)
+                    ->sort(9)
+                    ->visible(static fn (): bool => GraduationPeriodResource::canViewAny()
+                        || GraduationParticipantResource::canViewAny()),
+                NavigationItem::make(static fn (): string => __('short_semester.parent_label'))
+                    ->key('academic.perkuliahan.semester_pendek')
+                    ->group(static fn (): string => __('academic.nav_groups.perkuliahan'))
+                    ->icon(Heroicon::OutlinedCalendarDays)
+                    ->sort(10)
+                    ->visible(static fn (): bool => ShortSemesterConfigResource::canViewAny()
+                        || ShortSemesterPeriodResource::canViewAny()
+                        || ShortSemesterCourseResource::canViewAny()
+                        || ShortSemesterParticipantResource::canViewAny()),
+                NavigationItem::make(static fn (): string => __('student_activity.parent_label'))
+                    ->key('academic.kemahasiswaan.aktivitas')
+                    ->group(static fn (): string => __('academic.nav_groups.kemahasiswaan'))
+                    ->icon(Heroicon::OutlinedTrophy)
+                    ->sort(1)
+                    ->visible(static fn (): bool => StudentActivityTypeResource::canViewAny()
+                        || StudentActivityGroupResource::canViewAny()
+                        || StudentActivityResource::canViewAny()
+                        || StudentActivityValidationPage::canAccess()
+                        || StudentActivityLevelResource::canViewAny()
+                        || StudentAchievementTypeResource::canViewAny()
+                        || StudentActivityRankResource::canViewAny()
+                        || StudentActivityDocumentTypeResource::canViewAny()),
+                NavigationItem::make(static fn (): string => __('student_violation.parent_label'))
+                    ->key('academic.kemahasiswaan.pelanggaran')
+                    ->group(static fn (): string => __('academic.nav_groups.kemahasiswaan'))
+                    ->icon(Heroicon::OutlinedExclamationTriangle)
+                    ->sort(2)
+                    ->visible(static fn (): bool => StudentViolationTypeResource::canViewAny()
+                        || StudentViolationGroupResource::canViewAny()
+                        || StudentViolationSanctionResource::canViewAny()
+                        || StudentViolationResource::canViewAny()
+                        || StudentViolationValidationPage::canAccess()),
+                NavigationItem::make(static fn (): string => __('skpi.parent_label'))
+                    ->key('academic.kemahasiswaan.skpi')
+                    ->group(static fn (): string => __('academic.nav_groups.kemahasiswaan'))
+                    ->icon(Heroicon::OutlinedDocumentCheck)
+                    ->sort(3)
+                    ->visible(static fn (): bool => SkpiProgramSettingResource::canViewAny()
+                        || StudentSkpiReportPage::canAccess()),
+                NavigationItem::make(static fn (): string => __('kemahasiswaan_reports.parent_label'))
+                    ->key('academic.kemahasiswaan.laporan')
+                    ->group(static fn (): string => __('academic.nav_groups.kemahasiswaan'))
+                    ->icon(Heroicon::OutlinedDocumentChartBar)
+                    ->sort(4)
+                    ->visible(static fn (): bool => StudentAchievementRecapReportPage::canAccess()
+                        || SkpiListReportPage::canAccess()
+                        || SkkmReportPage::canAccess()),
+                NavigationItem::make(static fn (): string => __('kampus_berdampak.reports.parent_label'))
+                    ->key('academic.kampus_berdampak.laporan')
+                    ->group(static fn (): string => __('academic.nav_groups.kampus_berdampak'))
+                    ->icon(Heroicon::OutlinedDocumentChartBar)
+                    ->sort(3)
+                    ->visible(static fn (): bool => KmGradesByStudentReportPage::canAccess()
+                        || KmGradesByClassReportPage::canAccess()
+                        || KmStudentKrsReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))
@@ -252,7 +361,9 @@ class AcademicPanelProvider extends PanelProvider
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))
                     ->icon(Heroicon::OutlinedAcademicCap)
                     ->sort(1)
-                    ->visible(static fn (): bool => ClassJournalReportPage::canAccess()),
+                    ->visible(static fn (): bool => ClassJournalReportPage::canAccess()
+                        || SupportingActivityReportPage::canAccess()
+                        || CourseReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.reports.parents.mahasiswa'))
                     ->key('academic.laporan.mahasiswa')
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))
@@ -302,12 +413,10 @@ class AcademicPanelProvider extends PanelProvider
                         || YudisiumListReportPage::canAccess()),
             ])
             ->discoverClusters(in: app_path('Filament/Academic/Clusters'), for: 'App\Filament\Academic\Clusters')
-            ->discoverResources(in: app_path('Filament/Resources/Academic'), for: 'App\Filament\Resources\Academic')
             ->discoverResources(in: app_path('Filament/Academic/Resources'), for: 'App\Filament\Academic\Resources')
             ->discoverPages(in: app_path('Filament/Academic/Pages'), for: 'App\Filament\Academic\Pages')
             ->pages([
                 Dashboard::class,
-                ManageAcademicSettings::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Academic/Widgets'), for: 'App\Filament\Academic\Widgets')
             ->widgets([

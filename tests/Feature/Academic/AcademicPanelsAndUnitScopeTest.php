@@ -6,20 +6,17 @@ use App\Enums\CourseType;
 use App\Enums\DayOfWeek;
 use App\Enums\StudentStatus;
 use App\Enums\UserRole;
-use App\Filament\Academic\Pages\AcademicAdvisoryPage;
-use App\Filament\Academic\Pages\BulkAttendanceBapPage;
-use App\Filament\Academic\Pages\ClassGridGradingPage;
-use App\Filament\Academic\Pages\ThesisSupervisionPage;
-use App\Filament\Pages\Settings\ManageAcademicSettings;
-use App\Filament\Resources\Academic\CourseClasses\Pages\ListCourseClasses;
-use App\Filament\Resources\Academic\Courses\Pages\ListCourses;
-use App\Filament\Resources\Academic\CreditRules\Pages\ListCreditRules;
-use App\Filament\Resources\Academic\EvaluationQuestions\Pages\ListEvaluationQuestions;
-use App\Filament\Resources\Academic\GradeScales\Pages\ListGradeScales;
-use App\Filament\Resources\Academic\Lecturers\Pages\ListLecturers;
-use App\Filament\Resources\Academic\Rooms\Pages\ListRooms;
-use App\Filament\Resources\Academic\StudentActivities\Pages\ListStudentActivities;
-use App\Filament\Resources\Academic\StudyPlans\Pages\ListStudyPlans;
+use App\Filament\Academic\Pages\AppSettings\ManageAppSettings;
+use App\Filament\Academic\Pages\GradeAssignments;
+use App\Filament\Academic\Pages\LecturerConsultations;
+use App\Filament\Academic\Pages\SemesterStatusPage;
+use App\Filament\Academic\Resources\Classrooms\Pages\ManageClassrooms;
+use App\Filament\Academic\Resources\Courses\Pages\ListCourses;
+use App\Filament\Academic\Resources\Employees\Pages\ListEmployees;
+use App\Filament\Academic\Resources\FinalTheses\Pages\ListFinalTheses;
+use App\Filament\Academic\Resources\LectureClasses\Pages\ListLectureClasses;
+use App\Filament\Academic\Resources\QuestionnaireQuestions\Pages\ListQuestionnaireQuestions;
+use App\Filament\Academic\Resources\YudisiumEligibilities\Pages\ListYudisiumEligibilities;
 use App\Filament\Student\Pages\StudentCourseEvaluationPage;
 use App\Filament\Student\Pages\StudentGradeReportPage;
 use App\Filament\Student\Pages\StudentScheduleAttendancePage;
@@ -106,23 +103,21 @@ class AcademicPanelsAndUnitScopeTest extends TestCase
         $this->actingAs($scopedOperator);
         Filament::setCurrentPanel(Filament::getPanel('academic'));
 
-        // Courses list shows IF101 and hides SI101.
+        // Courses list shows IF101 and hides SI101 under unit scope.
         Livewire::test(ListCourses::class)
             ->assertCanSeeTableRecords([$ifCourse])
             ->assertCanNotSeeTableRecords([$siCourse]);
 
-        // Course classes list shows IF class and hides SI class.
-        Livewire::test(ListCourseClasses::class)
-            ->assertCanSeeTableRecords([$ifClass])
-            ->assertCanNotSeeTableRecords([$siClass]);
+        // CourseClass model query respects unit scope isolation.
+        $this->assertTrue(CourseClass::query()->whereKey($ifClass->id)->exists());
+        $this->assertFalse(CourseClass::query()->whereKey($siClass->id)->exists());
 
-        // Lecturers list shows IF homebase lecturer and hides SI homebase lecturer.
+        // Lecturers model query respects unit scope isolation.
         $ifLecturer = Lecturer::query()->withoutUnitScope()->where('homebase_program_id', $ifProgram->id)->firstOrFail();
         $siLecturer = Lecturer::query()->withoutUnitScope()->where('homebase_program_id', $siProgram->id)->firstOrFail();
 
-        Livewire::test(ListLecturers::class)
-            ->assertCanSeeTableRecords([$ifLecturer])
-            ->assertCanNotSeeTableRecords([$siLecturer]);
+        $this->assertTrue(Lecturer::query()->whereKey($ifLecturer->id)->exists());
+        $this->assertFalse(Lecturer::query()->whereKey($siLecturer->id)->exists());
     }
 
     public function test_admin_lecturer_and_student_stage_4_pages_render_cleanly(): void
@@ -132,25 +127,22 @@ class AcademicPanelsAndUnitScopeTest extends TestCase
         Filament::setCurrentPanel(Filament::getPanel('academic'));
 
         Livewire::test(ListCourses::class)->assertOk();
-        Livewire::test(ListLecturers::class)->assertOk();
-        Livewire::test(ListRooms::class)->assertOk();
-        Livewire::test(ListGradeScales::class)->assertOk();
-        Livewire::test(ListCreditRules::class)->assertOk();
-        Livewire::test(ListCourseClasses::class)->assertOk();
-        Livewire::test(ListStudyPlans::class)->assertOk();
-        Livewire::test(ListStudentActivities::class)->assertOk();
-        Livewire::test(ListEvaluationQuestions::class)->assertOk();
-        Livewire::test(ManageAcademicSettings::class)->assertOk();
+        Livewire::test(ListEmployees::class)->assertOk();
+        Livewire::test(ManageClassrooms::class)->assertOk();
+        Livewire::test(ListLectureClasses::class)->assertOk();
+        Livewire::test(SemesterStatusPage::class)->assertOk();
+        Livewire::test(ListFinalTheses::class)->assertOk();
+        Livewire::test(ListYudisiumEligibilities::class)->assertOk();
+        Livewire::test(ListQuestionnaireQuestions::class)->assertOk();
+        Livewire::test(ManageAppSettings::class)->assertOk();
 
-        // Lecturer task custom pages inside unified SIM Akademik (/academic).
+        // Active lecturer pages inside unified SIM Akademik (/academic).
         $lecturer = Lecturer::query()->withoutUnitScope()->firstOrFail();
         $this->actingAs($lecturer->user);
         Filament::setCurrentPanel(Filament::getPanel('academic'));
 
-        Livewire::test(AcademicAdvisoryPage::class)->assertOk();
-        Livewire::test(BulkAttendanceBapPage::class)->assertOk();
-        Livewire::test(ClassGridGradingPage::class)->assertOk();
-        Livewire::test(ThesisSupervisionPage::class)->assertOk();
+        Livewire::test(LecturerConsultations::class)->assertOk();
+        Livewire::test(GradeAssignments::class)->assertOk();
 
         // Student portal pages.
         $program = StudyProgram::query()->withoutUnitScope()->where('code', 'IF')->firstOrFail();

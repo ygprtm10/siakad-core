@@ -116,15 +116,14 @@ class YudisiumParticipantsAndReportsSmokeTest extends TestCase
             ->assertSee('No. SK Yudisium')
             ->assertSee('No. Ijazah Nasional (PISN/Sertifikat Profesi)');
 
-        // 2. Verify list table shows only participants and ONLY Delete row action (no view/edit)
+        // 2. Verify list table shows only participants and view/delete row actions
         $firstParticipant = $existingParticipants->first();
         Livewire::test(ListYudisiumParticipants::class)
             ->assertOk()
             ->assertCanSeeTableRecords($existingParticipants)
             ->assertCanNotSeeTableRecords([$nonParticipant])
+            ->assertTableActionExists('view')
             ->assertTableActionExists('delete')
-            ->assertTableActionDoesNotExist('view')
-            ->assertTableActionDoesNotExist('edit')
             ->assertTableActionVisible('delete', $firstParticipant);
 
         // 3. Create participant with all 3 graduation fields filled -> student auto-graduates!

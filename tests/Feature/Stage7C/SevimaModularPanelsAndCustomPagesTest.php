@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Stage7C;
 
+use App\Filament\Academic\Resources\Courses\Pages\ListCourses;
+
 use App\Enums\AttendanceStatus;
 use App\Enums\CourseType;
 use App\Enums\DayOfWeek;
@@ -16,7 +18,6 @@ use App\Filament\Academic\Pages\AcademicAdvisoryPage;
 use App\Filament\Academic\Pages\BulkAttendanceBapPage;
 use App\Filament\Academic\Pages\ClassGridGradingPage;
 use App\Filament\Finance\Pages\AcademicBlockingMonitorPage;
-use App\Filament\Resources\Academic\CourseClasses\Pages\ListCourseClasses;
 use App\Filament\Spmbfront\Pages\Auth\SpmbfrontLogin;
 use App\Filament\Student\Pages\StudentBillingPage;
 use App\Filament\Student\Pages\StudentDashboardPage;
@@ -458,10 +459,13 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
 
         Filament::setCurrentPanel(Filament::getPanel('academic'));
 
-        Livewire::test(ListCourseClasses::class)
+        Livewire::test(ListCourses::class)
             ->assertOk()
-            ->assertCanSeeTableRecords([$ifClass])
-            ->assertCanNotSeeTableRecords([$siClass]);
+            ->assertCanSeeTableRecords([$ifCourse])
+            ->assertCanNotSeeTableRecords([$siCourse]);
+
+        $this->assertTrue(CourseClass::query()->whereKey($ifClass->id)->exists());
+        $this->assertFalse(CourseClass::query()->whereKey($siClass->id)->exists());
     }
 
     public function test_academic_lecturer_custom_pages_grid_grading_bulk_attendance_and_advising_work_end_to_end(): void

@@ -991,9 +991,12 @@ class LectureClassResource extends Resource
             ->filtersFormColumns(2)
             ->recordActions([
                 Action::make('prerequisites')
+                    ->button()
+                    ->hiddenLabel()
+                    ->size('sm')
+                    ->color('warning')
                     ->label(__('academic.class_data.assignments.prerequisites'))
                     ->icon(Heroicon::OutlinedLink)
-                    ->iconButton()
                     ->tooltip(__('academic.class_data.assignments.prerequisites'))
                     ->authorize(fn (LectureClass $record): bool => static::canView($record))
                     ->modalDescription(function (LectureClass $record): string {

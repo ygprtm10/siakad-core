@@ -250,9 +250,13 @@ class YudisiumParticipantService
 
             $predicate = $this->normalizeNullableString($data['graduation_predicate'] ?? null);
             if ($predicate === null) {
-                $predicate = $shouldGraduate
-                    ? $metrics['predicate']
-                    : ($existing?->graduation_predicate ?: $metrics['predicate']);
+                if ((bool) $period->auto_graduation_predicate) {
+                    $predicate = $shouldGraduate
+                        ? $metrics['predicate']
+                        : ($existing?->graduation_predicate ?: $metrics['predicate']);
+                } else {
+                    $predicate = $existing?->graduation_predicate;
+                }
             }
 
             $payload = [

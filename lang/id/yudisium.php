@@ -898,4 +898,88 @@ return [
             'empty' => 'Tidak ada data mahasiswa peserta yudisium untuk dicetak pada ijazah.',
         ],
     ],
+
+    'periods' => [
+        'nav_label' => 'Periode Yudisium',
+        'label' => 'Periode Yudisium',
+        'plural_label' => 'Periode Yudisium',
+        'title' => 'Periode Yudisium',
+        'settings_title' => 'Pengaturan Periode Yudisium',
+        'search_placeholder' => 'Cari Periode Yudisium',
+        'empty_table' => 'Belum ada data periode yudisium.',
+        'empty_study_programs' => 'Belum ada program studi yang terdaftar pada periode yudisium ini.',
+        'participant_lock_notice' => 'Periode yudisium sudah memiliki peserta yudisium atau wisudawan. Hanya kolom Predikat Kelulusan, Tanggal Pendaftaran dan Program studi mahasiswa belum mendaftar yang bisa diubah',
+        'locked_program_tooltip' => 'Program studi ini sudah memiliki peserta yudisium pada periode ini dan tidak dapat dihapus.',
+        'selected_programs_counter' => ':selected / :total Program Studi terpilih',
+
+        'statuses' => [
+            'published' => 'Published',
+            'draft' => 'Draft',
+        ],
+
+        'filters' => [
+            'academic_period' => 'Periode Akademik',
+            'unit' => 'Unit',
+        ],
+
+        'columns' => [
+            'name' => 'Periode Yudisium',
+            'registration_dates' => 'Tgl. Pendaftaran',
+            'study_programs' => 'Sebaran Program Studi',
+            'auto_graduation_predicate' => 'Predikat Kelulusan Otomatis',
+            'status' => 'Status Periode',
+            'actions' => 'Aksi',
+        ],
+
+        'fields' => [
+            'academic_period' => 'Periode Akademik',
+            'name' => 'Nama Periode Yudisium',
+            'status' => 'Status Periode',
+            'registration_start_date' => 'Tgl. Awal Pendaftaran',
+            'registration_end_date' => 'Tgl. Akhir Pendaftaran',
+            'auto_graduation_predicate' => 'Predikat Kelulusan Otomatis',
+        ],
+
+        'placeholders' => [
+            'select_period' => '-- Pilih Periode Akademik --',
+        ],
+
+        'helpers' => [
+            'name_example' => 'Contoh: 2023/2024 Ganjil - Gelombang I',
+        ],
+
+        'sections' => [
+            'select_study_programs' => 'Pilih Program Studi*',
+            'select_study_programs_desc' => 'Pengaturan hanya akan diterapkan di program studi terpilih',
+            'study_programs_distribution' => 'Sebaran Program Studi',
+        ],
+
+        'actions' => [
+            'add' => 'Tambah Periode Yudisium',
+            'see_all' => 'Lihat Semua',
+            'edit_study_programs' => 'Ubah Program Studi',
+        ],
+
+        'modals' => [
+            'study_programs_heading' => 'Sebaran Program Studi - :name',
+            'delete_heading' => 'Hapus Periode Yudisium',
+            'delete_description' => 'Apakah Anda yakin ingin menghapus periode yudisium ini?',
+        ],
+
+        'validation' => [
+            'academic_period_required' => 'Periode Akademik wajib dipilih.',
+            'name_required' => 'Nama Periode Yudisium wajib diisi.',
+            'start_date_required' => 'Tgl. Awal Pendaftaran wajib diisi.',
+            'end_date_required' => 'Tgl. Akhir Pendaftaran wajib diisi.',
+            'end_date_after_or_equal' => 'Tgl. Akhir Pendaftaran harus sama dengan atau setelah Tgl. Awal Pendaftaran.',
+            'study_programs_required' => 'Pilih minimal 1 program studi untuk periode yudisium ini.',
+            'cannot_delete_with_participants' => 'Periode yudisium tidak dapat dihapus karena sudah memiliki peserta yudisium.',
+        ],
+
+        'notifications' => [
+            'created' => 'Periode yudisium berhasil ditambahkan.',
+            'updated' => 'Periode yudisium berhasil diperbarui.',
+            'deleted' => 'Periode yudisium berhasil dihapus.',
+        ],
+    ],
 ];

@@ -78,6 +78,8 @@ class GenerateStudentNumberTest extends TestCase
         $reregInvoice = $applicant->invoices()->where('blocking_stage', FeeBlockingStage::Reregistration->value)->firstOrFail();
         $paymentService->waiveInvoice($reregInvoice, $admin, 'Approved waiver');
 
+        $initialStudentCount = Student::query()->withoutUnitScope()->count();
+
         // 3. Rejected when wave NIM prefix is not configured.
         $wave = $applicant->wave;
         $wave->update(['nim_prefix' => null]);
@@ -90,11 +92,12 @@ class GenerateStudentNumberTest extends TestCase
         }
 
         $this->assertNull($applicant->fresh()->nim);
-        $this->assertSame(0, Student::query()->withoutUnitScope()->count());
+        $this->assertSame($initialStudentCount, Student::query()->withoutUnitScope()->count());
     }
 
     public function test_generate_nim_produces_sequential_unique_nims_and_remains_draft_in_admission(): void
     {
+        $initialStudentCount = Student::query()->withoutUnitScope()->count();
         $nimService = app(GenerateStudentNumberService::class);
         $admin = User::factory()->create();
         $admin->assignRole(UserRole::AdmissionAdmin->value);
@@ -109,10 +112,10 @@ class GenerateStudentNumberTest extends TestCase
         $this->assertSame('2026IF0002', $secondUpdated->nim);
         $this->assertNotSame($firstUpdated->nim, $secondUpdated->nim);
 
-        // Stage A MUST remain draft in Admission (status stays Passed, student_id null, no academic_students row).
+        // Stage A MUST remain draft in Admission (status stays Passed, student_id null, no new academic_students row).
         $this->assertSame(ApplicantStatus::Passed, $firstUpdated->status);
         $this->assertNull($firstUpdated->student_id);
-        $this->assertSame(0, Student::query()->withoutUnitScope()->count());
+        $this->assertSame($initialStudentCount, Student::query()->withoutUnitScope()->count());
 
         // Draft NIM can be cancelled before Stage B enrollment.
         $cancelled = $nimService->cancelGeneratedNim($secondUpdated);

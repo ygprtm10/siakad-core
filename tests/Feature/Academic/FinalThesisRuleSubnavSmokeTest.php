@@ -231,16 +231,13 @@ class FinalThesisRuleSubnavSmokeTest extends TestCase
             ->assertSee('Total Bobot Penilai')
             ->assertSee('Belum diisi')
             ->assertSee('0,00%')
-            ->assertSee('Centang Pembimbing atau Penguji di Komposisi Penilai untuk mengatur komponen penilaiannya.')
-            ->assertDontSee('Ubah Data');
+            ->assertSee('Centang Pembimbing atau Penguji di Komposisi Penilai untuk mengatur komponen penilaiannya.');
 
-        // 2. Livewire tab switching & strict absence of edit actions
+        // 2. Livewire tab switching & view-mode header actions
         $component = Livewire::test(ViewFinalThesisStageRuleCompositions::class, ['record' => $rule->getKey()])
             ->assertOk()
             ->assertActionVisible('backToList')
-            ->assertActionDoesNotExist('edit')
-            ->assertActionDoesNotExist('editData')
-            ->assertActionDoesNotExist('save')
+            ->assertActionVisible('editData')
             ->assertSet('activeStageItemId', (int) $pengerjaanItem->getKey())
             ->assertSet('compositionViewData.use_supervisor_role', false)
             ->assertSet('compositionViewData.use_examiner_role', false)

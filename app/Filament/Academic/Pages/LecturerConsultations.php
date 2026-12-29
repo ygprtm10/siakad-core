@@ -10,8 +10,10 @@ class LecturerConsultations extends ConsultationPage
 
     protected const ADVISOR = true;
 
+    protected static ?int $navigationSort = 5;
+
     public static function getNavigationGroup(): ?string
     {
-        return __('academic.navigation.lecturer_workspace');
+        return __('academic.nav_groups.portal');
     }
 }

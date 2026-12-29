@@ -14,6 +14,9 @@ use App\Http\Controllers\Academic\FinalThesisFinalGradePrintController;
 use App\Http\Controllers\Academic\FinalThesisReportController;
 use App\Http\Controllers\Academic\FinalThesisSupervisionPrintController;
 use App\Http\Controllers\Academic\GraduateProfileExcelController;
+use App\Http\Controllers\Academic\GraduationParticipantPrintController;
+use App\Http\Controllers\Academic\KampusBerdampakController;
+use App\Http\Controllers\Academic\KemahasiswaanReportController;
 use App\Http\Controllers\Academic\LectureClassAttendanceReportController;
 use App\Http\Controllers\Academic\LectureClassExcelController;
 use App\Http\Controllers\Academic\LectureClassRpsPrintController;
@@ -21,12 +24,16 @@ use App\Http\Controllers\Academic\LetterRequestPrintController;
 use App\Http\Controllers\Academic\LetterTemplatePreviewController;
 use App\Http\Controllers\Academic\MonitoringPerkuliahanPrintController;
 use App\Http\Controllers\Academic\OutcomeReportPrintController;
+use App\Http\Controllers\Academic\ShortSemesterCourseController;
+use App\Http\Controllers\Academic\SkpiReportController;
 use App\Http\Controllers\Academic\StudentAcademicReportController;
+use App\Http\Controllers\Academic\StudentActivityController;
 use App\Http\Controllers\Academic\StudentEvaluationReportController;
 use App\Http\Controllers\Academic\StudentPaymentReceiptController;
 use App\Http\Controllers\Academic\StudentReportController;
 use App\Http\Controllers\Academic\StudentStudyProgressPrintController;
 use App\Http\Controllers\Academic\StudyProgramCurriculumPrintController;
+use App\Http\Controllers\Academic\SupportingActivityController;
 use App\Http\Controllers\Academic\ThesisProposalConsultationPrintController;
 use App\Http\Controllers\Academic\ThesisProposalReportController;
 use App\Http\Controllers\Academic\TransferStudentsReportController;
@@ -259,6 +266,41 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->grou
     Route::get('rep-yudisium', [YudisiumDocumentReportController::class, 'yudisiumList'])->name('yudisium-list');
     Route::get('rep-transkrip', [YudisiumDocumentReportController::class, 'studentTranscript'])->name('student-transcript');
     Route::get('rep-ijazah', [YudisiumDocumentReportController::class, 'studentDiploma'])->name('student-diploma');
+    Route::get('rep-kegiatanpendukung', [SupportingActivityController::class, 'report'])->name('supporting-activities');
+});
+
+// Authenticated 4-sheet Excel template download for Perkuliahan > Kegiatan Pendukung.
+Route::middleware(['auth'])->get('/academic/kegiatan-pendukung/template-import', [SupportingActivityController::class, 'templateImport'])
+    ->name('academic.supporting-activities.template-import');
+
+// Authenticated 3-sheet Excel template download for Perkuliahan > Semester Pendek > Buka Mata Kuliah dan Kelas.
+Route::middleware(['auth'])->get('/academic/semester-pendek/template-import', [ShortSemesterCourseController::class, 'templateImport'])
+    ->name('academic.short-semester.template-import');
+
+// Authenticated 7-sheet Excel template download for Kemahasiswaan > Aktivitas > Aktivitas dan Prestasi.
+Route::middleware(['auth'])->get('/academic/kemahasiswaan/template-aktivitas-prestasi', [StudentActivityController::class, 'templateImport'])
+    ->name('academic.student-activities.template-import');
+
+// Authenticated Bilingual A4 Printable SKPI Report for Kemahasiswaan > SKPI > SKPI Mahasiswa.
+Route::middleware(['auth'])->get('/academic/rep-skpi/{student}', [SkpiReportController::class, 'show'])
+    ->whereNumber('student')
+    ->name('academic.kemahasiswaan.skpi.print');
+
+// Authenticated Kemahasiswaan > Laporan printable & Excel export endpoints.
+Route::middleware(['auth'])->prefix('academic')->name('academic.kemahasiswaan.reports.')->group(function (): void {
+    Route::get('rep-prestasimhs', [KemahasiswaanReportController::class, 'achievementRecap'])->name('achievement-recap');
+    Route::get('rep-skpi-mahasiswa', [KemahasiswaanReportController::class, 'skpi'])->name('skpi');
+    Route::get('rep-skkm', [KemahasiswaanReportController::class, 'skkm'])->name('skkm');
+});
+
+// Authenticated Kampus Berdampak 6-sheet Excel template & printable/exportable report endpoints.
+Route::middleware(['auth'])->get('/academic/kampus-berdampak/template-mahasiswa', [KampusBerdampakController::class, 'studentImportTemplate'])
+    ->name('academic.kampus-berdampak.students.template-import');
+
+Route::middleware(['auth'])->prefix('academic')->name('academic.kampus-berdampak.reports.')->group(function (): void {
+    Route::get('rep-nilaimhskm', [KampusBerdampakController::class, 'gradesByStudent'])->name('grades-by-student');
+    Route::get('rep-nilaikelaskm', [KampusBerdampakController::class, 'gradesByClass'])->name('grades-by-class');
+    Route::get('rep-krsmahasiswakm', [KampusBerdampakController::class, 'studentKrs'])->name('student-krs');
 });
 
 // Authenticated printable A4 consultation recap for Proposal Tugas Akhir > Rekap Percakapan Bimbingan.
@@ -279,6 +321,10 @@ Route::middleware(['auth'])->get('/academic/rep-nilaita/{finalThesis}', [FinalTh
 // Authenticated printable A4 MAHASISWA ELIGIBLE YUDISIUM for Perkuliahan > Data Yudisium > Eligible / Pengajuan Yudisium.
 Route::middleware(['auth'])->get('/academic/rep-eligibleyudisium', [YudisiumReportController::class, 'eligible'])
     ->name('academic.yudisium.eligible.print');
+
+// Authenticated printable A4 DAFTAR PESERTA WISUDA for Perkuliahan > Data Wisuda > Peserta Wisuda.
+Route::middleware(['auth'])->get('/academic/rep-pesertawisuda', [GraduationParticipantPrintController::class, 'show'])
+    ->name('academic.graduation.participants.print');
 
 // Authenticated Excel template & graduate photo ZIP routes for Perkuliahan > Data Yudisium > Daftar Yudisium.
 Route::middleware(['auth'])->prefix('academic/yudisium')->name('academic.yudisium.')->group(function (): void {

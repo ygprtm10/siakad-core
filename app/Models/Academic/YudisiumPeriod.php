@@ -3,8 +3,10 @@
 namespace App\Models\Academic;
 
 use App\Models\Reference\AcademicPeriod;
+use App\Models\Reference\StudyProgram;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
@@ -19,6 +21,10 @@ class YudisiumPeriod extends Model
 
     protected $table = 'yudisium_periods';
 
+    public const STATUS_PUBLISHED = 'published';
+
+    public const STATUS_DRAFT = 'draft';
+
     /**
      * @var array<string, mixed>
      */
@@ -26,6 +32,8 @@ class YudisiumPeriod extends Model
         'min_passed_credits' => 144,
         'min_ipk' => 3.00,
         'is_active' => true,
+        'status' => self::STATUS_PUBLISHED,
+        'auto_graduation_predicate' => true,
     ];
 
     /**
@@ -41,6 +49,8 @@ class YudisiumPeriod extends Model
         'min_passed_credits',
         'min_ipk',
         'is_active',
+        'status',
+        'auto_graduation_predicate',
     ];
 
     /**
@@ -56,6 +66,7 @@ class YudisiumPeriod extends Model
             'min_passed_credits' => 'integer',
             'min_ipk' => 'decimal:2',
             'is_active' => 'boolean',
+            'auto_graduation_predicate' => 'boolean',
         ];
     }
 
@@ -82,6 +93,36 @@ class YudisiumPeriod extends Model
     public function applications(): HasMany
     {
         return $this->hasMany(YudisiumApplication::class, 'yudisium_period_id');
+    }
+
+    /**
+     * Study programs covered by this yudisium period (Sebaran Program Studi).
+     *
+     * @return BelongsToMany<StudyProgram, $this>
+     */
+    public function studyPrograms(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            StudyProgram::class,
+            'yudisium_period_study_programs',
+            'yudisium_period_id',
+            'study_program_id',
+        )->withoutUnitScope()->withTimestamps();
+    }
+
+    /**
+     * Graduation ceremony periods linked to this yudisium period.
+     *
+     * @return BelongsToMany<GraduationPeriod, $this>
+     */
+    public function graduationPeriods(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            GraduationPeriod::class,
+            'graduation_period_yudisium_period',
+            'yudisium_period_id',
+            'graduation_period_id',
+        )->withTimestamps();
     }
 
     /**

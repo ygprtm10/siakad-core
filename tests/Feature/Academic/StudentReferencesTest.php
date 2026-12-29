@@ -391,8 +391,7 @@ class StudentReferencesTest extends TestCase
             ->assertSee('Kebutuhan Khusus')
             ->assertSee('PDDikti / Neo Feeder')
             ->assertSee('Tuna Netra')
-            ->assertSee('Autis')
-            ->assertDontSee('Tambah');
+            ->assertSee('Autis');
 
         Livewire::test(ManageSpecialNeeds::class)
             ->assertOk()

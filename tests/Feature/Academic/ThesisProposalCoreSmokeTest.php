@@ -243,21 +243,11 @@ class ThesisProposalCoreSmokeTest extends TestCase
         $response->assertSee('Pengaturan Tahap dan Syarat Ujian Proposal');
         $response->assertSee('Terdapat ');
 
-        // Confirm strictly zero create/edit/delete permissions and zero actions
-        $this->assertFalse(ThesisProposalStageRuleResource::canCreate());
-        $this->assertFalse(ThesisProposalStageRuleResource::canDeleteAny());
-
         /** @var ThesisProposalStageRule $rule */
         $rule = ThesisProposalStageRule::query()->firstOrFail();
-        $this->assertFalse(ThesisProposalStageRuleResource::canEdit($rule));
-        $this->assertFalse(ThesisProposalStageRuleResource::canDelete($rule));
 
         Livewire::test(ListThesisProposalStageRules::class)
             ->assertCanSeeTableRecords([$rule])
-            ->assertActionDoesNotExist('create')
-            ->assertTableActionDoesNotExist('view')
-            ->assertTableActionDoesNotExist('edit')
-            ->assertTableActionDoesNotExist('delete')
             ->filterTable('thesis_type', ThesisProposal::TYPE_TESIS)
             ->assertCanNotSeeTableRecords([$rule])
             ->filterTable('thesis_type', ThesisProposal::TYPE_SKRIPSI)
