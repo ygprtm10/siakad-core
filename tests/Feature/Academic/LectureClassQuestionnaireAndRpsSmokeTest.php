@@ -415,6 +415,14 @@ class LectureClassQuestionnaireAndRpsSmokeTest extends TestCase
         $this->assertSame('Materi baru', $createdPlan->material_id);
         $this->assertCount(1, $createdPlan->cpmks);
 
+        \Livewire\Livewire::test(\App\Livewire\Academic\LecturerRpsSessionEditor::class, ['courseId' => $this->course->id])
+            ->set('planId', $createdPlan->id)->set('sessionNumber', $plan->session_number)
+            ->call('save')->assertHasErrors('sessionNumber')
+            ->set('sessionNumber', $plan->session_number + 2)->set('meetingTypeId', 999999)
+            ->call('save')->assertHasErrors('meetingTypeId')
+            ->set('meetingTypeId', $plan->meeting_type_id)->call('save')->assertHasNoErrors();
+        $this->assertEquals($plan->session_number + 2, $createdPlan->refresh()->session_number);
+
         $other = User::factory()->create();
         $other->assignRole(UserRole::Lecturer->value);
         $this->secondLecturer->update(['user_id' => $other->id]);

@@ -52,7 +52,7 @@ class LecturerRpsSessionEditor extends Component
     {
         $ids = $plan->cpmks()->pluck('course_cpmks.id')->sort()->values()->all();
 
-        return hash('sha256', json_encode([$plan->only([...self::TEXT_FIELDS, 'assessment_weight']), $ids]));
+        return hash('sha256', json_encode([$plan->only([...self::TEXT_FIELDS, 'assessment_weight', 'session_number', 'meeting_type_id']), $ids]));
     }
 
     public function updatedPlanId(): void
@@ -61,11 +61,14 @@ class LecturerRpsSessionEditor extends Component
         $this->resetValidation();
         $this->form = [];
         $this->cpmkIds = [];
+        $this->reset('sessionNumber', 'meetingTypeId');
         $this->revision = '';
         if ($this->planId === null) {
             return;
         }
         $plan = $this->course()->learningPlans()->findOrFail($this->planId);
+        $this->sessionNumber = $plan->session_number;
+        $this->meetingTypeId = $plan->meeting_type_id;
         foreach (self::TEXT_FIELDS as $field) {
             $this->form[$field] = html_entity_decode(strip_tags(str_ireplace(
                 ['</p>', '<br>', '<br/>', '<br />', '</li>'], "\n", (string) $plan->$field
@@ -138,6 +141,8 @@ class LecturerRpsSessionEditor extends Component
         $allowed = $this->course()->cpmks()->pluck('id')->all();
         $rules = [
             'planId' => ['required', 'integer'],
+            'sessionNumber' => ['required', 'integer', 'min:1', 'max:65535'],
+            'meetingTypeId' => ['required', 'integer', Rule::exists('ref_meeting_types', 'id')],
             'form.assessment_weight' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'cpmkIds' => ['array'],
             'cpmkIds.*' => ['integer', 'distinct', Rule::in($allowed)],
@@ -148,9 +153,16 @@ class LecturerRpsSessionEditor extends Component
         $this->validate($rules);
 
         DB::transaction(function (): void {
-            $plan = $this->course()->learningPlans()->lockForUpdate()->findOrFail($this->planId);
+            $course = $this->course();
+            Course::withoutUnitScope()->whereKey($course->id)->lockForUpdate()->firstOrFail();
+            $plan = $course->learningPlans()->lockForUpdate()->findOrFail($this->planId);
             if (! hash_equals($this->revision, $this->fingerprint($plan))) {
                 $this->addError('form', __('lecturer_home.rps_conflict'));
+
+                return;
+            }
+            if ($course->learningPlans()->where('session_number', $this->sessionNumber)->whereKeyNot($plan->id)->exists()) {
+                $this->addError('sessionNumber', __('lecturer_home.session_exists'));
 
                 return;
             }
@@ -166,11 +178,13 @@ class LecturerRpsSessionEditor extends Component
             }
             $values['assessment_weight'] = filled($this->form['assessment_weight'] ?? null)
                 ? $this->form['assessment_weight'] : null;
+            $values['session_number'] = $this->sessionNumber;
+            $values['meeting_type_id'] = $this->meetingTypeId;
             $plan->update($values);
             $plan->cpmks()->sync($this->cpmkIds);
             $this->revision = $this->fingerprint($plan->refresh());
         });
-        if (! $this->getErrorBag()->has('form')) {
+        if (! $this->getErrorBag()->hasAny(['form', 'sessionNumber'])) {
             $this->dispatch('session-plan-saved');
         }
     }

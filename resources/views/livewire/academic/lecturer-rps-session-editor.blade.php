@@ -9,21 +9,19 @@
     </select>
     @if (($planId || $creating) && $form)
         <form wire:submit="{{ $creating ? 'createPlan' : 'save' }}" x-on:input="saved = false" style="display:grid;gap:12px">
-            @if ($creating)
-                <label>{{ __('lecturer_home.session_number') }}
-                    <input type="number" min="1" max="65535" wire:model="sessionNumber" required>
-                </label>
-                @error('sessionNumber') <small role="alert">{{ $message }}</small> @enderror
-                <label>{{ __('lecturer_home.meeting_type') }}
-                    <select wire:model="meetingTypeId" required>
-                        <option value="">—</option>
-                        @foreach ($meetingTypes as $type)
-                            <option value="{{ $type->id }}">{{ $type->name }}</option>
-                        @endforeach
-                    </select>
-                </label>
-                @error('meetingTypeId') <small role="alert">{{ $message }}</small> @enderror
-            @endif
+            <label>{{ __('lecturer_home.session_number') }}
+                <input type="number" min="1" max="65535" wire:model="sessionNumber" required>
+            </label>
+            @error('sessionNumber') <small role="alert">{{ $message }}</small> @enderror
+            <label>{{ __('lecturer_home.meeting_type') }}
+                <select wire:model="meetingTypeId" required>
+                    <option value="">—</option>
+                    @foreach ($meetingTypes as $type)
+                        <option value="{{ $type->id }}">{{ $type->name }}</option>
+                    @endforeach
+                </select>
+            </label>
+            @error('meetingTypeId') <small role="alert">{{ $message }}</small> @enderror
             <fieldset>
                 <legend>CPMK</legend>
                 @forelse ($cpmks as $cpmk)
