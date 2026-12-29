@@ -300,6 +300,7 @@ Route::middleware(['auth'])->get('/academic/kampus-berdampak/template-mahasiswa'
 Route::middleware(['auth'])->prefix('academic')->name('academic.kampus-berdampak.reports.')->group(function (): void {
     Route::get('rep-nilaimhskm', [KampusBerdampakController::class, 'gradesByStudent'])->name('grades-by-student');
     Route::get('rep-nilaikelaskm', [KampusBerdampakController::class, 'gradesByClass'])->name('grades-by-class');
+    Route::get('rep-krsmahasiswakm', [KampusBerdampakController::class, 'studentKrs'])->name('student-krs');
 });
 
 // Authenticated printable A4 consultation recap for Proposal Tugas Akhir > Rekap Percakapan Bimbingan.

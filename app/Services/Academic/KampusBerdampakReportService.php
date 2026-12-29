@@ -4,6 +4,7 @@ namespace App\Services\Academic;
 
 use App\Filament\Academic\Pages\Reports\KmGradesByClassReportPage;
 use App\Filament\Academic\Pages\Reports\KmGradesByStudentReportPage;
+use App\Filament\Academic\Pages\Reports\KmStudentKrsReportPage;
 use App\Models\Academic\AcademicUnitSetting;
 use App\Models\Academic\KmClass;
 use App\Models\Academic\KmClassEnrollment;
@@ -27,6 +28,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * Kampus Berdampak > Laporan:
  * 1. Nilai per Mahasiswa (repp-nilaimhskm -> /academic/rep-nilaimhskm)
  * 2. Nilai per Kelas (repp-nilaikelaskm -> /academic/rep-nilaikelaskm)
+ * 3. KRS Mahasiswa (repp-krsmahasiswakm -> /academic/rep-krsmahasiswakm)
  *
  * All helper methods are public and pre-compute Blade ViewModels so report templates
  * remain 100% free of inline @php blocks.
@@ -37,6 +39,7 @@ class KampusBerdampakReportService
         public readonly StudyProgramSettingService $studyProgramSettingService,
         public readonly AcademicClassReportService $classReportService,
         public readonly KampusBerdampakService $kampusBerdampakService,
+        public readonly StudentTranscriptAndKhsService $transcriptAndKhsService,
     ) {}
 
     /**
@@ -80,6 +83,14 @@ class KampusBerdampakReportService
     public function getAcademicPeriodOptions(): array
     {
         return $this->studyProgramSettingService->buildPeriodOptions();
+    }
+
+    /**
+     * Resolve default active academic period ID (active period first, else latest by code).
+     */
+    public function resolveDefaultPeriodId(): ?int
+    {
+        return $this->studyProgramSettingService->resolveDefaultPeriodId();
     }
 
     /**
@@ -664,6 +675,230 @@ class KampusBerdampakReportService
         return $this->buildStyledSpreadsheet(
             title: (string) ($data['title'] ?? 'Nilai per Kelas'),
             sheetTitle: 'Nilai per Kelas',
+            metaLines: $metaLines,
+            headers: $headers,
+            rows: $rows,
+        );
+    }
+
+    /**
+     * Build ViewModel payload for Kampus Berdampak > Laporan > KRS Mahasiswa (rep-krsmahasiswakm).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildKrsByStudentData(array $filters): array
+    {
+        $periodId = is_numeric($filters['ref_academic_period_id'] ?? null)
+            ? (int) $filters['ref_academic_period_id']
+            : null;
+        $originUniversity = filled($filters['origin_university'] ?? null)
+            ? trim((string) $filters['origin_university'])
+            : null;
+        $originStudyProgram = filled($filters['origin_study_program'] ?? null)
+            ? trim((string) $filters['origin_study_program'])
+            : null;
+        $studentId = is_numeric($filters['km_student_id'] ?? null)
+            ? (int) $filters['km_student_id']
+            : null;
+        $useKop = filter_var($filters['use_kop'] ?? true, FILTER_VALIDATE_BOOLEAN);
+
+        $period = $periodId !== null
+            ? AcademicPeriod::query()->find($periodId, ['id', 'code', 'name'])
+            : null;
+        $selectedStudent = $studentId !== null
+            ? KmStudent::query()->withoutUnitScope()->find($studentId, ['id', 'nim', 'name'])
+            : null;
+
+        $students = KmStudent::query()
+            ->withoutUnitScope()
+            ->with([
+                'targetStudyProgram',
+                'entryAcademicPeriod:id,code,name',
+                'enrollments' => static function ($q) use ($periodId): void {
+                    $q->with([
+                        'kmClass.course',
+                        'kmClass.academicPeriod:id,code,name',
+                        'kmClass.schedules.room:id,code,name',
+                        'kmClass.lecturers.employee:id,full_name,front_title,back_title',
+                    ])
+                        ->when($periodId !== null, static function (Builder $inner) use ($periodId): void {
+                            $inner->whereHas('kmClass', static fn (Builder $cls): Builder => $cls->withoutUnitScope()->where('ref_academic_period_id', $periodId));
+                        })
+                        ->orderBy('id');
+                },
+            ])
+            ->when($originUniversity !== null, static fn (Builder $q): Builder => $q->where('origin_university_name', $originUniversity))
+            ->when($originStudyProgram !== null, static fn (Builder $q): Builder => $q->where('origin_study_program_name', $originStudyProgram))
+            ->when($studentId !== null, static fn (Builder $q): Builder => $q->whereKey($studentId))
+            ->when($periodId !== null, static function (Builder $q) use ($periodId): void {
+                $q->where(static function (Builder $inner) use ($periodId): void {
+                    $inner->where('entry_academic_period_id', $periodId)
+                        ->orWhereHas('enrollments.kmClass', static fn (Builder $cls): Builder => $cls->withoutUnitScope()->where('ref_academic_period_id', $periodId));
+                });
+            })
+            ->orderBy('nim')
+            ->get();
+
+        $studentBlocks = [];
+        $flatRows = [];
+        $totalEnrollments = 0;
+
+        foreach ($students as $student) {
+            $courses = [];
+            $totalCredits = 0;
+            $rowNo = 1;
+            $targetStudyProgram = (string) ($student->targetStudyProgram?->formatted_name ?? '-');
+            $academicPeriodName = $period instanceof AcademicPeriod
+                ? (string) $period->name
+                : (string) ($student->entryAcademicPeriod?->name ?? __('kampus_berdampak.reports.common.all'));
+
+            foreach ($student->enrollments as $enrollment) {
+                $kmClass = $enrollment->kmClass;
+                $credits = (int) ($kmClass?->effective_credits ?? 0);
+                $totalCredits += $credits;
+
+                $scheduleSummary = (string) ($kmClass?->weekly_schedule_summary ?? '-');
+                $scheduleLines = $scheduleSummary !== '-'
+                    ? array_values(array_filter(array_map('trim', explode("\n", $scheduleSummary)), static fn (string $line): bool => $line !== ''))
+                    : [];
+                $weeklySchedule = $scheduleLines !== [] ? implode('; ', $scheduleLines) : '-';
+
+                $lecturerSummary = (string) ($kmClass?->lecturer_names_summary ?? '-');
+                $lecturerLines = $lecturerSummary !== '-'
+                    ? array_values(array_filter(array_map('trim', explode("\n", $lecturerSummary)), static fn (string $line): bool => $line !== ''))
+                    : [];
+                $lecturersLabel = $lecturerLines !== [] ? implode(', ', $lecturerLines) : '-';
+
+                $courseRow = [
+                    'no' => $rowNo++,
+                    'course_code' => (string) ($kmClass?->course?->code ?? '-'),
+                    'course_name' => (string) ($kmClass?->course?->name ?? '-'),
+                    'class_name' => (string) ($kmClass?->name ?? '-'),
+                    'credits' => $credits,
+                    'weekly_schedule' => $weeklySchedule,
+                    'weekly_schedule_lines' => $scheduleLines,
+                    'lecturers_label' => $lecturersLabel,
+                    'lecturers_lines' => $lecturerLines,
+                ];
+
+                $courses[] = $courseRow;
+
+                $flatRows[] = [
+                    'nim' => (string) $student->nim,
+                    'student_name' => (string) $student->name,
+                    'origin_university' => (string) $student->origin_university_name,
+                    'origin_study_program' => (string) $student->origin_study_program_name,
+                    'target_study_program' => $targetStudyProgram,
+                    'course_code' => $courseRow['course_code'],
+                    'course_name' => $courseRow['course_name'],
+                    'class_name' => $courseRow['class_name'],
+                    'credits' => $courseRow['credits'],
+                    'weekly_schedule' => $courseRow['weekly_schedule'],
+                    'lecturers_label' => $courseRow['lecturers_label'],
+                ];
+
+                $totalEnrollments++;
+            }
+
+            $studentBlocks[] = [
+                'nim' => (string) $student->nim,
+                'student_name' => (string) $student->name,
+                'origin_university' => (string) $student->origin_university_name,
+                'origin_study_program' => (string) $student->origin_study_program_name,
+                'target_study_program' => $targetStudyProgram,
+                'academic_period_name' => $academicPeriodName,
+                'courses' => $courses,
+                'total_credits' => $totalCredits,
+                'kaprodi' => $this->transcriptAndKhsService->resolveKaprodiSignatory($student->targetStudyProgram),
+            ];
+        }
+
+        $queryParams = array_filter([
+            'ref_academic_period_id' => $periodId,
+            'origin_university' => $originUniversity,
+            'origin_study_program' => $originStudyProgram,
+            'km_student_id' => $studentId,
+            'use_kop' => $useKop ? '1' : '0',
+        ], static fn (mixed $v): bool => $v !== null && $v !== '');
+
+        $summary = [
+            'total_students' => count($studentBlocks),
+            'total_enrollments' => $totalEnrollments,
+        ];
+
+        return [
+            'title' => __('kampus_berdampak.reports.student_krs.report_title'),
+            'filename_slug' => 'krs_mahasiswa_kampus_berdampak',
+            'orientation' => 'portrait',
+            'use_kop' => $useKop,
+            'kop' => $this->classReportService->buildKopHeader(),
+            'back_url' => KmStudentKrsReportPage::getUrl(panel: 'academic'),
+            'pdf_url' => route('academic.kampus-berdampak.reports.student-krs', array_merge($queryParams, ['format' => 'pdf'])),
+            'meta' => [
+                'academic_period' => $period instanceof AcademicPeriod ? (string) $period->name : __('kampus_berdampak.reports.common.all'),
+                'origin_university' => $originUniversity ?? __('kampus_berdampak.reports.common.all'),
+                'origin_study_program' => $originStudyProgram ?? __('kampus_berdampak.reports.common.all'),
+                'student' => $selectedStudent instanceof KmStudent ? $selectedStudent->display_label : __('kampus_berdampak.reports.common.all'),
+            ],
+            'students' => $studentBlocks,
+            'flat_rows' => $flatRows,
+            'summary' => $summary,
+            'totals' => $summary,
+        ];
+    }
+
+    /**
+     * Build styled PhpOffice Spreadsheet for KRS Mahasiswa Kampus Berdampak (rep-krsmahasiswakm).
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function buildKrsByStudentSpreadsheet(array $data): Spreadsheet
+    {
+        $headers = [
+            __('kampus_berdampak.reports.student_krs.excel_columns.no'),
+            __('kampus_berdampak.reports.student_krs.excel_columns.nim'),
+            __('kampus_berdampak.reports.student_krs.excel_columns.student_name'),
+            __('kampus_berdampak.reports.student_krs.excel_columns.origin_university'),
+            __('kampus_berdampak.reports.student_krs.excel_columns.origin_study_program'),
+            __('kampus_berdampak.reports.student_krs.excel_columns.target_study_program'),
+            __('kampus_berdampak.reports.student_krs.excel_columns.course_code'),
+            __('kampus_berdampak.reports.student_krs.excel_columns.course_name'),
+            __('kampus_berdampak.reports.student_krs.excel_columns.class_name'),
+            __('kampus_berdampak.reports.student_krs.excel_columns.credits'),
+            __('kampus_berdampak.reports.student_krs.excel_columns.weekly_schedule'),
+            __('kampus_berdampak.reports.student_krs.excel_columns.lecturers'),
+        ];
+
+        $rows = [];
+        $index = 1;
+        foreach ($data['flat_rows'] ?? [] as $row) {
+            $rows[] = [
+                (string) $index++,
+                (string) $row['nim'],
+                (string) $row['student_name'],
+                (string) $row['origin_university'],
+                (string) $row['origin_study_program'],
+                (string) $row['target_study_program'],
+                (string) $row['course_code'],
+                (string) $row['course_name'],
+                (string) $row['class_name'],
+                (string) $row['credits'],
+                (string) $row['weekly_schedule'],
+                (string) $row['lecturers_label'],
+            ];
+        }
+
+        $metaLines = [
+            [__('kampus_berdampak.reports.student_krs.fields.academic_period'), (string) ($data['meta']['academic_period'] ?? '-')],
+            [__('kampus_berdampak.reports.student_krs.fields.origin_university'), (string) ($data['meta']['origin_university'] ?? '-')],
+            [__('kampus_berdampak.reports.student_krs.fields.origin_study_program'), (string) ($data['meta']['origin_study_program'] ?? '-')],
+            [__('kampus_berdampak.reports.student_krs.fields.student'), (string) ($data['meta']['student'] ?? '-')],
+        ];
+
+        return $this->buildStyledSpreadsheet(
+            title: (string) ($data['title'] ?? 'KRS Mahasiswa Kampus Berdampak'),
+            sheetTitle: 'KRS Mahasiswa',
             metaLines: $metaLines,
             headers: $headers,
             rows: $rows,

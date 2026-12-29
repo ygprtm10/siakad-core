@@ -23,6 +23,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * - GET /academic/kampus-berdampak/template-mahasiswa (6-sheet Excel template)
  * - GET /academic/rep-nilaimhskm (Laporan Nilai per Mahasiswa)
  * - GET /academic/rep-nilaikelaskm (Laporan Nilai per Kelas)
+ * - GET /academic/rep-krsmahasiswakm (Laporan KRS Mahasiswa)
  */
 class KampusBerdampakController extends Controller
 {
@@ -74,6 +75,23 @@ class KampusBerdampakController extends Controller
             view: 'academic.reports.rep_nilaikelaskm',
             report: $report,
             spreadsheetFactory: fn (array $data): Spreadsheet => $this->reportService->buildGradesByClassSpreadsheet($data),
+        );
+    }
+
+    /**
+     * Render or export Kampus Berdampak > Laporan > KRS Mahasiswa (/academic/rep-krsmahasiswakm).
+     */
+    public function studentKrs(Request $request): Response|StreamedResponse
+    {
+        $this->authorizeAcademic($request);
+
+        $report = $this->reportService->buildKrsByStudentData($request->query());
+
+        return $this->respond(
+            request: $request,
+            view: 'academic.reports.rep_krsmahasiswakm',
+            report: $report,
+            spreadsheetFactory: fn (array $data): Spreadsheet => $this->reportService->buildKrsByStudentSpreadsheet($data),
         );
     }
 

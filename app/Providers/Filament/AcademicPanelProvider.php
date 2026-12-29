@@ -19,6 +19,7 @@ use App\Filament\Academic\Pages\Reports\FinalThesisTotalStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\GradeDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\KmGradesByClassReportPage;
 use App\Filament\Academic\Pages\Reports\KmGradesByStudentReportPage;
+use App\Filament\Academic\Pages\Reports\KmStudentKrsReportPage;
 use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
 use App\Filament\Academic\Pages\Reports\SkkmReportPage;
 use App\Filament\Academic\Pages\Reports\SkpiListReportPage;
@@ -334,7 +335,8 @@ class AcademicPanelProvider extends PanelProvider
                     ->icon(Heroicon::OutlinedDocumentChartBar)
                     ->sort(3)
                     ->visible(static fn (): bool => KmGradesByStudentReportPage::canAccess()
-                        || KmGradesByClassReportPage::canAccess()),
+                        || KmGradesByClassReportPage::canAccess()
+                        || KmStudentKrsReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.university_profile.nav_parent'))
                     ->key('academic.data_pelengkap.perguruan_tinggi')
                     ->group(static fn (): string => __('academic.nav_groups.data_pelengkap'))
