@@ -272,6 +272,37 @@
             vertical-align: middle;
         }
 
+        .report-table--dense th,
+        .report-table--dense td {
+            padding: 3px 3px;
+            font-size: 7.4px;
+            line-height: 1.25;
+            word-break: break-word;
+        }
+
+        .report-table--dense .status-pill {
+            font-size: 7px;
+            padding: 1px 3px;
+        }
+
+        .appendix-footnote {
+            margin: 4px 0 10px 0;
+            font-size: 8.5px;
+            font-style: italic;
+            color: #3F3F46;
+        }
+
+        .reading-guide-list {
+            margin: 8px 0 10px 0;
+            padding-left: 16px;
+            font-size: 8.8px;
+            line-height: 1.5;
+        }
+
+        .reading-guide-list li {
+            margin-bottom: 3px;
+        }
+
         .report-table thead th {
             background: #0E4D82;
             color: #FFFFFF;
@@ -705,14 +736,14 @@
                     </table>
                 @endif
 
-                <!-- A4. Penilaian -->
+                <!-- A4. Penilaian (15 columns) -->
                 <h3 class="sub-heading">{{ __('academic_cycle.report.sections.a4') }}</h3>
                 @if (! empty($report['stage_tables']['penilaian']))
-                    <table class="report-table">
+                    <table class="report-table report-table--dense">
                         <thead>
                             <tr>
-                                <th class="text-left">{{ __('academic_cycle.columns.study_program') }}</th>
-                                <th>{{ __('academic_cycle.columns.score') }}</th>
+                                <th class="text-left" style="min-width: 96px;">{{ __('academic_cycle.columns.study_program') }}</th>
+                                <th style="width: 34px;">{{ __('academic_cycle.columns.score') }}</th>
                                 @foreach ($report['stage_tables']['penilaian']['columns'] as $col)
                                     <th>{{ $col['label'] }}</th>
                                 @endforeach
@@ -741,62 +772,46 @@
                             @endforeach
                         </tbody>
                     </table>
+                    <p class="appendix-footnote">{{ $report['appendix_a_footnote'] }}</p>
                 @endif
             </div>
 
-            <!-- LAMPIRAN B: TENGGAT SEMESTER DAN CARA MEMBACA LAPORAN -->
+            <!-- LAMPIRAN B: TENGGAT SEMESTER DAN CARA MEMBACA -->
             <div style="margin-top: 14px;">
                 <h2 class="section-heading">{{ __('academic_cycle.report.sections.appendix_b') }}</h2>
 
                 <table class="report-table">
                     <thead>
                         <tr>
-                            <th style="width: 30%;">{{ __('academic_cycle.report.s3_cols.deadline') }}</th>
-                            <th style="width: 14%;">{{ __('academic_cycle.report.s3_cols.date') }}</th>
-                            <th style="width: 16%;">{{ __('academic_cycle.report.s3_cols.days_left') }}</th>
-                            <th style="width: 14%;">{{ __('academic_cycle.report.s3_cols.unmet') }}</th>
-                            <th style="width: 26%;">{{ __('academic_cycle.report.s3_cols.affected_prodi') }}</th>
+                            <th class="text-left" style="width: 18%;">{{ __('academic_cycle.report.appendix_b.cols.deadline') }}</th>
+                            <th class="text-left" style="width: 14%;">{{ __('academic_cycle.report.appendix_b.cols.stage') }}</th>
+                            <th class="text-center" style="width: 22%;">{{ __('academic_cycle.report.appendix_b.cols.date_majority') }}</th>
+                            <th class="text-left" style="width: 46%;">{{ __('academic_cycle.report.appendix_b.cols.notes') }}</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach ($report['all_deadlines'] as $dl)
+                        @foreach ($report['appendix_b_deadlines'] as $row)
                             <tr>
-                                <td>{{ $dl['title'] }}</td>
-                                <td class="text-center">{{ $dl['date_label'] }}</td>
-                                <td class="text-center">{{ $dl['days_label'] }}</td>
-                                <td class="text-center">{{ $dl['behind_count'] }} / {{ $dl['total_prodi'] }}</td>
-                                <td>{{ $dl['affected_summary'] }}</td>
+                                <td><strong>{{ $row['deadline'] }}</strong></td>
+                                <td>{{ $row['stage'] }}</td>
+                                <td class="text-center">{{ $row['date_label'] }}</td>
+                                <td>{{ $row['notes'] }}</td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
 
-                <table class="report-table">
-                    <thead>
-                        <tr>
-                            <th style="width: 22%;">{{ __('academic_cycle.columns.status') }}</th>
-                            <th style="width: 78%;">{{ __('academic_cycle.report.legend_meaning') }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($report['status_legend'] as $legend)
-                            <tr>
-                                <td class="text-center">
-                                    <span class="status-pill" style="background: {{ $legend['bg'] }}; color: {{ $legend['fg'] }};">
-                                        {{ $legend['status'] }}
-                                    </span>
-                                </td>
-                                <td>{{ $legend['desc'] }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+                <ul class="reading-guide-list">
+                    @foreach ($report['appendix_b_bullets'] as $bullet)
+                        <li>{{ $bullet }}</li>
+                    @endforeach
+                </ul>
             </div>
         </div>
 
         <div class="report-footer">
-            <span>{{ __('academic_cycle.report.meta.data_state_label') }}: {{ $report['meta']['data_state'] }}</span>
-            <span>{{ __('academic_cycle.report.meta.printed_label') }}: {{ $report['meta']['printed_at'] }}</span>
+            <span>{{ $report['footer_prepared_line'] }}</span>
+            <span>{{ $report['footer_source_line'] }}</span>
         </div>
     </div>
 

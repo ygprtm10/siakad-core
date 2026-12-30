@@ -3,6 +3,7 @@
 namespace App\Services\Academic;
 
 use App\Filament\Academic\Pages\Monitoring\AcademicCycleMonitoringPage;
+use App\Filament\Academic\Pages\MonitoringPerkuliahanPage;
 use App\Models\Academic\AcademicCycleProdiResult;
 use App\Models\Academic\AcademicCycleSnapshot;
 use App\Models\Academic\AcademicUnitSetting;
@@ -82,42 +83,49 @@ class AcademicCycleMonitoringService
         return [
             self::STAGE_CURRICULUM => [
                 ['key' => 'active_curriculum', 'label' => __('academic_cycle.checkpoints.a1.active_curriculum'), 'mandatory' => true, 'target' => 'Ya', 'type' => 'bool'],
-                ['key' => 'validated_curriculum', 'label' => __('academic_cycle.checkpoints.a1.validated_curriculum'), 'mandatory' => true, 'target' => 'Ya', 'type' => 'bool'],
-                ['key' => 'obe_design_score', 'label' => __('academic_cycle.checkpoints.a1.obe_design_score'), 'mandatory' => false, 'target' => '>= 70%', 'type' => 'pct'],
-                ['key' => 'obe_assessment_score', 'label' => __('academic_cycle.checkpoints.a1.obe_assessment_score'), 'mandatory' => false, 'target' => '>= 70%', 'type' => 'pct'],
+                ['key' => 'validated_curriculum', 'label' => __('academic_cycle.checkpoints.a1.validated_curriculum'), 'mandatory' => true, 'target' => '100%', 'type' => 'pct'],
+                ['key' => 'obe_design_score', 'label' => __('academic_cycle.checkpoints.a1.obe_design_score'), 'mandatory' => false, 'target' => '≥ 70%', 'type' => 'pct'],
+                ['key' => 'obe_assessment_score', 'label' => __('academic_cycle.checkpoints.a1.obe_assessment_score'), 'mandatory' => false, 'target' => '≥ 70%', 'type' => 'pct'],
                 ['key' => 'obe_stage', 'label' => __('academic_cycle.checkpoints.a1.obe_stage'), 'mandatory' => false, 'target' => 'Implementasi', 'type' => 'text'],
             ],
             self::STAGE_KRS => [
-                ['key' => 'krs_schedule_complete', 'label' => __('academic_cycle.checkpoints.a2.krs_schedule_complete'), 'mandatory' => true, 'target' => 'Ya', 'type' => 'bool'],
-                ['key' => 'krs_opened', 'label' => __('academic_cycle.checkpoints.a2.krs_opened'), 'mandatory' => true, 'target' => 'Ya', 'type' => 'bool'],
-                ['key' => 'classes_vs_prev_period', 'label' => __('academic_cycle.checkpoints.a2.classes_vs_prev_period'), 'mandatory' => true, 'target' => '>= 80%', 'type' => 'pct'],
-                ['key' => 'students_match_krs_rules', 'label' => __('academic_cycle.checkpoints.a2.students_match_krs_rules'), 'mandatory' => false, 'target' => '>= 90%', 'type' => 'pct'],
-                ['key' => 'students_have_advisor', 'label' => __('academic_cycle.checkpoints.a2.students_have_advisor'), 'mandatory' => true, 'target' => '>= 95%', 'type' => 'pct'],
-                ['key' => 'akm_generated', 'label' => __('academic_cycle.checkpoints.a2.akm_generated'), 'mandatory' => false, 'target' => '>= 95%', 'type' => 'pct'],
-                ['key' => 'bills_ready', 'label' => __('academic_cycle.checkpoints.a2.bills_ready'), 'mandatory' => false, 'target' => '>= 80%', 'type' => 'pct'],
-                ['key' => 'students_filled_krs', 'label' => __('academic_cycle.checkpoints.a2.students_filled_krs'), 'mandatory' => true, 'target' => '>= 85%', 'type' => 'pct'],
-                ['key' => 'krs_approved_by_advisor', 'label' => __('academic_cycle.checkpoints.a2.krs_approved_by_advisor'), 'mandatory' => true, 'target' => '>= 85%', 'type' => 'pct'],
-                ['key' => 'krs_validation_dated', 'label' => __('academic_cycle.checkpoints.a2.krs_validation_dated'), 'mandatory' => true, 'target' => 'Ya', 'type' => 'bool'],
+                ['key' => 'krs_schedule_complete', 'label' => __('academic_cycle.checkpoints.a2.krs_schedule_complete'), 'mandatory' => true, 'target' => 'terisi', 'type' => 'bool'],
+                ['key' => 'krs_opened', 'label' => __('academic_cycle.checkpoints.a2.krs_opened'), 'mandatory' => true, 'target' => 'dibuka', 'type' => 'bool'],
+                ['key' => 'classes_vs_prev_period', 'label' => __('academic_cycle.checkpoints.a2.classes_vs_prev_period'), 'mandatory' => true, 'target' => '≥ 80%', 'type' => 'pct'],
+                ['key' => 'students_match_krs_rules', 'label' => __('academic_cycle.checkpoints.a2.students_match_krs_rules'), 'mandatory' => false, 'target' => '≥ 60%', 'type' => 'pct'],
+                ['key' => 'students_have_advisor', 'label' => __('academic_cycle.checkpoints.a2.students_have_advisor'), 'mandatory' => true, 'target' => '100%', 'type' => 'pct'],
+                ['key' => 'akm_generated', 'label' => __('academic_cycle.checkpoints.a2.akm_generated'), 'mandatory' => false, 'target' => '≥ 90%', 'type' => 'pct'],
+                ['key' => 'bills_ready', 'label' => __('academic_cycle.checkpoints.a2.bills_ready'), 'mandatory' => false, 'target' => 'siap', 'type' => 'bool'],
+                ['key' => 'students_filled_krs', 'label' => __('academic_cycle.checkpoints.a2.students_filled_krs'), 'mandatory' => true, 'target' => '≥ 95%', 'type' => 'pct'],
+                ['key' => 'krs_approved_by_advisor', 'label' => __('academic_cycle.checkpoints.a2.krs_approved_by_advisor'), 'mandatory' => true, 'target' => '100%', 'type' => 'pct'],
+                ['key' => 'krs_validation_dated', 'label' => __('academic_cycle.checkpoints.a2.krs_validation_dated'), 'mandatory' => true, 'target' => 'bertanggal', 'type' => 'bool'],
             ],
             self::STAGE_LECTURE => [
-                ['key' => 'lecture_schedule_complete', 'label' => __('academic_cycle.checkpoints.a3.lecture_schedule_complete'), 'mandatory' => true, 'target' => '>= 90%', 'type' => 'pct'],
+                ['key' => 'lecture_schedule_complete', 'label' => __('academic_cycle.checkpoints.a3.lecture_schedule_complete'), 'mandatory' => true, 'target' => 'terisi', 'type' => 'pct'],
                 ['key' => 'classes_have_lecturer', 'label' => __('academic_cycle.checkpoints.a3.classes_have_lecturer'), 'mandatory' => true, 'target' => '100%', 'type' => 'pct'],
-                ['key' => 'sessions_completed', 'label' => __('academic_cycle.checkpoints.a3.sessions_completed'), 'mandatory' => true, 'target' => '>= 75%', 'type' => 'pct'],
-                ['key' => 'attendance_recorded', 'label' => __('academic_cycle.checkpoints.a3.attendance_recorded'), 'mandatory' => true, 'target' => '>= 85%', 'type' => 'pct'],
-                ['key' => 'attendance_on_time', 'label' => __('academic_cycle.checkpoints.a3.attendance_on_time'), 'mandatory' => false, 'target' => '>= 80%', 'type' => 'pct'],
-                ['key' => 'edlink_sync', 'label' => __('academic_cycle.checkpoints.a3.edlink_sync'), 'mandatory' => false, 'target' => '>= 50%', 'type' => 'pct'],
-                ['key' => 'exam_card_permission_dated', 'label' => __('academic_cycle.checkpoints.a3.exam_card_permission_dated'), 'mandatory' => true, 'target' => 'Ya', 'type' => 'bool'],
-                ['key' => 'classes_have_uts_uas', 'label' => __('academic_cycle.checkpoints.a3.classes_have_uts_uas'), 'mandatory' => true, 'target' => '>= 90%', 'type' => 'pct'],
-                ['key' => 'card_open_before_first_exam', 'label' => __('academic_cycle.checkpoints.a3.card_open_before_first_exam'), 'mandatory' => true, 'target' => 'Ya', 'type' => 'bool'],
-                ['key' => 'exam_matches_period_calendar', 'label' => __('academic_cycle.checkpoints.a3.exam_matches_period_calendar'), 'mandatory' => false, 'target' => '>= 90%', 'type' => 'pct'],
+                ['key' => 'sessions_completed', 'label' => __('academic_cycle.checkpoints.a3.sessions_completed'), 'mandatory' => true, 'target' => '≥ 80%', 'type' => 'pct'],
+                ['key' => 'attendance_recorded', 'label' => __('academic_cycle.checkpoints.a3.attendance_recorded'), 'mandatory' => true, 'target' => '≥ 90%', 'type' => 'pct'],
+                ['key' => 'attendance_on_time', 'label' => __('academic_cycle.checkpoints.a3.attendance_on_time'), 'mandatory' => false, 'target' => '≥ 80%', 'type' => 'pct'],
+                ['key' => 'edlink_sync', 'label' => __('academic_cycle.checkpoints.a3.edlink_sync'), 'mandatory' => false, 'target' => '≥ 90%', 'type' => 'pct'],
+                ['key' => 'exam_card_permission_dated', 'label' => __('academic_cycle.checkpoints.a3.exam_card_permission_dated'), 'mandatory' => true, 'target' => 'bertanggal', 'type' => 'bool'],
+                ['key' => 'classes_have_uts_uas', 'label' => __('academic_cycle.checkpoints.a3.classes_have_uts_uas'), 'mandatory' => true, 'target' => '0', 'type' => 'zero'],
+                ['key' => 'card_open_before_first_exam', 'label' => __('academic_cycle.checkpoints.a3.card_open_before_first_exam'), 'mandatory' => true, 'target' => 'sebelum ujian', 'type' => 'bool'],
+                ['key' => 'exam_matches_period_calendar', 'label' => __('academic_cycle.checkpoints.a3.exam_matches_period_calendar'), 'mandatory' => false, 'target' => '0', 'type' => 'zero'],
             ],
             self::STAGE_GRADING => [
-                ['key' => 'grading_schedule_dated', 'label' => __('academic_cycle.checkpoints.a4.grading_schedule_dated'), 'mandatory' => true, 'target' => 'Ya', 'type' => 'bool'],
-                ['key' => 'grading_opened', 'label' => __('academic_cycle.checkpoints.a4.grading_opened'), 'mandatory' => true, 'target' => 'Ya', 'type' => 'bool'],
-                ['key' => 'grade_composition_filled', 'label' => __('academic_cycle.checkpoints.a4.grade_composition_filled'), 'mandatory' => false, 'target' => '>= 85%', 'type' => 'pct'],
-                ['key' => 'student_grades_filled', 'label' => __('academic_cycle.checkpoints.a4.student_grades_filled'), 'mandatory' => true, 'target' => '>= 90%', 'type' => 'pct'],
-                ['key' => 'class_grades_locked', 'label' => __('academic_cycle.checkpoints.a4.class_grades_locked'), 'mandatory' => true, 'target' => '>= 90%', 'type' => 'pct'],
-                ['key' => 'grades_published_khs_open', 'label' => __('academic_cycle.checkpoints.a4.grades_published_khs_open'), 'mandatory' => false, 'target' => '>= 85%', 'type' => 'pct'],
+                ['key' => 'grading_schedule_complete', 'label' => __('academic_cycle.checkpoints.a4.grading_schedule_complete'), 'mandatory' => true, 'target' => 'terisi', 'type' => 'bool'],
+                ['key' => 'krs_graded', 'label' => __('academic_cycle.checkpoints.a4.krs_graded'), 'mandatory' => true, 'target' => '100%', 'type' => 'pct'],
+                ['key' => 'classes_locked', 'label' => __('academic_cycle.checkpoints.a4.classes_locked'), 'mandatory' => true, 'target' => '100%', 'type' => 'pct'],
+                ['key' => 'grades_filled_on_time', 'label' => __('academic_cycle.checkpoints.a4.grades_filled_on_time'), 'mandatory' => false, 'target' => '≥ 80%', 'type' => 'pct'],
+                ['key' => 'grades_edited_after_lock', 'label' => __('academic_cycle.checkpoints.a4.grades_edited_after_lock'), 'mandatory' => false, 'target' => '≤ 20%', 'type' => 'max_pct'],
+                ['key' => 'unapproved_krs_with_grade', 'label' => __('academic_cycle.checkpoints.a4.unapproved_krs_with_grade'), 'mandatory' => true, 'target' => '0', 'type' => 'zero'],
+                ['key' => 'locked_class_krs_without_grade', 'label' => __('academic_cycle.checkpoints.a4.locked_class_krs_without_grade'), 'mandatory' => true, 'target' => '0', 'type' => 'zero'],
+                ['key' => 'krs_lock_status_mismatch', 'label' => __('academic_cycle.checkpoints.a4.krs_lock_status_mismatch'), 'mandatory' => true, 'target' => '0', 'type' => 'zero'],
+                ['key' => 'grade_distribution', 'label' => __('academic_cycle.checkpoints.a4.grade_distribution'), 'mandatory' => false, 'target' => 'wajar', 'type' => 'text'],
+                ['key' => 'cpl_achievement', 'label' => __('academic_cycle.checkpoints.a4.cpl_achievement'), 'mandatory' => false, 'target' => '≥ 80% CPL tercapai', 'type' => 'pct'],
+                ['key' => 'khs_opened', 'label' => __('academic_cycle.checkpoints.a4.khs_opened'), 'mandatory' => true, 'target' => 'dibuka', 'type' => 'bool'],
+                ['key' => 'inactive_leave_students_with_credits', 'label' => __('academic_cycle.checkpoints.a4.inactive_leave_students_with_credits'), 'mandatory' => true, 'target' => '0', 'type' => 'zero'],
+                ['key' => 'grading_questionnaire_khs_dated', 'label' => __('academic_cycle.checkpoints.a4.grading_questionnaire_khs_dated'), 'mandatory' => true, 'target' => 'bertanggal', 'type' => 'bool'],
             ],
         ];
     }
@@ -454,9 +462,16 @@ class AcademicCycleMonitoringService
             $hasKrsDates = ($setting?->krs_start_date !== null && $setting?->krs_end_date !== null)
                 || ($period->study_plan_start_at !== null && $period->study_plan_end_at !== null);
             $isKrsOpen = (bool) ($setting?->is_krs_open ?? false);
-            $hasValidationDated = (bool) ($setting?->is_krs_validation_open ?? false)
-                && $setting?->krs_validation_start_date !== null
-                && $setting?->krs_validation_end_date !== null;
+            $hasKrsPermDated = $setting?->krs_start_date !== null && $setting?->krs_end_date !== null;
+            $hasValidationPermDated = $setting?->krs_validation_start_date !== null && $setting?->krs_validation_end_date !== null;
+            $hasValidationDated = $hasKrsPermDated && $hasValidationPermDated;
+            $missingKrsDates = [];
+            if (! $hasKrsPermDated) {
+                $missingKrsDates[] = 'KRS';
+            }
+            if (! $hasValidationPermDated) {
+                $missingKrsDates[] = 'Validasi KRS';
+            }
 
             $currClasses = (int) ($currentClassCounts->get($pid) ?? 0);
             $prevClasses = (int) ($prevClassCounts->get($pid) ?? 0);
@@ -524,6 +539,8 @@ class AcademicCycleMonitoringService
                     ? round(($approvedKrs / $filledKrs) * 100.0, 1)
                     : ($studentCount > 0 ? 0.0 : null),
                 'krs_validation_dated' => $hasValidationDated,
+                'missing_krs_dates' => $missingKrsDates,
+                'bills_ready_bool' => $studentCount === 0 ? true : ($withBills >= (int) ceil($studentCount * 0.8)),
                 'new_student_curriculum_year' => $setting?->new_student_curriculum_year,
                 'krs_start_date' => $setting?->krs_start_date?->toDateString(),
                 'krs_end_date' => $setting?->krs_end_date?->toDateString(),
@@ -651,6 +668,32 @@ class AcademicCycleMonitoringService
             $minCredits = max(1, (int) ($program->min_graduation_credits ?: 144));
             $isValidated = $hasActiveCurriculum && ($courseCount >= 4 || $totalCredits >= ($minCredits * 0.5));
 
+            $yearsList = $prodiCurricula
+                ->pluck('curriculum_year')
+                ->filter(static fn (mixed $y): bool => filled($y))
+                ->map(static fn (mixed $y): string => (string) $y)
+                ->unique()
+                ->sort()
+                ->values()
+                ->all();
+
+            $validatedCurriculaCount = 0;
+            foreach ($prodiCurricula as $pc) {
+                $pcCourses = $coursesByCurriculum->get($pc->getKey(), collect());
+                $pcCourseCount = $pcCourses->count();
+                $pcCredits = 0.0;
+                foreach ($pcCourses as $pcc) {
+                    $cVal = (float) ($pcc->course?->credits ?? 0);
+                    $pcCredits += $cVal > 0 ? $cVal : (float) ($pcc->course?->total_credits ?? 0);
+                }
+                if ($pcCourseCount >= 4 || $pcCredits >= ($minCredits * 0.5)) {
+                    $validatedCurriculaCount++;
+                }
+            }
+            $validatedPct = $prodiCurricula->isNotEmpty()
+                ? round(($validatedCurriculaCount / $prodiCurricula->count()) * 100.0, 1)
+                : ($isValidated ? 100.0 : 0.0);
+
             $prodiCplCount = (int) ($cplCountsByProdi->get($pid) ?? 0);
             $obeDesignScore = 0.0;
             if ($courseCount > 0) {
@@ -676,12 +719,15 @@ class AcademicCycleMonitoringService
 
             $curriculumMetrics[$pid] = [
                 'curriculum_year' => $activeCurriculum?->curriculum_year,
+                'curriculum_years' => implode(', ', $yearsList),
                 'course_count' => $courseCount,
                 'active_curriculum' => $hasActiveCurriculum,
                 'validated_curriculum' => $isValidated,
+                'validated_curriculum_pct' => $validatedPct,
                 'obe_design_score' => $obeDesignScore,
                 'obe_assessment_score' => $obeAssessmentScore,
                 'obe_stage' => $obeStage,
+                'has_cpl' => $prodiCplCount > 0,
             ];
         }
 
@@ -726,14 +772,37 @@ class AcademicCycleMonitoringService
 
         $classIds = $classes->flatten(1)->pluck('id')->map(static fn (mixed $id): int => (int) $id)->all();
 
-        $enrollmentStats = $classIds !== []
+        $enrollmentsByClass = $classIds !== []
             ? LectureClassEnrollment::query()
                 ->whereIn('lecture_class_id', $classIds)
-                ->selectRaw('lecture_class_id, COUNT(*) as total_cnt, SUM(CASE WHEN final_score IS NOT NULL OR grade_letter IS NOT NULL THEN 1 ELSE 0 END) as graded_cnt')
+                ->get([
+                    'id',
+                    'lecture_class_id',
+                    'krs_status',
+                    'final_score',
+                    'grade_letter',
+                    'is_passed',
+                    'is_krs_edited',
+                    'is_grade_locked_override',
+                    'updated_at',
+                ])
                 ->groupBy('lecture_class_id')
-                ->get()
-                ->keyBy('lecture_class_id')
             : collect();
+
+        $inactiveLeaveWithCreditsByProdi = [];
+        $akmNonActiveRows = StudentSemesterStatus::query()
+            ->where('ref_academic_period_id', $period->getKey())
+            ->whereIn('status', [StudentSemesterStatus::STATUS_INACTIVE, StudentSemesterStatus::STATUS_LEAVE])
+            ->where('semester_credits', '>', 0)
+            ->with('student:id,study_program_id')
+            ->get(['id', 'student_id', 'status', 'semester_credits']);
+
+        foreach ($akmNonActiveRows as $akmRow) {
+            $spId = (int) ($akmRow->student?->study_program_id ?? 0);
+            if ($spId > 0) {
+                $inactiveLeaveWithCreditsByProdi[$spId] = ($inactiveLeaveWithCreditsByProdi[$spId] ?? 0) + 1;
+            }
+        }
 
         $sessionCountsByClass = $classIds !== []
             ? LectureClassSession::query()
@@ -754,13 +823,25 @@ class AcademicCycleMonitoringService
             $withSchedule = 0;
             $withLecturer = 0;
             $withUtsUas = 0;
+            $classesWithoutExam = 0;
             $totalExams = 0;
             $examsInCalendar = 0;
+            $examsOutsideCalendar = 0;
             $withComposition = 0;
             $lockedCount = 0;
             $publishedCount = 0;
             $totalEnrollments = 0;
             $gradedEnrollments = 0;
+            $onTimeGraded = 0;
+            $editedAfterLock = 0;
+            $unapprovedWithGrade = 0;
+            $lockedWithoutGrade = 0;
+            $lockMismatchCount = 0;
+            $passedGraded = 0;
+            $gradeLetterCounts = [];
+
+            $gradingDeadline = $setting?->grading_end_date?->copy()->endOfDay()
+                ?? $period->grading_end_at?->copy();
 
             foreach ($prodiClasses as $class) {
                 $cid = (int) $class->getKey();
@@ -789,23 +870,58 @@ class AcademicCycleMonitoringService
                         $totalExams++;
                         if ($this->isDateWithinRange($exam->exam_date, $period->midterm_start_date, $period->midterm_end_date)) {
                             $examsInCalendar++;
+                        } else {
+                            $examsOutsideCalendar++;
                         }
                     } elseif ($examType === LectureClassExam::TYPE_UAS) {
                         $hasUas = true;
                         $totalExams++;
                         if ($this->isDateWithinRange($exam->exam_date, $period->final_exam_start_date, $period->final_exam_end_date)) {
                             $examsInCalendar++;
+                        } else {
+                            $examsOutsideCalendar++;
                         }
                     }
                 }
                 if ($hasUts && $hasUas) {
                     $withUtsUas++;
+                } else {
+                    $classesWithoutExam++;
                 }
 
-                $stat = $enrollmentStats->get($cid);
-                if ($stat !== null) {
-                    $totalEnrollments += (int) $stat->total_cnt;
-                    $gradedEnrollments += (int) $stat->graded_cnt;
+                $classEnrollments = $enrollmentsByClass->get($cid, collect());
+                foreach ($classEnrollments as $enr) {
+                    $totalEnrollments++;
+                    $isGraded = $enr->final_score !== null || filled($enr->grade_letter);
+                    if ($isGraded) {
+                        $gradedEnrollments++;
+                        if ($gradingDeadline === null || ($enr->updated_at !== null && $enr->updated_at->lte($gradingDeadline))) {
+                            $onTimeGraded++;
+                        }
+                        if ($enr->is_passed === true || ($enr->final_score !== null && (float) $enr->final_score >= 60.0)) {
+                            $passedGraded++;
+                        }
+                        if (filled($enr->grade_letter)) {
+                            $gl = strtoupper(trim((string) $enr->grade_letter));
+                            $gradeLetterCounts[$gl] = ($gradeLetterCounts[$gl] ?? 0) + 1;
+                        }
+                        if (strtolower((string) $enr->krs_status) !== LectureClassEnrollment::KRS_STATUS_APPROVED) {
+                            $unapprovedWithGrade++;
+                        }
+                    } elseif ($class->is_grade_locked) {
+                        $lockedWithoutGrade++;
+                    }
+
+                    if ((bool) $enr->is_krs_edited) {
+                        $editedAfterLock++;
+                    }
+
+                    if (
+                        $enr->is_grade_locked_override !== null
+                        && (bool) $enr->is_grade_locked_override !== (bool) $class->is_grade_locked
+                    ) {
+                        $lockMismatchCount++;
+                    }
                 }
             }
 
@@ -816,29 +932,74 @@ class AcademicCycleMonitoringService
                 || (bool) ($setting?->is_final_exam_card_print_open ?? false)
                 || ($setting?->midterm_card_start_date !== null && $period->midterm_start_date !== null && $setting->midterm_card_start_date->lte($period->midterm_start_date));
 
-            $gradingDated = ($setting?->grading_start_date !== null && $setting?->grading_end_date !== null)
+            $hasGradingDates = ($setting?->grading_start_date !== null && $setting?->grading_end_date !== null)
                 || $period->grading_end_at !== null;
+            $hasKhsDates = $setting?->khs_start_date !== null && $setting?->khs_end_date !== null;
+            $hasQuestionnaireDates = $setting?->questionnaire_start_date !== null && $setting?->questionnaire_end_date !== null;
+
+            $missingGradingScheduleItems = [];
+            if (! $hasGradingDates) {
+                $missingGradingScheduleItems[] = 'Pengisian Nilai';
+            }
+            if (! $hasKhsDates) {
+                $missingGradingScheduleItems[] = 'KHS';
+            }
+
+            $missingGradingPermDates = [];
+            if ($setting?->grading_start_date === null || $setting?->grading_end_date === null) {
+                $missingGradingPermDates[] = 'Input nilai';
+            }
+            if (! $hasQuestionnaireDates) {
+                $missingGradingPermDates[] = 'Kuesioner';
+            }
+            if (! $hasKhsDates) {
+                $missingGradingPermDates[] = 'KHS';
+            }
+
+            $gradingScheduleComplete = $hasGradingDates && $hasKhsDates;
+            $gradingPermsDated = $missingGradingPermDates === [];
             $gradingOpened = (bool) ($setting?->is_grading_open ?? false);
             $khsOpened = (bool) ($setting?->is_khs_open ?? false);
 
-            $publishedPct = $classCount > 0
-                ? round(($publishedCount / $classCount) * 100.0, 1)
-                : ($khsOpened ? 100.0 : null);
+            $gradeDist = null;
+            if ($gradedEnrollments > 0 && $gradeLetterCounts !== []) {
+                $maxBucket = max($gradeLetterCounts);
+                $gradeDist = ($gradedEnrollments >= 5 && ($maxBucket / $gradedEnrollments) > 0.85)
+                    ? 'abnormal'
+                    : 'normal';
+            }
+
+            $hasCpl = (bool) ($context['curriculum'][$pid]['has_cpl'] ?? false);
+            $cplAchievement = ($hasCpl && $gradedEnrollments > 0)
+                ? round(($passedGraded / $gradedEnrollments) * 100.0, 1)
+                : null;
 
             $classMetrics[$pid] = [
                 'class_count' => $classCount,
                 'lecture_schedule_complete' => $classCount > 0 ? round(($withSchedule / $classCount) * 100.0, 1) : null,
                 'classes_have_lecturer' => $classCount > 0 ? round(($withLecturer / $classCount) * 100.0, 1) : null,
                 'exam_card_permission_dated' => $examCardDated,
+                'classes_without_exam_count' => $classesWithoutExam,
                 'classes_have_uts_uas' => $classCount > 0 ? round(($withUtsUas / $classCount) * 100.0, 1) : null,
                 'card_open_before_first_exam' => $cardOpenBeforeExam,
+                'exams_outside_calendar_count' => $examsOutsideCalendar,
                 'exam_matches_period_calendar' => $totalExams > 0 ? round(($examsInCalendar / $totalExams) * 100.0, 1) : null,
-                'grading_schedule_dated' => $gradingDated,
+                'grading_schedule_complete' => $gradingScheduleComplete,
+                'missing_grading_schedule_items' => $missingGradingScheduleItems,
                 'grading_opened' => $gradingOpened,
-                'grade_composition_filled' => $classCount > 0 ? round(($withComposition / $classCount) * 100.0, 1) : null,
-                'student_grades_filled' => $totalEnrollments > 0 ? round(($gradedEnrollments / $totalEnrollments) * 100.0, 1) : null,
-                'class_grades_locked' => $classCount > 0 ? round(($lockedCount / $classCount) * 100.0, 1) : null,
-                'grades_published_khs_open' => $publishedPct,
+                'krs_graded' => $totalEnrollments > 0 ? round(($gradedEnrollments / $totalEnrollments) * 100.0, 1) : null,
+                'classes_locked' => $classCount > 0 ? round(($lockedCount / $classCount) * 100.0, 1) : null,
+                'grades_filled_on_time' => $gradedEnrollments > 0 ? round(($onTimeGraded / $gradedEnrollments) * 100.0, 1) : null,
+                'grades_edited_after_lock' => $totalEnrollments > 0 ? round(($editedAfterLock / $totalEnrollments) * 100.0, 1) : null,
+                'unapproved_krs_with_grade' => $unapprovedWithGrade,
+                'locked_class_krs_without_grade' => $lockedWithoutGrade,
+                'krs_lock_status_mismatch' => $lockMismatchCount,
+                'grade_distribution' => $gradeDist,
+                'cpl_achievement' => $cplAchievement,
+                'khs_opened' => $khsOpened,
+                'inactive_leave_students_with_credits' => (int) ($inactiveLeaveWithCreditsByProdi[$pid] ?? 0),
+                'grading_questionnaire_khs_dated' => $gradingPermsDated,
+                'missing_grading_permission_dates' => $missingGradingPermDates,
                 'grading_end_date' => $setting?->grading_end_date?->toDateString(),
             ];
         }
@@ -1012,53 +1173,81 @@ class AcademicCycleMonitoringService
             $edl = (array) ($context['edlink'][$pid] ?? []);
 
             // Evaluate A1..A4 checkpoints
+            $validatedPct = (float) ($curr['validated_curriculum_pct'] ?? ((bool) ($curr['validated_curriculum'] ?? false) ? 100.0 : 0.0));
             $a1 = [
-                'active_curriculum' => $this->evalBoolCheckpoint((bool) ($curr['active_curriculum'] ?? false)),
-                'validated_curriculum' => $this->evalBoolCheckpoint((bool) ($curr['validated_curriculum'] ?? false)),
-                'obe_design_score' => $this->evalPctCheckpoint($curr['obe_design_score'] ?? null, 70.0),
-                'obe_assessment_score' => $this->evalPctCheckpoint($curr['obe_assessment_score'] ?? null, 70.0),
+                'active_curriculum' => [
+                    'raw' => (bool) ($curr['active_curriculum'] ?? false),
+                    'display' => filled($curr['curriculum_years'] ?? null)
+                        ? (string) $curr['curriculum_years']
+                        : ((bool) ($curr['active_curriculum'] ?? false) ? __('academic_cycle.values.yes') : __('academic_cycle.values.no')),
+                    'state' => (bool) ($curr['active_curriculum'] ?? false) ? 'pass' : 'fail',
+                ],
+                'validated_curriculum' => $this->evalPctCheckpoint($validatedPct, 100.0),
+                'obe_design_score' => $this->evalPctCheckpoint(($curr['obe_design_score'] ?? 0) > 0 ? (float) $curr['obe_design_score'] : null, 70.0),
+                'obe_assessment_score' => $this->evalPctCheckpoint(($curr['obe_assessment_score'] ?? 0) > 0 ? (float) $curr['obe_assessment_score'] : null, 70.0),
                 'obe_stage' => [
                     'raw' => (string) ($curr['obe_stage'] ?? __('academic_cycle.obe_stages.not_started')),
                     'display' => (string) ($curr['obe_stage'] ?? __('academic_cycle.obe_stages.not_started')),
                     'state' => in_array((string) ($curr['obe_stage'] ?? ''), [__('academic_cycle.obe_stages.complete'), __('academic_cycle.obe_stages.implementation')], true)
                         ? 'pass'
-                        : 'warn',
+                        : 'na',
                 ],
             ];
 
             $a2 = [
-                'krs_schedule_complete' => $this->evalBoolCheckpoint((bool) ($krs['krs_schedule_complete'] ?? false)),
-                'krs_opened' => $this->evalBoolCheckpoint((bool) ($krs['krs_opened'] ?? false)),
+                'krs_schedule_complete' => $this->evalLabeledBoolCheckpoint((bool) ($krs['krs_schedule_complete'] ?? false), __('academic_cycle.values.filled'), __('academic_cycle.values.incomplete')),
+                'krs_opened' => $this->evalLabeledBoolCheckpoint((bool) ($krs['krs_opened'] ?? false), __('academic_cycle.values.opened'), __('academic_cycle.values.closed')),
                 'classes_vs_prev_period' => $this->evalPctCheckpoint($krs['classes_vs_prev_period'] ?? null, 80.0),
-                'students_match_krs_rules' => $this->evalPctCheckpoint($krs['students_match_krs_rules'] ?? null, 90.0),
-                'students_have_advisor' => $this->evalPctCheckpoint($krs['students_have_advisor'] ?? null, 95.0),
-                'akm_generated' => $this->evalPctCheckpoint($krs['akm_generated'] ?? null, 95.0),
-                'bills_ready' => $this->evalPctCheckpoint($krs['bills_ready'] ?? null, 80.0),
-                'students_filled_krs' => $this->evalPctCheckpoint($krs['students_filled_krs'] ?? null, 85.0),
-                'krs_approved_by_advisor' => $this->evalPctCheckpoint($krs['krs_approved_by_advisor'] ?? null, 85.0),
-                'krs_validation_dated' => $this->evalBoolCheckpoint((bool) ($krs['krs_validation_dated'] ?? false)),
+                'students_match_krs_rules' => $this->evalPctCheckpoint($krs['students_match_krs_rules'] ?? null, 60.0),
+                'students_have_advisor' => $this->evalPctCheckpoint($krs['students_have_advisor'] ?? null, 100.0),
+                'akm_generated' => $this->evalPctCheckpoint($krs['akm_generated'] ?? null, 90.0),
+                'bills_ready' => $this->evalLabeledBoolCheckpoint((bool) ($krs['bills_ready_bool'] ?? false), __('academic_cycle.values.ready'), __('academic_cycle.values.not_ready')),
+                'students_filled_krs' => $this->evalPctCheckpoint($krs['students_filled_krs'] ?? null, 95.0),
+                'krs_approved_by_advisor' => $this->evalPctCheckpoint($krs['krs_approved_by_advisor'] ?? null, 100.0),
+                'krs_validation_dated' => $this->evalLabeledBoolCheckpoint((bool) ($krs['krs_validation_dated'] ?? false), __('academic_cycle.values.dated'), __('academic_cycle.values.undated')),
             ];
 
+            $lectureSchedVal = $cls['lecture_schedule_complete'] ?? null;
             $a3 = [
-                'lecture_schedule_complete' => $this->evalPctCheckpoint($cls['lecture_schedule_complete'] ?? null, 90.0),
+                'lecture_schedule_complete' => $lectureSchedVal === null
+                    ? ['raw' => null, 'display' => '-', 'state' => 'na']
+                    : [
+                        'raw' => $lectureSchedVal,
+                        'display' => $lectureSchedVal >= 90.0 ? __('academic_cycle.values.filled') : number_format((float) $lectureSchedVal, 0, ',', '.').'%',
+                        'state' => $lectureSchedVal >= 90.0 ? 'pass' : ($lectureSchedVal >= 60.0 ? 'warn' : 'fail'),
+                    ],
                 'classes_have_lecturer' => $this->evalPctCheckpoint($cls['classes_have_lecturer'] ?? null, 100.0),
-                'sessions_completed' => $this->evalPctCheckpoint($ses['sessions_completed'] ?? null, 75.0),
-                'attendance_recorded' => $this->evalPctCheckpoint($ses['attendance_recorded'] ?? null, 85.0),
+                'sessions_completed' => $this->evalPctCheckpoint($ses['sessions_completed'] ?? null, 80.0),
+                'attendance_recorded' => $this->evalPctCheckpoint($ses['attendance_recorded'] ?? null, 90.0),
                 'attendance_on_time' => $this->evalPctCheckpoint($ses['attendance_on_time'] ?? null, 80.0),
-                'edlink_sync' => $this->evalPctCheckpoint($edl['edlink_sync'] ?? null, 50.0),
-                'exam_card_permission_dated' => $this->evalBoolCheckpoint((bool) ($cls['exam_card_permission_dated'] ?? false)),
-                'classes_have_uts_uas' => $this->evalPctCheckpoint($cls['classes_have_uts_uas'] ?? null, 90.0),
-                'card_open_before_first_exam' => $this->evalBoolCheckpoint((bool) ($cls['card_open_before_first_exam'] ?? false)),
-                'exam_matches_period_calendar' => $this->evalPctCheckpoint($cls['exam_matches_period_calendar'] ?? null, 90.0),
+                'edlink_sync' => $this->evalPctCheckpoint($edl['edlink_sync'] ?? null, 90.0),
+                'exam_card_permission_dated' => $this->evalLabeledBoolCheckpoint((bool) ($cls['exam_card_permission_dated'] ?? false), __('academic_cycle.values.dated'), __('academic_cycle.values.undated')),
+                'classes_have_uts_uas' => $this->evalZeroCountCheckpoint((int) ($cls['classes_without_exam_count'] ?? 0)),
+                'card_open_before_first_exam' => $this->evalLabeledBoolCheckpoint((bool) ($cls['card_open_before_first_exam'] ?? false), __('academic_cycle.values.before_exam'), __('academic_cycle.values.closed')),
+                'exam_matches_period_calendar' => $this->evalZeroCountCheckpoint((int) ($cls['exams_outside_calendar_count'] ?? 0)),
             ];
 
+            $gradeDistRaw = $cls['grade_distribution'] ?? null;
             $a4 = [
-                'grading_schedule_dated' => $this->evalBoolCheckpoint((bool) ($cls['grading_schedule_dated'] ?? false)),
-                'grading_opened' => $this->evalBoolCheckpoint((bool) ($cls['grading_opened'] ?? false)),
-                'grade_composition_filled' => $this->evalPctCheckpoint($cls['grade_composition_filled'] ?? null, 85.0),
-                'student_grades_filled' => $this->evalPctCheckpoint($cls['student_grades_filled'] ?? null, 90.0),
-                'class_grades_locked' => $this->evalPctCheckpoint($cls['class_grades_locked'] ?? null, 90.0),
-                'grades_published_khs_open' => $this->evalPctCheckpoint($cls['grades_published_khs_open'] ?? null, 85.0),
+                'grading_schedule_complete' => $this->evalLabeledBoolCheckpoint((bool) ($cls['grading_schedule_complete'] ?? false), __('academic_cycle.values.filled'), __('academic_cycle.values.incomplete')),
+                'krs_graded' => $this->evalPctCheckpoint($cls['krs_graded'] ?? null, 100.0),
+                'classes_locked' => $this->evalPctCheckpoint($cls['classes_locked'] ?? null, 100.0),
+                'grades_filled_on_time' => $this->evalPctCheckpoint($cls['grades_filled_on_time'] ?? null, 80.0),
+                'grades_edited_after_lock' => $this->evalMaxPctCheckpoint($cls['grades_edited_after_lock'] ?? null, 20.0),
+                'unapproved_krs_with_grade' => $this->evalZeroCountCheckpoint((int) ($cls['unapproved_krs_with_grade'] ?? 0)),
+                'locked_class_krs_without_grade' => $this->evalZeroCountCheckpoint((int) ($cls['locked_class_krs_without_grade'] ?? 0)),
+                'krs_lock_status_mismatch' => $this->evalZeroCountCheckpoint((int) ($cls['krs_lock_status_mismatch'] ?? 0)),
+                'grade_distribution' => $gradeDistRaw === null
+                    ? ['raw' => null, 'display' => '-', 'state' => 'na']
+                    : [
+                        'raw' => $gradeDistRaw,
+                        'display' => $gradeDistRaw === 'normal' ? __('academic_cycle.values.normal') : __('academic_cycle.values.abnormal'),
+                        'state' => $gradeDistRaw === 'normal' ? 'pass' : 'warn',
+                    ],
+                'cpl_achievement' => $this->evalPctCheckpoint($cls['cpl_achievement'] ?? null, 80.0),
+                'khs_opened' => $this->evalLabeledBoolCheckpoint((bool) ($cls['khs_opened'] ?? false), __('academic_cycle.values.opened'), __('academic_cycle.values.closed')),
+                'inactive_leave_students_with_credits' => $this->evalZeroCountCheckpoint((int) ($cls['inactive_leave_students_with_credits'] ?? 0)),
+                'grading_questionnaire_khs_dated' => $this->evalLabeledBoolCheckpoint((bool) ($cls['grading_questionnaire_khs_dated'] ?? false), __('academic_cycle.values.dated'), __('academic_cycle.values.undated')),
             ];
 
             $curriculumEval = $this->scoreStage(self::STAGE_CURRICULUM, $a1, $today, $dates['stages'][self::STAGE_CURRICULUM], ($curr['course_count'] ?? 0) > 0 || (bool) ($curr['active_curriculum'] ?? false));
@@ -1081,6 +1270,15 @@ class AcademicCycleMonitoringService
                     self::STAGE_KRS => $a2,
                     self::STAGE_LECTURE => $a3,
                     self::STAGE_GRADING => $a4,
+                    '_meta' => [
+                        'curriculum_years' => (string) ($curr['curriculum_years'] ?? ''),
+                        'validated_curriculum_pct' => $validatedPct,
+                        'missing_krs_dates' => (array) ($krs['missing_krs_dates'] ?? []),
+                        'classes_without_exam_count' => (int) ($cls['classes_without_exam_count'] ?? 0),
+                        'exams_outside_calendar_count' => (int) ($cls['exams_outside_calendar_count'] ?? 0),
+                        'missing_grading_schedule_items' => (array) ($cls['missing_grading_schedule_items'] ?? []),
+                        'missing_grading_permission_dates' => (array) ($cls['missing_grading_permission_dates'] ?? []),
+                    ],
                 ],
             ];
         }
@@ -1355,6 +1553,7 @@ class AcademicCycleMonitoringService
                     'copy_text' => '',
                 ],
                 'stage_tables' => [],
+                'stage_panels' => [],
                 'prodi_count' => 0,
             ];
         }
@@ -1459,8 +1658,9 @@ class AcademicCycleMonitoringService
             deadlines: $deadlines,
         );
 
-        $stepperCards = $this->buildStepperCards($stageSummaries, count($overdueDeadlines), count($upcomingDeadlines));
+        $stepperCards = $this->buildStepperCards($stageSummaries, $resultsByProdi, $dates, $today, count($overdueDeadlines), count($upcomingDeadlines));
         $stageTables = $this->buildStageTables($scopedPrograms, $resultsByProdi);
+        $stagePanels = $this->buildStagePanels($period, $scopedPrograms, $resultsByProdi, $deadlines, $dates, $today);
 
         return [
             'has_snapshot' => true,
@@ -1486,6 +1686,7 @@ class AcademicCycleMonitoringService
             'summary' => $summary,
             'stage_summaries' => $stageSummaries,
             'stage_tables' => $stageTables,
+            'stage_panels' => $stagePanels,
             'top_issues' => $topIssues,
             'prodi_count' => $scopedPrograms->count(),
             'empty_title' => '',
@@ -1580,6 +1781,12 @@ class AcademicCycleMonitoringService
         ];
 
         $todayLabel = Carbon::today()->locale(app()->getLocale())->translatedFormat('j F Y');
+        $period = AcademicPeriod::query()->find($academicPeriodId);
+        $appendixBDeadlines = $this->buildAppendixBDeadlines($period);
+        $appendixBBullets = (array) __('academic_cycle.report.appendix_b.bullets');
+        $institutionName = (string) ($kop['institution_name'] ?? config('app.name'));
+        $preparedBy = (string) ($kop['printed_by'] ?? __('academic_cycle.system_user'));
+        $preparedAt = (string) ($kop['printed_at'] ?? now()->locale(app()->getLocale())->translatedFormat('j F Y, H:i'));
 
         return [
             'title' => __('academic_cycle.report.document_title'),
@@ -1593,8 +1800,8 @@ class AcademicCycleMonitoringService
                     ? __('academic_cycle.report.meta.snapshot_state', ['time' => $viewData['computed_at_label'], 'user' => $viewData['computed_by_name']])
                     : __('academic_cycle.report.meta.no_snapshot_state'),
                 'position_date' => $todayLabel,
-                'printed_at' => $kop['printed_at'],
-                'printed_by' => $kop['printed_by'],
+                'printed_at' => $preparedAt,
+                'printed_by' => $preparedBy,
             ],
             'period_name' => $viewData['period_name'],
             'unit_label' => $viewData['unit_label'],
@@ -1609,6 +1816,17 @@ class AcademicCycleMonitoringService
             'stage_tables' => (array) ($viewData['stage_tables'] ?? []),
             'pddikti' => $viewData['pddikti'],
             'status_legend' => $statusLegend,
+            'appendix_a_footnote' => __('academic_cycle.columns.mandatory_footnote'),
+            'appendix_b_deadlines' => $appendixBDeadlines,
+            'appendix_b_bullets' => $appendixBBullets,
+            'footer_prepared_line' => __('academic_cycle.report.appendix_b.footer_prepared', [
+                'user' => $preparedBy,
+                'datetime' => $preparedAt,
+            ]),
+            'footer_source_line' => __('academic_cycle.report.appendix_b.footer_source', [
+                'institution' => $institutionName,
+                'period' => $viewData['period_name'],
+            ]),
         ];
     }
 
@@ -1623,6 +1841,60 @@ class AcademicCycleMonitoringService
             'raw' => $value,
             'display' => $value ? __('academic_cycle.values.yes') : __('academic_cycle.values.no'),
             'state' => $value ? 'pass' : 'fail',
+        ];
+    }
+
+    /**
+     * Evaluate a boolean checkpoint with custom pass/fail display labels (e.g. terisi/belum lengkap, dibuka/belum).
+     *
+     * @return array{raw: bool, display: string, state: string}
+     */
+    public function evalLabeledBoolCheckpoint(bool $value, string $passLabel, string $failLabel): array
+    {
+        return [
+            'raw' => $value,
+            'display' => $value ? $passLabel : $failLabel,
+            'state' => $value ? 'pass' : 'fail',
+        ];
+    }
+
+    /**
+     * Evaluate an anomaly count checkpoint whose target is 0 (0 = pass, 1..2 = warn, >=3 = fail).
+     *
+     * @return array{raw: int, display: string, state: string}
+     */
+    public function evalZeroCountCheckpoint(int $count): array
+    {
+        return [
+            'raw' => $count,
+            'display' => (string) $count,
+            'state' => $count === 0 ? 'pass' : ($count <= 2 ? 'warn' : 'fail'),
+        ];
+    }
+
+    /**
+     * Evaluate an upper-bound percentage checkpoint (e.g. <= 20% edited after lock).
+     *
+     * @return array{raw: ?float, display: string, state: string}
+     */
+    public function evalMaxPctCheckpoint(?float $value, float $maxTarget): array
+    {
+        if ($value === null) {
+            return [
+                'raw' => null,
+                'display' => '-',
+                'state' => 'na',
+            ];
+        }
+
+        $state = $value <= $maxTarget
+            ? 'pass'
+            : ($value <= ($maxTarget * 2.0) ? 'warn' : 'fail');
+
+        return [
+            'raw' => $value,
+            'display' => number_format($value, 1, ',', '.').'%',
+            'state' => $state,
         ];
     }
 
@@ -2006,7 +2278,7 @@ class AcademicCycleMonitoringService
                 'title' => __('academic_cycle.deadlines.grading_lock'),
                 'date' => $dates['stages'][self::STAGE_GRADING]['end'],
                 'stage_key' => self::STAGE_GRADING,
-                'checkpoint_keys' => ['grading_opened', 'student_grades_filled', 'class_grades_locked'],
+                'checkpoint_keys' => ['krs_graded', 'classes_locked', 'khs_opened'],
                 'is_pddikti' => false,
             ],
         ];
@@ -2356,18 +2628,36 @@ class AcademicCycleMonitoringService
      * Build the 5 stepper cards (Agenda + 4 stages) for the main page navigation strip.
      *
      * @param  list<array<string, mixed>>  $stageSummaries
+     * @param  array<int, array<string, mixed>>  $resultsByProdi
+     * @param  array{semester_start: Carbon, semester_end: Carbon, stages: array<string, array{start: Carbon, end: Carbon}>}  $dates
      * @return list<array<string, mixed>>
      */
-    public function buildStepperCards(array $stageSummaries, int $overdueCount, int $upcomingCount): array
-    {
+    public function buildStepperCards(
+        array $stageSummaries,
+        array $resultsByProdi,
+        array $dates,
+        Carbon $today,
+        int $overdueCount,
+        int $upcomingCount,
+    ): array {
+        $semEndShort = $dates['semester_end']->locale(app()->getLocale())->translatedFormat('j M');
+        $agendaSummary = $overdueCount > 0
+            ? __('academic_cycle.stepper.agenda_overdue', ['count' => $overdueCount])
+            : ($upcomingCount > 0
+                ? __('academic_cycle.stepper.agenda_ok', ['upcoming' => $upcomingCount])
+                : __('academic_cycle.stepper.agenda_all_clear'));
+        $agendaTone = $overdueCount > 0 ? 'danger' : ($upcomingCount > 0 ? 'warning' : 'success');
+
         $cards = [
             [
                 'tab' => 'agenda',
                 'step' => null,
                 'title' => __('academic_cycle.tabs.agenda'),
-                'subtitle' => $overdueCount > 0
-                    ? __('academic_cycle.stepper.agenda_overdue', ['count' => $overdueCount])
-                    : __('academic_cycle.stepper.agenda_ok', ['upcoming' => $upcomingCount]),
+                'aria_label' => __('academic_cycle.tabs.agenda'),
+                'schedule_line' => __('academic_cycle.stepper.running_until', ['date' => $semEndShort]),
+                'summary_line' => $agendaSummary,
+                'summary_tone' => $agendaTone,
+                'subtitle' => $agendaSummary,
                 'badge_text' => $overdueCount > 0 ? (string) $overdueCount : __('academic_cycle.stepper.ok'),
                 'badge_color' => $overdueCount > 0 ? 'danger' : 'success',
                 'icon' => 'heroicon-o-calendar-days',
@@ -2382,23 +2672,927 @@ class AcademicCycleMonitoringService
         ];
 
         foreach ($stageSummaries as $stage) {
+            $stageKey = (string) $stage['key'];
             $avg = (int) ($stage['avg_score'] ?? 0);
+            $notAchieved = (int) ($stage['not_achieved'] ?? 0) + (int) ($stage['blocked'] ?? 0);
+            $needsAttention = (int) ($stage['needs_attention'] ?? 0);
+            $passed = (int) ($stage['passed'] ?? 0);
+            $totalProdi = (int) ($stage['total_prodi'] ?? 0);
+
+            // Count early findings across prodi checkpoints for this stage
+            $earlyFindings = 0;
+            foreach ($resultsByProdi as $res) {
+                foreach ((array) ($res['checkpoints'][$stageKey] ?? []) as $cp) {
+                    if (in_array((string) ($cp['state'] ?? ''), ['fail', 'warn'], true)) {
+                        $earlyFindings++;
+                    }
+                }
+            }
+
+            $window = $dates['stages'][$stageKey] ?? null;
+            $scheduleLine = __('academic_cycle.stepper.not_scheduled');
+            if ($window !== null) {
+                $startShort = $window['start']->locale(app()->getLocale())->translatedFormat('j M');
+                $endShort = $window['end']->locale(app()->getLocale())->translatedFormat('j M');
+                if ($today->gt($window['end'])) {
+                    $scheduleLine = __('academic_cycle.stepper.finished_at', ['date' => $endShort]);
+                } elseif ($today->lt($window['start'])) {
+                    $scheduleLine = __('academic_cycle.stepper.starts_at', ['date' => $startShort]);
+                } else {
+                    $scheduleLine = __('academic_cycle.stepper.running_until', ['date' => $endShort]);
+                }
+            }
+
+            if ($notAchieved > 0) {
+                $summaryLine = __('academic_cycle.stepper.prodi_not_achieved', ['count' => $notAchieved]);
+                $summaryTone = 'danger';
+            } elseif ($needsAttention > 0) {
+                $summaryLine = __('academic_cycle.stepper.prodi_needs_attention', ['count' => $needsAttention]);
+                $summaryTone = 'warning';
+            } elseif ($earlyFindings > 0) {
+                $summaryLine = __('academic_cycle.stepper.early_findings', ['count' => $earlyFindings]);
+                $summaryTone = 'warning';
+            } elseif ($passed > 0) {
+                $summaryLine = __('academic_cycle.stepper.prodi_all_passed', ['passed' => $passed, 'total' => $totalProdi]);
+                $summaryTone = 'success';
+            } else {
+                $summaryLine = __('academic_cycle.stepper.no_data');
+                $summaryTone = 'muted';
+            }
+
             $color = $avg >= 80 ? 'success' : ($avg >= 55 ? 'warning' : 'danger');
+            $no = (int) $stage['no'];
+            $label = (string) $stage['label'];
+
             $cards[] = [
-                'tab' => (string) $stage['key'],
-                'step' => (int) $stage['no'],
-                'title' => sprintf('%d %s', (int) $stage['no'], (string) $stage['label']),
-                'subtitle' => sprintf('%s – %s', (string) $stage['start_label'], (string) $stage['end_label']),
-                'badge_text' => sprintf('%d / 100', $avg),
+                'tab' => $stageKey,
+                'step' => $no,
+                'title' => $label,
+                'aria_label' => sprintf('%d %s', $no, $label),
+                'schedule_line' => $scheduleLine,
+                'summary_line' => $summaryLine,
+                'summary_tone' => $summaryTone,
+                'subtitle' => $summaryLine,
+                'badge_text' => sprintf('%d%%', $avg),
                 'badge_color' => $color,
-                'icon' => $icons[(string) $stage['key']] ?? 'heroicon-o-check-circle',
-                'passed' => (int) $stage['passed'],
-                'total_prodi' => (int) $stage['total_prodi'],
+                'icon' => $icons[$stageKey] ?? 'heroicon-o-check-circle',
+                'passed' => $passed,
+                'total_prodi' => $totalProdi,
                 'stage_state' => (string) $stage['stage_state'],
             ];
         }
 
         return $cards;
+    }
+
+    /**
+     * Build 100% view-ready SEVIMA-aligned stage tab panels (Tabs 1..4) with filter counts,
+     * common-issue callouts, deadline strip, external monitoring links, and collapsible faculty groups.
+     *
+     * @param  Collection<int, StudyProgram>  $programs
+     * @param  array<int, array<string, mixed>>  $resultsByProdi
+     * @param  list<array<string, mixed>>  $deadlines
+     * @param  array{semester_start: Carbon, semester_end: Carbon, stages: array<string, array{start: Carbon, end: Carbon}>}  $dates
+     * @return array<string, array<string, mixed>>
+     */
+    public function buildStagePanels(
+        AcademicPeriod $period,
+        Collection $programs,
+        array $resultsByProdi,
+        array $deadlines,
+        array $dates,
+        Carbon $today,
+    ): array {
+        return [
+            self::STAGE_CURRICULUM => $this->buildCurriculumStagePanel($programs, $resultsByProdi),
+            self::STAGE_KRS => $this->buildKrsStagePanel($programs, $resultsByProdi),
+            self::STAGE_LECTURE => $this->buildLectureStagePanel($period, $programs, $resultsByProdi, $deadlines, $dates, $today),
+            self::STAGE_GRADING => $this->buildGradingStagePanel($period, $programs, $resultsByProdi),
+        ];
+    }
+
+    /**
+     * Build Tab 1 (Kurikulum) 7-column faculty-grouped view model.
+     *
+     * @param  Collection<int, StudyProgram>  $programs
+     * @param  array<int, array<string, mixed>>  $resultsByProdi
+     * @return array<string, mixed>
+     */
+    public function buildCurriculumStagePanel(Collection $programs, array $resultsByProdi): array
+    {
+        $columns = [
+            ['key' => 'program', 'label' => __('academic_cycle.columns.study_program'), 'mandatory' => false, 'sublabel' => null, 'sublabel_tone' => 'muted', 'align' => 'left'],
+            ['key' => 'active_curriculum', 'label' => __('academic_cycle.stage_tabs.columns.kurikulum.active_curriculum'), 'mandatory' => true, 'sublabel' => null, 'sublabel_tone' => 'muted', 'align' => 'center'],
+            ['key' => 'validated_curriculum', 'label' => __('academic_cycle.stage_tabs.columns.kurikulum.validated_curriculum'), 'mandatory' => true, 'sublabel' => null, 'sublabel_tone' => 'muted', 'align' => 'center'],
+            ['key' => 'obe_design_score', 'label' => __('academic_cycle.stage_tabs.columns.kurikulum.obe_design_score'), 'mandatory' => false, 'sublabel' => null, 'sublabel_tone' => 'muted', 'align' => 'center'],
+            ['key' => 'obe_assessment_score', 'label' => __('academic_cycle.stage_tabs.columns.kurikulum.obe_assessment_score'), 'mandatory' => false, 'sublabel' => null, 'sublabel_tone' => 'muted', 'align' => 'center'],
+            ['key' => 'obe_stage', 'label' => __('academic_cycle.stage_tabs.columns.kurikulum.obe_stage'), 'mandatory' => false, 'sublabel' => null, 'sublabel_tone' => 'muted', 'align' => 'center'],
+            ['key' => 'score', 'label' => __('academic_cycle.columns.score'), 'mandatory' => false, 'sublabel' => null, 'sublabel_tone' => 'muted', 'align' => 'center'],
+        ];
+
+        $rowsByProdi = [];
+        $passedCount = 0;
+        $problemCount = 0;
+
+        foreach ($programs as $program) {
+            $pid = (int) $program->getKey();
+            $res = $resultsByProdi[$pid] ?? null;
+            $status = (string) ($res['curriculum_status'] ?? AcademicCycleProdiResult::STATUS_NO_DATA);
+            $score = (int) ($res['curriculum_score'] ?? 0);
+            $cp = (array) ($res['checkpoints'][self::STAGE_CURRICULUM] ?? []);
+            $meta = (array) ($res['checkpoints']['_meta'] ?? []);
+
+            $isPassed = $status === AcademicCycleProdiResult::STATUS_PASSED;
+            if ($isPassed) {
+                $passedCount++;
+            } else {
+                $problemCount++;
+            }
+
+            $activeState = (string) ($cp['active_curriculum']['state'] ?? 'fail');
+            $activeYears = filled($meta['curriculum_years'] ?? null)
+                ? (string) $meta['curriculum_years']
+                : (string) ($cp['active_curriculum']['display'] ?? '-');
+
+            $valState = (string) ($cp['validated_curriculum']['state'] ?? 'fail');
+            $valPct = (float) ($meta['validated_curriculum_pct'] ?? ($valState === 'pass' ? 100.0 : 0.0));
+            $valDisplay = number_format($valPct, 0, ',', '.').'%';
+
+            $obeDesign = $cp['obe_design_score'] ?? ['raw' => null, 'display' => '-', 'state' => 'na'];
+            $obeAssess = $cp['obe_assessment_score'] ?? ['raw' => null, 'display' => '-', 'state' => 'na'];
+            $obeStageDisplay = (string) ($cp['obe_stage']['display'] ?? __('academic_cycle.obe_stages.not_started'));
+
+            $rowsByProdi[$pid] = [
+                'study_program_id' => $pid,
+                'program_name' => $program->formatted_name,
+                'status' => $status,
+                'filter_bucket' => $isPassed ? 'passed' : 'problem',
+                'overdue_note' => null,
+                'stage3_incomplete_badge' => false,
+                'score_display' => $status === AcademicCycleProdiResult::STATUS_NO_DATA ? '–' : $score.'%',
+                'score_tone' => $score >= 80 ? 'success' : ($score >= 55 ? 'warning' : 'danger'),
+                'cells' => [
+                    [
+                        'kind' => $activeState === 'pass' ? 'check' : 'fail',
+                        'text' => $activeYears,
+                        'extra_chip' => null,
+                    ],
+                    [
+                        'kind' => $valState === 'pass' ? 'check' : ($valPct > 0 ? 'warn' : 'fail'),
+                        'text' => $valDisplay,
+                        'extra_chip' => null,
+                    ],
+                    [
+                        'kind' => ($obeDesign['raw'] ?? null) === null ? 'muted_circle' : ($obeDesign['state'] === 'pass' ? 'check' : 'warn'),
+                        'text' => ($obeDesign['raw'] ?? null) === null ? '' : (string) $obeDesign['display'],
+                        'extra_chip' => null,
+                    ],
+                    [
+                        'kind' => ($obeAssess['raw'] ?? null) === null ? 'muted_circle' : ($obeAssess['state'] === 'pass' ? 'check' : 'warn'),
+                        'text' => ($obeAssess['raw'] ?? null) === null ? '' : (string) $obeAssess['display'],
+                        'extra_chip' => null,
+                    ],
+                    [
+                        'kind' => 'text',
+                        'text' => $obeStageDisplay,
+                        'extra_chip' => null,
+                    ],
+                ],
+            ];
+        }
+
+        return [
+            'stage_key' => self::STAGE_CURRICULUM,
+            'counts' => [
+                'all' => $programs->count(),
+                'problem' => $problemCount,
+                'passed' => $passedCount,
+            ],
+            'action_button' => [
+                'label' => __('academic_cycle.stage_tabs.buttons.open_curriculum_obe'),
+                'url' => null,
+                'unavailable_menu' => 'Kurikulum OBE',
+            ],
+            'deadline_strip' => null,
+            'common_issues' => [],
+            'columns' => $columns,
+            'faculty_groups' => $this->groupStageRowsByFaculty($programs, $rowsByProdi, self::STAGE_CURRICULUM, $resultsByProdi),
+        ];
+    }
+
+    /**
+     * Build Tab 2 (Persiapan KRS) 5-column faculty-grouped view model.
+     *
+     * @param  Collection<int, StudyProgram>  $programs
+     * @param  array<int, array<string, mixed>>  $resultsByProdi
+     * @return array<string, mixed>
+     */
+    public function buildKrsStagePanel(Collection $programs, array $resultsByProdi): array
+    {
+        $columns = [
+            ['key' => 'program', 'label' => __('academic_cycle.columns.study_program'), 'mandatory' => false, 'sublabel' => null, 'sublabel_tone' => 'muted', 'align' => 'left'],
+            ['key' => 'schedule_perm_classes', 'label' => __('academic_cycle.stage_tabs.columns.persiapan_krs.schedule_perm_classes'), 'mandatory' => true, 'sublabel' => null, 'sublabel_tone' => 'muted', 'align' => 'center'],
+            ['key' => 'students_advisors', 'label' => __('academic_cycle.stage_tabs.columns.persiapan_krs.students_advisors'), 'mandatory' => true, 'sublabel' => null, 'sublabel_tone' => 'muted', 'align' => 'center'],
+            ['key' => 'akm_bills', 'label' => __('academic_cycle.stage_tabs.columns.persiapan_krs.akm_bills'), 'mandatory' => false, 'sublabel' => null, 'sublabel_tone' => 'muted', 'align' => 'center'],
+            ['key' => 'score', 'label' => __('academic_cycle.columns.score'), 'mandatory' => false, 'sublabel' => null, 'sublabel_tone' => 'muted', 'align' => 'center'],
+        ];
+
+        $totalProdi = $programs->count();
+        $missingDatesProdiCount = 0;
+        $krsNotOpenProdiCount = 0;
+        $advisorIncompleteCount = 0;
+        $rowsByProdi = [];
+        $passedCount = 0;
+        $problemCount = 0;
+
+        foreach ($programs as $program) {
+            $pid = (int) $program->getKey();
+            $res = $resultsByProdi[$pid] ?? null;
+            $status = (string) ($res['krs_status'] ?? AcademicCycleProdiResult::STATUS_NO_DATA);
+            $score = (int) ($res['krs_score'] ?? 0);
+            $cp = (array) ($res['checkpoints'][self::STAGE_KRS] ?? []);
+            $meta = (array) ($res['checkpoints']['_meta'] ?? []);
+            $missingKrsDates = (array) ($meta['missing_krs_dates'] ?? []);
+
+            $isNotYetDue = $status === AcademicCycleProdiResult::STATUS_NOT_YET_DUE;
+            $isPassed = $status === AcademicCycleProdiResult::STATUS_PASSED;
+
+            if ($missingKrsDates !== [] || ($cp['krs_validation_dated']['state'] ?? 'fail') !== 'pass') {
+                $missingDatesProdiCount++;
+            }
+            if (($cp['krs_opened']['state'] ?? 'fail') !== 'pass') {
+                $krsNotOpenProdiCount++;
+            }
+            if (in_array((string) ($cp['students_have_advisor']['state'] ?? 'na'), ['fail', 'warn'], true)) {
+                $advisorIncompleteCount++;
+            }
+
+            if ($isPassed) {
+                $passedCount++;
+            } else {
+                $problemCount++;
+            }
+
+            // Col 2: Jadwal, izin & kelas
+            $col2Issues = [];
+            if ($missingKrsDates !== []) {
+                $col2Issues[] = implode(', ', $missingKrsDates).' tanpa tanggal';
+            } elseif (($cp['krs_validation_dated']['state'] ?? 'pass') !== 'pass') {
+                $col2Issues[] = 'KRS, Validasi KRS tanpa tanggal';
+            }
+            if (($cp['krs_opened']['state'] ?? 'pass') !== 'pass') {
+                $col2Issues[] = 'KRS belum dibuka';
+            }
+            if (in_array((string) ($cp['classes_vs_prev_period']['state'] ?? 'na'), ['fail', 'warn'], true)) {
+                $col2Issues[] = 'Kelas '.(string) ($cp['classes_vs_prev_period']['display'] ?? '0%');
+            }
+
+            $col2Cell = $col2Issues !== []
+                ? ['kind' => 'warn', 'text' => $col2Issues[0], 'extra_chip' => count($col2Issues) > 1 ? '+'.(count($col2Issues) - 1) : null]
+                : ($isNotYetDue
+                    ? ['kind' => 'early', 'text' => '', 'extra_chip' => null]
+                    : ['kind' => 'check', 'text' => '', 'extra_chip' => null]);
+
+            // Col 3: Mahasiswa & dosen PA
+            if ($isNotYetDue) {
+                $col3Cell = ['kind' => 'clock', 'text' => '', 'extra_chip' => null];
+            } else {
+                $col3Issues = [];
+                if (in_array((string) ($cp['students_have_advisor']['state'] ?? 'na'), ['fail', 'warn'], true)) {
+                    $col3Issues[] = 'Dosen PA '.(string) ($cp['students_have_advisor']['display'] ?? '0%');
+                }
+                if (in_array((string) ($cp['students_filled_krs']['state'] ?? 'na'), ['fail', 'warn'], true)) {
+                    $col3Issues[] = 'Isi KRS '.(string) ($cp['students_filled_krs']['display'] ?? '0%');
+                }
+                if (in_array((string) ($cp['krs_approved_by_advisor']['state'] ?? 'na'), ['fail', 'warn'], true)) {
+                    $col3Issues[] = 'ACC PA '.(string) ($cp['krs_approved_by_advisor']['display'] ?? '0%');
+                }
+                $col3Cell = $col3Issues !== []
+                    ? ['kind' => 'warn', 'text' => $col3Issues[0], 'extra_chip' => count($col3Issues) > 1 ? '+'.(count($col3Issues) - 1) : null]
+                    : ['kind' => 'check', 'text' => '', 'extra_chip' => null];
+            }
+
+            // Col 4: AKM & tagihan
+            if ($isNotYetDue) {
+                $col4Cell = ['kind' => 'clock', 'text' => '', 'extra_chip' => null];
+            } else {
+                $col4Issues = [];
+                if (in_array((string) ($cp['akm_generated']['state'] ?? 'na'), ['fail', 'warn'], true)) {
+                    $col4Issues[] = 'AKM '.(string) ($cp['akm_generated']['display'] ?? '0%');
+                }
+                if (($cp['bills_ready']['state'] ?? 'pass') !== 'pass') {
+                    $col4Issues[] = 'Tagihan belum siap';
+                }
+                $col4Cell = $col4Issues !== []
+                    ? ['kind' => 'warn', 'text' => $col4Issues[0], 'extra_chip' => count($col4Issues) > 1 ? '+'.(count($col4Issues) - 1) : null]
+                    : ['kind' => 'check', 'text' => '', 'extra_chip' => null];
+            }
+
+            $rowsByProdi[$pid] = [
+                'study_program_id' => $pid,
+                'program_name' => $program->formatted_name,
+                'status' => $status,
+                'filter_bucket' => $isPassed ? 'passed' : 'problem',
+                'overdue_note' => null,
+                'stage3_incomplete_badge' => false,
+                'score_display' => ($isNotYetDue || $status === AcademicCycleProdiResult::STATUS_NO_DATA) ? '–' : $score.'%',
+                'score_tone' => ($isNotYetDue || $status === AcademicCycleProdiResult::STATUS_NO_DATA) ? 'muted' : ($score >= 80 ? 'success' : ($score >= 55 ? 'warning' : 'danger')),
+                'cells' => [$col2Cell, $col3Cell, $col4Cell],
+            ];
+        }
+
+        $commonIssues = [];
+        if ($missingDatesProdiCount > 0 && $totalProdi > 0) {
+            $commonIssues[] = __('academic_cycle.stage_tabs.issues.krs_dates_missing', [
+                'items' => 'KRS, Validasi KRS',
+                'count' => $missingDatesProdiCount,
+                'total' => $totalProdi,
+            ]);
+        }
+        if ($krsNotOpenProdiCount > 0 && $totalProdi > 0) {
+            $commonIssues[] = __('academic_cycle.stage_tabs.issues.krs_not_open', [
+                'count' => $krsNotOpenProdiCount,
+                'total' => $totalProdi,
+            ]);
+        }
+        if ($advisorIncompleteCount > 0 && $totalProdi > 0) {
+            $commonIssues[] = __('academic_cycle.stage_tabs.issues.krs_advisor_incomplete', [
+                'count' => $advisorIncompleteCount,
+                'total' => $totalProdi,
+            ]);
+        }
+
+        return [
+            'stage_key' => self::STAGE_KRS,
+            'counts' => [
+                'all' => $totalProdi,
+                'problem' => $problemCount,
+                'passed' => $passedCount,
+            ],
+            'action_button' => [
+                'label' => __('academic_cycle.stage_tabs.buttons.open_krs_prep'),
+                'url' => null,
+                'unavailable_menu' => 'Persiapan KRS',
+            ],
+            'deadline_strip' => null,
+            'common_issues' => $commonIssues,
+            'columns' => $columns,
+            'faculty_groups' => $this->groupStageRowsByFaculty($programs, $rowsByProdi, self::STAGE_KRS, $resultsByProdi),
+        ];
+    }
+
+    /**
+     * Build Tab 3 (Perkuliahan) 5-column faculty-grouped view model with deadline strip and external link.
+     *
+     * @param  Collection<int, StudyProgram>  $programs
+     * @param  array<int, array<string, mixed>>  $resultsByProdi
+     * @param  list<array<string, mixed>>  $deadlines
+     * @param  array{semester_start: Carbon, semester_end: Carbon, stages: array<string, array{start: Carbon, end: Carbon}>}  $dates
+     * @return array<string, mixed>
+     */
+    public function buildLectureStagePanel(
+        AcademicPeriod $period,
+        Collection $programs,
+        array $resultsByProdi,
+        array $deadlines,
+        array $dates,
+        Carbon $today,
+    ): array {
+        $totalProdi = $programs->count();
+        $attendanceFailProdiCount = 0;
+        $examFailProdiCount = 0;
+        $edlinkLowCount = 0;
+        $edlinkSum = 0.0;
+        $edlinkN = 0;
+        $onTimeLowCount = 0;
+        $withoutExamProdiCount = 0;
+
+        $uasDate = $period->final_exam_start_date?->copy()
+            ?? $dates['stages'][self::STAGE_LECTURE]['end']->copy()->subDays(14);
+        $uasDaysDiff = (int) $today->diffInDays($uasDate, false);
+        $uasShort = $uasDate->locale(app()->getLocale())->translatedFormat('j M');
+
+        $rowsByProdi = [];
+        $passedCount = 0;
+        $problemCount = 0;
+
+        foreach ($programs as $program) {
+            $pid = (int) $program->getKey();
+            $res = $resultsByProdi[$pid] ?? null;
+            $status = (string) ($res['lecture_status'] ?? AcademicCycleProdiResult::STATUS_NO_DATA);
+            $score = (int) ($res['lecture_score'] ?? 0);
+            $cp = (array) ($res['checkpoints'][self::STAGE_LECTURE] ?? []);
+            $meta = (array) ($res['checkpoints']['_meta'] ?? []);
+
+            $isPassed = $status === AcademicCycleProdiResult::STATUS_PASSED;
+            if ($isPassed) {
+                $passedCount++;
+            } else {
+                $problemCount++;
+            }
+
+            // Edlink stats
+            $edlinkRaw = $cp['edlink_sync']['raw'] ?? null;
+            if (is_numeric($edlinkRaw)) {
+                $edlinkSum += (float) $edlinkRaw;
+                $edlinkN++;
+                if ((float) $edlinkRaw < 90.0) {
+                    $edlinkLowCount++;
+                }
+            }
+            if (in_array((string) ($cp['attendance_on_time']['state'] ?? 'na'), ['fail', 'warn'], true)) {
+                $onTimeLowCount++;
+            }
+            $classesWithoutExam = (int) ($meta['classes_without_exam_count'] ?? ($cp['classes_have_uts_uas']['raw'] ?? 0));
+            $examsOutside = (int) ($meta['exams_outside_calendar_count'] ?? ($cp['exam_matches_period_calendar']['raw'] ?? 0));
+            if ($classesWithoutExam > 0) {
+                $withoutExamProdiCount++;
+            }
+
+            // Col 2: Jadwal, dosen & sesi kuliah
+            $col2Issues = [];
+            if (in_array((string) ($cp['classes_have_lecturer']['state'] ?? 'na'), ['fail', 'warn'], true)) {
+                $col2Issues[] = 'Pengajar '.number_format((float) ($cp['classes_have_lecturer']['raw'] ?? 0), 0, ',', '.').'%';
+            }
+            if (in_array((string) ($cp['sessions_completed']['state'] ?? 'na'), ['fail', 'warn'], true)) {
+                $col2Issues[] = 'Sesi '.number_format((float) ($cp['sessions_completed']['raw'] ?? 0), 0, ',', '.').'%';
+            }
+            if (in_array((string) ($cp['edlink_sync']['state'] ?? 'na'), ['fail', 'warn'], true)) {
+                $col2Issues[] = 'Edlink '.number_format((float) ($cp['edlink_sync']['raw'] ?? 0), 0, ',', '.').'%';
+            }
+            if (in_array((string) ($cp['lecture_schedule_complete']['state'] ?? 'na'), ['fail', 'warn'], true)) {
+                $col2Issues[] = 'Jadwal '.(string) ($cp['lecture_schedule_complete']['display'] ?? 'belum lengkap');
+            }
+            $col2Cell = $col2Issues !== []
+                ? ['kind' => 'warn', 'text' => $col2Issues[0], 'extra_chip' => count($col2Issues) > 1 ? '+'.(count($col2Issues) - 1) : null]
+                : ['kind' => 'check', 'text' => '', 'extra_chip' => null];
+
+            // Col 3: Presensi
+            $col3Issues = [];
+            $col3HasFail = false;
+            if (in_array((string) ($cp['attendance_on_time']['state'] ?? 'na'), ['fail', 'warn'], true)) {
+                $col3Issues[] = 'Presensi tepat waktu '.number_format((float) ($cp['attendance_on_time']['raw'] ?? 0), 0, ',', '.').'%';
+                if (($cp['attendance_on_time']['state'] ?? '') === 'fail') {
+                    $col3HasFail = true;
+                }
+            }
+            if (in_array((string) ($cp['attendance_recorded']['state'] ?? 'na'), ['fail', 'warn'], true)) {
+                $col3Issues[] = 'Presensi tercatat '.number_format((float) ($cp['attendance_recorded']['raw'] ?? 0), 0, ',', '.').'%';
+                if (($cp['attendance_recorded']['state'] ?? '') === 'fail') {
+                    $col3HasFail = true;
+                }
+            }
+            if ($col3HasFail) {
+                $attendanceFailProdiCount++;
+            }
+            $col3Cell = $col3Issues !== []
+                ? ['kind' => $col3HasFail ? 'fail' : 'warn', 'text' => $col3Issues[0], 'extra_chip' => count($col3Issues) > 1 ? '+'.(count($col3Issues) - 1) : null]
+                : ['kind' => 'check', 'text' => '', 'extra_chip' => null];
+
+            // Col 4: Ujian & cetak kartu
+            $col4Issues = [];
+            $col4HasFail = false;
+            if ($classesWithoutExam > 0) {
+                $col4Issues[] = sprintf('%d kelas tanpa ujian', $classesWithoutExam);
+                $col4HasFail = true;
+            }
+            if ($examsOutside > 0) {
+                $col4Issues[] = sprintf('%d ujian di luar kalender', $examsOutside);
+                $col4HasFail = true;
+            }
+            if (($cp['exam_card_permission_dated']['state'] ?? 'pass') !== 'pass') {
+                $col4Issues[] = 'Izin cetak kartu tanpa tanggal';
+                $col4HasFail = true;
+            }
+            if (($cp['card_open_before_first_exam']['state'] ?? 'pass') !== 'pass') {
+                $col4Issues[] = 'Cetak kartu belum dibuka';
+                $col4HasFail = true;
+            }
+            if ($col4HasFail) {
+                $examFailProdiCount++;
+            }
+            $col4Cell = $col4Issues !== []
+                ? ['kind' => $col4HasFail ? 'fail' : 'warn', 'text' => $col4Issues[0], 'extra_chip' => count($col4Issues) > 1 ? '+'.(count($col4Issues) - 1) : null]
+                : ['kind' => 'check', 'text' => '', 'extra_chip' => null];
+
+            $overdueNote = null;
+            if ($uasDaysDiff < 0 && ! $isPassed) {
+                $overdueNote = sprintf('%s UAS dimulai sudah lewat %d hari', $uasShort, abs($uasDaysDiff));
+            }
+
+            $rowsByProdi[$pid] = [
+                'study_program_id' => $pid,
+                'program_name' => $program->formatted_name,
+                'status' => $status,
+                'filter_bucket' => $isPassed ? 'passed' : 'problem',
+                'overdue_note' => $overdueNote,
+                'stage3_incomplete_badge' => false,
+                'score_display' => $status === AcademicCycleProdiResult::STATUS_NO_DATA ? '–' : $score.'%',
+                'score_tone' => $status === AcademicCycleProdiResult::STATUS_NO_DATA ? 'muted' : ($score >= 80 ? 'success' : ($score >= 55 ? 'warning' : 'danger')),
+                'cells' => [$col2Cell, $col3Cell, $col4Cell],
+            ];
+        }
+
+        $columns = [
+            [
+                'key' => 'program',
+                'label' => __('academic_cycle.columns.study_program'),
+                'mandatory' => false,
+                'sublabel' => __('academic_cycle.stage_tabs.columns.perkuliahan.prodi_sublabel'),
+                'sublabel_tone' => 'muted',
+                'align' => 'left',
+            ],
+            [
+                'key' => 'schedule_lecturers_sessions',
+                'label' => __('academic_cycle.stage_tabs.columns.perkuliahan.schedule_lecturers_sessions'),
+                'mandatory' => true,
+                'sublabel' => null,
+                'sublabel_tone' => 'muted',
+                'align' => 'center',
+            ],
+            [
+                'key' => 'attendance',
+                'label' => __('academic_cycle.stage_tabs.columns.perkuliahan.attendance'),
+                'mandatory' => true,
+                'sublabel' => $attendanceFailProdiCount > 0
+                    ? __('academic_cycle.stage_tabs.columns.perkuliahan.not_achieved_sublabel', ['count' => $attendanceFailProdiCount])
+                    : null,
+                'sublabel_tone' => 'danger',
+                'align' => 'center',
+            ],
+            [
+                'key' => 'exams_cards',
+                'label' => __('academic_cycle.stage_tabs.columns.perkuliahan.exams_cards'),
+                'mandatory' => true,
+                'sublabel' => $examFailProdiCount > 0
+                    ? __('academic_cycle.stage_tabs.columns.perkuliahan.not_achieved_sublabel', ['count' => $examFailProdiCount])
+                    : null,
+                'sublabel_tone' => 'danger',
+                'align' => 'center',
+            ],
+            [
+                'key' => 'score',
+                'label' => __('academic_cycle.columns.score'),
+                'mandatory' => false,
+                'sublabel' => null,
+                'sublabel_tone' => 'muted',
+                'align' => 'center',
+            ],
+        ];
+
+        $commonIssues = [];
+        if ($edlinkLowCount > 0 && $edlinkN > 0 && $totalProdi > 0) {
+            $commonIssues[] = __('academic_cycle.stage_tabs.issues.edlink_sync_low', [
+                'avg' => number_format($edlinkSum / $edlinkN, 0, ',', '.'),
+                'count' => $edlinkLowCount,
+                'total' => $totalProdi,
+            ]);
+        }
+        if ($onTimeLowCount > 0 && $totalProdi > 0) {
+            $commonIssues[] = __('academic_cycle.stage_tabs.issues.attendance_on_time_low', [
+                'count' => $onTimeLowCount,
+                'total' => $totalProdi,
+            ]);
+        }
+        if ($withoutExamProdiCount > 0 && $totalProdi > 0) {
+            $commonIssues[] = __('academic_cycle.stage_tabs.issues.classes_without_exam', [
+                'count' => $withoutExamProdiCount,
+                'total' => $totalProdi,
+            ]);
+        }
+
+        $lectureDeadlines = $this->buildAppendixBDeadlines($period);
+        $lectureEndDate = $dates['stages'][self::STAGE_LECTURE]['end']->locale(app()->getLocale())->translatedFormat('j M Y');
+
+        return [
+            'stage_key' => self::STAGE_LECTURE,
+            'counts' => [
+                'all' => $totalProdi,
+                'problem' => $problemCount,
+                'passed' => $passedCount,
+            ],
+            'action_button' => [
+                'label' => __('academic_cycle.stage_tabs.buttons.open_lecture_tab'),
+                'url' => MonitoringPerkuliahanPage::getUrl(['tab' => 'perkuliahan', 'period_id' => (int) $period->getKey()], panel: 'academic'),
+                'unavailable_menu' => null,
+            ],
+            'deadline_strip' => [
+                'primary_label' => __('academic_cycle.stage_tabs.lecture_ends_pill', ['date' => $lectureEndDate]),
+                'more_count' => max(1, count($lectureDeadlines) - 1),
+                'all_deadlines' => $lectureDeadlines,
+            ],
+            'common_issues' => $commonIssues,
+            'columns' => $columns,
+            'faculty_groups' => $this->groupStageRowsByFaculty($programs, $rowsByProdi, self::STAGE_LECTURE, $resultsByProdi),
+        ];
+    }
+
+    /**
+     * Build Tab 4 (Penilaian) 6-column faculty-grouped view model with Stage 3 incomplete pill and external link.
+     *
+     * @param  Collection<int, StudyProgram>  $programs
+     * @param  array<int, array<string, mixed>>  $resultsByProdi
+     * @return array<string, mixed>
+     */
+    public function buildGradingStagePanel(AcademicPeriod $period, Collection $programs, array $resultsByProdi): array
+    {
+        $columns = [
+            ['key' => 'program', 'label' => __('academic_cycle.columns.study_program'), 'mandatory' => false, 'sublabel' => null, 'sublabel_tone' => 'muted', 'align' => 'left'],
+            ['key' => 'grades_and_lock', 'label' => __('academic_cycle.stage_tabs.columns.penilaian.grades_and_lock'), 'mandatory' => true, 'sublabel' => null, 'sublabel_tone' => 'muted', 'align' => 'center'],
+            ['key' => 'clean_data_before_khs', 'label' => __('academic_cycle.stage_tabs.columns.penilaian.clean_data_before_khs'), 'mandatory' => true, 'sublabel' => null, 'sublabel_tone' => 'muted', 'align' => 'center'],
+            ['key' => 'schedule_khs_perm', 'label' => __('academic_cycle.stage_tabs.columns.penilaian.schedule_khs_perm'), 'mandatory' => true, 'sublabel' => null, 'sublabel_tone' => 'muted', 'align' => 'center'],
+            ['key' => 'grade_quality', 'label' => __('academic_cycle.stage_tabs.columns.penilaian.grade_quality'), 'mandatory' => false, 'sublabel' => null, 'sublabel_tone' => 'muted', 'align' => 'center'],
+            ['key' => 'score', 'label' => __('academic_cycle.columns.score'), 'mandatory' => false, 'sublabel' => null, 'sublabel_tone' => 'muted', 'align' => 'center'],
+        ];
+
+        $totalProdi = $programs->count();
+        $missingScheduleCount = 0;
+        $undatedPermsCount = 0;
+        $unlockedClassesCount = 0;
+        $rowsByProdi = [];
+        $passedCount = 0;
+        $problemCount = 0;
+
+        foreach ($programs as $program) {
+            $pid = (int) $program->getKey();
+            $res = $resultsByProdi[$pid] ?? null;
+            $status = (string) ($res['grading_status'] ?? AcademicCycleProdiResult::STATUS_NO_DATA);
+            $lectureStatus = (string) ($res['lecture_status'] ?? AcademicCycleProdiResult::STATUS_NO_DATA);
+            $score = (int) ($res['grading_score'] ?? 0);
+            $cp = (array) ($res['checkpoints'][self::STAGE_GRADING] ?? []);
+            $meta = (array) ($res['checkpoints']['_meta'] ?? []);
+
+            $isNotYetDue = $status === AcademicCycleProdiResult::STATUS_NOT_YET_DUE;
+            $isPassed = $status === AcademicCycleProdiResult::STATUS_PASSED;
+
+            $missingSchedItems = (array) ($meta['missing_grading_schedule_items'] ?? []);
+            $missingPermDates = (array) ($meta['missing_grading_permission_dates'] ?? []);
+
+            if ($missingSchedItems !== [] || ($cp['grading_schedule_complete']['state'] ?? 'fail') !== 'pass') {
+                $missingScheduleCount++;
+            }
+            if ($missingPermDates !== [] || ($cp['grading_questionnaire_khs_dated']['state'] ?? 'fail') !== 'pass') {
+                $undatedPermsCount++;
+            }
+            if (in_array((string) ($cp['classes_locked']['state'] ?? 'na'), ['fail', 'warn'], true)) {
+                $unlockedClassesCount++;
+            }
+
+            if ($isPassed) {
+                $passedCount++;
+            } else {
+                $problemCount++;
+            }
+
+            // Col 2: Nilai masuk & kelas dikunci
+            $col2Issues = [];
+            $lockedNoGrade = (int) ($cp['locked_class_krs_without_grade']['raw'] ?? 0);
+            if ($lockedNoGrade > 0) {
+                $col2Issues[] = sprintf('%d terkunci tanpa nilai', $lockedNoGrade);
+            }
+            if (in_array((string) ($cp['krs_graded']['state'] ?? 'na'), ['fail', 'warn'], true)) {
+                $col2Issues[] = 'Nilai masuk '.number_format((float) ($cp['krs_graded']['raw'] ?? 0), 0, ',', '.').'%';
+            }
+            if (in_array((string) ($cp['classes_locked']['state'] ?? 'na'), ['fail', 'warn'], true)) {
+                $col2Issues[] = 'Kelas dikunci '.number_format((float) ($cp['classes_locked']['raw'] ?? 0), 0, ',', '.').'%';
+            }
+            $col2Cell = $col2Issues !== []
+                ? ['kind' => 'warn', 'text' => $col2Issues[0], 'extra_chip' => count($col2Issues) > 1 ? '+'.(count($col2Issues) - 1) : null]
+                : ['kind' => 'check', 'text' => '', 'extra_chip' => null];
+
+            // Col 3: Data bersih sebelum KHS
+            $col3Issues = [];
+            $lockMismatch = (int) ($cp['krs_lock_status_mismatch']['raw'] ?? 0);
+            $unapprovedGraded = (int) ($cp['unapproved_krs_with_grade']['raw'] ?? 0);
+            $inactiveWithCredits = (int) ($cp['inactive_leave_students_with_credits']['raw'] ?? 0);
+            if ($lockMismatch > 0) {
+                $col3Issues[] = sprintf('%d status kunci beda', $lockMismatch);
+            }
+            if ($unapprovedGraded > 0) {
+                $col3Issues[] = sprintf('%d bernilai tanpa persetujuan', $unapprovedGraded);
+            }
+            if ($inactiveWithCredits > 0) {
+                $col3Issues[] = sprintf('%d Non Aktif/Cuti punya SKS', $inactiveWithCredits);
+            }
+            $col3Cell = $col3Issues !== []
+                ? ['kind' => 'warn', 'text' => $col3Issues[0], 'extra_chip' => count($col3Issues) > 1 ? '+'.(count($col3Issues) - 1) : null]
+                : ['kind' => 'check', 'text' => '', 'extra_chip' => null];
+
+            // Col 4: Jadwal, KHS & izin
+            $col4Issues = [];
+            if ($missingPermDates !== []) {
+                $col4Issues[] = implode(', ', $missingPermDates).' tanpa tanggal';
+            } elseif (($cp['grading_questionnaire_khs_dated']['state'] ?? 'pass') !== 'pass') {
+                $col4Issues[] = 'Input nilai, Kuesioner, KHS tanpa tanggal';
+            }
+            if (($cp['khs_opened']['state'] ?? 'pass') !== 'pass') {
+                $col4Issues[] = 'KHS belum dibuka';
+            }
+            $col4Cell = $col4Issues !== []
+                ? ['kind' => 'warn', 'text' => $col4Issues[0], 'extra_chip' => count($col4Issues) > 1 ? '+'.(count($col4Issues) - 1) : null]
+                : ($isNotYetDue
+                    ? ['kind' => 'early', 'text' => '', 'extra_chip' => null]
+                    : ['kind' => 'check', 'text' => '', 'extra_chip' => null]);
+
+            // Col 5: Mutu nilai
+            if ($isNotYetDue) {
+                $col5Cell = ['kind' => 'clock', 'text' => '', 'extra_chip' => null];
+            } else {
+                $col5Issues = [];
+                if (($cp['grade_distribution']['state'] ?? 'na') === 'warn') {
+                    $col5Issues[] = 'Sebaran nilai kurang wajar';
+                }
+                if (in_array((string) ($cp['cpl_achievement']['state'] ?? 'na'), ['fail', 'warn'], true)) {
+                    $col5Issues[] = 'CPL '.number_format((float) ($cp['cpl_achievement']['raw'] ?? 0), 0, ',', '.').'%';
+                }
+                $col5Cell = $col5Issues !== []
+                    ? ['kind' => 'warn', 'text' => $col5Issues[0], 'extra_chip' => count($col5Issues) > 1 ? '+'.(count($col5Issues) - 1) : null]
+                    : (($cp['grade_distribution']['state'] ?? 'na') === 'na' && ($cp['cpl_achievement']['state'] ?? 'na') === 'na'
+                        ? ['kind' => 'clock', 'text' => '', 'extra_chip' => null]
+                        : ['kind' => 'check', 'text' => '', 'extra_chip' => null]);
+            }
+
+            $rowsByProdi[$pid] = [
+                'study_program_id' => $pid,
+                'program_name' => $program->formatted_name,
+                'status' => $status,
+                'filter_bucket' => $isPassed ? 'passed' : 'problem',
+                'overdue_note' => null,
+                'stage3_incomplete_badge' => $lectureStatus === AcademicCycleProdiResult::STATUS_NOT_ACHIEVED,
+                'score_display' => ($isNotYetDue || $status === AcademicCycleProdiResult::STATUS_NO_DATA) ? '–' : $score.'%',
+                'score_tone' => ($isNotYetDue || $status === AcademicCycleProdiResult::STATUS_NO_DATA) ? 'muted' : ($score >= 80 ? 'success' : ($score >= 55 ? 'warning' : 'danger')),
+                'cells' => [$col2Cell, $col3Cell, $col4Cell, $col5Cell],
+            ];
+        }
+
+        $commonIssues = [];
+        if ($missingScheduleCount > 0 && $totalProdi > 0) {
+            $commonIssues[] = __('academic_cycle.stage_tabs.issues.grading_dates_missing', [
+                'items' => 'Pengisian Nilai, KHS',
+                'count' => $missingScheduleCount,
+                'total' => $totalProdi,
+            ]);
+        }
+        if ($undatedPermsCount > 0 && $totalProdi > 0) {
+            $commonIssues[] = __('academic_cycle.stage_tabs.issues.grading_perms_undated', [
+                'items' => 'Input nilai, Kuesioner, KHS',
+                'count' => $undatedPermsCount,
+                'total' => $totalProdi,
+            ]);
+        }
+        if ($unlockedClassesCount > 0 && $totalProdi > 0) {
+            $commonIssues[] = __('academic_cycle.stage_tabs.issues.classes_unlocked', [
+                'count' => $unlockedClassesCount,
+                'total' => $totalProdi,
+            ]);
+        }
+
+        return [
+            'stage_key' => self::STAGE_GRADING,
+            'counts' => [
+                'all' => $totalProdi,
+                'problem' => $problemCount,
+                'passed' => $passedCount,
+            ],
+            'action_button' => [
+                'label' => __('academic_cycle.stage_tabs.buttons.open_grading_tab'),
+                'url' => MonitoringPerkuliahanPage::getUrl(['tab' => 'penilaian', 'period_id' => (int) $period->getKey()], panel: 'academic'),
+                'unavailable_menu' => null,
+            ],
+            'deadline_strip' => null,
+            'common_issues' => $commonIssues,
+            'columns' => $columns,
+            'faculty_groups' => $this->groupStageRowsByFaculty($programs, $rowsByProdi, self::STAGE_GRADING, $resultsByProdi),
+        ];
+    }
+
+    /**
+     * Group stage rows by Faculty with collapsible summary headers (zero @php in Blade).
+     *
+     * @param  Collection<int, StudyProgram>  $programs
+     * @param  array<int, array<string, mixed>>  $rowsByProdi
+     * @param  array<int, array<string, mixed>>  $resultsByProdi
+     * @return list<array<string, mixed>>
+     */
+    public function groupStageRowsByFaculty(
+        Collection $programs,
+        array $rowsByProdi,
+        string $stageKey,
+        array $resultsByProdi,
+    ): array {
+        $groups = [];
+        foreach ($programs as $program) {
+            $pid = (int) $program->getKey();
+            if (! isset($rowsByProdi[$pid])) {
+                continue;
+            }
+            $fid = (int) ($program->faculty_id ?? 0);
+            $fname = strtoupper((string) ($program->faculty?->name ?? __('academic_cycle.report.no_faculty')));
+            if (! isset($groups[$fid])) {
+                $groups[$fid] = [
+                    'faculty_id' => $fid,
+                    'faculty_name' => $fname,
+                    'rows' => [],
+                    'not_achieved' => 0,
+                    'needs_attention' => 0,
+                    'early_findings' => 0,
+                ];
+            }
+
+            $row = $rowsByProdi[$pid];
+            $groups[$fid]['rows'][] = $row;
+
+            $st = (string) ($row['status'] ?? '');
+            if (in_array($st, [AcademicCycleProdiResult::STATUS_NOT_ACHIEVED, AcademicCycleProdiResult::STATUS_BLOCKED], true)) {
+                $groups[$fid]['not_achieved']++;
+            } elseif ($st === AcademicCycleProdiResult::STATUS_NEEDS_ATTENTION) {
+                $groups[$fid]['needs_attention']++;
+            }
+
+            foreach ((array) ($resultsByProdi[$pid]['checkpoints'][$stageKey] ?? []) as $cp) {
+                if (in_array((string) ($cp['state'] ?? ''), ['fail', 'warn'], true)) {
+                    $groups[$fid]['early_findings']++;
+                }
+            }
+        }
+
+        $result = [];
+        foreach ($groups as $g) {
+            $count = count($g['rows']);
+            if ($g['not_achieved'] > 0) {
+                $statusSummary = __('academic_cycle.stage_tabs.faculty_not_achieved', ['count' => $g['not_achieved']]);
+            } elseif ($g['needs_attention'] > 0) {
+                $statusSummary = __('academic_cycle.stage_tabs.faculty_needs_attention', ['count' => $g['needs_attention']]);
+            } elseif ($g['early_findings'] > 0) {
+                $statusSummary = __('academic_cycle.stage_tabs.faculty_early_findings', ['count' => $g['early_findings']]);
+            } else {
+                $statusSummary = __('academic_cycle.stage_tabs.faculty_all_passed');
+            }
+
+            $result[] = [
+                'faculty_id' => $g['faculty_id'],
+                'faculty_name' => $g['faculty_name'],
+                'prodi_count' => $count,
+                'prodi_count_label' => __('academic_cycle.stage_tabs.faculty_prodi_count', ['count' => $count]),
+                'status_summary' => $statusSummary,
+                'rows' => $g['rows'],
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Build the exact 4-row semester deadline reference table for Lampiran B and Tab 3's deadline modal.
+     *
+     * @return list<array{deadline: string, stage: string, date_label: string, notes: string}>
+     */
+    public function buildAppendixBDeadlines(?AcademicPeriod $period): array
+    {
+        $locale = app()->getLocale();
+        $dates = $period instanceof AcademicPeriod ? $this->resolveSemesterWindowDates($period) : null;
+
+        $lectureStart = $period?->lecture_start_date
+            ?? ($dates['stages'][self::STAGE_LECTURE]['start'] ?? null);
+        $utsStart = $period?->midterm_start_date
+            ?? ($lectureStart !== null ? $lectureStart->copy()->addDays(56) : null);
+        $uasStart = $period?->final_exam_start_date
+            ?? ($dates !== null ? $dates['stages'][self::STAGE_LECTURE]['end']->copy()->subDays(14) : null);
+        $lectureEnd = $period?->lecture_end_date
+            ?? ($dates['stages'][self::STAGE_LECTURE]['end'] ?? null);
+
+        $fmt = static fn (?Carbon $d): string => $d instanceof Carbon
+            ? $d->locale($locale)->translatedFormat('j F Y')
+            : '-';
+
+        $stageLecture = __('academic_cycle.stages.perkuliahan');
+
+        return [
+            [
+                'deadline' => __('academic_cycle.report.appendix_b.rows.lecture_start'),
+                'stage' => $stageLecture,
+                'date_label' => $fmt($lectureStart),
+                'notes' => __('academic_cycle.report.appendix_b.rows.lecture_start_note'),
+            ],
+            [
+                'deadline' => __('academic_cycle.report.appendix_b.rows.uts_start'),
+                'stage' => $stageLecture,
+                'date_label' => $fmt($utsStart),
+                'notes' => __('academic_cycle.report.appendix_b.rows.uts_start_note'),
+            ],
+            [
+                'deadline' => __('academic_cycle.report.appendix_b.rows.uas_start'),
+                'stage' => $stageLecture,
+                'date_label' => $fmt($uasStart),
+                'notes' => __('academic_cycle.report.appendix_b.rows.uas_start_note'),
+            ],
+            [
+                'deadline' => __('academic_cycle.report.appendix_b.rows.lecture_end'),
+                'stage' => $stageLecture,
+                'date_label' => $fmt($lectureEnd),
+                'notes' => __('academic_cycle.report.appendix_b.rows.lecture_end_note'),
+            ],
+        ];
     }
 
     /**
@@ -2421,7 +3615,7 @@ class AcademicCycleMonitoringService
         foreach (self::checkpointDefinitions() as $stageKey => $defs) {
             $columns = array_map(static fn (array $d): array => [
                 'key' => $d['key'],
-                'label' => $d['label'].($d['mandatory'] ? '*' : ''),
+                'label' => $d['label'].($d['mandatory'] ? ' *' : ''),
                 'target' => $d['target'],
                 'mandatory' => $d['mandatory'],
             ], $defs);

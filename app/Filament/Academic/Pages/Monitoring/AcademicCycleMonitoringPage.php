@@ -59,6 +59,8 @@ class AcademicCycleMonitoringPage extends Page implements HasForms
 
     public string $activeTab = self::TAB_AGENDA;
 
+    public string $stageFilter = 'all';
+
     public ?string $selectedDeadlineId = null;
 
     // 8-step refresh modal reactive state
@@ -220,7 +222,7 @@ class AcademicCycleMonitoringPage extends Page implements HasForms
     }
 
     /**
-     * Switch between Agenda and the 4 cycle stage stepper cards.
+     * Switch between Agenda and the 4 cycle stage stepper cards, resetting stageFilter to 'all'.
      */
     public function switchTab(string $tab): void
     {
@@ -234,7 +236,48 @@ class AcademicCycleMonitoringPage extends Page implements HasForms
 
         if (in_array($tab, $allowed, true)) {
             $this->activeTab = $tab;
+            $this->stageFilter = 'all';
+            unset($this->activeStagePanel, $this->activeStageTable);
         }
+    }
+
+    /**
+     * Filter stage tab rows by Semua ('all'), Bermasalah ('problem'), or Lolos ('passed').
+     */
+    public function setStageFilter(string $filter): void
+    {
+        if (in_array($filter, ['all', 'problem', 'passed'], true)) {
+            $this->stageFilter = $filter;
+            unset($this->activeStagePanel);
+        }
+    }
+
+    /**
+     * Show a clean Filament info notification for monitoring sub-pages not yet built.
+     */
+    public function openUnavailableMonitoringNotice(string $menu): void
+    {
+        Notification::make()
+            ->info()
+            ->title(__('academic_cycle.notifications.monitoring_unavailable_title', ['menu' => $menu]))
+            ->body(__('academic_cycle.notifications.monitoring_unavailable_body', ['menu' => $menu]))
+            ->send();
+    }
+
+    /**
+     * Open the semester lecture deadlines modal from Tab 3 (Perkuliahan).
+     */
+    public function openLectureDeadlinesModal(): void
+    {
+        $this->dispatch('open-modal', id: 'cycle-lecture-deadlines-modal');
+    }
+
+    /**
+     * Close the semester lecture deadlines modal.
+     */
+    public function closeLectureDeadlinesModal(): void
+    {
+        $this->dispatch('close-modal', id: 'cycle-lecture-deadlines-modal');
     }
 
     /**
@@ -477,6 +520,53 @@ class AcademicCycleMonitoringPage extends Page implements HasForms
     }
 
     /**
+     * Current active stage panel (Tabs 1..4) filtered by $this->stageFilter (zero @php in Blade).
+     *
+     * @return array<string, mixed>
+     */
+    #[Computed]
+    public function activeStagePanel(): array
+    {
+        $panels = (array) ($this->viewData['stage_panels'] ?? []);
+        $panel = $panels[$this->activeTab] ?? null;
+
+        if (! is_array($panel)) {
+            return [
+                'stage_key' => $this->activeTab,
+                'counts' => ['all' => 0, 'problem' => 0, 'passed' => 0],
+                'action_button' => ['label' => '', 'url' => null, 'unavailable_menu' => null],
+                'deadline_strip' => null,
+                'common_issues' => [],
+                'columns' => [],
+                'faculty_groups' => [],
+                'filtered_faculty_groups' => [],
+            ];
+        }
+
+        $filter = $this->stageFilter;
+        $filteredGroups = [];
+
+        foreach ((array) ($panel['faculty_groups'] ?? []) as $group) {
+            $rows = array_values(array_filter(
+                (array) ($group['rows'] ?? []),
+                static fn (array $row): bool => $filter === 'all' || ($row['filter_bucket'] ?? '') === $filter,
+            ));
+
+            if ($rows === []) {
+                continue;
+            }
+
+            $group['rows'] = $rows;
+            $group['filtered_prodi_count_label'] = __('academic_cycle.stage_tabs.faculty_prodi_count', ['count' => count($rows)]);
+            $filteredGroups[] = $group;
+        }
+
+        $panel['filtered_faculty_groups'] = $filteredGroups;
+
+        return $panel;
+    }
+
+    /**
      * Current active stage table payload when viewing tabs 1..4.
      *
      * @return array{columns: list<array<string, mixed>>, rows: list<array<string, mixed>>}
@@ -522,6 +612,6 @@ class AcademicCycleMonitoringPage extends Page implements HasForms
      */
     private function clearComputedCache(): void
     {
-        unset($this->viewData, $this->selectedDeadline, $this->activeStageTable);
+        unset($this->viewData, $this->selectedDeadline, $this->activeStagePanel, $this->activeStageTable);
     }
 }

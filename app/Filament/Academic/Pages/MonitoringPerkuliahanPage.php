@@ -131,6 +131,20 @@ class MonitoringPerkuliahanPage extends Page implements HasForms
             'curriculum_year' => $curriculumYear,
             'lecture_system_id' => $lectureSystemId,
         ]);
+
+        $queryTab = strtolower((string) request()->query('tab', ''));
+        $tabMap = [
+            'perkuliahan' => self::TAB_LECTURES,
+            'lectures' => self::TAB_LECTURES,
+            'penilaian' => self::TAB_GRADING,
+            'grading' => self::TAB_GRADING,
+            'meetings' => self::TAB_MEETINGS,
+            'lecturers' => self::TAB_LECTURERS,
+            'questionnaires' => self::TAB_QUESTIONNAIRES,
+        ];
+        if (isset($tabMap[$queryTab])) {
+            $this->activeTab = $tabMap[$queryTab];
+        }
     }
 
     /**
