@@ -28,10 +28,12 @@ use App\Models\Reference\Faculty;
 use App\Models\Reference\RefEducationLevel;
 use App\Models\Reference\StudyProgram;
 use BackedEnum;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\HtmlString;
 use UnitEnum;
 
 /**
@@ -1525,6 +1527,7 @@ class AcademicCycleMonitoringService
         if (! $snapshot instanceof AcademicCycleSnapshot || ! $period instanceof AcademicPeriod) {
             return [
                 'has_snapshot' => false,
+                'snapshot_id' => null,
                 'period_id' => $academicPeriodId,
                 'period_name' => $periodName,
                 'unit_key' => $unitKey,
@@ -1664,6 +1667,7 @@ class AcademicCycleMonitoringService
 
         return [
             'has_snapshot' => true,
+            'snapshot_id' => (int) $snapshot->getKey(),
             'period_id' => (int) $period->getKey(),
             'period_name' => $periodName,
             'unit_key' => $unitKey,
@@ -2876,6 +2880,7 @@ class AcademicCycleMonitoringService
             'deadline_strip' => null,
             'common_issues' => [],
             'columns' => $columns,
+            'rows_by_prodi' => $rowsByProdi,
             'faculty_groups' => $this->groupStageRowsByFaculty($programs, $rowsByProdi, self::STAGE_CURRICULUM, $resultsByProdi),
         ];
     }
@@ -3037,6 +3042,7 @@ class AcademicCycleMonitoringService
             'deadline_strip' => null,
             'common_issues' => $commonIssues,
             'columns' => $columns,
+            'rows_by_prodi' => $rowsByProdi,
             'faculty_groups' => $this->groupStageRowsByFaculty($programs, $rowsByProdi, self::STAGE_KRS, $resultsByProdi),
         ];
     }
@@ -3283,6 +3289,7 @@ class AcademicCycleMonitoringService
             ],
             'common_issues' => $commonIssues,
             'columns' => $columns,
+            'rows_by_prodi' => $rowsByProdi,
             'faculty_groups' => $this->groupStageRowsByFaculty($programs, $rowsByProdi, self::STAGE_LECTURE, $resultsByProdi),
         ];
     }
@@ -3462,8 +3469,227 @@ class AcademicCycleMonitoringService
             'deadline_strip' => null,
             'common_issues' => $commonIssues,
             'columns' => $columns,
+            'rows_by_prodi' => $rowsByProdi,
             'faculty_groups' => $this->groupStageRowsByFaculty($programs, $rowsByProdi, self::STAGE_GRADING, $resultsByProdi),
         ];
+    }
+
+    /**
+     * Build SQLite + MySQL safe Eloquent query for the native Filament 5 Stage Table
+     * with zero N+1 eager loading and deterministic faculty + study program ordering.
+     *
+     * @return Builder<AcademicCycleProdiResult>
+     */
+    public function buildStageTableQuery(
+        int $snapshotId,
+        string $stageKey,
+        string $stageFilter,
+        string $unitKey,
+        ?int $educationLevelId,
+    ): Builder {
+        $statusColumn = match ($stageKey) {
+            self::STAGE_CURRICULUM => 'academic_cycle_prodi_results.curriculum_status',
+            self::STAGE_KRS => 'academic_cycle_prodi_results.krs_status',
+            self::STAGE_LECTURE => 'academic_cycle_prodi_results.lecture_status',
+            self::STAGE_GRADING => 'academic_cycle_prodi_results.grading_status',
+            default => null,
+        };
+
+        if ($snapshotId <= 0 || $statusColumn === null) {
+            return AcademicCycleProdiResult::query()->whereRaw('1 = 0');
+        }
+
+        [$unitType, $unitId] = $this->unitSettingService->parseUnitKey($unitKey);
+
+        $query = AcademicCycleProdiResult::query()
+            ->with(['studyProgram.faculty'])
+            ->leftJoin('ref_study_programs', 'ref_study_programs.id', '=', 'academic_cycle_prodi_results.study_program_id')
+            ->leftJoin('ref_faculties', 'ref_faculties.id', '=', 'ref_study_programs.faculty_id')
+            ->select([
+                'academic_cycle_prodi_results.*',
+                'ref_faculties.name as faculty_group_name',
+                'ref_study_programs.name as prodi_sort_name',
+            ])
+            ->where('academic_cycle_prodi_results.academic_cycle_snapshot_id', $snapshotId)
+            ->where('ref_study_programs.is_active', true);
+
+        if ($unitType === AcademicUnitSetting::UNIT_TYPE_FACULTY && $unitId !== null) {
+            $query->where('ref_study_programs.faculty_id', $unitId);
+        } elseif ($unitType === AcademicUnitSetting::UNIT_TYPE_STUDY_PROGRAM && $unitId !== null) {
+            $query->where('academic_cycle_prodi_results.study_program_id', $unitId);
+        }
+
+        if ($educationLevelId !== null && Schema::hasTable('ref_education_levels')) {
+            $level = RefEducationLevel::query()->find($educationLevelId);
+            if ($level instanceof RefEducationLevel && filled($level->code)) {
+                $query->whereRaw('UPPER(ref_study_programs.degree_level) = ?', [strtoupper(trim((string) $level->code))]);
+            }
+        }
+
+        if ($stageFilter === 'passed') {
+            $query->where($statusColumn, AcademicCycleProdiResult::STATUS_PASSED);
+        } elseif ($stageFilter === 'problem') {
+            $query->where($statusColumn, '!=', AcademicCycleProdiResult::STATUS_PASSED);
+        }
+
+        return $query
+            ->orderBy('faculty_group_name', 'asc')
+            ->orderBy('prodi_sort_name', 'asc');
+    }
+
+    /**
+     * Render a clean HTML column header for native Filament 5 stage tables with optional
+     * mandatory badge ("wajib") and sublabel (e.g. overdue count or schedule hint).
+     */
+    public function renderStageColumnHeader(
+        string $label,
+        bool $mandatory = false,
+        ?string $sublabel = null,
+        string $sublabelTone = 'muted',
+        string $align = 'center',
+    ): HtmlString {
+        $alignItems = $align === 'left' ? 'flex-start' : 'center';
+        $parts = [];
+
+        if ($mandatory) {
+            $tag = e(__('academic_cycle.stage_tabs.mandatory_tag'));
+            $parts[] = '<span style="display: inline-block; padding: 0.05rem 0.4rem; border-radius: 9999px; font-size: 0.65rem; font-weight: 700; line-height: 1.25; background: rgba(220, 38, 38, 0.12); color: #DC2626; text-transform: lowercase; white-space: nowrap;">'.$tag.'</span>';
+        }
+
+        $parts[] = '<span style="line-height: 1.3;">'.e($label).'</span>';
+
+        if (filled($sublabel)) {
+            $subStyle = $sublabelTone === 'danger'
+                ? 'font-size: 0.68rem; font-weight: 600; color: #DC2626; line-height: 1.2;'
+                : 'font-size: 0.68rem; font-weight: 500; opacity: 0.65; line-height: 1.2;';
+            $parts[] = '<span style="'.$subStyle.'">'.e((string) $sublabel).'</span>';
+        }
+
+        return new HtmlString(
+            '<span style="display: inline-flex; flex-direction: column; align-items: '.$alignItems.'; gap: 0.2rem; text-align: '.e($align).';">'
+            .implode('', $parts)
+            .'</span>'
+        );
+    }
+
+    /**
+     * Render a clean HTML Program Studi cell with optional soft-danger Stage 3 incomplete pill.
+     */
+    public function renderProgramColumnHtml(string $programName, bool $showStage3IncompleteBadge = false): HtmlString
+    {
+        $html = '<span style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem;">'
+            .'<span style="font-weight: 600;">'.e($programName).'</span>';
+
+        if ($showStage3IncompleteBadge) {
+            $pill = e(__('academic_cycle.stage_tabs.stage3_incomplete_pill'));
+            $html .= '<span style="display: inline-flex; align-items: center; padding: 0.1rem 0.45rem; border-radius: 9999px; font-size: 0.68rem; font-weight: 600; background: rgba(220, 38, 38, 0.12); color: #DC2626; white-space: nowrap;">'.$pill.'</span>';
+        }
+
+        $html .= '</span>';
+
+        return new HtmlString($html);
+    }
+
+    /**
+     * Render an overdue deadline description beneath the study program name on Tab 3 (Perkuliahan).
+     */
+    public function renderOverdueDescriptionHtml(?string $overdueNote): ?HtmlString
+    {
+        if (blank($overdueNote)) {
+            return null;
+        }
+
+        return new HtmlString(
+            '<span style="font-size: 0.72rem; font-weight: 500; color: #DC2626;">'.e((string) $overdueNote).'</span>'
+        );
+    }
+
+    /**
+     * Render a stage checkpoint cell as accessible inline SVG + text + optional "+N" chip.
+     *
+     * @param  array{kind?: string, text?: string, extra_chip?: ?string}|null  $cell
+     */
+    public function renderStageCellHtml(?array $cell): HtmlString
+    {
+        if (! is_array($cell)) {
+            return new HtmlString('<span style="opacity: 0.5;">–</span>');
+        }
+
+        $kind = (string) ($cell['kind'] ?? 'text');
+        $text = (string) ($cell['text'] ?? '');
+        $extraChip = $cell['extra_chip'] ?? null;
+
+        $svgWrap = static fn (string $path): string => '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true" style="width: 1rem; height: 1rem; flex-shrink: 0;">'.$path.'</svg>';
+
+        $iconCheck = $svgWrap('<path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />');
+        $iconWarn = $svgWrap('<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />');
+        $iconFail = $svgWrap('<path stroke-linecap="round" stroke-linejoin="round" d="m9.75 9.75 4.5 4.5m0-4.5-4.5 4.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />');
+        $iconEarly = $svgWrap('<path stroke-linecap="round" stroke-linejoin="round" d="m4.5 19.5 15-15m0 0H8.25m11.25 0v11.25" />');
+        $iconClock = $svgWrap('<path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />');
+        $iconMuted = $svgWrap('<path stroke-linecap="round" stroke-linejoin="round" d="M15 12H9m12 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />');
+
+        $mainHtml = match ($kind) {
+            'check' => '<span style="display: inline-flex; align-items: center; gap: 0.25rem; color: #16A34A; font-weight: 600;">'
+                .$iconCheck
+                .(filled($text) ? '<span>'.e($text).'</span>' : '')
+                .'</span>',
+            'warn' => '<span style="display: inline-flex; align-items: center; gap: 0.25rem; color: #D97706; font-weight: 600;">'
+                .$iconWarn
+                .'<span>'.e($text).'</span>'
+                .'</span>',
+            'fail' => '<span style="display: inline-flex; align-items: center; gap: 0.25rem; color: #DC2626; font-weight: 600;">'
+                .$iconFail
+                .'<span>'.e($text).'</span>'
+                .'</span>',
+            'early' => '<span style="display: inline-flex; align-items: center; gap: 0.25rem; color: var(--primary-600); font-weight: 600;">'
+                .$iconEarly
+                .(filled($text) ? '<span>'.e($text).'</span>' : '')
+                .'</span>',
+            'clock' => '<span style="display: inline-flex; align-items: center; opacity: 0.55;">'.$iconClock.'</span>',
+            'muted_circle' => '<span style="display: inline-flex; align-items: center; opacity: 0.45;">'.$iconMuted.'</span>',
+            default => '<span style="opacity: 0.85;">'.e($text !== '' ? $text : '–').'</span>',
+        };
+
+        $chipHtml = filled($extraChip)
+            ? '<span style="display: inline-flex; align-items: center; padding: 0.05rem 0.35rem; border-radius: 9999px; font-size: 0.68rem; font-weight: 700; background: rgba(128, 128, 128, 0.16); white-space: nowrap;">'.e((string) $extraChip).'</span>'
+            : '';
+
+        return new HtmlString(
+            '<span style="display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.3rem;">'
+            .$mainHtml
+            .$chipHtml
+            .'</span>'
+        );
+    }
+
+    /**
+     * Derive a concise faculty status summary label from a filtered list of stage rows.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     */
+    public function summarizeFilteredFacultyStatus(array $rows): string
+    {
+        $notAchieved = 0;
+        $needsAttention = 0;
+
+        foreach ($rows as $row) {
+            $status = (string) ($row['status'] ?? '');
+            if (in_array($status, [AcademicCycleProdiResult::STATUS_NOT_ACHIEVED, AcademicCycleProdiResult::STATUS_BLOCKED], true)) {
+                $notAchieved++;
+            } elseif ($status === AcademicCycleProdiResult::STATUS_NEEDS_ATTENTION) {
+                $needsAttention++;
+            }
+        }
+
+        if ($notAchieved > 0) {
+            return __('academic_cycle.stage_tabs.faculty_not_achieved', ['count' => $notAchieved]);
+        }
+
+        if ($needsAttention > 0) {
+            return __('academic_cycle.stage_tabs.faculty_needs_attention', ['count' => $needsAttention]);
+        }
+
+        return __('academic_cycle.stage_tabs.faculty_all_passed');
     }
 
     /**

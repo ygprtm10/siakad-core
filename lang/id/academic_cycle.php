@@ -112,11 +112,11 @@ return [
         'lecture_deadlines_modal_description' => 'Seluruh tenggat jadwal perkuliahan pada periode :period.',
         'stage3_incomplete_pill' => 'Tahap 3 belum tuntas',
         'faculty_prodi_count' => ':count program studi',
-        'faculty_all_passed' => 'Semua lolos',
+        'faculty_all_passed' => 'sesuai target',
         'faculty_needs_attention' => ':count perlu perhatian',
         'faculty_not_achieved' => ':count belum tercapai',
         'faculty_early_findings' => ':count temuan dini',
-        'no_matching_rows' => 'Tidak ada program studi yang sesuai dengan filter ini.',
+        'no_matching_rows' => 'Tidak ada program studi pada filter ini',
         'buttons' => [
             'open_curriculum_obe' => 'Buka Monitoring Kurikulum OBE',
             'open_krs_prep' => 'Buka Monitoring Persiapan KRS',

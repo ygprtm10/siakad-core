@@ -5,26 +5,36 @@
             display: grid;
             grid-template-columns: repeat(1, minmax(0, 1fr));
             gap: 0.75rem;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
         }
         @media (min-width: 640px) {
             .cycle-stepper-grid {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
             }
         }
-        @media (min-width: 1024px) {
+        @media (min-width: 768px) {
+            .cycle-stepper-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+        @media (min-width: 1280px) {
             .cycle-stepper-grid {
                 grid-template-columns: repeat(5, minmax(0, 1fr));
             }
         }
         .cycle-stepper-card {
             text-align: left;
-            padding: 0.875rem 0.95rem;
+            padding: 0.75rem 0.8rem;
             border-radius: 0.75rem;
             cursor: pointer;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
             gap: 0.5rem;
+            min-width: 0;
+            width: 100%;
             border: 1px solid rgba(128, 128, 128, 0.22);
             transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
         }
@@ -42,10 +52,10 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            width: 1.6rem;
-            height: 1.6rem;
+            width: 1.5rem;
+            height: 1.5rem;
             border-radius: 9999px;
-            font-size: 0.75rem;
+            font-size: 0.72rem;
             font-weight: 800;
             flex-shrink: 0;
             background: rgba(128, 128, 128, 0.14);
@@ -63,6 +73,7 @@
             font-weight: 700;
             background: rgba(255, 255, 255, 0.2);
             color: #FFFFFF;
+            flex-shrink: 0;
             white-space: nowrap;
         }
         .cycle-filter-pill {
@@ -74,6 +85,8 @@
             font-size: 0.8rem;
             font-weight: 600;
             cursor: pointer;
+            flex-shrink: 0;
+            white-space: nowrap;
             border: 1px solid rgba(128, 128, 128, 0.28);
             background: transparent;
             transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
@@ -86,23 +99,11 @@
             border-color: var(--primary-600) !important;
             color: #FFFFFF !important;
         }
-        .cycle-score-pill {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-width: 3rem;
-            padding: 0.18rem 0.55rem;
-            border-radius: 0.45rem;
-            font-size: 0.78rem;
-            font-weight: 700;
-            font-variant-numeric: tabular-nums;
-            border: 1px solid rgba(128, 128, 128, 0.28);
-        }
     </style>
 
-    <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; width: 100%; max-width: 100%; min-width: 0;">
+    <div class="min-w-0 w-full max-w-full" style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; width: 100%; max-width: 100%; min-width: 0;">
         <!-- 3 Live Filters -->
-        <div>
+        <div class="min-w-0 w-full max-w-full" style="min-width: 0; width: 100%; max-width: 100%;">
             {{ $this->form }}
         </div>
 
@@ -131,7 +132,7 @@
             </x-filament::section>
         @else
             <!-- Snapshot Status Line -->
-            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.8125rem; opacity: 0.8;">
+            <div class="min-w-0 w-full max-w-full" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.8125rem; opacity: 0.8; min-width: 0; width: 100%; max-width: 100%;">
                 <span>
                     {{ __('academic_cycle.snapshot_meta.updated_at', [
                         'time' => $this->viewData['computed_at_label'],
@@ -150,28 +151,30 @@
 
             <!-- PDDIKTI Closure Info Strip -->
             @if (! empty($this->viewData['pddikti']))
-                <x-filament::callout
-                    color="info"
-                    icon="heroicon-o-information-circle"
-                    :heading="__('academic_cycle.pddikti.strip_heading', ['period' => $this->viewData['pddikti']['prev_period_name']])"
-                    :description="$this->viewData['pddikti']['strip_message']"
-                >
-                    <x-slot name="controls">
-                        <x-filament::button
-                            type="button"
-                            size="sm"
-                            color="info"
-                            icon="heroicon-o-building-library"
-                            wire:click="openPddiktiModal"
-                        >
-                            {{ __('academic_cycle.pddikti.view_by_prodi') }}
-                        </x-filament::button>
-                    </x-slot>
-                </x-filament::callout>
+                <div class="min-w-0 w-full max-w-full" style="min-width: 0; width: 100%; max-width: 100%;">
+                    <x-filament::callout
+                        color="info"
+                        icon="heroicon-o-information-circle"
+                        :heading="__('academic_cycle.pddikti.strip_heading', ['period' => $this->viewData['pddikti']['prev_period_name']])"
+                        :description="$this->viewData['pddikti']['strip_message']"
+                    >
+                        <x-slot name="controls">
+                            <x-filament::button
+                                type="button"
+                                size="sm"
+                                color="info"
+                                icon="heroicon-o-building-library"
+                                wire:click="openPddiktiModal"
+                            >
+                                {{ __('academic_cycle.pddikti.view_by_prodi') }}
+                            </x-filament::button>
+                        </x-slot>
+                    </x-filament::callout>
+                </div>
             @endif
 
             <!-- 5 Stepper Cards (Agenda, 1 Kurikulum, 2 Persiapan KRS, 3 Perkuliahan, 4 Penilaian) -->
-            <div class="cycle-stepper-grid">
+            <div class="cycle-stepper-grid min-w-0 w-full max-w-full">
                 @foreach ($this->viewData['stepper_cards'] as $card)
                     <button
                         type="button"
@@ -179,38 +182,40 @@
                         wire:click="switchTab('{{ $card['tab'] }}')"
                         aria-label="{{ $card['aria_label'] }}"
                         aria-pressed="{{ $this->activeTab === $card['tab'] ? 'true' : 'false' }}"
-                        class="fi-section cycle-stepper-card {{ $this->activeTab === $card['tab'] ? 'cycle-stepper-card--active' : '' }}"
+                        class="fi-section cycle-stepper-card min-w-0 {{ $this->activeTab === $card['tab'] ? 'cycle-stepper-card--active' : '' }}"
                     >
-                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.4rem;">
-                            <div style="display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0;">
+                        <div class="min-w-0 w-full" style="display: flex; align-items: flex-start; justify-content: space-between; gap: 0.45rem; min-width: 0; width: 100%;">
+                            <div class="min-w-0 flex-1" style="display: flex; align-items: flex-start; gap: 0.45rem; min-width: 0; flex: 1 1 auto;">
                                 <span class="cycle-stepper-circle">
                                     @if ($card['step'] === null)
-                                        <x-filament::icon icon="heroicon-o-calendar-days" style="width: 0.95rem; height: 0.95rem;" />
+                                        <x-filament::icon icon="heroicon-o-calendar-days" style="width: 0.9rem; height: 0.9rem;" />
                                     @else
                                         {{ $card['step'] }}
                                     @endif
                                 </span>
-                                <span style="font-size: 0.875rem; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                <span class="leading-tight break-words" style="font-size: 0.8125rem; font-weight: 700; line-height: 1.25; min-width: 0; overflow-wrap: break-word;">
                                     {{ $card['title'] }}
                                 </span>
                             </div>
 
-                            @if ($this->activeTab === $card['tab'])
-                                <span class="cycle-stepper-pill-active">
-                                    {{ $card['badge_text'] }}
-                                </span>
-                            @else
-                                <x-filament::badge :color="$card['badge_color']" size="sm">
-                                    {{ $card['badge_text'] }}
-                                </x-filament::badge>
-                            @endif
+                            <span class="shrink-0 whitespace-nowrap" style="flex-shrink: 0; white-space: nowrap;">
+                                @if ($this->activeTab === $card['tab'])
+                                    <span class="cycle-stepper-pill-active shrink-0 whitespace-nowrap">
+                                        {{ $card['badge_text'] }}
+                                    </span>
+                                @else
+                                    <x-filament::badge :color="$card['badge_color']" size="sm">
+                                        {{ $card['badge_text'] }}
+                                    </x-filament::badge>
+                                @endif
+                            </span>
                         </div>
 
-                        <div style="display: grid; gap: 0.2rem;">
-                            <span style="font-size: 0.72rem; {{ $this->activeTab === $card['tab'] ? 'color: rgba(255, 255, 255, 0.86);' : 'opacity: 0.68;' }}">
+                        <div class="min-w-0 w-full" style="display: grid; gap: 0.2rem; min-width: 0; width: 100%;">
+                            <span style="font-size: 0.72rem; line-height: 1.3; {{ $this->activeTab === $card['tab'] ? 'color: rgba(255, 255, 255, 0.86);' : 'opacity: 0.68;' }}">
                                 {{ $card['schedule_line'] }}
                             </span>
-                            <span style="font-size: 0.75rem; font-weight: 600; {{ $this->activeTab === $card['tab'] ? 'color: #FFFFFF;' : ($card['summary_tone'] === 'danger' ? 'color: #DC2626;' : ($card['summary_tone'] === 'warning' ? 'color: #D97706;' : ($card['summary_tone'] === 'success' ? 'color: #16A34A;' : 'opacity: 0.72;'))) }}">
+                            <span style="font-size: 0.75rem; font-weight: 600; line-height: 1.3; {{ $this->activeTab === $card['tab'] ? 'color: #FFFFFF;' : ($card['summary_tone'] === 'danger' ? 'color: #DC2626;' : ($card['summary_tone'] === 'warning' ? 'color: #D97706;' : ($card['summary_tone'] === 'success' ? 'color: #16A34A;' : 'opacity: 0.72;'))) }}">
                                 {{ $card['summary_line'] }}
                             </span>
                         </div>
@@ -239,7 +244,7 @@
                     </x-slot>
 
                     <!-- Timeline Track -->
-                    <div style="padding: 1.5rem 0.5rem 0.5rem 0.5rem;">
+                    <div class="min-w-0 w-full max-w-full overflow-hidden" style="padding: 1.5rem 1.25rem 0.5rem 1.25rem; min-width: 0; width: 100%; max-width: 100%; overflow-x: hidden;">
                         <div style="position: relative; height: 4.5rem;">
                             <!-- Base horizontal rail -->
                             <div style="position: absolute; left: 0; right: 0; top: 1.75rem; height: 4px; border-radius: 9999px; background: rgba(148, 163, 184, 0.35);"></div>
@@ -314,7 +319,7 @@
                 </x-filament::section>
 
                 <!-- 2-Column Bottom Grid: Overdue vs Upcoming 14 Days -->
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1.25rem; align-items: start;">
+                <div class="min-w-0 w-full max-w-full" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: 1.25rem; align-items: start; min-width: 0; width: 100%; max-width: 100%;">
                     <!-- Left: Overdue Deadlines -->
                     <x-filament::section
                         :heading="__('academic_cycle.agenda.overdue_heading', ['count' => count($this->viewData['overdue_deadlines'])])"
@@ -392,267 +397,119 @@
                     </x-filament::section>
                 </div>
             @else
-                <!-- TABS 1..4: SEVIMA-ALIGNED STAGE PANEL (FILTER PILLS, CALLOUT, ACTION BUTTON, COLLAPSIBLE FACULTY TABLE) -->
-                <div style="display: grid; gap: 1rem;">
-                    <!-- Top Action & Deadline Strip -->
-                    <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">
-                        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">
+                <!-- TABS 1..4: SEVIMA-ALIGNED STAGE PANEL (TOOLBAR, CALLOUT, NATIVE FILAMENT 5 GROUPED TABLE) -->
+                <div class="min-w-0 w-full max-w-full" data-cycle-stage-panel style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; width: 100%; max-width: 100%; min-width: 0;">
+                    <!-- Stage Toolbar Row: Filter Pills + Optional Deadline Chip (Left) & Action Button (Right) -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 w-full min-w-0" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; width: 100%; max-width: 100%; min-width: 0;">
+                        <div class="flex flex-wrap items-center gap-2 min-w-0" style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0;">
+                            <button
+                                type="button"
+                                wire:click="setStageFilter('all')"
+                                class="cycle-filter-pill {{ $this->stageFilter === 'all' ? 'cycle-filter-pill--active' : '' }}"
+                            >
+                                <span>{{ __('academic_cycle.stage_tabs.filters.all') }}</span>
+                                <span>({{ $this->activeStagePanel['counts']['all'] ?? 0 }})</span>
+                            </button>
+
+                            <button
+                                type="button"
+                                wire:click="setStageFilter('problem')"
+                                class="cycle-filter-pill {{ $this->stageFilter === 'problem' ? 'cycle-filter-pill--active' : '' }}"
+                            >
+                                <span>{{ __('academic_cycle.stage_tabs.filters.problem') }}</span>
+                                <span>({{ $this->activeStagePanel['counts']['problem'] ?? 0 }})</span>
+                            </button>
+
+                            <button
+                                type="button"
+                                wire:click="setStageFilter('passed')"
+                                class="cycle-filter-pill {{ $this->stageFilter === 'passed' ? 'cycle-filter-pill--active' : '' }}"
+                            >
+                                <span>{{ __('academic_cycle.stage_tabs.filters.passed') }}</span>
+                                <span>({{ $this->activeStagePanel['counts']['passed'] ?? 0 }})</span>
+                            </button>
+
                             @if (! empty($this->activeStagePanel['deadline_strip']))
-                                <!-- Tab 3 Perkuliahan Deadline Pill + Modal Trigger -->
-                                <span style="font-size: 0.8rem; font-weight: 600; opacity: 0.78;">
-                                    {{ __('academic_cycle.stage_tabs.deadline_prefix') }}
-                                </span>
-                                <x-filament::badge color="success" icon="heroicon-o-check-circle" size="md">
-                                    {{ $this->activeStagePanel['deadline_strip']['primary_label'] }}
-                                </x-filament::badge>
-                                <x-filament::button
-                                    type="button"
-                                    size="xs"
-                                    color="gray"
-                                    wire:click="openLectureDeadlinesModal"
-                                >
-                                    {{ __('academic_cycle.stage_tabs.more_deadlines', ['count' => $this->activeStagePanel['deadline_strip']['more_count']]) }}
-                                </x-filament::button>
+                                <!-- Tab 3 Perkuliahan Deadline Chip + Modal Trigger -->
+                                <div class="flex flex-wrap items-center gap-1.5 min-w-0" style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-left: 0.25rem; min-width: 0;">
+                                    <span style="font-size: 0.8rem; font-weight: 600; opacity: 0.78; white-space: nowrap;">
+                                        {{ __('academic_cycle.stage_tabs.deadline_prefix') }}
+                                    </span>
+                                    <x-filament::badge color="success" icon="heroicon-o-check-circle" size="md">
+                                        {{ $this->activeStagePanel['deadline_strip']['primary_label'] }}
+                                    </x-filament::badge>
+                                    <x-filament::button
+                                        type="button"
+                                        size="xs"
+                                        color="gray"
+                                        wire:click="openLectureDeadlinesModal"
+                                    >
+                                        {{ __('academic_cycle.stage_tabs.more_deadlines', ['count' => $this->activeStagePanel['deadline_strip']['more_count']]) }}
+                                    </x-filament::button>
+                                </div>
                             @endif
                         </div>
 
-                        <!-- Top-Right Primary Action Button -->
+                        <!-- Top-Right Primary Action Button (always visible & unclipped) -->
                         @if (! empty($this->activeStagePanel['action_button']['label']))
-                            @if (! empty($this->activeStagePanel['action_button']['url']))
-                                <x-filament::button
-                                    tag="a"
-                                    :href="$this->activeStagePanel['action_button']['url']"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    color="primary"
-                                    size="sm"
-                                    icon="heroicon-o-arrow-top-right-on-square"
-                                    icon-position="after"
-                                >
-                                    {{ $this->activeStagePanel['action_button']['label'] }}
-                                </x-filament::button>
-                            @else
-                                <x-filament::button
-                                    type="button"
-                                    color="primary"
-                                    size="sm"
-                                    icon="heroicon-o-arrow-top-right-on-square"
-                                    icon-position="after"
-                                    wire:click="openUnavailableMonitoringNotice('{{ $this->activeStagePanel['action_button']['unavailable_menu'] }}')"
-                                >
-                                    {{ $this->activeStagePanel['action_button']['label'] }}
-                                </x-filament::button>
-                            @endif
+                            <div class="shrink-0" style="flex-shrink: 0; max-width: 100%;">
+                                @if (! empty($this->activeStagePanel['action_button']['url']))
+                                    <x-filament::button
+                                        tag="a"
+                                        :href="$this->activeStagePanel['action_button']['url']"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        color="primary"
+                                        size="sm"
+                                        icon="heroicon-o-arrow-top-right-on-square"
+                                        icon-position="after"
+                                    >
+                                        {{ $this->activeStagePanel['action_button']['label'] }}
+                                    </x-filament::button>
+                                @else
+                                    <x-filament::button
+                                        type="button"
+                                        color="primary"
+                                        size="sm"
+                                        icon="heroicon-o-arrow-top-right-on-square"
+                                        icon-position="after"
+                                        wire:click="openUnavailableMonitoringNotice('{{ $this->activeStagePanel['action_button']['unavailable_menu'] }}')"
+                                    >
+                                        {{ $this->activeStagePanel['action_button']['label'] }}
+                                    </x-filament::button>
+                                @endif
+                            </div>
                         @endif
-                    </div>
-
-                    <!-- Filter Pills: Semua / Bermasalah / Lolos -->
-                    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">
-                        <button
-                            type="button"
-                            wire:click="setStageFilter('all')"
-                            class="cycle-filter-pill {{ $this->stageFilter === 'all' ? 'cycle-filter-pill--active' : '' }}"
-                        >
-                            <span>{{ __('academic_cycle.stage_tabs.filters.all') }}</span>
-                            <span>({{ $this->activeStagePanel['counts']['all'] ?? 0 }})</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            wire:click="setStageFilter('problem')"
-                            class="cycle-filter-pill {{ $this->stageFilter === 'problem' ? 'cycle-filter-pill--active' : '' }}"
-                        >
-                            <span>{{ __('academic_cycle.stage_tabs.filters.problem') }}</span>
-                            <span>({{ $this->activeStagePanel['counts']['problem'] ?? 0 }})</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            wire:click="setStageFilter('passed')"
-                            class="cycle-filter-pill {{ $this->stageFilter === 'passed' ? 'cycle-filter-pill--active' : '' }}"
-                        >
-                            <span>{{ __('academic_cycle.stage_tabs.filters.passed') }}</span>
-                            <span>({{ $this->activeStagePanel['counts']['passed'] ?? 0 }})</span>
-                        </button>
                     </div>
 
                     <!-- Conditional Warning Callout: Masalah di banyak program studi -->
                     @if (! empty($this->activeStagePanel['common_issues']))
-                        <x-filament::callout
-                            color="warning"
-                            icon="heroicon-o-exclamation-triangle"
-                            :heading="__('academic_cycle.stage_tabs.common_issues_heading')"
-                        >
-                            <ul style="margin: 0.35rem 0 0 0; padding-left: 0; list-style: none; display: grid; gap: 0.25rem; font-size: 0.8125rem;">
-                                @foreach ($this->activeStagePanel['common_issues'] as $issueText)
-                                    <li style="display: flex; align-items: flex-start; gap: 0.4rem;">
-                                        <span style="font-weight: 800; color: #D97706;">!</span>
-                                        <span>{{ $issueText }}</span>
-                                    </li>
-                                @endforeach
-                            </ul>
-                        </x-filament::callout>
+                        <div class="min-w-0 w-full max-w-full" style="min-width: 0; width: 100%; max-width: 100%;">
+                            <x-filament::callout
+                                color="warning"
+                                icon="heroicon-o-exclamation-triangle"
+                                :heading="__('academic_cycle.stage_tabs.common_issues_heading')"
+                            >
+                                <ul style="margin: 0.35rem 0 0 0; padding-left: 0; list-style: none; display: grid; gap: 0.25rem; font-size: 0.8125rem;">
+                                    @foreach ($this->activeStagePanel['common_issues'] as $issueText)
+                                        <li style="display: flex; align-items: flex-start; gap: 0.4rem;">
+                                            <span style="font-weight: 800; color: #D97706;">!</span>
+                                            <span>{{ $issueText }}</span>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </x-filament::callout>
+                        </div>
                     @endif
 
-                    <!-- Collapsible Faculty-Grouped Neutral Filament fi-ta-* Table -->
-                    <x-filament::section compact>
-                        <div style="overflow-x: auto;">
-                            <table class="fi-ta-table" style="width: 100%; border-collapse: collapse;">
-                                <thead>
-                                    <tr>
-                                        @foreach ($this->activeStagePanel['columns'] as $col)
-                                            <th
-                                                class="fi-ta-header-cell"
-                                                style="text-align: {{ $col['align'] ?? 'center' }}; padding: 0.7rem 0.75rem; font-size: 0.78rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.22); vertical-align: bottom; {{ ($col['key'] ?? '') === 'program' ? 'min-width: 15rem;' : 'min-width: 8rem;' }}"
-                                            >
-                                                <div style="display: inline-flex; flex-direction: column; align-items: {{ ($col['align'] ?? 'center') === 'left' ? 'flex-start' : 'center' }}; gap: 0.2rem;">
-                                                    @if (! empty($col['mandatory']))
-                                                        <span style="display: inline-block; padding: 0.05rem 0.4rem; border-radius: 9999px; font-size: 0.65rem; font-weight: 700; background: rgba(220, 38, 38, 0.12); color: #DC2626; text-transform: lowercase;">
-                                                            {{ __('academic_cycle.stage_tabs.mandatory_tag') }}
-                                                        </span>
-                                                    @endif
-                                                    <span>{{ $col['label'] }}</span>
-                                                    @if (! empty($col['sublabel']))
-                                                        <span style="font-size: 0.68rem; font-weight: 500; {{ ($col['sublabel_tone'] ?? 'muted') === 'danger' ? 'color: #DC2626;' : 'opacity: 0.65;' }}">
-                                                            {{ $col['sublabel'] }}
-                                                        </span>
-                                                    @endif
-                                                </div>
-                                            </th>
-                                        @endforeach
-                                    </tr>
-                                </thead>
+                    <!-- 100% Native Filament 5 Table with Collapsible Faculty Grouping -->
+                    <div class="min-w-0 w-full max-w-full" data-cycle-stage-table style="min-width: 0; width: 100%; max-width: 100%;">
+                        {{ $this->table }}
+                    </div>
 
-                                @forelse ($this->activeStagePanel['filtered_faculty_groups'] as $group)
-                                    <tbody
-                                        wire:key="stage-fac-{{ $this->activeTab }}-{{ $this->stageFilter }}-{{ $group['faculty_id'] }}"
-                                        x-data="{ open: true }"
-                                    >
-                                        <!-- Collapsible Faculty Header Row -->
-                                        <tr
-                                            @click="open = !open"
-                                            style="cursor: pointer; background: rgba(128, 128, 128, 0.07); border-top: 1px solid rgba(128, 128, 128, 0.2);"
-                                        >
-                                            <td colspan="{{ count($this->activeStagePanel['columns']) }}" style="padding: 0.55rem 0.75rem;">
-                                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;">
-                                                    <div style="display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.02em;">
-                                                        <span
-                                                            x-bind:style="open ? 'transform: rotate(0deg);' : 'transform: rotate(-90deg);'"
-                                                            style="display: inline-flex; transition: transform 150ms ease;"
-                                                        >
-                                                            <x-filament::icon icon="heroicon-o-chevron-down" style="width: 0.95rem; height: 0.95rem;" />
-                                                        </span>
-                                                        <span>{{ $group['faculty_name'] }}</span>
-                                                    </div>
-                                                    <span style="font-size: 0.75rem; opacity: 0.75;">
-                                                        {{ $group['filtered_prodi_count_label'] ?? $group['prodi_count_label'] }} · {{ $group['status_summary'] }}
-                                                    </span>
-                                                </div>
-                                            </td>
-                                        </tr>
-
-                                        <!-- Study Program Rows -->
-                                        @foreach ($group['rows'] as $row)
-                                            <tr
-                                                class="fi-ta-row"
-                                                wire:key="stage-row-{{ $this->activeTab }}-{{ $row['study_program_id'] }}"
-                                                x-show="open"
-                                                style="border-top: 1px solid rgba(128, 128, 128, 0.14);"
-                                            >
-                                                <!-- Column 1: Program Studi -->
-                                                <td style="padding: 0.7rem 0.75rem; font-size: 0.8125rem; font-weight: 600; vertical-align: middle;">
-                                                    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem;">
-                                                        <span>{{ $row['program_name'] }}</span>
-                                                        @if (! empty($row['stage3_incomplete_badge']))
-                                                            <span style="display: inline-flex; align-items: center; padding: 0.1rem 0.45rem; border-radius: 9999px; font-size: 0.68rem; font-weight: 600; background: rgba(220, 38, 38, 0.12); color: #DC2626;">
-                                                                {{ __('academic_cycle.stage_tabs.stage3_incomplete_pill') }}
-                                                            </span>
-                                                        @endif
-                                                    </div>
-                                                    @if (! empty($row['overdue_note']))
-                                                        <div style="margin-top: 0.2rem; font-size: 0.72rem; font-weight: 500; color: #DC2626;">
-                                                            {{ $row['overdue_note'] }}
-                                                        </div>
-                                                    @endif
-                                                </td>
-
-                                                <!-- Middle Checkpoint Group Columns -->
-                                                @foreach ($row['cells'] as $cell)
-                                                    <td style="padding: 0.7rem 0.6rem; text-align: center; font-size: 0.8rem; vertical-align: middle;">
-                                                        <div style="display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.3rem;">
-                                                            @if ($cell['kind'] === 'check')
-                                                                <span style="display: inline-flex; align-items: center; gap: 0.25rem; color: #16A34A; font-weight: 600;">
-                                                                    <x-filament::icon icon="heroicon-o-check-circle" style="width: 1rem; height: 1rem; flex-shrink: 0;" />
-                                                                    @if (filled($cell['text']))
-                                                                        <span>{{ $cell['text'] }}</span>
-                                                                    @endif
-                                                                </span>
-                                                            @elseif ($cell['kind'] === 'warn')
-                                                                <span style="display: inline-flex; align-items: center; gap: 0.25rem; color: #D97706; font-weight: 600;">
-                                                                    <x-filament::icon icon="heroicon-o-exclamation-circle" style="width: 1rem; height: 1rem; flex-shrink: 0;" />
-                                                                    <span>{{ $cell['text'] }}</span>
-                                                                </span>
-                                                            @elseif ($cell['kind'] === 'fail')
-                                                                <span style="display: inline-flex; align-items: center; gap: 0.25rem; color: #DC2626; font-weight: 600;">
-                                                                    <x-filament::icon icon="heroicon-o-x-circle" style="width: 1rem; height: 1rem; flex-shrink: 0;" />
-                                                                    <span>{{ $cell['text'] }}</span>
-                                                                </span>
-                                                            @elseif ($cell['kind'] === 'early')
-                                                                <span style="display: inline-flex; align-items: center; gap: 0.25rem; color: var(--primary-600); font-weight: 600;">
-                                                                    <x-filament::icon icon="heroicon-o-arrow-up-right" style="width: 1rem; height: 1rem; flex-shrink: 0;" />
-                                                                    @if (filled($cell['text']))
-                                                                        <span>{{ $cell['text'] }}</span>
-                                                                    @endif
-                                                                </span>
-                                                            @elseif ($cell['kind'] === 'clock')
-                                                                <span style="display: inline-flex; align-items: center; opacity: 0.55;">
-                                                                    <x-filament::icon icon="heroicon-o-clock" style="width: 1rem; height: 1rem;" />
-                                                                </span>
-                                                            @elseif ($cell['kind'] === 'muted_circle')
-                                                                <span style="display: inline-flex; align-items: center; opacity: 0.45;">
-                                                                    <x-filament::icon icon="heroicon-o-minus-circle" style="width: 1rem; height: 1rem;" />
-                                                                </span>
-                                                            @else
-                                                                <span style="opacity: 0.82;">{{ $cell['text'] }}</span>
-                                                            @endif
-
-                                                            @if (! empty($cell['extra_chip']))
-                                                                <span style="display: inline-flex; align-items: center; padding: 0.05rem 0.35rem; border-radius: 9999px; font-size: 0.68rem; font-weight: 700; background: rgba(128, 128, 128, 0.16);">
-                                                                    {{ $cell['extra_chip'] }}
-                                                                </span>
-                                                            @endif
-                                                        </div>
-                                                    </td>
-                                                @endforeach
-
-                                                <!-- Last Column: Skor -->
-                                                <td style="padding: 0.7rem 0.6rem; text-align: center; vertical-align: middle;">
-                                                    @if ($row['score_display'] === '–')
-                                                        <span style="opacity: 0.55; font-weight: 600;">–</span>
-                                                    @else
-                                                        <span class="cycle-score-pill">
-                                                            {{ $row['score_display'] }}
-                                                        </span>
-                                                    @endif
-                                                </td>
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                @empty
-                                    <tbody>
-                                        <tr class="fi-ta-row">
-                                            <td colspan="{{ max(1, count($this->activeStagePanel['columns'])) }}" style="padding: 2rem 1rem; text-align: center; font-size: 0.875rem; opacity: 0.75;">
-                                                {{ __('academic_cycle.stage_tabs.no_matching_rows') }}
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                @endforelse
-                            </table>
-                        </div>
-                        <div style="margin-top: 0.75rem; font-size: 0.75rem; opacity: 0.72;">
-                            {{ __('academic_cycle.columns.mandatory_footnote') }}
-                        </div>
-                    </x-filament::section>
+                    <div class="min-w-0 w-full max-w-full" style="font-size: 0.75rem; opacity: 0.72; min-width: 0; width: 100%; max-width: 100%;">
+                        {{ __('academic_cycle.columns.mandatory_footnote') }}
+                    </div>
                 </div>
             @endif
         @endif

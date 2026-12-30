@@ -4,6 +4,7 @@ namespace App\Filament\Academic\Pages\Monitoring;
 
 use App\Enums\UserRole;
 use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
+use App\Models\Academic\AcademicCycleProdiResult;
 use App\Models\User;
 use App\Services\Academic\AcademicCycleMonitoringService;
 use BackedEnum;
@@ -16,21 +17,30 @@ use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Grouping\Group;
+use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Computed;
 
 /**
  * SIM Akademik (/academic) Monitoring > Siklus Akademik (slug: monitoring-siklusakademik).
  * Native Filament 5 monitoring dashboard with 3 live filters, 8-step sequential refresh modal,
- * PDDIKTI closure strip + modal, 5 stepper tabs (Agenda + 4 stages), deadline reminders,
- * Ringkasan Agenda modal (copy + clean A4 portrait print), and A4 landscape full report link.
+ * PDDIKTI closure strip + modal, 5 stepper tabs (Agenda + 4 stages with native Filament Table
+ * & collapsible Faculty grouping), deadline reminders, Ringkasan Agenda modal (copy + clean
+ * A4 portrait print), and A4 landscape full report link.
  *
  * @property-read Schema $form
  */
-class AcademicCycleMonitoringPage extends Page implements HasForms
+class AcademicCycleMonitoringPage extends Page implements HasForms, HasTable
 {
     use InteractsWithForms;
+    use InteractsWithTable;
 
     public const TAB_AGENDA = 'agenda';
 
@@ -198,7 +208,7 @@ class AcademicCycleMonitoringPage extends Page implements HasForms
                             ->searchable()
                             ->native(false)
                             ->live()
-                            ->afterStateUpdated(fn () => $this->clearComputedCache()),
+                            ->afterStateUpdated(fn () => $this->refreshTableAndCache()),
 
                         Select::make('unit_key')
                             ->label(__('academic_cycle.filters.unit'))
@@ -206,7 +216,7 @@ class AcademicCycleMonitoringPage extends Page implements HasForms
                             ->searchable()
                             ->native(false)
                             ->live()
-                            ->afterStateUpdated(fn () => $this->clearComputedCache()),
+                            ->afterStateUpdated(fn () => $this->refreshTableAndCache()),
 
                         Select::make('education_level_id')
                             ->label(__('academic_cycle.filters.education_level'))
@@ -216,8 +226,190 @@ class AcademicCycleMonitoringPage extends Page implements HasForms
                             ->native(false)
                             ->nullable()
                             ->live()
-                            ->afterStateUpdated(fn () => $this->clearComputedCache()),
+                            ->afterStateUpdated(fn () => $this->refreshTableAndCache()),
                     ]),
+            ]);
+    }
+
+    /**
+     * Native Filament 5 Table for all 4 stage tabs (Kurikulum, Persiapan KRS, Perkuliahan, Penilaian)
+     * with collapsible Faculty grouping and reactive per-stage columns.
+     */
+    public function table(Table $table): Table
+    {
+        return $table
+            ->query(fn (): Builder => $this->getStageTableQuery())
+            ->defaultGroup(
+                Group::make('faculty_group_name')
+                    ->titlePrefixedWithLabel(false)
+                    ->collapsible()
+                    ->getKeyFromRecordUsing(static fn (AcademicCycleProdiResult $record): string => (string) ($record->getAttribute('faculty_group_name') ?: __('academic_cycle.report.no_faculty')))
+                    ->getTitleFromRecordUsing(static fn (AcademicCycleProdiResult $record): string => strtoupper((string) ($record->getAttribute('faculty_group_name') ?: __('academic_cycle.report.no_faculty'))))
+                    ->getDescriptionFromRecordUsing(fn (AcademicCycleProdiResult $record): ?string => $this->resolveFacultyGroupDescription($record))
+                    ->orderQueryUsing(static fn (Builder $query, string $direction): Builder => $query->reorder()->orderBy('faculty_group_name', $direction)->orderBy('prodi_sort_name', 'asc')),
+            )
+            ->groupingSettingsHidden()
+            ->paginated(false)
+            ->emptyStateHeading(__('academic_cycle.stage_tabs.no_matching_rows'))
+            ->emptyStateIcon(Heroicon::OutlinedAcademicCap)
+            ->columns([
+                // Shared Column 1: Program Studi
+                TextColumn::make('prodi_sort_name')
+                    ->label(fn (): HtmlString => $this->renderStageColumnHeaderForKey('program', __('academic_cycle.columns.study_program'), false, 'left'))
+                    ->state(fn (AcademicCycleProdiResult $record): HtmlString => $this->renderProgramCell($record))
+                    ->description(fn (AcademicCycleProdiResult $record): ?HtmlString => $this->renderProgramOverdueDescription($record))
+                    ->html()
+                    ->wrap()
+                    ->extraHeaderAttributes(['style' => 'vertical-align: bottom;']),
+
+                // Tab 1: Kurikulum (5 middle columns)
+                TextColumn::make('kurikulum_active_curriculum')
+                    ->label(fn (): HtmlString => $this->renderStageColumnHeaderForKey('active_curriculum', __('academic_cycle.stage_tabs.columns.kurikulum.active_curriculum'), true))
+                    ->state(fn (AcademicCycleProdiResult $record): HtmlString => $this->renderStageCell($record, 0))
+                    ->html()
+                    ->alignCenter()
+                    ->wrap()
+                    ->visible(fn (): bool => $this->activeTab === self::TAB_CURRICULUM)
+                    ->extraHeaderAttributes(['style' => 'vertical-align: bottom;']),
+
+                TextColumn::make('kurikulum_validated_curriculum')
+                    ->label(fn (): HtmlString => $this->renderStageColumnHeaderForKey('validated_curriculum', __('academic_cycle.stage_tabs.columns.kurikulum.validated_curriculum'), true))
+                    ->state(fn (AcademicCycleProdiResult $record): HtmlString => $this->renderStageCell($record, 1))
+                    ->html()
+                    ->alignCenter()
+                    ->wrap()
+                    ->visible(fn (): bool => $this->activeTab === self::TAB_CURRICULUM)
+                    ->extraHeaderAttributes(['style' => 'vertical-align: bottom;']),
+
+                TextColumn::make('kurikulum_obe_design_score')
+                    ->label(fn (): HtmlString => $this->renderStageColumnHeaderForKey('obe_design_score', __('academic_cycle.stage_tabs.columns.kurikulum.obe_design_score')))
+                    ->state(fn (AcademicCycleProdiResult $record): HtmlString => $this->renderStageCell($record, 2))
+                    ->html()
+                    ->alignCenter()
+                    ->wrap()
+                    ->visible(fn (): bool => $this->activeTab === self::TAB_CURRICULUM)
+                    ->extraHeaderAttributes(['style' => 'vertical-align: bottom;']),
+
+                TextColumn::make('kurikulum_obe_assessment_score')
+                    ->label(fn (): HtmlString => $this->renderStageColumnHeaderForKey('obe_assessment_score', __('academic_cycle.stage_tabs.columns.kurikulum.obe_assessment_score')))
+                    ->state(fn (AcademicCycleProdiResult $record): HtmlString => $this->renderStageCell($record, 3))
+                    ->html()
+                    ->alignCenter()
+                    ->wrap()
+                    ->visible(fn (): bool => $this->activeTab === self::TAB_CURRICULUM)
+                    ->extraHeaderAttributes(['style' => 'vertical-align: bottom;']),
+
+                TextColumn::make('kurikulum_obe_stage')
+                    ->label(fn (): HtmlString => $this->renderStageColumnHeaderForKey('obe_stage', __('academic_cycle.stage_tabs.columns.kurikulum.obe_stage')))
+                    ->state(fn (AcademicCycleProdiResult $record): HtmlString => $this->renderStageCell($record, 4))
+                    ->html()
+                    ->alignCenter()
+                    ->wrap()
+                    ->visible(fn (): bool => $this->activeTab === self::TAB_CURRICULUM)
+                    ->extraHeaderAttributes(['style' => 'vertical-align: bottom;']),
+
+                // Tab 2: Persiapan KRS (3 middle columns)
+                TextColumn::make('krs_schedule_perm_classes')
+                    ->label(fn (): HtmlString => $this->renderStageColumnHeaderForKey('schedule_perm_classes', __('academic_cycle.stage_tabs.columns.persiapan_krs.schedule_perm_classes'), true))
+                    ->state(fn (AcademicCycleProdiResult $record): HtmlString => $this->renderStageCell($record, 0))
+                    ->html()
+                    ->alignCenter()
+                    ->wrap()
+                    ->visible(fn (): bool => $this->activeTab === self::TAB_KRS)
+                    ->extraHeaderAttributes(['style' => 'vertical-align: bottom;']),
+
+                TextColumn::make('krs_students_advisors')
+                    ->label(fn (): HtmlString => $this->renderStageColumnHeaderForKey('students_advisors', __('academic_cycle.stage_tabs.columns.persiapan_krs.students_advisors'), true))
+                    ->state(fn (AcademicCycleProdiResult $record): HtmlString => $this->renderStageCell($record, 1))
+                    ->html()
+                    ->alignCenter()
+                    ->wrap()
+                    ->visible(fn (): bool => $this->activeTab === self::TAB_KRS)
+                    ->extraHeaderAttributes(['style' => 'vertical-align: bottom;']),
+
+                TextColumn::make('krs_akm_bills')
+                    ->label(fn (): HtmlString => $this->renderStageColumnHeaderForKey('akm_bills', __('academic_cycle.stage_tabs.columns.persiapan_krs.akm_bills')))
+                    ->state(fn (AcademicCycleProdiResult $record): HtmlString => $this->renderStageCell($record, 2))
+                    ->html()
+                    ->alignCenter()
+                    ->wrap()
+                    ->visible(fn (): bool => $this->activeTab === self::TAB_KRS)
+                    ->extraHeaderAttributes(['style' => 'vertical-align: bottom;']),
+
+                // Tab 3: Perkuliahan (3 middle columns)
+                TextColumn::make('lecture_schedule_lecturers_sessions')
+                    ->label(fn (): HtmlString => $this->renderStageColumnHeaderForKey('schedule_lecturers_sessions', __('academic_cycle.stage_tabs.columns.perkuliahan.schedule_lecturers_sessions'), true))
+                    ->state(fn (AcademicCycleProdiResult $record): HtmlString => $this->renderStageCell($record, 0))
+                    ->html()
+                    ->alignCenter()
+                    ->wrap()
+                    ->visible(fn (): bool => $this->activeTab === self::TAB_LECTURE)
+                    ->extraHeaderAttributes(['style' => 'vertical-align: bottom;']),
+
+                TextColumn::make('lecture_attendance')
+                    ->label(fn (): HtmlString => $this->renderStageColumnHeaderForKey('attendance', __('academic_cycle.stage_tabs.columns.perkuliahan.attendance'), true))
+                    ->state(fn (AcademicCycleProdiResult $record): HtmlString => $this->renderStageCell($record, 1))
+                    ->html()
+                    ->alignCenter()
+                    ->wrap()
+                    ->visible(fn (): bool => $this->activeTab === self::TAB_LECTURE)
+                    ->extraHeaderAttributes(['style' => 'vertical-align: bottom;']),
+
+                TextColumn::make('lecture_exams_cards')
+                    ->label(fn (): HtmlString => $this->renderStageColumnHeaderForKey('exams_cards', __('academic_cycle.stage_tabs.columns.perkuliahan.exams_cards'), true))
+                    ->state(fn (AcademicCycleProdiResult $record): HtmlString => $this->renderStageCell($record, 2))
+                    ->html()
+                    ->alignCenter()
+                    ->wrap()
+                    ->visible(fn (): bool => $this->activeTab === self::TAB_LECTURE)
+                    ->extraHeaderAttributes(['style' => 'vertical-align: bottom;']),
+
+                // Tab 4: Penilaian (4 middle columns)
+                TextColumn::make('grading_grades_and_lock')
+                    ->label(fn (): HtmlString => $this->renderStageColumnHeaderForKey('grades_and_lock', __('academic_cycle.stage_tabs.columns.penilaian.grades_and_lock'), true))
+                    ->state(fn (AcademicCycleProdiResult $record): HtmlString => $this->renderStageCell($record, 0))
+                    ->html()
+                    ->alignCenter()
+                    ->wrap()
+                    ->visible(fn (): bool => $this->activeTab === self::TAB_GRADING)
+                    ->extraHeaderAttributes(['style' => 'vertical-align: bottom;']),
+
+                TextColumn::make('grading_clean_data_before_khs')
+                    ->label(fn (): HtmlString => $this->renderStageColumnHeaderForKey('clean_data_before_khs', __('academic_cycle.stage_tabs.columns.penilaian.clean_data_before_khs'), true))
+                    ->state(fn (AcademicCycleProdiResult $record): HtmlString => $this->renderStageCell($record, 1))
+                    ->html()
+                    ->alignCenter()
+                    ->wrap()
+                    ->visible(fn (): bool => $this->activeTab === self::TAB_GRADING)
+                    ->extraHeaderAttributes(['style' => 'vertical-align: bottom;']),
+
+                TextColumn::make('grading_schedule_khs_perm')
+                    ->label(fn (): HtmlString => $this->renderStageColumnHeaderForKey('schedule_khs_perm', __('academic_cycle.stage_tabs.columns.penilaian.schedule_khs_perm'), true))
+                    ->state(fn (AcademicCycleProdiResult $record): HtmlString => $this->renderStageCell($record, 2))
+                    ->html()
+                    ->alignCenter()
+                    ->wrap()
+                    ->visible(fn (): bool => $this->activeTab === self::TAB_GRADING)
+                    ->extraHeaderAttributes(['style' => 'vertical-align: bottom;']),
+
+                TextColumn::make('grading_grade_quality')
+                    ->label(fn (): HtmlString => $this->renderStageColumnHeaderForKey('grade_quality', __('academic_cycle.stage_tabs.columns.penilaian.grade_quality')))
+                    ->state(fn (AcademicCycleProdiResult $record): HtmlString => $this->renderStageCell($record, 3))
+                    ->html()
+                    ->alignCenter()
+                    ->wrap()
+                    ->visible(fn (): bool => $this->activeTab === self::TAB_GRADING)
+                    ->extraHeaderAttributes(['style' => 'vertical-align: bottom;']),
+
+                // Shared Last Column: Skor
+                TextColumn::make('stage_score')
+                    ->label(__('academic_cycle.columns.score'))
+                    ->state(fn (AcademicCycleProdiResult $record): string => $this->resolveRecordScoreDisplay($record))
+                    ->badge()
+                    ->color(fn (AcademicCycleProdiResult $record): string => $this->resolveRecordScoreColor($record))
+                    ->alignCenter()
+                    ->extraHeaderAttributes(['style' => 'vertical-align: bottom;'])
+                    ->extraAttributes(['style' => 'white-space: nowrap;']),
             ]);
     }
 
@@ -238,6 +430,7 @@ class AcademicCycleMonitoringPage extends Page implements HasForms
             $this->activeTab = $tab;
             $this->stageFilter = 'all';
             unset($this->activeStagePanel, $this->activeStageTable);
+            $this->resetTable();
         }
     }
 
@@ -249,6 +442,7 @@ class AcademicCycleMonitoringPage extends Page implements HasForms
         if (in_array($filter, ['all', 'problem', 'passed'], true)) {
             $this->stageFilter = $filter;
             unset($this->activeStagePanel);
+            $this->resetTable();
         }
     }
 
@@ -418,7 +612,7 @@ class AcademicCycleMonitoringPage extends Page implements HasForms
         $this->isRefreshing = false;
         $this->refreshCompleted = true;
         $this->refreshContext = [];
-        $this->clearComputedCache();
+        $this->refreshTableAndCache();
 
         Notification::make()
             ->success()
@@ -545,6 +739,8 @@ class AcademicCycleMonitoringPage extends Page implements HasForms
 
         $filter = $this->stageFilter;
         $filteredGroups = [];
+        $facultyDescriptions = [];
+        $service = app(AcademicCycleMonitoringService::class);
 
         foreach ((array) ($panel['faculty_groups'] ?? []) as $group) {
             $rows = array_values(array_filter(
@@ -556,14 +752,180 @@ class AcademicCycleMonitoringPage extends Page implements HasForms
                 continue;
             }
 
+            $countLabel = __('academic_cycle.stage_tabs.faculty_prodi_count', ['count' => count($rows)]);
+            $statusSummary = $filter === 'all'
+                ? (string) ($group['status_summary'] ?? $service->summarizeFilteredFacultyStatus($rows))
+                : $service->summarizeFilteredFacultyStatus($rows);
+
             $group['rows'] = $rows;
-            $group['filtered_prodi_count_label'] = __('academic_cycle.stage_tabs.faculty_prodi_count', ['count' => count($rows)]);
+            $group['filtered_prodi_count_label'] = $countLabel;
+            $group['filtered_status_summary'] = $statusSummary;
             $filteredGroups[] = $group;
+
+            $fid = (int) ($group['faculty_id'] ?? 0);
+            $facultyDescriptions[$fid] = $countLabel.' · '.$statusSummary;
+        }
+
+        $columnsByKey = [];
+        foreach ((array) ($panel['columns'] ?? []) as $col) {
+            $key = (string) ($col['key'] ?? '');
+            if ($key !== '') {
+                $columnsByKey[$key] = $col;
+            }
         }
 
         $panel['filtered_faculty_groups'] = $filteredGroups;
+        $panel['faculty_descriptions_by_id'] = $facultyDescriptions;
+        $panel['columns_by_key'] = $columnsByKey;
 
         return $panel;
+    }
+
+    /**
+     * Build the SQLite + MySQL safe Eloquent query for the active stage tab.
+     *
+     * @return Builder<AcademicCycleProdiResult>
+     */
+    private function getStageTableQuery(): Builder
+    {
+        $snapshotId = (int) ($this->viewData['snapshot_id'] ?? 0);
+        $scope = $this->resolvedScope();
+
+        return app(AcademicCycleMonitoringService::class)->buildStageTableQuery(
+            snapshotId: $snapshotId,
+            stageKey: $this->activeTab,
+            stageFilter: $this->stageFilter,
+            unitKey: (string) ($scope['unit_key'] ?? ''),
+            educationLevelId: $scope['education_level_id'],
+        );
+    }
+
+    /**
+     * Render a stage column header using active stage metadata (mandatory badge + optional sublabel).
+     */
+    private function renderStageColumnHeaderForKey(
+        string $columnKey,
+        string $fallbackLabel,
+        bool $defaultMandatory = false,
+        string $align = 'center',
+    ): HtmlString {
+        $col = $this->activeStagePanel['columns_by_key'][$columnKey] ?? null;
+
+        return app(AcademicCycleMonitoringService::class)->renderStageColumnHeader(
+            label: (string) ($col['label'] ?? $fallbackLabel),
+            mandatory: (bool) ($col['mandatory'] ?? $defaultMandatory),
+            sublabel: isset($col['sublabel']) ? (string) $col['sublabel'] : null,
+            sublabelTone: (string) ($col['sublabel_tone'] ?? 'muted'),
+            align: $align,
+        );
+    }
+
+    /**
+     * Render the Program Studi column value (with Stage 3 incomplete pill on Penilaian tab).
+     */
+    private function renderProgramCell(AcademicCycleProdiResult $record): HtmlString
+    {
+        $row = $this->resolveStageRowForRecord($record);
+        $programName = (string) ($row['program_name'] ?? $record->studyProgram?->formatted_name ?? $record->getAttribute('prodi_sort_name') ?? '-');
+        $showStage3Badge = $this->activeTab === self::TAB_GRADING
+            && $record->lecture_status === AcademicCycleProdiResult::STATUS_NOT_ACHIEVED;
+
+        return app(AcademicCycleMonitoringService::class)->renderProgramColumnHtml($programName, $showStage3Badge);
+    }
+
+    /**
+     * Render overdue deadline description beneath Program Studi on Tab 3 (Perkuliahan).
+     */
+    private function renderProgramOverdueDescription(AcademicCycleProdiResult $record): ?HtmlString
+    {
+        if ($this->activeTab !== self::TAB_LECTURE) {
+            return null;
+        }
+
+        $row = $this->resolveStageRowForRecord($record);
+
+        return app(AcademicCycleMonitoringService::class)->renderOverdueDescriptionHtml(
+            isset($row['overdue_note']) ? (string) $row['overdue_note'] : null,
+        );
+    }
+
+    /**
+     * Render a stage checkpoint cell by index for the given study program result.
+     */
+    private function renderStageCell(AcademicCycleProdiResult $record, int $cellIndex): HtmlString
+    {
+        $row = $this->resolveStageRowForRecord($record);
+        $cell = $row['cells'][$cellIndex] ?? null;
+
+        return app(AcademicCycleMonitoringService::class)->renderStageCellHtml(is_array($cell) ? $cell : null);
+    }
+
+    /**
+     * Resolve formatted stage score display ("85%" or "–") for the Skor badge column.
+     */
+    private function resolveRecordScoreDisplay(AcademicCycleProdiResult $record): string
+    {
+        $row = $this->resolveStageRowForRecord($record);
+        if (isset($row['score_display'])) {
+            return (string) $row['score_display'];
+        }
+
+        return match ($this->activeTab) {
+            self::TAB_CURRICULUM => $record->curriculum_score.'%',
+            self::TAB_KRS => $record->krs_score.'%',
+            self::TAB_LECTURE => $record->lecture_score.'%',
+            self::TAB_GRADING => $record->grading_score.'%',
+            default => '–',
+        };
+    }
+
+    /**
+     * Resolve semantic Filament badge color for the Skor column.
+     */
+    private function resolveRecordScoreColor(AcademicCycleProdiResult $record): string
+    {
+        $row = $this->resolveStageRowForRecord($record);
+        $tone = (string) ($row['score_tone'] ?? 'muted');
+
+        return match ($tone) {
+            'success' => 'success',
+            'warning' => 'warning',
+            'danger' => 'danger',
+            default => 'gray',
+        };
+    }
+
+    /**
+     * Resolve native Filament collapsible Faculty group description (e.g. "3 program studi · 2 perlu perhatian").
+     */
+    private function resolveFacultyGroupDescription(AcademicCycleProdiResult $record): ?string
+    {
+        $fid = (int) ($record->studyProgram?->faculty_id ?? 0);
+        $descriptions = (array) ($this->activeStagePanel['faculty_descriptions_by_id'] ?? []);
+
+        return isset($descriptions[$fid]) ? (string) $descriptions[$fid] : null;
+    }
+
+    /**
+     * Lookup precomputed stage row metadata for a given AcademicCycleProdiResult record.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function resolveStageRowForRecord(AcademicCycleProdiResult $record): ?array
+    {
+        $rows = (array) ($this->activeStagePanel['rows_by_prodi'] ?? []);
+        $row = $rows[(int) $record->study_program_id] ?? null;
+
+        return is_array($row) ? $row : null;
+    }
+
+    /**
+     * Clear computed cache and reset the Filament Table when top filters or snapshot change.
+     */
+    private function refreshTableAndCache(): void
+    {
+        $this->clearComputedCache();
+        $this->resetTable();
     }
 
     /**

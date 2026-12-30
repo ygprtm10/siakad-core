@@ -112,11 +112,11 @@ return [
         'lecture_deadlines_modal_description' => 'All lecture schedule deadlines for period :period.',
         'stage3_incomplete_pill' => 'Stage 3 incomplete',
         'faculty_prodi_count' => ':count study programs',
-        'faculty_all_passed' => 'All passed',
+        'faculty_all_passed' => 'on target',
         'faculty_needs_attention' => ':count need attention',
         'faculty_not_achieved' => ':count not achieved',
         'faculty_early_findings' => ':count early findings',
-        'no_matching_rows' => 'No study programs match this filter.',
+        'no_matching_rows' => 'No study programs in this filter',
         'buttons' => [
             'open_curriculum_obe' => 'Open OBE Curriculum Monitoring',
             'open_krs_prep' => 'Open KRS Preparation Monitoring',

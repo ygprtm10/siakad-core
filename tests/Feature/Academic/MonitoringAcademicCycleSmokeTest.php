@@ -161,11 +161,13 @@ class MonitoringAcademicCycleSmokeTest extends TestCase
         $this->assertStringContainsString('Perlu perhatian', $viewData['summary']['copy_text']);
         $this->assertStringContainsString('Saran utama', $viewData['summary']['copy_text']);
 
-        // Verify HTTP 200 on monitoring page after snapshot exists (Agenda + 5-column primary stepper cards)
+        // Verify HTTP 200 on monitoring page after snapshot exists (Agenda + 5-column primary stepper cards + overflow guards)
         $this->get('/academic/monitoring-siklusakademik')
             ->assertOk()
             ->assertSee('cycle-stepper-grid')
             ->assertSee('cycle-stepper-card--active')
+            ->assertSee('shrink-0 whitespace-nowrap')
+            ->assertSee('min-w-0 w-full max-w-full')
             ->assertSee('var(--primary-600)')
             ->assertSee('Agenda')
             ->assertSee('1 Kurikulum')
@@ -177,12 +179,32 @@ class MonitoringAcademicCycleSmokeTest extends TestCase
             ->assertSee('Jatuh tempo 14 hari ke depan')
             ->assertSee('Lihat per program studi');
 
-        // Verify Tab 1: Kurikulum (7 columns, filter pills, Buka Monitoring Kurikulum OBE)
+        // Verify Blade template uses native Filament Table and has zero custom stage tables
+        $bladeSource = file_get_contents(resource_path('views/filament/academic/pages/monitoring/academic-cycle-monitoring.blade.php'));
+        $this->assertIsString($bladeSource);
+        $this->assertStringContainsString('{{ $this->table }}', $bladeSource);
+        $this->assertStringNotContainsString('stage-fac-', $bladeSource);
+        $this->assertStringNotContainsString('stage-row-', $bladeSource);
+
+        $allResults = AcademicCycleProdiResult::query()
+            ->where('academic_cycle_snapshot_id', $snapshot->getKey())
+            ->get();
+
+        // Verify Tab 1: Kurikulum (native Filament Table fi-ta, collapsible Faculty grouping, 7 columns, filter pills)
+        $kurikulumPassedCount = $allResults->where('curriculum_status', AcademicCycleProdiResult::STATUS_PASSED)->count();
+        $kurikulumProblemCount = $allResults->count() - $kurikulumPassedCount;
+
         Livewire::test(AcademicCycleMonitoringPage::class)
             ->call('switchTab', 'kurikulum')
             ->assertSet('activeTab', 'kurikulum')
             ->assertSet('stageFilter', 'all')
             ->assertSee('cycle-stepper-card--active')
+            ->assertSee('fi-ta')
+            ->assertSee('fi-ta-group-header')
+            ->assertSee('flex flex-wrap items-center justify-between gap-3 w-full min-w-0')
+            ->assertDontSee('stage-fac-')
+            ->assertDontSee('stage-row-')
+            ->assertCountTableRecords($expectedProdiCount)
             ->assertSee('Kurikulum aktif')
             ->assertSee('Kurikulum tervalidasi')
             ->assertSee('Skor desain OBE')
@@ -194,31 +216,49 @@ class MonitoringAcademicCycleSmokeTest extends TestCase
             ->assertSee('Buka Monitoring Kurikulum OBE')
             ->call('setStageFilter', 'problem')
             ->assertSet('stageFilter', 'problem')
+            ->assertCountTableRecords($kurikulumProblemCount)
             ->call('setStageFilter', 'passed')
             ->assertSet('stageFilter', 'passed')
+            ->assertCountTableRecords($kurikulumPassedCount)
             ->call('openUnavailableMonitoringNotice', 'Kurikulum OBE')
             ->assertNotified('Monitoring Kurikulum OBE belum tersedia')
             ->assertOk();
 
-        // Verify Tab 2: Persiapan KRS (5 columns, filter pills reset on switch, Buka Monitoring Persiapan KRS)
+        // Verify Tab 2: Persiapan KRS (native Filament Table fi-ta, collapsible Faculty grouping, filter reset)
+        $krsPassedCount = $allResults->where('krs_status', AcademicCycleProdiResult::STATUS_PASSED)->count();
+        $krsProblemCount = $allResults->count() - $krsPassedCount;
+
         Livewire::test(AcademicCycleMonitoringPage::class)
             ->call('setStageFilter', 'problem')
             ->call('switchTab', 'persiapan_krs')
             ->assertSet('activeTab', 'persiapan_krs')
             ->assertSet('stageFilter', 'all')
+            ->assertSee('fi-ta')
+            ->assertSee('fi-ta-group-header')
+            ->assertCountTableRecords($expectedProdiCount)
             ->assertSee('Jadwal, izin &amp; kelas', false)
             ->assertSee('Mahasiswa &amp; dosen PA', false)
             ->assertSee('AKM &amp; tagihan', false)
             ->assertSee('Buka Monitoring Persiapan KRS')
+            ->call('setStageFilter', 'problem')
+            ->assertCountTableRecords($krsProblemCount)
+            ->call('setStageFilter', 'passed')
+            ->assertCountTableRecords($krsPassedCount)
             ->call('openUnavailableMonitoringNotice', 'Persiapan KRS')
             ->assertNotified('Monitoring Persiapan KRS belum tersedia')
             ->assertOk();
 
-        // Verify Tab 3: Perkuliahan (5 columns, deadline strip + modal, dynamic Monitoring > Perkuliahan URL)
+        // Verify Tab 3: Perkuliahan (native Filament Table fi-ta, collapsible Faculty grouping, deadline strip + modal)
+        $lecturePassedCount = $allResults->where('lecture_status', AcademicCycleProdiResult::STATUS_PASSED)->count();
+        $lectureProblemCount = $allResults->count() - $lecturePassedCount;
+
         Livewire::test(AcademicCycleMonitoringPage::class)
             ->call('switchTab', 'perkuliahan')
             ->assertSet('activeTab', 'perkuliahan')
             ->assertSet('stageFilter', 'all')
+            ->assertSee('fi-ta')
+            ->assertSee('fi-ta-group-header')
+            ->assertCountTableRecords($expectedProdiCount)
             ->assertSee('Tenggat:')
             ->assertSee('Kuliah berakhir')
             ->assertSee('tenggat bila berbeda')
@@ -227,21 +267,35 @@ class MonitoringAcademicCycleSmokeTest extends TestCase
             ->assertSee('Ujian &amp; cetak kartu', false)
             ->assertSee('Buka Monitoring Perkuliahan, tab Perkuliahan')
             ->assertSee('/academic/monitoring-perkuliahan?tab=perkuliahan')
+            ->call('setStageFilter', 'problem')
+            ->assertCountTableRecords($lectureProblemCount)
+            ->call('setStageFilter', 'passed')
+            ->assertCountTableRecords($lecturePassedCount)
             ->call('openLectureDeadlinesModal')
             ->assertDispatched('open-modal', id: 'cycle-lecture-deadlines-modal')
             ->assertOk();
 
-        // Verify Tab 4: Penilaian (6 columns, dynamic Monitoring > Perkuliahan ?tab=penilaian URL)
+        // Verify Tab 4: Penilaian (native Filament Table fi-ta, collapsible Faculty grouping, dynamic URL)
+        $gradingPassedCount = $allResults->where('grading_status', AcademicCycleProdiResult::STATUS_PASSED)->count();
+        $gradingProblemCount = $allResults->count() - $gradingPassedCount;
+
         Livewire::test(AcademicCycleMonitoringPage::class)
             ->call('switchTab', 'penilaian')
             ->assertSet('activeTab', 'penilaian')
             ->assertSet('stageFilter', 'all')
+            ->assertSee('fi-ta')
+            ->assertSee('fi-ta-group-header')
+            ->assertCountTableRecords($expectedProdiCount)
             ->assertSee('Nilai masuk &amp; kelas dikunci', false)
             ->assertSee('Data bersih sebelum KHS')
             ->assertSee('Jadwal, KHS &amp; izin', false)
             ->assertSee('Mutu nilai')
             ->assertSee('Buka Monitoring Perkuliahan, tab Penilaian')
             ->assertSee('/academic/monitoring-perkuliahan?tab=penilaian')
+            ->call('setStageFilter', 'problem')
+            ->assertCountTableRecords($gradingProblemCount)
+            ->call('setStageFilter', 'passed')
+            ->assertCountTableRecords($gradingPassedCount)
             ->call('switchTab', 'agenda')
             ->assertSet('activeTab', 'agenda')
             ->assertSet('stageFilter', 'all')
