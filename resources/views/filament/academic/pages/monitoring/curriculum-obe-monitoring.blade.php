@@ -139,6 +139,70 @@
         .obe-bar-fill-primary {
             background: #2563EB;
         }
+        /* Scoped full-width layout & table geometry strictly for Detail Kurikulum modal (overrides Filament .fi-ta-ctn flex shrinking without affecting outer Filament tables) */
+        .obe-detail-modal,
+        .obe-detail-modal * {
+            box-sizing: border-box;
+        }
+        .obe-detail-modal {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 1rem;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+        }
+        .obe-detail-modal .obe-surface-card {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+        }
+        .obe-detail-modal .fi-ta-ctn {
+            display: block !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            border-radius: 0.65rem;
+            border: 1px solid rgba(128, 128, 128, 0.22);
+            overflow: hidden;
+        }
+        .obe-detail-modal .fi-ta-content-ctn {
+            display: block !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            overflow-x: auto;
+        }
+        .obe-detail-modal table.fi-ta-table {
+            display: table !important;
+            width: 100% !important;
+            min-width: 100% !important;
+            border-collapse: collapse !important;
+            table-layout: auto;
+        }
+        .obe-detail-modal table.fi-ta-table th.fi-ta-header-cell {
+            padding: 0.55rem 0.75rem !important;
+            font-size: 0.73rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            vertical-align: middle;
+            border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+            background: rgba(148, 163, 184, 0.08);
+        }
+        .obe-detail-modal table.fi-ta-table td {
+            padding: 0.55rem 0.75rem;
+            vertical-align: middle;
+        }
+        .obe-detail-modal table.fi-ta-table tr.fi-ta-row {
+            border-top: 1px solid rgba(128, 128, 128, 0.14);
+        }
+        .obe-detail-modal .fi-callout {
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+        }
     </style>
 
     <div class="min-w-0 w-full max-w-full" style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; width: 100%; max-width: 100%; min-width: 0;">
@@ -185,15 +249,14 @@
                             </div>
                         </div>
 
-                        <!-- 3 Visually Accurate Disabled Placeholder Buttons -->
+                        <!-- Outer Banner Action Buttons: Ringkasan (active), Cetak Laporan (disabled placeholder), Perbarui Data (active) -->
                         <div class="shrink-0" style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; flex-shrink: 0;">
                             <x-filament::button
                                 type="button"
                                 size="sm"
                                 color="gray"
                                 icon="heroicon-o-document-text"
-                                disabled
-                                :tooltip="__('curriculum_obe.disabled_tooltip')"
+                                wire:click="openSummaryModal"
                             >
                                 {{ __('curriculum_obe.actions.summary') }}
                             </x-filament::button>
@@ -214,8 +277,7 @@
                                 size="sm"
                                 color="primary"
                                 icon="heroicon-o-arrow-path"
-                                disabled
-                                :tooltip="__('curriculum_obe.disabled_tooltip')"
+                                wire:click="startRefresh"
                             >
                                 {{ __('curriculum_obe.actions.refresh_data') }}
                             </x-filament::button>
@@ -276,7 +338,7 @@
         </x-slot>
 
         @if ($this->selectedCurriculumDetail['found'] ?? false)
-            <div class="min-w-0 w-full max-w-full" style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; width: 100%; max-width: 100%;">
+            <div class="obe-detail-modal min-w-0 w-full max-w-full">
                 <!-- Modal Status Row + Disabled Cetak Laporan Placeholder Button -->
                 <div class="min-w-0 w-full max-w-full" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.75rem 0.9rem; border-radius: 0.65rem; border: 1px solid rgba(128, 128, 128, 0.2); background: rgba(148, 163, 184, 0.05);">
                     <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0;">
@@ -295,12 +357,13 @@
 
                     <div class="shrink-0">
                         <x-filament::button
-                            type="button"
+                            tag="a"
+                            :href="$this->selectedCurriculumDetail['print_report_url']"
+                            target="_blank"
+                            rel="noopener"
                             size="sm"
                             color="info"
                             icon="heroicon-o-printer"
-                            disabled
-                            :tooltip="__('curriculum_obe.disabled_tooltip')"
                         >
                             {{ __('curriculum_obe.actions.print_report') }}
                         </x-filament::button>
@@ -367,28 +430,31 @@
                 <!-- TAB 1: KESIAPAN (Full-Width 5-Column Flat Table, Real Links) -->
                 <!-- ====================================================================== -->
                 @if ($this->activeModalTab === \App\Filament\Academic\Pages\Monitoring\CurriculumObeMonitoringPage::MODAL_TAB_KESIAPAN)
-                    <div
-                        data-obe-tab="kesiapan"
-                        class="fi-ta-ctn min-w-0 w-full max-w-full"
-                        style="width: 100%; min-width: 0; border-radius: 0.65rem; border: 1px solid rgba(128, 128, 128, 0.2); overflow: hidden;"
-                    >
-                        <div class="fi-ta-content-ctn w-full min-w-0 overflow-x-auto" style="width: 100%; min-width: 0; overflow-x: auto;">
-                            <table class="fi-ta-table w-full" style="width: 100%; border-collapse: collapse;">
+                    <div data-obe-tab="kesiapan" class="fi-ta-ctn min-w-0 w-full max-w-full">
+                        <div class="fi-ta-content-ctn w-full min-w-0 overflow-x-auto">
+                            <table class="fi-ta-table w-full">
+                                <colgroup>
+                                    <col style="width: 34%;">
+                                    <col style="width: 11%;">
+                                    <col style="width: 10%;">
+                                    <col style="width: 15%;">
+                                    <col style="width: 30%;">
+                                </colgroup>
                                 <thead>
                                     <tr>
-                                        <th class="fi-ta-header-cell" style="text-align: left; padding: 0.6rem 0.9rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.03em; border-bottom: 1px solid rgba(128, 128, 128, 0.18);">
+                                        <th class="fi-ta-header-cell" style="width: 34%; text-align: left;">
                                             {{ __('curriculum_obe.modal.readiness.col_indicator') }}
                                         </th>
-                                        <th class="fi-ta-header-cell" style="width: 7rem; text-align: center; padding: 0.6rem 0.75rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.03em; border-bottom: 1px solid rgba(128, 128, 128, 0.18);">
+                                        <th class="fi-ta-header-cell" style="width: 11%; text-align: center;">
                                             {{ __('curriculum_obe.modal.readiness.col_fulfilled') }}
                                         </th>
-                                        <th class="fi-ta-header-cell" style="width: 6.5rem; text-align: center; padding: 0.6rem 0.75rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.03em; border-bottom: 1px solid rgba(128, 128, 128, 0.18);">
+                                        <th class="fi-ta-header-cell" style="width: 10%; text-align: center;">
                                             {{ __('curriculum_obe.modal.readiness.col_total') }}
                                         </th>
-                                        <th class="fi-ta-header-cell" style="width: 9.5rem; text-align: center; padding: 0.6rem 0.75rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.03em; border-bottom: 1px solid rgba(128, 128, 128, 0.18);">
+                                        <th class="fi-ta-header-cell" style="width: 15%; text-align: center;">
                                             {{ __('curriculum_obe.modal.readiness.col_percentage') }}
                                         </th>
-                                        <th class="fi-ta-header-cell" style="width: 17rem; text-align: right; padding: 0.6rem 0.9rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.03em; border-bottom: 1px solid rgba(128, 128, 128, 0.18);">
+                                        <th class="fi-ta-header-cell" style="width: 30%; text-align: right;">
                                             {{ __('curriculum_obe.modal.readiness.col_source_page') }}
                                         </th>
                                     </tr>
@@ -568,39 +634,51 @@
                                     :description="__('curriculum_obe.modal.per_semester.empty_description')"
                                 />
                             @else
-                                <div class="fi-ta-ctn min-w-0 w-full max-w-full" style="border-radius: 0.65rem; border: 1px solid rgba(128, 128, 128, 0.2); overflow: hidden;">
-                                    <div class="fi-ta-content-ctn w-full min-w-0 overflow-x-auto" style="width: 100%; overflow-x: auto;">
-                                        <table class="fi-ta-table w-full" style="width: 100%; border-collapse: collapse;">
+                                <div class="fi-ta-ctn min-w-0 w-full max-w-full">
+                                    <div class="fi-ta-content-ctn w-full min-w-0 overflow-x-auto">
+                                        <table class="fi-ta-table w-full">
+                                            <colgroup>
+                                                <col style="width: 13%;">
+                                                <col style="width: 12%;">
+                                                <col style="width: 9%;">
+                                                <col style="width: 6%;">
+                                                <col style="width: 10%;">
+                                                <col style="width: 8%;">
+                                                <col style="width: 11%;">
+                                                <col style="width: 8%;">
+                                                <col style="width: 12%;">
+                                                <col style="width: 11%;">
+                                            </colgroup>
                                             <thead>
                                                 <tr>
-                                                    <th class="fi-ta-header-cell" style="text-align: left; padding: 0.55rem 0.75rem; font-size: 0.72rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">
+                                                    <th class="fi-ta-header-cell" style="width: 13%; text-align: left;">
                                                         {{ __('curriculum_obe.modal.per_semester.col_semester') }}
                                                     </th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.72rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">
+                                                    <th class="fi-ta-header-cell" style="width: 12%; text-align: center;">
                                                         {{ __('curriculum_obe.modal.per_semester.col_status') }}
                                                     </th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.72rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">
+                                                    <th class="fi-ta-header-cell" style="width: 9%; text-align: center;">
                                                         {{ __('curriculum_obe.modal.per_semester.col_mk_mandatory') }}
                                                     </th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.72rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">
+                                                    <th class="fi-ta-header-cell" style="width: 6%; text-align: center;">
                                                         {{ __('curriculum_obe.modal.per_semester.col_credits') }}
                                                     </th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.72rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">
+                                                    <th class="fi-ta-header-cell" style="width: 10%; text-align: center;">
                                                         {{ __('curriculum_obe.modal.per_semester.col_mk_to_cpl') }}
                                                     </th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.72rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">
+                                                    <th class="fi-ta-header-cell" style="width: 8%; text-align: center;">
                                                         {{ __('curriculum_obe.modal.per_semester.col_cpmk') }}
                                                     </th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.72rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">
+                                                    <th class="fi-ta-header-cell" style="width: 11%; text-align: center;">
                                                         {{ __('curriculum_obe.modal.per_semester.col_cpmk_to_cpl') }}
                                                     </th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.72rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">
+                                                    <th class="fi-ta-header-cell" style="width: 8%; text-align: center;">
                                                         {{ __('curriculum_obe.modal.per_semester.col_rps') }}
                                                     </th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.72rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">
+                                                    <th class="fi-ta-header-cell" style="width: 12%; text-align: center;">
                                                         {{ __('curriculum_obe.modal.per_semester.col_eval_plan') }}
                                                     </th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.7rem; font-size: 0.72rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">
+                                                    <th class="fi-ta-header-cell" style="width: 11%; text-align: center;">
                                                         {{ __('curriculum_obe.modal.per_semester.col_readiness') }}
                                                     </th>
                                                 </tr>
@@ -697,30 +775,39 @@
                                 :description="$this->selectedCurriculumDetail['capaian_cpl']['empty_message']"
                             />
                         @else
-                            <div class="fi-ta-ctn min-w-0 w-full max-w-full" style="border-radius: 0.65rem; border: 1px solid rgba(128, 128, 128, 0.2); overflow: hidden;">
-                                <div class="fi-ta-content-ctn w-full min-w-0 overflow-x-auto" style="width: 100%; overflow-x: auto;">
-                                    <table class="fi-ta-table w-full" style="width: 100%; border-collapse: collapse;">
+                            <div class="fi-ta-ctn min-w-0 w-full max-w-full">
+                                <div class="fi-ta-content-ctn w-full min-w-0 overflow-x-auto">
+                                    <table class="fi-ta-table w-full">
+                                        <colgroup>
+                                            <col style="width: 11%;">
+                                            <col style="width: 33%;">
+                                            <col style="width: 11%;">
+                                            <col style="width: 10%;">
+                                            <col style="width: 10%;">
+                                            <col style="width: 11%;">
+                                            <col style="width: 14%;">
+                                        </colgroup>
                                         <thead>
                                             <tr>
-                                                <th class="fi-ta-header-cell" style="width: 6.5rem; text-align: left; padding: 0.55rem 0.85rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">
+                                                <th class="fi-ta-header-cell" style="width: 11%; text-align: left;">
                                                     {{ __('curriculum_obe.modal.capaian_cpl.col_code') }}
                                                 </th>
-                                                <th class="fi-ta-header-cell" style="text-align: left; padding: 0.55rem 0.85rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">
+                                                <th class="fi-ta-header-cell" style="width: 33%; text-align: left;">
                                                     {{ __('curriculum_obe.modal.capaian_cpl.col_description') }}
                                                 </th>
-                                                <th class="fi-ta-header-cell" style="width: 6.5rem; text-align: center; padding: 0.55rem 0.7rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">
+                                                <th class="fi-ta-header-cell" style="width: 11%; text-align: center;">
                                                     {{ __('curriculum_obe.modal.capaian_cpl.col_mk_count') }}
                                                 </th>
-                                                <th class="fi-ta-header-cell" style="width: 6rem; text-align: center; padding: 0.55rem 0.7rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">
+                                                <th class="fi-ta-header-cell" style="width: 10%; text-align: center;">
                                                     {{ __('curriculum_obe.modal.capaian_cpl.col_target') }}
                                                 </th>
-                                                <th class="fi-ta-header-cell" style="width: 6rem; text-align: center; padding: 0.55rem 0.7rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">
+                                                <th class="fi-ta-header-cell" style="width: 10%; text-align: center;">
                                                     {{ __('curriculum_obe.modal.capaian_cpl.col_attainment') }}
                                                 </th>
-                                                <th class="fi-ta-header-cell" style="width: 6.5rem; text-align: center; padding: 0.55rem 0.7rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">
+                                                <th class="fi-ta-header-cell" style="width: 11%; text-align: center;">
                                                     {{ __('curriculum_obe.modal.capaian_cpl.col_students_passed') }}
                                                 </th>
-                                                <th class="fi-ta-header-cell" style="width: 7.5rem; text-align: center; padding: 0.55rem 0.7rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">
+                                                <th class="fi-ta-header-cell" style="width: 14%; text-align: center;">
                                                     {{ __('curriculum_obe.modal.capaian_cpl.col_status') }}
                                                 </th>
                                             </tr>
@@ -774,22 +861,31 @@
                             </div>
 
                             <!-- Summary per CPL -->
-                            <div class="min-w-0 w-full max-w-full" style="display: grid; gap: 0.5rem;">
+                            <div class="min-w-0 w-full max-w-full" style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem;">
                                 <h3 style="margin: 0; font-size: 0.9rem; font-weight: 700;">
                                     {{ __('curriculum_obe.modal.pengukuran_cpl.summary_heading') }}
                                 </h3>
-                                <div class="fi-ta-ctn min-w-0 w-full max-w-full" style="border-radius: 0.65rem; border: 1px solid rgba(128, 128, 128, 0.2); overflow: hidden;">
+                                <div class="fi-ta-ctn min-w-0 w-full max-w-full">
                                     <div class="fi-ta-content-ctn w-full min-w-0 overflow-x-auto">
-                                        <table class="fi-ta-table w-full" style="width: 100%; border-collapse: collapse;">
+                                        <table class="fi-ta-table w-full">
+                                            <colgroup>
+                                                <col style="width: 11%;">
+                                                <col style="width: 35%;">
+                                                <col style="width: 10%;">
+                                                <col style="width: 10%;">
+                                                <col style="width: 10%;">
+                                                <col style="width: 10%;">
+                                                <col style="width: 14%;">
+                                            </colgroup>
                                             <thead>
                                                 <tr>
-                                                    <th class="fi-ta-header-cell" style="text-align: left; padding: 0.55rem 0.75rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.pengukuran_cpl.col_cpl') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: left; padding: 0.55rem 0.75rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.pengukuran_cpl.col_description') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.pengukuran_cpl.col_students') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.pengukuran_cpl.col_avg') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.pengukuran_cpl.col_min') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.pengukuran_cpl.col_max') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.pengukuran_cpl.col_passed') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 11%; text-align: left;">{{ __('curriculum_obe.modal.pengukuran_cpl.col_cpl') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 35%; text-align: left;">{{ __('curriculum_obe.modal.pengukuran_cpl.col_description') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 10%; text-align: center;">{{ __('curriculum_obe.modal.pengukuran_cpl.col_students') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 10%; text-align: center;">{{ __('curriculum_obe.modal.pengukuran_cpl.col_avg') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 10%; text-align: center;">{{ __('curriculum_obe.modal.pengukuran_cpl.col_min') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 10%; text-align: center;">{{ __('curriculum_obe.modal.pengukuran_cpl.col_max') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 14%; text-align: center;">{{ __('curriculum_obe.modal.pengukuran_cpl.col_passed') }}</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -811,22 +907,22 @@
                             </div>
 
                             <!-- Student x CPL Matrix -->
-                            <div class="min-w-0 w-full max-w-full" style="display: grid; gap: 0.5rem;">
+                            <div class="min-w-0 w-full max-w-full" style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem;">
                                 <h3 style="margin: 0; font-size: 0.9rem; font-weight: 700;">
                                     {{ __('curriculum_obe.modal.pengukuran_cpl.matrix_heading') }}
                                 </h3>
-                                <div class="fi-ta-ctn min-w-0 w-full max-w-full" style="border-radius: 0.65rem; border: 1px solid rgba(128, 128, 128, 0.2); overflow: hidden;">
+                                <div class="fi-ta-ctn min-w-0 w-full max-w-full">
                                     <div class="fi-ta-content-ctn w-full min-w-0 overflow-x-auto">
-                                        <table class="fi-ta-table w-full" style="width: 100%; border-collapse: collapse;">
+                                        <table class="fi-ta-table w-full">
                                             <thead>
                                                 <tr>
-                                                    <th class="fi-ta-header-cell" style="text-align: left; padding: 0.55rem 0.75rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.pengukuran_cpl.col_nim') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: left; padding: 0.55rem 0.75rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.pengukuran_cpl.col_student_name') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.pengukuran_cpl.col_cohort') }}</th>
+                                                    <th class="fi-ta-header-cell" style="text-align: left;">{{ __('curriculum_obe.modal.pengukuran_cpl.col_nim') }}</th>
+                                                    <th class="fi-ta-header-cell" style="text-align: left;">{{ __('curriculum_obe.modal.pengukuran_cpl.col_student_name') }}</th>
+                                                    <th class="fi-ta-header-cell" style="text-align: center;">{{ __('curriculum_obe.modal.pengukuran_cpl.col_cohort') }}</th>
                                                     @foreach ($this->selectedCurriculumDetail['pengukuran_cpl']['student_matrix_headers'] as $cplHeader)
-                                                        <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ $cplHeader }}</th>
+                                                        <th class="fi-ta-header-cell" style="text-align: center;">{{ $cplHeader }}</th>
                                                     @endforeach
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.pengukuran_cpl.col_avg') }}</th>
+                                                    <th class="fi-ta-header-cell" style="text-align: center;">{{ __('curriculum_obe.modal.pengukuran_cpl.col_avg') }}</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -848,21 +944,29 @@
                             </div>
 
                             <!-- Contributing MK / CPMK Sources -->
-                            <div class="min-w-0 w-full max-w-full" style="display: grid; gap: 0.5rem;">
+                            <div class="min-w-0 w-full max-w-full" style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem;">
                                 <h3 style="margin: 0; font-size: 0.9rem; font-weight: 700;">
                                     {{ __('curriculum_obe.modal.pengukuran_cpl.sources_heading') }}
                                 </h3>
-                                <div class="fi-ta-ctn min-w-0 w-full max-w-full" style="border-radius: 0.65rem; border: 1px solid rgba(128, 128, 128, 0.2); overflow: hidden;">
+                                <div class="fi-ta-ctn min-w-0 w-full max-w-full">
                                     <div class="fi-ta-content-ctn w-full min-w-0 overflow-x-auto">
-                                        <table class="fi-ta-table w-full" style="width: 100%; border-collapse: collapse;">
+                                        <table class="fi-ta-table w-full">
+                                            <colgroup>
+                                                <col style="width: 12%;">
+                                                <col style="width: 28%;">
+                                                <col style="width: 10%;">
+                                                <col style="width: 18%;">
+                                                <col style="width: 10%;">
+                                                <col style="width: 22%;">
+                                            </colgroup>
                                             <thead>
                                                 <tr>
-                                                    <th class="fi-ta-header-cell" style="text-align: left; padding: 0.55rem 0.75rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.pengukuran_cpl.col_course_code') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: left; padding: 0.55rem 0.75rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.pengukuran_cpl.col_course_name') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.pengukuran_cpl.col_class_name') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: left; padding: 0.55rem 0.75rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.pengukuran_cpl.col_period') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.pengukuran_cpl.col_cpmk_count') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: left; padding: 0.55rem 0.75rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.pengukuran_cpl.col_cpl_codes') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 12%; text-align: left;">{{ __('curriculum_obe.modal.pengukuran_cpl.col_course_code') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 28%; text-align: left;">{{ __('curriculum_obe.modal.pengukuran_cpl.col_course_name') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 10%; text-align: center;">{{ __('curriculum_obe.modal.pengukuran_cpl.col_class_name') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 18%; text-align: left;">{{ __('curriculum_obe.modal.pengukuran_cpl.col_period') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 10%; text-align: center;">{{ __('curriculum_obe.modal.pengukuran_cpl.col_cpmk_count') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 22%; text-align: left;">{{ __('curriculum_obe.modal.pengukuran_cpl.col_cpl_codes') }}</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -916,17 +1020,25 @@
                                 :description="$this->selectedCurriculumDetail['capaian_pl']['empty_message']"
                             />
                         @else
-                            <div class="fi-ta-ctn min-w-0 w-full max-w-full" style="border-radius: 0.65rem; border: 1px solid rgba(128, 128, 128, 0.2); overflow: hidden;">
+                            <div class="fi-ta-ctn min-w-0 w-full max-w-full">
                                 <div class="fi-ta-content-ctn w-full min-w-0 overflow-x-auto">
-                                    <table class="fi-ta-table w-full" style="width: 100%; border-collapse: collapse;">
+                                    <table class="fi-ta-table w-full">
+                                        <colgroup>
+                                            <col style="width: 12%;">
+                                            <col style="width: 36%;">
+                                            <col style="width: 14%;">
+                                            <col style="width: 12%;">
+                                            <col style="width: 12%;">
+                                            <col style="width: 14%;">
+                                        </colgroup>
                                         <thead>
                                             <tr>
-                                                <th class="fi-ta-header-cell" style="width: 6.5rem; text-align: left; padding: 0.55rem 0.85rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.capaian_pl.col_code') }}</th>
-                                                <th class="fi-ta-header-cell" style="text-align: left; padding: 0.55rem 0.85rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.capaian_pl.col_name') }}</th>
-                                                <th class="fi-ta-header-cell" style="width: 8rem; text-align: center; padding: 0.55rem 0.7rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.capaian_pl.col_mapped_cpl') }}</th>
-                                                <th class="fi-ta-header-cell" style="width: 6.5rem; text-align: center; padding: 0.55rem 0.7rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.capaian_pl.col_target') }}</th>
-                                                <th class="fi-ta-header-cell" style="width: 6.5rem; text-align: center; padding: 0.55rem 0.7rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.capaian_pl.col_attainment') }}</th>
-                                                <th class="fi-ta-header-cell" style="width: 7.5rem; text-align: center; padding: 0.55rem 0.7rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.capaian_pl.col_status') }}</th>
+                                                <th class="fi-ta-header-cell" style="width: 12%; text-align: left;">{{ __('curriculum_obe.modal.capaian_pl.col_code') }}</th>
+                                                <th class="fi-ta-header-cell" style="width: 36%; text-align: left;">{{ __('curriculum_obe.modal.capaian_pl.col_name') }}</th>
+                                                <th class="fi-ta-header-cell" style="width: 14%; text-align: center;">{{ __('curriculum_obe.modal.capaian_pl.col_mapped_cpl') }}</th>
+                                                <th class="fi-ta-header-cell" style="width: 12%; text-align: center;">{{ __('curriculum_obe.modal.capaian_pl.col_target') }}</th>
+                                                <th class="fi-ta-header-cell" style="width: 12%; text-align: center;">{{ __('curriculum_obe.modal.capaian_pl.col_attainment') }}</th>
+                                                <th class="fi-ta-header-cell" style="width: 14%; text-align: center;">{{ __('curriculum_obe.modal.capaian_pl.col_status') }}</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -955,7 +1067,7 @@
                 @elseif ($this->activeModalTab === \App\Filament\Academic\Pages\Monitoring\CurriculumObeMonitoringPage::MODAL_TAB_ANALISIS_LENGKAP)
                     <div data-obe-tab="analisis-lengkap" class="min-w-0 w-full max-w-full" style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem;">
                         <!-- Section 1: Analisis Capaian CPL per Angkatan -->
-                        <div class="obe-surface-card" style="display: grid; gap: 0.65rem;">
+                        <div class="obe-surface-card" style="gap: 0.65rem;">
                             <h3 style="margin: 0; font-size: 0.92rem; font-weight: 700;">
                                 {{ $this->selectedCurriculumDetail['analisis_lengkap']['cohort_analysis']['heading'] }}
                             </h3>
@@ -967,24 +1079,30 @@
                                     :description="$this->selectedCurriculumDetail['analisis_lengkap']['cohort_analysis']['empty_message']"
                                 />
                             @else
-                                <div class="fi-ta-ctn min-w-0 w-full max-w-full" style="border-radius: 0.5rem; border: 1px solid rgba(128, 128, 128, 0.2); overflow: hidden;">
-                                    <div class="fi-ta-content-ctn w-full overflow-x-auto">
-                                        <table class="fi-ta-table w-full" style="width: 100%; border-collapse: collapse;">
+                                <div class="fi-ta-ctn min-w-0 w-full max-w-full">
+                                    <div class="fi-ta-content-ctn w-full min-w-0 overflow-x-auto">
+                                        <table class="fi-ta-table w-full">
+                                            <colgroup>
+                                                <col style="width: 25%;">
+                                                <col style="width: 25%;">
+                                                <col style="width: 25%;">
+                                                <col style="width: 25%;">
+                                            </colgroup>
                                             <thead>
                                                 <tr>
-                                                    <th class="fi-ta-header-cell" style="text-align: left; padding: 0.5rem 0.75rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_1_col_cohort') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.5rem 0.75rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_1_col_students') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.5rem 0.75rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_1_col_avg') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.5rem 0.75rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_1_col_passed') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 25%; text-align: left;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_1_col_cohort') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 25%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_1_col_students') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 25%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_1_col_avg') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 25%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_1_col_passed') }}</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
                                                 @foreach ($this->selectedCurriculumDetail['analisis_lengkap']['cohort_analysis']['rows'] as $row)
-                                                    <tr wire:key="an-sec1-{{ $loop->index }}" class="fi-ta-row" style="border-top: 1px solid rgba(128, 128, 128, 0.14);">
-                                                        <td style="padding: 0.5rem 0.75rem; font-size: 0.8rem; font-weight: 600;">{{ $row['cohort'] }}</td>
-                                                        <td style="text-align: center; padding: 0.5rem 0.75rem; font-size: 0.8rem;">{{ $row['students'] }}</td>
-                                                        <td style="text-align: center; padding: 0.5rem 0.75rem; font-size: 0.8rem; font-weight: 700;">{{ $row['avg_label'] }}</td>
-                                                        <td style="text-align: center; padding: 0.5rem 0.75rem; font-size: 0.8rem;">{{ $row['passed_label'] }}</td>
+                                                    <tr wire:key="an-sec1-{{ $loop->index }}" class="fi-ta-row">
+                                                        <td style="font-size: 0.8rem; font-weight: 600;">{{ $row['cohort'] }}</td>
+                                                        <td style="text-align: center; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['students'] }}</td>
+                                                        <td style="text-align: center; font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums;">{{ $row['avg_label'] }}</td>
+                                                        <td style="text-align: center; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['passed_label'] }}</td>
                                                     </tr>
                                                 @endforeach
                                             </tbody>
@@ -995,7 +1113,7 @@
                         </div>
 
                         <!-- Section 2: Cakupan Pengukuran Lulusan -->
-                        <div class="obe-surface-card" style="display: grid; gap: 0.65rem;">
+                        <div class="obe-surface-card" style="gap: 0.65rem;">
                             <h3 style="margin: 0; font-size: 0.92rem; font-weight: 700;">
                                 {{ $this->selectedCurriculumDetail['analisis_lengkap']['graduate_coverage']['heading'] }}
                             </h3>
@@ -1010,30 +1128,39 @@
                                     :description="$this->selectedCurriculumDetail['analisis_lengkap']['graduate_coverage']['empty_message']"
                                 />
                             @else
-                                <div class="fi-ta-ctn min-w-0 w-full max-w-full" style="border-radius: 0.5rem; border: 1px solid rgba(128, 128, 128, 0.2); overflow: hidden;">
-                                    <div class="fi-ta-content-ctn w-full overflow-x-auto">
-                                        <table class="fi-ta-table w-full" style="width: 100%; border-collapse: collapse;">
+                                <div class="fi-ta-ctn min-w-0 w-full max-w-full">
+                                    <div class="fi-ta-content-ctn w-full min-w-0 overflow-x-auto">
+                                        <table class="fi-ta-table w-full">
+                                            <colgroup>
+                                                <col style="width: 16%;">
+                                                <col style="width: 14%;">
+                                                <col style="width: 14%;">
+                                                <col style="width: 14%;">
+                                                <col style="width: 14%;">
+                                                <col style="width: 14%;">
+                                                <col style="width: 14%;">
+                                            </colgroup>
                                             <thead>
                                                 <tr>
-                                                    <th class="fi-ta-header-cell" style="text-align: left; padding: 0.5rem 0.75rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_2_col_cohort') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.5rem 0.6rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_2_col_registered') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.5rem 0.6rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_2_col_active') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.5rem 0.6rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_2_col_graduated') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.5rem 0.6rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_2_col_exited') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.5rem 0.6rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_2_col_measured') }}</th>
-                                                    <th class="fi-ta-header-cell" style="text-align: center; padding: 0.5rem 0.6rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_2_col_coverage') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 16%; text-align: left;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_2_col_cohort') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 14%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_2_col_registered') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 14%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_2_col_active') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 14%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_2_col_graduated') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 14%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_2_col_exited') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 14%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_2_col_measured') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 14%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_2_col_coverage') }}</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
                                                 @foreach ($this->selectedCurriculumDetail['analisis_lengkap']['graduate_coverage']['rows'] as $row)
-                                                    <tr wire:key="an-sec2-{{ $loop->index }}" class="fi-ta-row" style="border-top: 1px solid rgba(128, 128, 128, 0.14);">
-                                                        <td style="padding: 0.5rem 0.75rem; font-size: 0.8rem; font-weight: 600;">{{ $row['cohort'] }}</td>
-                                                        <td style="text-align: center; padding: 0.5rem 0.6rem; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['registered'] }}</td>
-                                                        <td style="text-align: center; padding: 0.5rem 0.6rem; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['active'] }}</td>
-                                                        <td style="text-align: center; padding: 0.5rem 0.6rem; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['graduated'] }}</td>
-                                                        <td style="text-align: center; padding: 0.5rem 0.6rem; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['exited'] }}</td>
-                                                        <td style="text-align: center; padding: 0.5rem 0.6rem; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['measured'] }}</td>
-                                                        <td style="text-align: center; padding: 0.5rem 0.6rem; font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums;">{{ $row['coverage_label'] }}</td>
+                                                    <tr wire:key="an-sec2-{{ $loop->index }}" class="fi-ta-row">
+                                                        <td style="font-size: 0.8rem; font-weight: 600;">{{ $row['cohort'] }}</td>
+                                                        <td style="text-align: center; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['registered'] }}</td>
+                                                        <td style="text-align: center; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['active'] }}</td>
+                                                        <td style="text-align: center; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['graduated'] }}</td>
+                                                        <td style="text-align: center; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['exited'] }}</td>
+                                                        <td style="text-align: center; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['measured'] }}</td>
+                                                        <td style="text-align: center; font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums;">{{ $row['coverage_label'] }}</td>
                                                     </tr>
                                                 @endforeach
                                             </tbody>
@@ -1048,19 +1175,49 @@
                         </div>
 
                         <!-- Section 3: Tren Capaian Tahunan -->
-                        <div class="obe-surface-card" style="display: grid; gap: 0.65rem;">
+                        <div class="obe-surface-card" style="gap: 0.65rem;">
                             <h3 style="margin: 0; font-size: 0.92rem; font-weight: 700;">
                                 {{ $this->selectedCurriculumDetail['analisis_lengkap']['yearly_trend']['heading'] }}
                             </h3>
-                            <x-filament::callout
-                                color="gray"
-                                icon="heroicon-o-information-circle"
-                                :description="$this->selectedCurriculumDetail['analisis_lengkap']['yearly_trend']['empty_message']"
-                            />
+                            @if (! $this->selectedCurriculumDetail['analisis_lengkap']['yearly_trend']['has_data'])
+                                <x-filament::callout
+                                    color="gray"
+                                    icon="heroicon-o-information-circle"
+                                    :description="$this->selectedCurriculumDetail['analisis_lengkap']['yearly_trend']['empty_message']"
+                                />
+                            @else
+                                <div class="fi-ta-ctn min-w-0 w-full max-w-full">
+                                    <div class="fi-ta-content-ctn w-full min-w-0 overflow-x-auto">
+                                        <table class="fi-ta-table w-full">
+                                            <colgroup>
+                                                <col style="width: 40%;">
+                                                <col style="width: 30%;">
+                                                <col style="width: 30%;">
+                                            </colgroup>
+                                            <thead>
+                                                <tr>
+                                                    <th class="fi-ta-header-cell" style="width: 40%; text-align: left;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_3_col_period') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 30%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_3_col_students') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 30%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_3_col_avg') }}</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach ($this->selectedCurriculumDetail['analisis_lengkap']['yearly_trend']['rows'] as $row)
+                                                    <tr wire:key="an-sec3-{{ $loop->index }}" class="fi-ta-row">
+                                                        <td style="font-size: 0.8rem; font-weight: 600;">{{ $row['period'] ?? '-' }}</td>
+                                                        <td style="text-align: center; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['students'] ?? 0 }}</td>
+                                                        <td style="text-align: center; font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums;">{{ $row['avg_label'] ?? '-' }}</td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            @endif
                         </div>
 
                         <!-- Section 4: Distribusi Nilai CPL -->
-                        <div class="obe-surface-card" style="display: grid; gap: 0.65rem;">
+                        <div class="obe-surface-card" style="gap: 0.65rem;">
                             <h3 style="margin: 0; font-size: 0.92rem; font-weight: 700;">
                                 {{ $this->selectedCurriculumDetail['analisis_lengkap']['grade_distribution']['heading'] }}
                             </h3>
@@ -1071,55 +1228,131 @@
                                     :description="$this->selectedCurriculumDetail['analisis_lengkap']['grade_distribution']['empty_message']"
                                 />
                             @else
-                                <div class="fi-ta-ctn min-w-0 w-full max-w-full" style="border-radius: 0.5rem; border: 1px solid rgba(128, 128, 128, 0.2); overflow: hidden;">
-                                    <table class="fi-ta-table w-full" style="width: 100%; border-collapse: collapse;">
-                                        <thead>
-                                            <tr>
-                                                <th class="fi-ta-header-cell" style="text-align: left; padding: 0.5rem 0.75rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_4_col_range') }}</th>
-                                                <th class="fi-ta-header-cell" style="text-align: center; padding: 0.5rem 0.75rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_4_col_count') }}</th>
-                                                <th class="fi-ta-header-cell" style="text-align: center; padding: 0.5rem 0.75rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_4_col_pct') }}</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @foreach ($this->selectedCurriculumDetail['analisis_lengkap']['grade_distribution']['buckets'] as $bucket)
-                                                <tr wire:key="an-sec4-{{ $loop->index }}" class="fi-ta-row" style="border-top: 1px solid rgba(128, 128, 128, 0.14);">
-                                                    <td style="padding: 0.5rem 0.75rem; font-size: 0.8rem; font-weight: 600;">{{ $bucket['range'] }}</td>
-                                                    <td style="text-align: center; padding: 0.5rem 0.75rem; font-size: 0.8rem;">{{ $bucket['count'] }}</td>
-                                                    <td style="text-align: center; padding: 0.5rem 0.75rem; font-size: 0.8rem; font-weight: 700;">{{ $bucket['pct_label'] }}</td>
+                                <div class="fi-ta-ctn min-w-0 w-full max-w-full">
+                                    <div class="fi-ta-content-ctn w-full min-w-0 overflow-x-auto">
+                                        <table class="fi-ta-table w-full">
+                                            <colgroup>
+                                                <col style="width: 44%;">
+                                                <col style="width: 28%;">
+                                                <col style="width: 28%;">
+                                            </colgroup>
+                                            <thead>
+                                                <tr>
+                                                    <th class="fi-ta-header-cell" style="width: 44%; text-align: left;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_4_col_range') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 28%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_4_col_count') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 28%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_4_col_pct') }}</th>
                                                 </tr>
-                                            @endforeach
-                                        </tbody>
-                                    </table>
+                                            </thead>
+                                            <tbody>
+                                                @foreach ($this->selectedCurriculumDetail['analisis_lengkap']['grade_distribution']['buckets'] as $bucket)
+                                                    <tr wire:key="an-sec4-{{ $loop->index }}" class="fi-ta-row">
+                                                        <td style="font-size: 0.8rem; font-weight: 600;">{{ $bucket['range'] }}</td>
+                                                        <td style="text-align: center; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $bucket['count'] }}</td>
+                                                        <td style="text-align: center; font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums;">{{ $bucket['pct_label'] }}</td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
                                 </div>
                             @endif
                         </div>
 
                         <!-- Section 5: Akar Masalah CPMK -->
-                        <div class="obe-surface-card" style="display: grid; gap: 0.65rem;">
+                        <div class="obe-surface-card" style="gap: 0.65rem;">
                             <h3 style="margin: 0; font-size: 0.92rem; font-weight: 700;">
                                 {{ $this->selectedCurriculumDetail['analisis_lengkap']['cpmk_root_cause']['heading'] }}
                             </h3>
-                            <x-filament::callout
-                                color="gray"
-                                icon="heroicon-o-information-circle"
-                                :description="$this->selectedCurriculumDetail['analisis_lengkap']['cpmk_root_cause']['empty_message']"
-                            />
+                            @if (! $this->selectedCurriculumDetail['analisis_lengkap']['cpmk_root_cause']['has_data'])
+                                <x-filament::callout
+                                    color="gray"
+                                    icon="heroicon-o-information-circle"
+                                    :description="$this->selectedCurriculumDetail['analisis_lengkap']['cpmk_root_cause']['empty_message']"
+                                />
+                            @else
+                                <div class="fi-ta-ctn min-w-0 w-full max-w-full">
+                                    <div class="fi-ta-content-ctn w-full min-w-0 overflow-x-auto">
+                                        <table class="fi-ta-table w-full">
+                                            <colgroup>
+                                                <col style="width: 34%;">
+                                                <col style="width: 34%;">
+                                                <col style="width: 16%;">
+                                                <col style="width: 16%;">
+                                            </colgroup>
+                                            <thead>
+                                                <tr>
+                                                    <th class="fi-ta-header-cell" style="width: 34%; text-align: left;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_5_col_course') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 34%; text-align: left;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_5_col_cpmk') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 16%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_5_col_avg') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 16%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_5_col_target') }}</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach ($this->selectedCurriculumDetail['analisis_lengkap']['cpmk_root_cause']['rows'] as $row)
+                                                    <tr wire:key="an-sec5-{{ $loop->index }}" class="fi-ta-row">
+                                                        <td style="font-size: 0.8rem; font-weight: 600;">{{ $row['course'] ?? '-' }}</td>
+                                                        <td style="font-size: 0.8rem;">{{ $row['cpmk'] ?? '-' }}</td>
+                                                        <td style="text-align: center; font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums;">{{ $row['avg_label'] ?? '-' }}</td>
+                                                        <td style="text-align: center; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['target_label'] ?? '-' }}</td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            @endif
                         </div>
 
                         <!-- Section 6: Mahasiswa Perlu Perhatian / Remedial -->
-                        <div class="obe-surface-card" style="display: grid; gap: 0.65rem;">
+                        <div class="obe-surface-card" style="gap: 0.65rem;">
                             <h3 style="margin: 0; font-size: 0.92rem; font-weight: 700;">
                                 {{ $this->selectedCurriculumDetail['analisis_lengkap']['remedial_students']['heading'] }}
                             </h3>
-                            <x-filament::callout
-                                color="gray"
-                                icon="heroicon-o-information-circle"
-                                :description="$this->selectedCurriculumDetail['analisis_lengkap']['remedial_students']['empty_message']"
-                            />
+                            @if (! $this->selectedCurriculumDetail['analisis_lengkap']['remedial_students']['has_data'])
+                                <x-filament::callout
+                                    color="gray"
+                                    icon="heroicon-o-information-circle"
+                                    :description="$this->selectedCurriculumDetail['analisis_lengkap']['remedial_students']['empty_message']"
+                                />
+                            @else
+                                <div class="fi-ta-ctn min-w-0 w-full max-w-full">
+                                    <div class="fi-ta-content-ctn w-full min-w-0 overflow-x-auto">
+                                        <table class="fi-ta-table w-full">
+                                            <colgroup>
+                                                <col style="width: 16%;">
+                                                <col style="width: 34%;">
+                                                <col style="width: 14%;">
+                                                <col style="width: 18%;">
+                                                <col style="width: 18%;">
+                                            </colgroup>
+                                            <thead>
+                                                <tr>
+                                                    <th class="fi-ta-header-cell" style="width: 16%; text-align: left;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_6_col_nim') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 34%; text-align: left;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_6_col_name') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 14%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_6_col_cohort') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 18%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_6_col_below_count') }}</th>
+                                                    <th class="fi-ta-header-cell" style="width: 18%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_6_col_avg') }}</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach ($this->selectedCurriculumDetail['analisis_lengkap']['remedial_students']['rows'] as $row)
+                                                    <tr wire:key="an-sec6-{{ $loop->index }}" class="fi-ta-row">
+                                                        <td style="font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['nim'] ?? '-' }}</td>
+                                                        <td style="font-size: 0.8rem; font-weight: 600;">{{ $row['name'] ?? '-' }}</td>
+                                                        <td style="text-align: center; font-size: 0.8rem;">{{ $row['cohort'] ?? '-' }}</td>
+                                                        <td style="text-align: center; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['below_count'] ?? 0 }}</td>
+                                                        <td style="text-align: center; font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums;">{{ $row['avg_label'] ?? '-' }}</td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            @endif
                         </div>
 
                         <!-- Section 7: Perbandingan (Benchmark) + Faculty Bar Comparison -->
-                        <div class="obe-surface-card" style="display: grid; gap: 0.85rem;">
+                        <div class="obe-surface-card" style="gap: 0.85rem;">
                             <div style="display: grid; gap: 0.25rem;">
                                 <h3 style="margin: 0; font-size: 0.92rem; font-weight: 700;">
                                     {{ $this->selectedCurriculumDetail['analisis_lengkap']['benchmark']['heading'] }}
@@ -1129,28 +1362,36 @@
                                 </p>
                             </div>
 
-                            <div class="fi-ta-ctn min-w-0 w-full max-w-full" style="border-radius: 0.5rem; border: 1px solid rgba(128, 128, 128, 0.2); overflow: hidden;">
-                                <div class="fi-ta-content-ctn w-full overflow-x-auto">
-                                    <table class="fi-ta-table w-full" style="width: 100%; border-collapse: collapse;">
+                            <div class="fi-ta-ctn min-w-0 w-full max-w-full">
+                                <div class="fi-ta-content-ctn w-full min-w-0 overflow-x-auto">
+                                    <table class="fi-ta-table w-full">
+                                        <colgroup>
+                                            <col style="width: 35%;">
+                                            <col style="width: 13%;">
+                                            <col style="width: 13%;">
+                                            <col style="width: 13%;">
+                                            <col style="width: 13%;">
+                                            <col style="width: 13%;">
+                                        </colgroup>
                                         <thead>
                                             <tr>
-                                                <th class="fi-ta-header-cell" style="text-align: left; padding: 0.55rem 0.75rem; font-size: 0.73rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_7_col_indicator') }}</th>
-                                                <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.73rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_7_col_current') }}</th>
-                                                <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.73rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_7_col_faculty_avg') }}</th>
-                                                <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.73rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_7_col_faculty_rank') }}</th>
-                                                <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.73rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_7_col_university_avg') }}</th>
-                                                <th class="fi-ta-header-cell" style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.73rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_7_col_university_rank') }}</th>
+                                                <th class="fi-ta-header-cell" style="width: 35%; text-align: left;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_7_col_indicator') }}</th>
+                                                <th class="fi-ta-header-cell" style="width: 13%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_7_col_current') }}</th>
+                                                <th class="fi-ta-header-cell" style="width: 13%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_7_col_faculty_avg') }}</th>
+                                                <th class="fi-ta-header-cell" style="width: 13%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_7_col_faculty_rank') }}</th>
+                                                <th class="fi-ta-header-cell" style="width: 13%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_7_col_university_avg') }}</th>
+                                                <th class="fi-ta-header-cell" style="width: 13%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_7_col_university_rank') }}</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             @foreach ($this->selectedCurriculumDetail['analisis_lengkap']['benchmark']['comparison_rows'] as $row)
-                                                <tr wire:key="bench-row-{{ $loop->index }}" class="fi-ta-row" style="border-top: 1px solid rgba(128, 128, 128, 0.14);">
-                                                    <td style="padding: 0.55rem 0.75rem; font-size: 0.8rem; font-weight: 600;">{{ $row['indicator'] }}</td>
-                                                    <td style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums;">{{ $row['current'] }}</td>
-                                                    <td style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['faculty_avg'] }}</td>
-                                                    <td style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['faculty_rank'] }}</td>
-                                                    <td style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['university_avg'] }}</td>
-                                                    <td style="text-align: center; padding: 0.55rem 0.6rem; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['university_rank'] }}</td>
+                                                <tr wire:key="bench-row-{{ $loop->index }}" class="fi-ta-row">
+                                                    <td style="font-size: 0.8rem; font-weight: 600;">{{ $row['indicator'] }}</td>
+                                                    <td style="text-align: center; font-size: 0.8rem; font-weight: 700; font-variant-numeric: tabular-nums;">{{ $row['current'] }}</td>
+                                                    <td style="text-align: center; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['faculty_avg'] }}</td>
+                                                    <td style="text-align: center; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['faculty_rank'] }}</td>
+                                                    <td style="text-align: center; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['university_avg'] }}</td>
+                                                    <td style="text-align: center; font-size: 0.8rem; font-variant-numeric: tabular-nums;">{{ $row['university_rank'] }}</td>
                                                 </tr>
                                             @endforeach
                                         </tbody>
@@ -1159,14 +1400,14 @@
                             </div>
 
                             <!-- Faculty Horizontal Bar Comparison -->
-                            <div style="display: grid; gap: 0.55rem;">
+                            <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.55rem; width: 100%; min-width: 0;">
                                 <div style="font-size: 0.82rem; font-weight: 700;">
                                     {{ $this->selectedCurriculumDetail['analisis_lengkap']['benchmark']['faculty_bars_heading'] }}
                                 </div>
 
-                                <div style="display: grid; gap: 0.55rem;">
+                                <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.55rem; width: 100%; min-width: 0;">
                                     @foreach ($this->selectedCurriculumDetail['analisis_lengkap']['benchmark']['faculty_bars'] as $bar)
-                                        <div wire:key="fac-bar-{{ $loop->index }}" style="display: grid; gap: 0.25rem;">
+                                        <div wire:key="fac-bar-{{ $loop->index }}" style="display: grid; gap: 0.25rem; width: 100%; min-width: 0;">
                                             <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; font-size: 0.78rem;">
                                                 <span style="{{ $bar['is_current'] ? 'font-weight: 700; color: var(--primary-600);' : 'opacity: 0.85;' }}">
                                                     {{ $bar['display_name'] }}
@@ -1188,29 +1429,34 @@
                         </div>
 
                         <!-- Section 8: Ukuran Tidak Langsung + Tracer Study Lulusan -->
-                        <div class="obe-surface-card" style="display: grid; gap: 0.9rem;">
+                        <div class="obe-surface-card" style="gap: 0.9rem;">
                             <h3 style="margin: 0; font-size: 0.92rem; font-weight: 700;">
                                 {{ $this->selectedCurriculumDetail['analisis_lengkap']['indirect_measures']['heading'] }}
                             </h3>
 
-                            <div class="fi-ta-ctn min-w-0 w-full max-w-full" style="border-radius: 0.5rem; border: 1px solid rgba(128, 128, 128, 0.2); overflow: hidden;">
-                                <div class="fi-ta-content-ctn w-full overflow-x-auto">
-                                    <table class="fi-ta-table w-full" style="width: 100%; border-collapse: collapse;">
+                            <div class="fi-ta-ctn min-w-0 w-full max-w-full">
+                                <div class="fi-ta-content-ctn w-full min-w-0 overflow-x-auto">
+                                    <table class="fi-ta-table w-full">
+                                        <colgroup>
+                                            <col style="width: 30%;">
+                                            <col style="width: 18%;">
+                                            <col style="width: 52%;">
+                                        </colgroup>
                                         <thead>
                                             <tr>
-                                                <th class="fi-ta-header-cell" style="text-align: left; padding: 0.55rem 0.75rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_8_col_instrument') }}</th>
-                                                <th class="fi-ta-header-cell" style="width: 9rem; text-align: center; padding: 0.55rem 0.6rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_8_col_status') }}</th>
-                                                <th class="fi-ta-header-cell" style="text-align: left; padding: 0.55rem 0.75rem; font-size: 0.74rem; font-weight: 700; border-bottom: 1px solid rgba(128, 128, 128, 0.16);">{{ __('curriculum_obe.modal.analisis_lengkap.sec_8_col_detail') }}</th>
+                                                <th class="fi-ta-header-cell" style="width: 30%; text-align: left;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_8_col_instrument') }}</th>
+                                                <th class="fi-ta-header-cell" style="width: 18%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_8_col_status') }}</th>
+                                                <th class="fi-ta-header-cell" style="width: 52%; text-align: left;">{{ __('curriculum_obe.modal.analisis_lengkap.sec_8_col_detail') }}</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             @foreach ($this->selectedCurriculumDetail['analisis_lengkap']['indirect_measures']['rows'] as $row)
-                                                <tr wire:key="ind-row-{{ $loop->index }}" class="fi-ta-row" style="border-top: 1px solid rgba(128, 128, 128, 0.14);">
-                                                    <td style="padding: 0.55rem 0.75rem; font-size: 0.8rem; font-weight: 600;">{{ $row['instrument'] }}</td>
-                                                    <td style="text-align: center; padding: 0.55rem 0.6rem;">
+                                                <tr wire:key="ind-row-{{ $loop->index }}" class="fi-ta-row">
+                                                    <td style="font-size: 0.8rem; font-weight: 600;">{{ $row['instrument'] }}</td>
+                                                    <td style="text-align: center;">
                                                         <x-filament::badge :color="$row['status_color']" size="sm">{{ $row['status_label'] }}</x-filament::badge>
                                                     </td>
-                                                    <td style="padding: 0.55rem 0.75rem; font-size: 0.8rem; opacity: 0.82;">{{ $row['detail'] }}</td>
+                                                    <td style="font-size: 0.8rem; opacity: 0.82;">{{ $row['detail'] }}</td>
                                                 </tr>
                                             @endforeach
                                         </tbody>
@@ -1219,7 +1465,7 @@
                             </div>
 
                             <!-- Tracer Study Lulusan Sub-Card -->
-                            <div style="border-radius: 0.55rem; border: 1px solid rgba(128, 128, 128, 0.2); padding: 0.85rem 0.95rem; display: grid; gap: 0.85rem;">
+                            <div style="border-radius: 0.55rem; border: 1px solid rgba(128, 128, 128, 0.2); padding: 0.85rem 0.95rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.85rem; width: 100%; min-width: 0;">
                                 <div style="display: grid; gap: 0.2rem;">
                                     <h4 style="margin: 0; font-size: 0.86rem; font-weight: 700;">
                                         {{ $this->selectedCurriculumDetail['analisis_lengkap']['tracer_study']['heading'] }}
@@ -1231,7 +1477,7 @@
 
                                 <div class="obe-two-col-grid">
                                     <!-- 5 Status Kebekerjaan Bars -->
-                                    <div style="display: grid; gap: 0.5rem;">
+                                    <div style="display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0.5rem; width: 100%; min-width: 0;">
                                         <div style="font-size: 0.78rem; font-weight: 700;">
                                             {{ __('curriculum_obe.modal.analisis_lengkap.tracer_status_heading') }}
                                         </div>
@@ -1248,22 +1494,38 @@
                                         @endforeach
                                     </div>
 
-                                    <!-- 5 Keselarasan Bidang Kerja Rows -->
-                                    <div style="display: grid; gap: 0.5rem;">
+                                    <!-- 5 Kesesuaian Bidang Kerja Full-Width 3-Column Table -->
+                                    <div style="display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0.5rem; width: 100%; min-width: 0;">
                                         <div style="font-size: 0.78rem; font-weight: 700;">
                                             {{ __('curriculum_obe.modal.analisis_lengkap.tracer_alignment_heading') }}
                                         </div>
-                                        @foreach ($this->selectedCurriculumDetail['analisis_lengkap']['tracer_study']['field_alignment'] as $alignRow)
-                                            <div wire:key="tracer-al-{{ $alignRow['key'] }}" style="display: grid; gap: 0.2rem;">
-                                                <div style="display: flex; justify-content: space-between; font-size: 0.76rem;">
-                                                    <span>{{ $alignRow['label'] }}</span>
-                                                    <span style="font-weight: 600; font-variant-numeric: tabular-nums;">{{ $alignRow['count'] }} ({{ $alignRow['percentage_label'] }})</span>
-                                                </div>
-                                                <div class="obe-bar-track">
-                                                    <div class="obe-bar-fill" style="width: {{ $alignRow['bar_width'] }}%;"></div>
-                                                </div>
+                                        <div class="fi-ta-ctn min-w-0 w-full max-w-full">
+                                            <div class="fi-ta-content-ctn w-full min-w-0 overflow-x-auto">
+                                                <table class="fi-ta-table w-full">
+                                                    <colgroup>
+                                                        <col style="width: 56%;">
+                                                        <col style="width: 22%;">
+                                                        <col style="width: 22%;">
+                                                    </colgroup>
+                                                    <thead>
+                                                        <tr>
+                                                            <th class="fi-ta-header-cell" style="width: 56%; text-align: left;">{{ __('curriculum_obe.modal.analisis_lengkap.tracer_col_alignment') }}</th>
+                                                            <th class="fi-ta-header-cell" style="width: 22%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.tracer_col_graduates') }}</th>
+                                                            <th class="fi-ta-header-cell" style="width: 22%; text-align: center;">{{ __('curriculum_obe.modal.analisis_lengkap.tracer_col_percent') }}</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        @foreach ($this->selectedCurriculumDetail['analisis_lengkap']['tracer_study']['field_alignment'] as $alignRow)
+                                                            <tr wire:key="tracer-al-{{ $alignRow['key'] }}" class="fi-ta-row">
+                                                                <td style="font-size: 0.78rem; font-weight: 500;">{{ $alignRow['label'] }}</td>
+                                                                <td style="text-align: center; font-size: 0.78rem; font-variant-numeric: tabular-nums;">{{ $alignRow['count'] }}</td>
+                                                                <td style="text-align: center; font-size: 0.78rem; font-weight: 600; font-variant-numeric: tabular-nums;">{{ $alignRow['percentage_label'] }}</td>
+                                                            </tr>
+                                                        @endforeach
+                                                    </tbody>
+                                                </table>
                                             </div>
-                                        @endforeach
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -1274,7 +1536,7 @@
                 <!-- TAB 7: TEMUAN & TINDAKAN (Tindakan yang Dibutuhkan + Warning Callouts) -->
                 <!-- ====================================================================== -->
                 @else
-                    <div data-obe-tab="temuan-tindakan" class="min-w-0 w-full max-w-full" style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.85rem;">
+                    <div data-obe-tab="temuan-tindakan" class="min-w-0 w-full max-w-full" style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.85rem; width: 100%; min-width: 0;">
                         <h3 style="margin: 0; font-size: 0.95rem; font-weight: 700;">
                             {{ __('curriculum_obe.modal.temuan_tindakan.heading') }}
                         </h3>
@@ -1287,9 +1549,9 @@
                                 :description="__('curriculum_obe.modal.temuan_tindakan.empty_description')"
                             />
                         @else
-                            <div style="display: grid; gap: 0.75rem;">
+                            <div style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; width: 100%; min-width: 0;">
                                 @foreach ($this->selectedCurriculumDetail['temuan_tindakan'] as $finding)
-                                    <div wire:key="finding-card-{{ $finding['number'] }}">
+                                    <div wire:key="finding-card-{{ $finding['number'] }}" style="width: 100%; min-width: 0;">
                                         <x-filament::callout
                                             color="warning"
                                             icon="heroicon-o-exclamation-triangle"
@@ -1337,6 +1599,202 @@
                 wire:click="closeDetailModal"
             >
                 {{ __('curriculum_obe.actions.close') }}
+            </x-filament::button>
+        </x-slot>
+    </x-filament::modal>
+
+    <!-- MODAL 2: RINGKASAN KURIKULUM OBE -->
+    <x-filament::modal id="curriculum-obe-summary-modal" width="2xl">
+        <x-slot name="heading">
+            {{ $this->summaryModalData['title'] }}
+        </x-slot>
+
+        <x-slot name="description">
+            {{ $this->summaryModalData['subtitle'] }}
+        </x-slot>
+
+        <div style="display: grid; gap: 1rem;">
+            <x-filament::section compact :heading="__('curriculum_obe.summary_modal.conditions_heading')">
+                <ul style="margin: 0; padding-left: 1.25rem; display: grid; gap: 0.35rem; font-size: 0.875rem; line-height: 1.55;">
+                    @foreach ($this->summaryModalData['conditions'] as $condition)
+                        <li wire:key="obe-summary-cond-{{ $loop->index }}">{{ $condition }}</li>
+                    @endforeach
+                </ul>
+            </x-filament::section>
+
+            <x-filament::section compact :heading="$this->summaryModalData['attention_heading']">
+                @if (! empty($this->summaryModalData['attention_items']))
+                    <ul style="margin: 0; padding-left: 1.25rem; display: grid; gap: 0.35rem; font-size: 0.875rem; line-height: 1.55;">
+                        @foreach ($this->summaryModalData['attention_items'] as $item)
+                            <li wire:key="obe-summary-attn-{{ $loop->index }}">{{ $item }}</li>
+                        @endforeach
+                    </ul>
+                @else
+                    <p style="margin: 0; font-size: 0.875rem; opacity: 0.78;">
+                        {{ $this->summaryModalData['attention_empty'] }}
+                    </p>
+                @endif
+            </x-filament::section>
+        </div>
+
+        <x-slot name="footerActions">
+            <div
+                x-data="{
+                    copyText: @js($this->summaryModalData['copy_text'] ?? ''),
+                    copyToClipboard() {
+                        if (navigator.clipboard && navigator.clipboard.writeText) {
+                            navigator.clipboard.writeText(this.copyText)
+                                .then(() => $wire.notifySummaryCopied())
+                                .catch(() => this.fallbackCopy());
+                        } else {
+                            this.fallbackCopy();
+                        }
+                    },
+                    fallbackCopy() {
+                        const ta = document.createElement('textarea');
+                        ta.value = this.copyText;
+                        ta.style.position = 'fixed';
+                        ta.style.opacity = '0';
+                        document.body.appendChild(ta);
+                        ta.select();
+                        try { document.execCommand('copy'); } catch (e) {}
+                        document.body.removeChild(ta);
+                        $wire.notifySummaryCopied();
+                    }
+                }"
+                style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;"
+            >
+                <x-filament::button
+                    type="button"
+                    color="primary"
+                    icon="heroicon-o-clipboard-document"
+                    x-on:click="copyToClipboard()"
+                >
+                    {{ __('curriculum_obe.actions.copy') }}
+                </x-filament::button>
+
+                <x-filament::button
+                    tag="a"
+                    :href="$this->summaryModalData['print_summary_url']"
+                    target="_blank"
+                    rel="noopener"
+                    color="info"
+                    icon="heroicon-o-printer"
+                >
+                    {{ __('curriculum_obe.actions.print') }}
+                </x-filament::button>
+
+                <x-filament::button
+                    type="button"
+                    color="gray"
+                    wire:click="closeSummaryModal"
+                >
+                    {{ __('curriculum_obe.actions.close') }}
+                </x-filament::button>
+            </div>
+        </x-slot>
+    </x-filament::modal>
+
+    <!-- MODAL 3: PERBARUI DATA MONITORING KURIKULUM OBE (5 SEQUENTIAL STEPS) -->
+    <x-filament::modal id="curriculum-obe-refresh-modal" width="lg" :close-by-clicking-away="false">
+        <x-slot name="heading">
+            {{ __('curriculum_obe.refresh_modal.heading') }}
+        </x-slot>
+
+        <x-slot name="description">
+            {{ __('curriculum_obe.refresh_modal.description') }}
+        </x-slot>
+
+        <div style="display: grid; gap: 1rem;">
+            <!-- Live Progress Bar (0% -> 100%) -->
+            <div style="display: grid; gap: 0.35rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8125rem; font-weight: 600;">
+                    <span>{{ __('curriculum_obe.refresh_modal.progress_label') }}</span>
+                    <span style="font-variant-numeric: tabular-nums;">{{ $this->refreshProgress }}%</span>
+                </div>
+                <div style="width: 100%; height: 0.625rem; border-radius: 9999px; background: rgba(148, 163, 184, 0.25); overflow: hidden;">
+                    <div style="width: {{ $this->refreshProgress }}%; height: 100%; background: var(--primary-600); transition: width 180ms ease;"></div>
+                </div>
+            </div>
+
+            <!-- 5 Steps Checklist with Spinning Active Icon & Green Check + Duration -->
+            <div style="display: grid; gap: 0.5rem;">
+                @foreach ($this->refreshStepsView as $step)
+                    <div
+                        wire:key="obe-refresh-step-{{ $step['index'] }}"
+                        style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.55rem 0.75rem; border-radius: 0.5rem; border: 1px solid rgba(128, 128, 128, 0.2);"
+                    >
+                        <div style="display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0;">
+                            @if ($step['status'] === 'done')
+                                <x-filament::icon
+                                    icon="heroicon-o-check-circle"
+                                    class="h-4 w-4 shrink-0"
+                                    style="color: #16A34A;"
+                                />
+                            @elseif ($step['status'] === 'running')
+                                <x-filament::icon
+                                    icon="heroicon-o-arrow-path"
+                                    class="h-4 w-4 shrink-0 animate-spin"
+                                    style="color: var(--primary-600);"
+                                />
+                            @else
+                                <x-filament::icon
+                                    icon="heroicon-o-clock"
+                                    class="h-4 w-4 shrink-0"
+                                    style="opacity: 0.5;"
+                                />
+                            @endif
+
+                            <span style="font-size: 0.8125rem; font-weight: {{ $step['status'] === 'running' ? '700' : '500' }};">
+                                {{ $step['number'] }}. {{ $step['label'] }}
+                            </span>
+                        </div>
+
+                        <span style="font-size: 0.75rem; font-variant-numeric: tabular-nums; white-space: nowrap; opacity: {{ $step['status'] === 'pending' ? '0.6' : '0.85' }};">
+                            {{ $step['duration_label'] }}
+                        </span>
+                    </div>
+                @endforeach
+            </div>
+
+            <!-- Completion / Running Meta Summary -->
+            @if ($this->refreshCompleted)
+                <x-filament::callout
+                    color="success"
+                    icon="heroicon-o-check-circle"
+                    :heading="__('curriculum_obe.refresh_modal.completed_summary', ['seconds' => $this->refreshTotalSeconds])"
+                    :description="__('curriculum_obe.refresh_modal.total_time_initiator', [
+                        'seconds' => $this->refreshTotalSeconds,
+                        'user' => $this->refreshInitiatorName ?: __('curriculum_obe.system_user'),
+                    ])"
+                />
+            @elseif ($this->isRefreshing)
+                <div style="font-size: 0.78rem; opacity: 0.75;">
+                    {{ __('curriculum_obe.refresh_modal.running_footer_hint', [
+                        'user' => $this->refreshInitiatorName ?: __('curriculum_obe.system_user'),
+                    ]) }}
+                </div>
+            @endif
+        </div>
+
+        <x-slot name="footerActions">
+            <x-filament::button
+                type="button"
+                color="gray"
+                :disabled="$this->isRefreshing"
+                wire:click="closeRefreshModal"
+            >
+                {{ __('curriculum_obe.actions.close') }}
+            </x-filament::button>
+
+            <x-filament::button
+                type="button"
+                color="primary"
+                icon="heroicon-o-arrow-path"
+                :disabled="$this->isRefreshing"
+                wire:click="startRefresh"
+            >
+                {{ __('curriculum_obe.actions.reload_data') }}
             </x-filament::button>
         </x-slot>
     </x-filament::modal>

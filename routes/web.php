@@ -9,6 +9,7 @@ use App\Http\Controllers\Academic\CourseLearningPlanTemplateController;
 use App\Http\Controllers\Academic\CourseRpsPrintController;
 use App\Http\Controllers\Academic\CourseRpsTemplateController;
 use App\Http\Controllers\Academic\CurriculumCplExcelController;
+use App\Http\Controllers\Academic\CurriculumObeMonitoringController;
 use App\Http\Controllers\Academic\EmployeeBiodataPrintController;
 use App\Http\Controllers\Academic\EmployeeSchedulePrintController;
 use App\Http\Controllers\Academic\FinalThesisFinalGradePrintController;
@@ -241,6 +242,12 @@ Route::middleware(['auth'])->get('/academic/monitoring-siklusakademik/cetak-ring
     ->name('academic.monitoring.cycle.print-summary');
 Route::middleware(['auth'])->get('/academic/monitoring-siklusakademikcetak', [AcademicCycleMonitoringController::class, 'printReport'])
     ->name('academic.monitoring.cycle.print-report');
+
+// Authenticated SIM Akademik Monitoring > Kurikulum OBE A4 print views (portrait summary & landscape 15-section report).
+Route::middleware(['auth'])->get('/academic/monitoring-kurikulum/cetak-ringkasan', [CurriculumObeMonitoringController::class, 'printSummary'])
+    ->name('academic.monitoring.curriculum.print-summary');
+Route::middleware(['auth'])->get('/academic/monitoring-kurikulumcetak', [CurriculumObeMonitoringController::class, 'printReport'])
+    ->name('academic.monitoring.curriculum.print-report');
 
 // Authenticated SIM Akademik Pembimbing Akademik 3-sheet Excel template download.
 Route::middleware(['auth'])->get('/academic/list-mhspa/template-import', [AcademicAdvisorReportController::class, 'templateDownload'])

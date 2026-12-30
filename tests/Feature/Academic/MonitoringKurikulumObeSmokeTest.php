@@ -7,6 +7,8 @@ use App\Filament\Academic\Pages\Monitoring\CurriculumObeMonitoringPage;
 use App\Filament\Academic\Widgets\Monitoring\CurriculumComponentCompletenessChart;
 use App\Filament\Academic\Widgets\Monitoring\CurriculumReadinessPerSemesterChart;
 use App\Models\Academic\Course;
+use App\Models\Academic\CurriculumObeSnapshot;
+use App\Models\Academic\CurriculumObeSnapshotItem;
 use App\Models\Academic\StudyProgramCurriculum;
 use App\Models\Academic\StudyProgramCurriculumCourse;
 use App\Models\User;
@@ -175,12 +177,17 @@ class MonitoringKurikulumObeSmokeTest extends TestCase
             ->assertOk();
 
         $renderedHtml = $component->html();
+        $this->assertStringContainsString('obe-detail-modal', $renderedHtml);
+        $this->assertStringContainsString('display: table !important;', $renderedHtml);
+        $this->assertStringContainsString('width: 34%;', $renderedHtml);
+        $this->assertStringContainsString('width: 30%;', $renderedHtml);
         $this->assertStringContainsString('/academic/list-capaian/'.$curriculum->getKey().'/manajemen-pl', $renderedHtml);
         $this->assertStringContainsString('/academic/list-capaian/'.$curriculum->getKey().'/manajemen-cpl', $renderedHtml);
         $this->assertStringContainsString('/academic/list-capaian/'.$curriculum->getKey().'/pemetaan-cpl-mk', $renderedHtml);
         $this->assertStringContainsString('/academic/list-kurikulum/'.$curriculum->getKey().'/mata-kuliah-kurikulum', $renderedHtml);
         $this->assertStringContainsString('/academic/list-matakuliah', $renderedHtml);
         $this->assertStringContainsString('/academic/ms-thnkurikulum', $renderedHtml);
+        $this->assertStringContainsString('/academic/monitoring-kurikulumcetak?curriculum='.$curriculum->getKey(), $renderedHtml);
         $this->assertStringContainsString('target="_blank"', $renderedHtml);
     }
 
@@ -315,6 +322,13 @@ class MonitoringKurikulumObeSmokeTest extends TestCase
             ->assertSee('Mencari kerja')
             ->assertSee('Sangat Erat')
             ->assertSee('Tidak Sama Sekali')
+            ->assertSee('Kesesuaian Bidang Kerja')
+            ->assertSee('Lulusan')
+            ->assertSee('Persen')
+            ->assertSee('width: 35%;', false)
+            ->assertSee('width: 52%;', false)
+            ->assertSee('width: 56%;', false)
+            ->assertDontSee('<table>', false)
             // Tab 7: Temuan & Tindakan
             ->call('switchModalTab', CurriculumObeMonitoringPage::MODAL_TAB_TEMUAN_TINDAKAN)
             ->assertSet('activeModalTab', CurriculumObeMonitoringPage::MODAL_TAB_TEMUAN_TINDAKAN)
@@ -323,5 +337,129 @@ class MonitoringKurikulumObeSmokeTest extends TestCase
             ->assertSee('Kurikulum belum dirancang berbasis OBE. Bila prodi akan menerapkan OBE, tetapkan sebagai kurikulum OBE lalu susun Profil Lulusan dan CPL.')
             ->assertSee('Tahun Kurikulum')
             ->assertOk();
+    }
+
+    public function test_perbarui_data_five_step_refresh_creates_snapshot_and_items(): void
+    {
+        $expectedCurriculaCount = StudyProgramCurriculum::query()
+            ->withoutUnitScope()
+            ->whereHas('studyProgram', static fn ($q) => $q->withoutUnitScope()->where('is_active', true))
+            ->count();
+
+        $this->assertGreaterThan(0, $expectedCurriculaCount);
+        $this->assertSame(0, CurriculumObeSnapshot::query()->count());
+
+        $component = Livewire::test(CurriculumObeMonitoringPage::class)
+            ->call('startRefresh')
+            ->assertDispatched('open-modal', id: 'curriculum-obe-refresh-modal')
+            ->assertSet('isRefreshing', true)
+            ->assertSet('refreshCurrentStep', 0)
+            ->assertSet('refreshProgress', 0)
+            ->assertSee('Perbarui Data Monitoring Kurikulum OBE')
+            ->assertSee('Data kurikulum per program studi')
+            ->assertSee('Struktur PL, CPL, dan mata kuliah')
+            ->assertSee('Capaian CPL dan PL')
+            ->assertSee('Kesiapan per semester dan mata kuliah')
+            ->assertSee('Simpan data')
+            ->call('runNextRefreshStep')
+            ->assertSet('refreshProgress', 20)
+            ->call('runNextRefreshStep')
+            ->assertSet('refreshProgress', 40)
+            ->call('runNextRefreshStep')
+            ->assertSet('refreshProgress', 60)
+            ->call('runNextRefreshStep')
+            ->assertSet('refreshProgress', 80)
+            ->call('runNextRefreshStep')
+            ->assertSet('refreshProgress', 100)
+            ->assertSet('isRefreshing', false)
+            ->assertSet('refreshCompleted', true)
+            ->assertSee('Selesai dalam')
+            ->assertSee('Muat ulang data')
+            ->assertSee($this->admin->name)
+            ->assertSee('Data per')
+            ->assertOk();
+
+        $snapshot = CurriculumObeSnapshot::query()->latest('id')->first();
+        $this->assertNotNull($snapshot);
+        $this->assertSame($expectedCurriculaCount, (int) $snapshot->total_curricula);
+        $this->assertSame($this->admin->name, (string) $snapshot->computed_by_name);
+        $this->assertSame($expectedCurriculaCount, CurriculumObeSnapshotItem::query()
+            ->where('curriculum_obe_snapshot_id', $snapshot->getKey())
+            ->count());
+        $this->assertIsArray($snapshot->summary_payload);
+        $this->assertArrayHasKey('conditions', $snapshot->summary_payload);
+        $this->assertArrayHasKey('copy_text', $snapshot->summary_payload);
+    }
+
+    public function test_ringkasan_modal_and_a4_portrait_summary_print_route_render_cleanly(): void
+    {
+        $component = Livewire::test(CurriculumObeMonitoringPage::class)
+            ->call('openSummaryModal')
+            ->assertDispatched('open-modal', id: 'curriculum-obe-summary-modal')
+            ->assertSee('Ringkasan Kurikulum OBE')
+            ->assertSee('Kondisi umum')
+            ->assertSee('Perlu perhatian')
+            ->assertSee('Salin')
+            ->assertSee('Cetak')
+            ->call('notifySummaryCopied')
+            ->assertOk();
+
+        $this->assertStringContainsString('/academic/monitoring-kurikulum/cetak-ringkasan', $component->html());
+
+        $this->get('/academic/monitoring-kurikulum/cetak-ringkasan')
+            ->assertOk()
+            ->assertSee('Ringkasan Kurikulum OBE')
+            ->assertSee('Kondisi umum')
+            ->assertSee('Perlu perhatian')
+            ->assertSee('Kembali ke Monitoring')
+            ->assertSee('/academic/monitoring-kurikulum')
+            ->assertSee('A4 portrait', false)
+            ->assertSee($this->admin->name);
+    }
+
+    public function test_inner_modal_cetak_laporan_renders_all_fifteen_sections_svg_charts_and_appendices(): void
+    {
+        $curriculum = StudyProgramCurriculum::query()
+            ->withoutUnitScope()
+            ->whereHas('activeCourses')
+            ->orderBy('id')
+            ->first()
+            ?? StudyProgramCurriculum::query()->withoutUnitScope()->orderBy('id')->firstOrFail();
+
+        $response = $this->get('/academic/monitoring-kurikulumcetak?curriculum='.$curriculum->getKey())
+            ->assertOk()
+            ->assertSee('Laporan Kesiapan Kurikulum OBE')
+            ->assertSee('Kembali ke Monitoring')
+            ->assertSee('/academic/monitoring-kurikulum')
+            ->assertSee('Sertakan lampiran pengukuran CPL (A dan B)')
+            ->assertSee('includeAppendicesAB', false)
+            ->assertSee('A4 landscape', false)
+            ->assertSee('1. Ringkasan')
+            ->assertSee('2. Kesiapan')
+            ->assertSee('3. Per Semester')
+            ->assertSee('<svg', false)
+            ->assertSee('4. Capaian CPL')
+            ->assertSee('5. Analisis Capaian CPL per Angkatan')
+            ->assertSee('6. Cakupan Pengukuran dan Capaian Lulusan')
+            ->assertSee('7. Tren Capaian CPL per Tahun')
+            ->assertSee('8. Sebaran Nilai dan Kualitas Asesmen')
+            ->assertSee('9. Analisis Penyebab per CPMK')
+            ->assertSee('10. Mahasiswa yang Perlu Remedial per CPL')
+            ->assertSee('11. Pembanding antar Program Studi')
+            ->assertSee('12. Ukuran Tidak Langsung')
+            ->assertSee('13. Capaian PL')
+            ->assertSee('14. Evaluasi dan Rencana Tindak Lanjut')
+            ->assertSee('15. Lampiran Pendukung')
+            ->assertSee('Lampiran A.')
+            ->assertSee('Lampiran B.')
+            ->assertSee('Lampiran C.')
+            ->assertSee('Lampiran D.')
+            ->assertSee('Lampiran E.')
+            ->assertSee($this->admin->name)
+            ->assertDontSee('Karirlink');
+
+        $html = (string) $response->getContent();
+        $this->assertStringContainsString('stroke-dasharray="5,4"', $html);
+        $this->assertStringContainsString('x-show="includeAppendicesAB"', $html);
     }
 }
