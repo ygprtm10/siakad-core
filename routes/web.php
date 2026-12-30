@@ -3,6 +3,7 @@
 use App\Http\Controllers\Academic\AcademicAdminReportController;
 use App\Http\Controllers\Academic\AcademicAdvisorReportController;
 use App\Http\Controllers\Academic\AcademicClassReportController;
+use App\Http\Controllers\Academic\AcademicCycleMonitoringController;
 use App\Http\Controllers\Academic\ActiveStudentCertificateController;
 use App\Http\Controllers\Academic\CourseLearningPlanTemplateController;
 use App\Http\Controllers\Academic\CourseRpsPrintController;
@@ -234,6 +235,12 @@ Route::middleware(['auth'])->get('/academic/list-kelas/{lectureClass}/template-n
 
 Route::middleware(['auth'])->get('/academic/rep-monitoring-perkuliahan', [MonitoringPerkuliahanPrintController::class, 'show'])
     ->name('academic.monitoring.lectures.print');
+
+// Authenticated SIM Akademik Monitoring > Siklus Akademik A4 print views (portrait summary & landscape report).
+Route::middleware(['auth'])->get('/academic/monitoring-siklusakademik/cetak-ringkasan', [AcademicCycleMonitoringController::class, 'printSummary'])
+    ->name('academic.monitoring.cycle.print-summary');
+Route::middleware(['auth'])->get('/academic/monitoring-siklusakademikcetak', [AcademicCycleMonitoringController::class, 'printReport'])
+    ->name('academic.monitoring.cycle.print-report');
 
 // Authenticated SIM Akademik Pembimbing Akademik 3-sheet Excel template download.
 Route::middleware(['auth'])->get('/academic/list-mhspa/template-import', [AcademicAdvisorReportController::class, 'templateDownload'])
