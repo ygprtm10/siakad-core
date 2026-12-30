@@ -1,0 +1,440 @@
+<?php
+
+namespace App\Filament\Academic\Pages\Monitoring;
+
+use App\Enums\UserRole;
+use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
+use App\Filament\Academic\Resources\StudyProgramCurricula\StudyProgramCurriculumResource;
+use App\Models\Academic\StudyProgramCurriculum;
+use App\Models\User;
+use App\Services\Academic\CurriculumObeMonitoringService;
+use BackedEnum;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
+use Filament\Pages\Page;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Grouping\Group;
+use Filament\Tables\Table;
+use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\HtmlString;
+use Livewire\Attributes\Computed;
+
+/**
+ * SIM Akademik (/academic) Monitoring > Kurikulum OBE (slug: monitoring-kurikulum).
+ * Read-only native Filament 5 monitoring dashboard featuring a 2x2 reactive filter card,
+ * neutral semantic summary KPI banner with disabled placeholder action buttons, an 8-column
+ * Faculty-grouped native Filament Table, and a row-click 7-tab Detail Kurikulum modal.
+ *
+ * @property-read Schema $form
+ */
+class CurriculumObeMonitoringPage extends Page implements HasForms, HasTable
+{
+    use InteractsWithForms;
+    use InteractsWithTable;
+
+    public const MODAL_TAB_KESIAPAN = 'kesiapan';
+
+    public const MODAL_TAB_PER_SEMESTER = 'per_semester';
+
+    public const MODAL_TAB_CAPAIAN_CPL = 'capaian_cpl';
+
+    public const MODAL_TAB_PENGUKURAN_CPL = 'pengukuran_cpl';
+
+    public const MODAL_TAB_CAPAIAN_PL = 'capaian_pl';
+
+    public const MODAL_TAB_ANALISIS_LENGKAP = 'analisis_lengkap';
+
+    public const MODAL_TAB_TEMUAN_TINDAKAN = 'temuan_tindakan';
+
+    protected static ?string $slug = 'monitoring-kurikulum';
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedAcademicCap;
+
+    protected static ?int $navigationSort = 2;
+
+    protected string $view = 'filament.academic.pages.monitoring.curriculum-obe-monitoring';
+
+    /**
+     * Live 2x2 filter state (unit_key, curriculum_year, education_level_id, status).
+     *
+     * @var array<string, mixed>|null
+     */
+    public ?array $data = [];
+
+    /**
+     * Currently selected StudyProgramCurriculum ID for the Detail Kurikulum modal.
+     */
+    public ?int $selectedCurriculumId = null;
+
+    /**
+     * Active tab inside the Detail Kurikulum modal.
+     */
+    public string $activeModalTab = self::MODAL_TAB_KESIAPAN;
+
+    public static function getNavigationGroup(): ?string
+    {
+        return __('academic.nav_groups.monitoring');
+    }
+
+    public static function getNavigationLabel(): string
+    {
+        return __('curriculum_obe.nav_label');
+    }
+
+    public function getTitle(): string|Htmlable
+    {
+        return __('curriculum_obe.title');
+    }
+
+    public static function canAccess(): bool
+    {
+        $user = Auth::user();
+
+        return $user instanceof User
+            && $user->is_active
+            && ! $user->isExpired()
+            && (
+                StudyProgramCurriculumResource::canViewAny()
+                || LectureClassResource::canViewAny()
+                || $user->hasAnyRole(UserRole::academicStaffRoles())
+            );
+    }
+
+    /**
+     * Initialize top 2x2 filters with default University scope.
+     */
+    public function mount(): void
+    {
+        $service = app(CurriculumObeMonitoringService::class);
+        $unitOptions = $service->getUnitFilterOptions();
+        $yearOptions = $service->getCurriculumYearOptions();
+        $levelOptions = $service->getEducationLevelOptions();
+        $statusOptions = $service->getStatusFilterOptions();
+
+        $queryUnit = request()->query('unit_key');
+        $unitKey = is_string($queryUnit) && array_key_exists($queryUnit, $unitOptions)
+            ? $queryUnit
+            : $service->resolveDefaultUnitKey();
+
+        $queryYear = request()->query('curriculum_year');
+        $curriculumYear = is_string($queryYear) && array_key_exists($queryYear, $yearOptions)
+            ? $queryYear
+            : null;
+
+        $queryLevel = request()->query('education_level_id');
+        $levelId = is_numeric($queryLevel) && array_key_exists((int) $queryLevel, $levelOptions)
+            ? (int) $queryLevel
+            : null;
+
+        $queryStatus = request()->query('status');
+        $status = is_string($queryStatus) && array_key_exists($queryStatus, $statusOptions)
+            ? $queryStatus
+            : null;
+
+        $this->form->fill([
+            'unit_key' => $unitKey,
+            'curriculum_year' => $curriculumYear,
+            'education_level_id' => $levelId,
+            'status' => $status,
+        ]);
+    }
+
+    /**
+     * Top 2x2 native Filament 5 filter card resetting the table reactively.
+     */
+    public function form(Schema $schema): Schema
+    {
+        return $schema
+            ->statePath('data')
+            ->components([
+                Section::make()
+                    ->compact()
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->schema([
+                        Select::make('unit_key')
+                            ->label(__('curriculum_obe.filters.unit'))
+                            ->options(static fn (): array => app(CurriculumObeMonitoringService::class)->getUnitFilterOptions())
+                            ->searchable()
+                            ->native(false)
+                            ->live()
+                            ->afterStateUpdated(fn () => $this->refreshTableAndStats()),
+
+                        Select::make('curriculum_year')
+                            ->label(__('curriculum_obe.filters.curriculum_year'))
+                            ->options(static fn (): array => app(CurriculumObeMonitoringService::class)->getCurriculumYearOptions())
+                            ->placeholder(__('curriculum_obe.filters.all_years'))
+                            ->searchable()
+                            ->native(false)
+                            ->nullable()
+                            ->live()
+                            ->afterStateUpdated(fn () => $this->refreshTableAndStats()),
+
+                        Select::make('education_level_id')
+                            ->label(__('curriculum_obe.filters.education_level'))
+                            ->options(static fn (): array => app(CurriculumObeMonitoringService::class)->getEducationLevelOptions())
+                            ->placeholder(__('curriculum_obe.filters.all_levels'))
+                            ->searchable()
+                            ->native(false)
+                            ->nullable()
+                            ->live()
+                            ->afterStateUpdated(fn () => $this->refreshTableAndStats()),
+
+                        Select::make('status')
+                            ->label(__('curriculum_obe.filters.status'))
+                            ->options(static fn (): array => app(CurriculumObeMonitoringService::class)->getStatusFilterOptions())
+                            ->placeholder(__('curriculum_obe.filters.all_statuses'))
+                            ->searchable()
+                            ->native(false)
+                            ->nullable()
+                            ->live()
+                            ->afterStateUpdated(fn () => $this->refreshTableAndStats()),
+                    ]),
+            ]);
+    }
+
+    /**
+     * Native Filament 5 Table with collapsible Faculty grouping, exact 8 columns,
+     * zero nowrap() clipping, and row-click Detail Kurikulum modal action.
+     */
+    public function table(Table $table): Table
+    {
+        return $table
+            ->query(fn (): Builder => app(CurriculumObeMonitoringService::class)->buildTableQuery($this->resolvedFilters()))
+            ->defaultGroup(
+                Group::make('faculty_group_name')
+                    ->titlePrefixedWithLabel(false)
+                    ->collapsible()
+                    ->getKeyFromRecordUsing(static fn (StudyProgramCurriculum $record): string => (string) ($record->getAttribute('faculty_group_name') ?: __('curriculum_obe.table.no_faculty')))
+                    ->getTitleFromRecordUsing(static fn (StudyProgramCurriculum $record): string => strtoupper((string) ($record->getAttribute('faculty_group_name') ?: __('curriculum_obe.table.no_faculty'))))
+                    ->orderQueryUsing(static fn (Builder $query, string $direction): Builder => $query
+                        ->reorder()
+                        ->orderBy('faculty_group_name', $direction)
+                        ->orderBy('prodi_sort_name', 'asc')
+                        ->orderBy('study_program_curricula.curriculum_year', 'desc')),
+            )
+            ->groupingSettingsHidden()
+            ->recordAction('detail')
+            ->paginated([10, 25, 50, 'all'])
+            ->defaultPaginationPageOption(25)
+            ->emptyStateHeading(__('curriculum_obe.table.empty_heading'))
+            ->emptyStateDescription(__('curriculum_obe.table.empty_description'))
+            ->emptyStateIcon(Heroicon::OutlinedAcademicCap)
+            ->columns([
+                // 1. PROGRAM STUDI
+                TextColumn::make('prodi_sort_name')
+                    ->label(static fn (): HtmlString => app(CurriculumObeMonitoringService::class)->renderColumnHeaderHtml(
+                        __('curriculum_obe.table.columns.study_program'),
+                    ))
+                    ->state(static fn (StudyProgramCurriculum $record): HtmlString => app(CurriculumObeMonitoringService::class)->renderProgramCellHtml($record))
+                    ->html()
+                    ->wrap()
+                    ->extraHeaderAttributes(['style' => 'vertical-align: top;']),
+
+                // 2. KURIKULUM
+                TextColumn::make('curriculum_year')
+                    ->label(static fn (): HtmlString => app(CurriculumObeMonitoringService::class)->renderColumnHeaderHtml(
+                        __('curriculum_obe.table.columns.curriculum'),
+                    ))
+                    ->state(static function (StudyProgramCurriculum $record): HtmlString {
+                        $service = app(CurriculumObeMonitoringService::class);
+
+                        return $service->renderCurriculumCellHtml($record, $service->buildRowMetrics($record));
+                    })
+                    ->html()
+                    ->wrap()
+                    ->extraHeaderAttributes(['style' => 'vertical-align: top;']),
+
+                // 3. PROFIL LULUSAN & CPL
+                TextColumn::make('pl_cpl_summary')
+                    ->label(static fn (): HtmlString => app(CurriculumObeMonitoringService::class)->renderColumnHeaderHtml(
+                        __('curriculum_obe.table.columns.pl_cpl'),
+                        __('curriculum_obe.table.columns.pl_cpl_sublabel'),
+                    ))
+                    ->state(static function (StudyProgramCurriculum $record): HtmlString {
+                        $service = app(CurriculumObeMonitoringService::class);
+
+                        return $service->renderPlCplCellHtml($service->buildRowMetrics($record));
+                    })
+                    ->html()
+                    ->wrap()
+                    ->extraHeaderAttributes(['style' => 'vertical-align: top;']),
+
+                // 4. MK WAJIB
+                TextColumn::make('mandatory_mk_summary')
+                    ->label(static fn (): HtmlString => app(CurriculumObeMonitoringService::class)->renderColumnHeaderHtml(
+                        __('curriculum_obe.table.columns.mandatory_mk'),
+                        __('curriculum_obe.table.columns.mandatory_mk_sublabel'),
+                    ))
+                    ->state(static function (StudyProgramCurriculum $record): HtmlString {
+                        $service = app(CurriculumObeMonitoringService::class);
+
+                        return $service->renderMandatoryMkCellHtml($service->buildRowMetrics($record));
+                    })
+                    ->html()
+                    ->wrap()
+                    ->extraHeaderAttributes(['style' => 'vertical-align: top;']),
+
+                // 5. IMPLEMENTASI
+                TextColumn::make('implementation_summary')
+                    ->label(static fn (): HtmlString => app(CurriculumObeMonitoringService::class)->renderColumnHeaderHtml(
+                        __('curriculum_obe.table.columns.implementation'),
+                        __('curriculum_obe.table.columns.implementation_sublabel'),
+                    ))
+                    ->state(static function (StudyProgramCurriculum $record): HtmlString {
+                        $service = app(CurriculumObeMonitoringService::class);
+
+                        return $service->renderImplementationCellHtml($service->buildRowMetrics($record));
+                    })
+                    ->html()
+                    ->wrap()
+                    ->extraHeaderAttributes(['style' => 'vertical-align: top;']),
+
+                // 6. CAPAIAN CPL
+                TextColumn::make('cpl_attainment_summary')
+                    ->label(static fn (): HtmlString => app(CurriculumObeMonitoringService::class)->renderColumnHeaderHtml(
+                        __('curriculum_obe.table.columns.cpl_attainment'),
+                    ))
+                    ->state(static function (StudyProgramCurriculum $record): HtmlString {
+                        $service = app(CurriculumObeMonitoringService::class);
+
+                        return $service->renderCplAttainmentCellHtml($service->buildRowMetrics($record));
+                    })
+                    ->html()
+                    ->wrap()
+                    ->extraHeaderAttributes(['style' => 'vertical-align: top;']),
+
+                // 7. TAHAP & KESIAPAN
+                TextColumn::make('stage_readiness_summary')
+                    ->label(static fn (): HtmlString => app(CurriculumObeMonitoringService::class)->renderColumnHeaderHtml(
+                        __('curriculum_obe.table.columns.stage_readiness'),
+                    ))
+                    ->state(static function (StudyProgramCurriculum $record): HtmlString {
+                        $service = app(CurriculumObeMonitoringService::class);
+
+                        return $service->renderStageReadinessCellHtml($service->buildRowMetrics($record));
+                    })
+                    ->html()
+                    ->wrap()
+                    ->extraHeaderAttributes(['style' => 'vertical-align: top;']),
+
+                // 8. TINDAKAN BERIKUTNYA (non-actionable label per scope)
+                TextColumn::make('next_action_summary')
+                    ->label(static fn (): HtmlString => app(CurriculumObeMonitoringService::class)->renderColumnHeaderHtml(
+                        __('curriculum_obe.table.columns.next_action'),
+                    ))
+                    ->state(static function (StudyProgramCurriculum $record): HtmlString {
+                        $service = app(CurriculumObeMonitoringService::class);
+
+                        return $service->renderNextActionCellHtml($service->buildRowMetrics($record));
+                    })
+                    ->html()
+                    ->wrap()
+                    ->extraHeaderAttributes(['style' => 'vertical-align: top;']),
+            ]);
+    }
+
+    /**
+     * Row-click recordAction handler opening the 7-tab Detail Kurikulum modal.
+     */
+    public function detail(int|string $recordKey): void
+    {
+        $curriculumId = (int) $recordKey;
+        if ($curriculumId <= 0) {
+            return;
+        }
+
+        $this->selectedCurriculumId = $curriculumId;
+        $this->activeModalTab = self::MODAL_TAB_KESIAPAN;
+        unset($this->selectedCurriculumDetail);
+
+        $this->dispatch('open-modal', id: 'curriculum-obe-detail-modal');
+    }
+
+    /**
+     * Switch the active horizontal tab inside the Detail Kurikulum modal.
+     */
+    public function switchModalTab(string $tab): void
+    {
+        $allowed = [
+            self::MODAL_TAB_KESIAPAN,
+            self::MODAL_TAB_PER_SEMESTER,
+            self::MODAL_TAB_CAPAIAN_CPL,
+            self::MODAL_TAB_PENGUKURAN_CPL,
+            self::MODAL_TAB_CAPAIAN_PL,
+            self::MODAL_TAB_ANALISIS_LENGKAP,
+            self::MODAL_TAB_TEMUAN_TINDAKAN,
+        ];
+
+        if (in_array($tab, $allowed, true)) {
+            $this->activeModalTab = $tab;
+        }
+    }
+
+    /**
+     * Close the Detail Kurikulum modal cleanly.
+     */
+    public function closeDetailModal(): void
+    {
+        $this->dispatch('close-modal', id: 'curriculum-obe-detail-modal');
+    }
+
+    /**
+     * Summary KPI banner stats computed live from current filters (zero @php in Blade).
+     *
+     * @return array<string, mixed>
+     */
+    #[Computed]
+    public function summaryStats(): array
+    {
+        return app(CurriculumObeMonitoringService::class)->buildSummaryStats($this->resolvedFilters());
+    }
+
+    /**
+     * Complete 7-tab Detail Kurikulum modal view payload for the currently selected row.
+     *
+     * @return array<string, mixed>
+     */
+    #[Computed]
+    public function selectedCurriculumDetail(): array
+    {
+        if ($this->selectedCurriculumId === null || $this->selectedCurriculumId <= 0) {
+            return ['found' => false];
+        }
+
+        return app(CurriculumObeMonitoringService::class)->buildCurriculumDetailPayload($this->selectedCurriculumId);
+    }
+
+    /**
+     * Clear cached summary stats and reset the native Filament Table when any filter changes.
+     */
+    private function refreshTableAndStats(): void
+    {
+        unset($this->summaryStats);
+        $this->resetTable();
+    }
+
+    /**
+     * Normalize reactive filter form state.
+     *
+     * @return array<string, mixed>
+     */
+    private function resolvedFilters(): array
+    {
+        return [
+            'unit_key' => filled($this->data['unit_key'] ?? null) ? (string) $this->data['unit_key'] : '',
+            'curriculum_year' => filled($this->data['curriculum_year'] ?? null) ? (string) $this->data['curriculum_year'] : null,
+            'education_level_id' => is_numeric($this->data['education_level_id'] ?? null)
+                ? (int) $this->data['education_level_id']
+                : null,
+            'status' => filled($this->data['status'] ?? null) ? (string) $this->data['status'] : null,
+        ];
+    }
+}
