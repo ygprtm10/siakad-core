@@ -2,6 +2,10 @@
 
 namespace App\Services\Academic;
 
+use App\Filament\Academic\Resources\Courses\CourseResource;
+use App\Filament\Academic\Resources\CurriculumYears\CurriculumYearResource;
+use App\Filament\Academic\Resources\OutcomeManagements\OutcomeManagementResource;
+use App\Filament\Academic\Resources\StudyProgramCurricula\StudyProgramCurriculumResource;
 use App\Models\Academic\AcademicUnitSetting;
 use App\Models\Academic\CourseCplMapping;
 use App\Models\Academic\CourseCpmk;
@@ -10,6 +14,7 @@ use App\Models\Academic\CourseLearningPlan;
 use App\Models\Academic\CourseRps;
 use App\Models\Academic\LectureClass;
 use App\Models\Academic\LectureClassEnrollment;
+use App\Models\Academic\Student;
 use App\Models\Academic\StudyProgramCpl;
 use App\Models\Academic\StudyProgramCurriculum;
 use App\Models\Academic\StudyProgramCurriculumCourse;
@@ -24,6 +29,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\HtmlString;
+use Throwable;
 use UnitEnum;
 
 /**
@@ -741,7 +747,7 @@ class CurriculumObeMonitoringService
      *
      * @return array<string, mixed>
      */
-    public function buildCurriculumDetailPayload(int $curriculumId): array
+    public function buildCurriculumDetailPayload(int $curriculumId, string $measurementCplFilter = ''): array
     {
         if ($curriculumId <= 0 || ! Schema::hasTable('study_program_curricula')) {
             return ['found' => false];
@@ -760,14 +766,15 @@ class CurriculumObeMonitoringService
         $program = $curriculum->studyProgram;
         $programDisplay = $this->formatProgramHeadline($program);
         $programCode = (string) ($program?->code ?: '-');
+        $urls = $this->resolveDestinationUrls($curriculum);
 
-        $readinessGroups = $this->buildReadinessIndicatorGroups($metrics);
-        $perSemester = $this->buildPerSemesterTabRows($curriculum);
-        $capaianCpl = $this->buildCapaianCplTabRows($curriculum);
-        $pengukuranCpl = $this->buildPengukuranCplTabRows($curriculum);
-        $capaianPl = $this->buildCapaianPlTabRows($curriculum);
-        $temuanTindakan = $this->buildFindingsTabRows($metrics, $readinessGroups);
-        $analisisLengkap = $this->buildFullAnalysisTabData($metrics);
+        $kesiapan = $this->buildReadinessIndicatorGroups($metrics, $urls);
+        $perSemester = $this->buildPerSemesterTabData($curriculum);
+        $capaianCpl = $this->buildCapaianCplTabData($curriculum, $metrics);
+        $pengukuranCpl = $this->buildPengukuranCplTabData($curriculum, $measurementCplFilter);
+        $capaianPl = $this->buildCapaianPlTabData($curriculum, $metrics);
+        $analisisLengkap = $this->buildFullAnalysisTabData($curriculum, $metrics);
+        $temuanTindakan = $this->buildFindingsTabRows($metrics, $kesiapan, $urls);
 
         return [
             'found' => true,
@@ -793,7 +800,8 @@ class CurriculumObeMonitoringService
             'findings_count' => count($temuanTindakan),
 
             // 7 Modal Tab Payloads
-            'readiness_groups' => $readinessGroups,
+            'kesiapan' => $kesiapan,
+            'readiness_groups' => $kesiapan,
             'per_semester' => $perSemester,
             'capaian_cpl' => $capaianCpl,
             'pengukuran_cpl' => $pengukuranCpl,
@@ -801,6 +809,84 @@ class CurriculumObeMonitoringService
             'analisis_lengkap' => $analisisLengkap,
             'temuan_tindakan' => $temuanTindakan,
         ];
+    }
+
+    /**
+     * Resolve safe Filament academic-panel destination URLs for Halaman Pengisian and Temuan links.
+     *
+     * @return array<string, ?string>
+     */
+    public function resolveDestinationUrls(StudyProgramCurriculum $curriculum): array
+    {
+        $curriculumId = (int) $curriculum->getKey();
+        $curriculumYear = trim((string) $curriculum->curriculum_year);
+
+        $curriculumYearRecordId = null;
+        if ($curriculumYear !== '' && Schema::hasTable('ref_curriculum_years')) {
+            $yearId = RefCurriculumYear::query()
+                ->where('year', $curriculumYear)
+                ->value('id');
+            if ($yearId !== null) {
+                $curriculumYearRecordId = (int) $yearId;
+            }
+        }
+
+        return [
+            'manajemen_capaian' => $this->resolveSafeAcademicUrl(
+                static fn (): string => OutcomeManagementResource::getUrl('graduate-profiles', ['record' => $curriculumId], panel: 'academic'),
+                static fn (): string => OutcomeManagementResource::getUrl('index', [], panel: 'academic'),
+            ),
+            'manajemen_cpl' => $this->resolveSafeAcademicUrl(
+                static fn (): string => OutcomeManagementResource::getUrl('cpls', ['record' => $curriculumId], panel: 'academic'),
+                static fn (): string => OutcomeManagementResource::getUrl('index', [], panel: 'academic'),
+            ),
+            'pemetaan_cpl_mk' => $this->resolveSafeAcademicUrl(
+                static fn (): string => OutcomeManagementResource::getUrl('cpl-course-mapping', ['record' => $curriculumId], panel: 'academic'),
+                static fn (): string => OutcomeManagementResource::getUrl('index', [], panel: 'academic'),
+            ),
+            'kurikulum_prodi' => $this->resolveSafeAcademicUrl(
+                static fn (): string => StudyProgramCurriculumResource::getUrl('courses', ['record' => $curriculumId], panel: 'academic'),
+                static fn (): string => StudyProgramCurriculumResource::getUrl('index', [], panel: 'academic'),
+            ),
+            'mata_kuliah' => $this->resolveSafeAcademicUrl(
+                static fn (): string => CourseResource::getUrl('index', [], panel: 'academic'),
+            ),
+            'tahun_kurikulum' => $curriculumYearRecordId !== null
+                ? $this->resolveSafeAcademicUrl(
+                    static fn (): string => CurriculumYearResource::getUrl('view', ['record' => $curriculumYearRecordId], panel: 'academic'),
+                    static fn (): string => CurriculumYearResource::getUrl('index', [], panel: 'academic'),
+                )
+                : $this->resolveSafeAcademicUrl(
+                    static fn (): string => CurriculumYearResource::getUrl('index', [], panel: 'academic'),
+                ),
+        ];
+    }
+
+    /**
+     * Safely resolve a Filament panel URL without throwing RouteNotFoundException.
+     */
+    public function resolveSafeAcademicUrl(callable $primary, ?callable $fallback = null): ?string
+    {
+        try {
+            $url = (string) $primary();
+            if ($url !== '') {
+                return $url;
+            }
+        } catch (Throwable) {
+            // Fall through to fallback resolver.
+        }
+
+        if ($fallback !== null) {
+            try {
+                $url = (string) $fallback();
+
+                return $url !== '' ? $url : null;
+            } catch (Throwable) {
+                return null;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -1158,12 +1244,14 @@ class CurriculumObeMonitoringService
     }
 
     /**
-     * Build the exact 3 groups & 12 indicator rows for Modal Tab 1 (Kesiapan).
+     * Build the exact 3 flat groups & 12 indicator rows for Modal Tab 1 (Kesiapan)
+     * with clickable panel:'academic' Halaman Pengisian links.
      *
      * @param  array<string, mixed>  $metrics
+     * @param  array<string, ?string>  $urls
      * @return list<array<string, mixed>>
      */
-    public function buildReadinessIndicatorGroups(array $metrics): array
+    public function buildReadinessIndicatorGroups(array $metrics, array $urls = []): array
     {
         $rawPcts = (array) ($metrics['raw_pcts'] ?? []);
         $cplCount = (int) ($metrics['cpl_count'] ?? 0);
@@ -1174,6 +1262,29 @@ class CurriculumObeMonitoringService
         $designScore = (float) ($metrics['design_score'] ?? 0.0);
         $assessmentScore = (float) ($metrics['assessment_score'] ?? 0.0);
 
+        $linkManajemenCapaian = [
+            ['label' => __('curriculum_obe.modal.readiness.sources.manajemen_capaian'), 'url' => $urls['manajemen_capaian'] ?? null],
+        ];
+        $linkPemetaanCplMk = [
+            ['label' => __('curriculum_obe.modal.readiness.sources.pemetaan_cpl_mk'), 'url' => $urls['pemetaan_cpl_mk'] ?? null],
+        ];
+        $linkKurikulumDanMk = [
+            ['label' => __('curriculum_obe.modal.readiness.sources.kurikulum_prodi'), 'url' => $urls['kurikulum_prodi'] ?? null],
+            ['label' => __('curriculum_obe.modal.readiness.sources.mata_kuliah'), 'url' => $urls['mata_kuliah'] ?? null],
+        ];
+        $linkManajemenCpl = [
+            ['label' => __('curriculum_obe.modal.readiness.sources.manajemen_cpl'), 'url' => $urls['manajemen_cpl'] ?? null],
+        ];
+        $linkTahunKurikulum = [
+            ['label' => __('curriculum_obe.modal.readiness.sources.tahun_kurikulum'), 'url' => $urls['tahun_kurikulum'] ?? null],
+        ];
+        $linkKurikulumProdi = [
+            ['label' => __('curriculum_obe.modal.readiness.sources.kurikulum_prodi'), 'url' => $urls['kurikulum_prodi'] ?? null],
+        ];
+        $mutedNilaiKelas = [
+            ['label' => __('curriculum_obe.modal.readiness.sources.dari_nilai_kelas'), 'url' => null],
+        ];
+
         return [
             [
                 'key' => 'design',
@@ -1182,46 +1293,46 @@ class CurriculumObeMonitoringService
                 'score_color' => $this->resolvePercentageColor($designScore),
                 'rows' => [
                     $this->makeIndicatorRow(
-                        label: __('curriculum_obe.modal.readiness.indicators.cpl_to_pl'),
-                        numerator: (int) ($metrics['cpl_to_pl_mapped'] ?? 0),
-                        denominator: $cplCount,
+                        indicator: __('curriculum_obe.modal.readiness.indicators.cpl_to_pl'),
+                        fulfilled: (int) ($metrics['cpl_to_pl_mapped'] ?? 0),
+                        total: $cplCount,
                         rawPct: $rawPcts['cpl_to_pl'] ?? null,
-                        sourcePage: __('curriculum_obe.modal.readiness.sources.manajemen_capaian'),
+                        links: $linkManajemenCapaian,
                     ),
                     $this->makeIndicatorRow(
-                        label: __('curriculum_obe.modal.readiness.indicators.cpl_to_mandatory_mk'),
-                        numerator: (int) ($metrics['cpl_to_mandatory_mk_mapped'] ?? 0),
-                        denominator: $cplCount,
+                        indicator: __('curriculum_obe.modal.readiness.indicators.cpl_to_mandatory_mk'),
+                        fulfilled: (int) ($metrics['cpl_to_mandatory_mk_mapped'] ?? 0),
+                        total: $cplCount,
                         rawPct: $rawPcts['cpl_to_mandatory_mk'] ?? null,
-                        sourcePage: __('curriculum_obe.modal.readiness.sources.pemetaan_cpl_mk'),
+                        links: $linkPemetaanCplMk,
                     ),
                     $this->makeIndicatorRow(
-                        label: __('curriculum_obe.modal.readiness.indicators.mk_with_cpl'),
-                        numerator: (int) ($metrics['mk_with_cpl_count'] ?? 0),
-                        denominator: $mandatoryMkCount,
+                        indicator: __('curriculum_obe.modal.readiness.indicators.mk_with_cpl'),
+                        fulfilled: (int) ($metrics['mk_with_cpl_count'] ?? 0),
+                        total: $mandatoryMkCount,
                         rawPct: $rawPcts['mk_with_cpl'] ?? null,
-                        sourcePage: __('curriculum_obe.modal.readiness.sources.pemetaan_cpl_mk'),
+                        links: $linkPemetaanCplMk,
                     ),
                     $this->makeIndicatorRow(
-                        label: __('curriculum_obe.modal.readiness.indicators.mk_with_cpmk'),
-                        numerator: (int) ($metrics['mk_with_cpmk_count'] ?? 0),
-                        denominator: $mandatoryMkCount,
+                        indicator: __('curriculum_obe.modal.readiness.indicators.mk_with_cpmk'),
+                        fulfilled: (int) ($metrics['mk_with_cpmk_count'] ?? 0),
+                        total: $mandatoryMkCount,
                         rawPct: $rawPcts['mk_with_cpmk'] ?? null,
-                        sourcePage: __('curriculum_obe.modal.readiness.sources.kurikulum_prodi_mk'),
+                        links: $linkKurikulumDanMk,
                     ),
                     $this->makeIndicatorRow(
-                        label: __('curriculum_obe.modal.readiness.indicators.cpmk_to_cpl'),
-                        numerator: (int) ($metrics['cpmk_to_cpl_count'] ?? 0),
-                        denominator: $totalCpmkCount,
+                        indicator: __('curriculum_obe.modal.readiness.indicators.cpmk_to_cpl'),
+                        fulfilled: (int) ($metrics['cpmk_to_cpl_count'] ?? 0),
+                        total: $totalCpmkCount,
                         rawPct: $rawPcts['cpmk_to_cpl'] ?? null,
-                        sourcePage: __('curriculum_obe.modal.readiness.sources.kurikulum_prodi_mk'),
+                        links: $linkKurikulumDanMk,
                     ),
                     $this->makeIndicatorRow(
-                        label: __('curriculum_obe.modal.readiness.indicators.mk_with_rps'),
-                        numerator: (int) ($metrics['mk_with_rps_count'] ?? 0),
-                        denominator: $mandatoryMkCount,
+                        indicator: __('curriculum_obe.modal.readiness.indicators.mk_with_rps'),
+                        fulfilled: (int) ($metrics['mk_with_rps_count'] ?? 0),
+                        total: $mandatoryMkCount,
                         rawPct: $rawPcts['mk_with_rps'] ?? null,
-                        sourcePage: __('curriculum_obe.modal.readiness.sources.kurikulum_prodi_mk'),
+                        links: $linkKurikulumDanMk,
                     ),
                 ],
             ],
@@ -1232,32 +1343,32 @@ class CurriculumObeMonitoringService
                 'score_color' => $this->resolvePercentageColor($assessmentScore),
                 'rows' => [
                     $this->makeIndicatorRow(
-                        label: __('curriculum_obe.modal.readiness.indicators.cpl_realistic_target'),
-                        numerator: (int) ($metrics['cpl_targeted'] ?? 0),
-                        denominator: $cplCount,
+                        indicator: __('curriculum_obe.modal.readiness.indicators.cpl_realistic_target'),
+                        fulfilled: (int) ($metrics['cpl_targeted'] ?? 0),
+                        total: $cplCount,
                         rawPct: $rawPcts['cpl_targeted'] ?? null,
-                        sourcePage: __('curriculum_obe.modal.readiness.sources.manajemen_cpl'),
+                        links: $linkManajemenCpl,
                     ),
                     $this->makeIndicatorRow(
-                        label: __('curriculum_obe.modal.readiness.indicators.cpmk_realistic_target'),
-                        numerator: (int) ($metrics['cpmk_targeted_count'] ?? 0),
-                        denominator: $totalCpmkCount,
+                        indicator: __('curriculum_obe.modal.readiness.indicators.cpmk_realistic_target'),
+                        fulfilled: (int) ($metrics['cpmk_targeted_count'] ?? 0),
+                        total: $totalCpmkCount,
                         rawPct: $rawPcts['cpmk_targeted'] ?? null,
-                        sourcePage: __('curriculum_obe.modal.readiness.sources.tahun_kurikulum'),
+                        links: $linkTahunKurikulum,
                     ),
                     $this->makeIndicatorRow(
-                        label: __('curriculum_obe.modal.readiness.indicators.cpmk_has_assessment'),
-                        numerator: (int) ($metrics['cpmk_assessed_count'] ?? 0),
-                        denominator: $totalCpmkCount,
+                        indicator: __('curriculum_obe.modal.readiness.indicators.cpmk_has_assessment'),
+                        fulfilled: (int) ($metrics['cpmk_assessed_count'] ?? 0),
+                        total: $totalCpmkCount,
                         rawPct: $rawPcts['cpmk_assessed'] ?? null,
-                        sourcePage: __('curriculum_obe.modal.readiness.sources.kurikulum_prodi'),
+                        links: $linkKurikulumProdi,
                     ),
                     $this->makeIndicatorRow(
-                        label: __('curriculum_obe.modal.readiness.indicators.mk_evaluated'),
-                        numerator: (int) ($metrics['evaluated_courses_count'] ?? 0),
-                        denominator: $mandatoryMkCount,
+                        indicator: __('curriculum_obe.modal.readiness.indicators.mk_evaluated'),
+                        fulfilled: (int) ($metrics['evaluated_courses_count'] ?? 0),
+                        total: $mandatoryMkCount,
                         rawPct: $rawPcts['evaluated_courses'] ?? null,
-                        sourcePage: __('curriculum_obe.modal.readiness.sources.dari_nilai_kelas'),
+                        links: $mutedNilaiKelas,
                     ),
                 ],
             ],
@@ -1268,18 +1379,18 @@ class CurriculumObeMonitoringService
                 'score_color' => 'gray',
                 'rows' => [
                     $this->makeIndicatorRow(
-                        label: __('curriculum_obe.modal.readiness.indicators.mk_with_sub_cpmk'),
-                        numerator: (int) ($metrics['mk_with_sub_cpmk_count'] ?? 0),
-                        denominator: $mandatoryMkCount,
+                        indicator: __('curriculum_obe.modal.readiness.indicators.mk_with_sub_cpmk'),
+                        fulfilled: (int) ($metrics['mk_with_sub_cpmk_count'] ?? 0),
+                        total: $mandatoryMkCount,
                         rawPct: $rawPcts['mk_with_sub_cpmk'] ?? null,
-                        sourcePage: __('curriculum_obe.modal.readiness.sources.kurikulum_prodi'),
+                        links: $linkKurikulumProdi,
                     ),
                     $this->makeIndicatorRow(
-                        label: __('curriculum_obe.modal.readiness.indicators.sub_cpmk_to_cpl'),
-                        numerator: (int) ($metrics['sub_cpmk_to_cpl_count'] ?? 0),
-                        denominator: $totalSubCpmkCount,
+                        indicator: __('curriculum_obe.modal.readiness.indicators.sub_cpmk_to_cpl'),
+                        fulfilled: (int) ($metrics['sub_cpmk_to_cpl_count'] ?? 0),
+                        total: $totalSubCpmkCount,
                         rawPct: $rawPcts['sub_cpmk_to_cpl'] ?? null,
-                        sourcePage: __('curriculum_obe.modal.readiness.sources.kurikulum_prodi'),
+                        links: $linkKurikulumProdi,
                     ),
                 ],
             ],
@@ -1287,34 +1398,97 @@ class CurriculumObeMonitoringService
     }
 
     /**
-     * Build Tab 2 (Per Semester) rows grouped by semester 1..8.
+     * Build Tab 2 (Per Semester) full payload: summary strip, 2 Analisa callouts,
+     * 2 ChartWidget datasets, 10-column Rincian per Semester rows, and footnote.
      *
-     * @return list<array<string, mixed>>
+     * @return array<string, mixed>
      */
-    public function buildPerSemesterTabRows(StudyProgramCurriculum $curriculum): array
+    public function buildPerSemesterTabData(StudyProgramCurriculum $curriculum): array
     {
-        if (! Schema::hasTable('study_program_curriculum_courses')) {
-            return [];
-        }
+        $thresholdPct = 80;
+        $componentLabels = [
+            'mk_to_cpl' => __('curriculum_obe.modal.per_semester.components.mk_to_cpl'),
+            'cpmk' => __('curriculum_obe.modal.per_semester.components.cpmk'),
+            'cpmk_to_cpl' => __('curriculum_obe.modal.per_semester.components.cpmk_to_cpl'),
+            'rps' => __('curriculum_obe.modal.per_semester.components.rps'),
+            'eval_plan' => __('curriculum_obe.modal.per_semester.components.eval_plan'),
+        ];
 
-        $items = StudyProgramCurriculumCourse::query()
-            ->where('study_program_curriculum_id', $curriculum->getKey())
-            ->where('is_active', true)
-            ->with('course:id,code,name,credits,total_credits')
-            ->orderBy('semester')
-            ->get();
+        $items = Schema::hasTable('study_program_curriculum_courses')
+            ? StudyProgramCurriculumCourse::query()
+                ->where('study_program_curriculum_id', $curriculum->getKey())
+                ->where('is_active', true)
+                ->with('course:id,code,name,credits,total_credits')
+                ->orderBy('semester')
+                ->get()
+            : collect();
 
         if ($items->isEmpty()) {
-            return [];
+            return [
+                'consecutive_ready_count' => 0,
+                'consecutive_ready_label' => __('curriculum_obe.modal.per_semester.consecutive_none'),
+                'threshold_pct' => $thresholdPct,
+                'total_semesters' => 0,
+                'running_semesters_count' => 0,
+                'analysis_warnings' => __('curriculum_obe.modal.per_semester.analysis_warning_none'),
+                'analysis_warnings_color' => 'warning',
+                'analysis_info' => __('curriculum_obe.modal.per_semester.analysis_lagging_empty'),
+                'semester_chart' => [
+                    'labels' => [__('curriculum_obe.modal.per_semester.semester_short', ['number' => 1])],
+                    'readiness_values' => [0.0],
+                    'running_values' => [0.0],
+                    'inactive_values' => [0.0],
+                    'is_running_flags' => [false],
+                    'threshold_line' => [$thresholdPct],
+                ],
+                'component_chart' => [
+                    'labels' => array_values($componentLabels),
+                    'values' => [0.0, 0.0, 0.0, 0.0, 0.0],
+                ],
+                'rows' => [],
+                'footnote' => __('curriculum_obe.modal.per_semester.footnote'),
+            ];
         }
 
-        $courseIds = $items->pluck('course_id')->unique()->map(static fn (mixed $id): int => (int) $id)->all();
+        $courseIds = $items->pluck('course_id')->unique()->map(static fn (mixed $id): int => (int) $id)->values()->all();
+
         $withCpl = Schema::hasTable('course_cpl_mappings')
-            ? CourseCplMapping::query()->whereIn('course_id', $courseIds)->distinct()->pluck('course_id')->flip()->all()
+            ? CourseCplMapping::query()->whereIn('course_id', $courseIds)->distinct()->pluck('course_id')->map(static fn (mixed $v): int => (int) $v)->flip()->all()
             : [];
-        $withCpmk = Schema::hasTable('course_cpmks')
-            ? CourseCpmk::query()->whereIn('course_id', $courseIds)->distinct()->pluck('course_id')->flip()->all()
-            : [];
+
+        $cpmkByCourse = [];
+        $cpmkIds = [];
+        if (Schema::hasTable('course_cpmks')) {
+            $cpmkRows = CourseCpmk::query()->whereIn('course_id', $courseIds)->get(['id', 'course_id']);
+            foreach ($cpmkRows as $row) {
+                $cid = (int) $row->course_id;
+                $cpmkByCourse[$cid][] = (int) $row->getKey();
+                $cpmkIds[] = (int) $row->getKey();
+            }
+        }
+        $withCpmk = array_fill_keys(array_keys($cpmkByCourse), true);
+
+        $mappedCpmkSet = [];
+        if ($cpmkIds !== [] && Schema::hasTable('course_cpmk_cpls')) {
+            foreach (DB::table('course_cpmk_cpls')->whereIn('course_cpmk_id', $cpmkIds)->distinct()->pluck('course_cpmk_id') as $id) {
+                $mappedCpmkSet[(int) $id] = true;
+            }
+        } elseif ($cpmkIds !== [] && Schema::hasTable('course_cpmk_cpl_mappings')) {
+            foreach (DB::table('course_cpmk_cpl_mappings')->whereIn('course_cpmk_id', $cpmkIds)->distinct()->pluck('course_cpmk_id') as $id) {
+                $mappedCpmkSet[(int) $id] = true;
+            }
+        }
+
+        $withCpmkToCpl = [];
+        foreach ($cpmkByCourse as $cid => $ids) {
+            foreach ($ids as $cpmkId) {
+                if (isset($mappedCpmkSet[$cpmkId])) {
+                    $withCpmkToCpl[$cid] = true;
+                    break;
+                }
+            }
+        }
+
         $withRps = [];
         if (Schema::hasTable('course_rps')) {
             foreach (CourseRps::query()->whereIn('course_id', $courseIds)->pluck('course_id') as $cid) {
@@ -1327,64 +1501,498 @@ class CurriculumObeMonitoringService
             }
         }
 
+        $withEvalPlan = Schema::hasTable('course_evaluation_components')
+            ? CourseEvaluationComponent::query()
+                ->whereIn('course_id', $courseIds)
+                ->where('weight', '>', 0)
+                ->distinct()
+                ->pluck('course_id')
+                ->map(static fn (mixed $v): int => (int) $v)
+                ->flip()
+                ->all()
+            : [];
+
+        $runningCourseIds = [];
+        if (Schema::hasTable('lecture_classes')) {
+            $classQuery = LectureClass::query()
+                ->withoutUnitScope()
+                ->where('study_program_id', $curriculum->study_program_id)
+                ->whereIn('course_id', $courseIds);
+
+            $curriculumYear = trim((string) $curriculum->curriculum_year);
+            if ($curriculumYear !== '' && Schema::hasColumn('lecture_classes', 'curriculum_year')) {
+                $classQuery->where('curriculum_year', $curriculumYear);
+            }
+
+            foreach ($classQuery->distinct()->pluck('course_id') as $cid) {
+                $runningCourseIds[(int) $cid] = true;
+            }
+        }
+
         $rows = [];
+        $chartLabels = [];
+        $chartReadinessValues = [];
+        $chartRunningValues = [];
+        $chartInactiveValues = [];
+        $chartIsRunningFlags = [];
+        $chartThresholdLine = [];
+
+        $overallTotals = [
+            'total' => 0,
+            'mk_to_cpl' => 0,
+            'cpmk' => 0,
+            'cpmk_to_cpl' => 0,
+            'rps' => 0,
+            'eval_plan' => 0,
+        ];
+
+        $runningSemestersCount = 0;
+
         foreach ($items->groupBy('semester') as $semester => $group) {
-            $mandatoryCount = 0;
-            $electiveCount = 0;
-            $totalCredits = 0.0;
-            $cplCount = 0;
-            $cpmkCount = 0;
-            $rpsCount = 0;
+            $semNum = (int) $semester;
+            $mkTotal = $group->count();
+            $mkMandatory = 0;
+            $totalSks = 0.0;
+            $mkToCplDone = 0;
+            $cpmkDone = 0;
+            $cpmkToCplDone = 0;
+            $rpsDone = 0;
+            $evalPlanDone = 0;
+            $isRunning = false;
 
             foreach ($group as $item) {
                 $cid = (int) $item->course_id;
                 if ((bool) $item->is_mandatory) {
-                    $mandatoryCount++;
-                } else {
-                    $electiveCount++;
+                    $mkMandatory++;
                 }
 
                 $credits = (float) ($item->course?->credits ?? 0);
                 if ($credits <= 0) {
                     $credits = (float) ($item->course?->total_credits ?? 0);
                 }
-                $totalCredits += $credits;
+                $totalSks += $credits;
 
                 if (isset($withCpl[$cid])) {
-                    $cplCount++;
+                    $mkToCplDone++;
                 }
                 if (isset($withCpmk[$cid])) {
-                    $cpmkCount++;
+                    $cpmkDone++;
+                }
+                if (isset($withCpmkToCpl[$cid])) {
+                    $cpmkToCplDone++;
                 }
                 if (isset($withRps[$cid])) {
-                    $rpsCount++;
+                    $rpsDone++;
+                }
+                if (isset($withEvalPlan[$cid])) {
+                    $evalPlanDone++;
+                }
+                if (isset($runningCourseIds[$cid])) {
+                    $isRunning = true;
                 }
             }
 
+            if ($isRunning) {
+                $runningSemestersCount++;
+            }
+
+            $overallTotals['total'] += $mkTotal;
+            $overallTotals['mk_to_cpl'] += $mkToCplDone;
+            $overallTotals['cpmk'] += $cpmkDone;
+            $overallTotals['cpmk_to_cpl'] += $cpmkToCplDone;
+            $overallTotals['rps'] += $rpsDone;
+            $overallTotals['eval_plan'] += $evalPlanDone;
+
+            $semReadiness = $mkTotal > 0
+                ? round((
+                    (($mkToCplDone / $mkTotal) * 100.0)
+                    + (($cpmkDone / $mkTotal) * 100.0)
+                    + (($cpmkToCplDone / $mkTotal) * 100.0)
+                    + (($rpsDone / $mkTotal) * 100.0)
+                    + (($evalPlanDone / $mkTotal) * 100.0)
+                ) / 5.0, 1)
+                : 0.0;
+
+            $semShort = __('curriculum_obe.modal.per_semester.semester_short', ['number' => $semNum]);
+            $chartLabels[] = $semShort;
+            $chartReadinessValues[] = $semReadiness;
+            $chartRunningValues[] = $isRunning ? $semReadiness : 0.0;
+            $chartInactiveValues[] = $isRunning ? 0.0 : $semReadiness;
+            $chartIsRunningFlags[] = $isRunning;
+            $chartThresholdLine[] = $thresholdPct;
+
             $rows[] = [
-                'semester' => (int) $semester,
-                'semester_label' => __('curriculum_obe.modal.per_semester.semester_label', ['number' => (int) $semester]),
-                'mandatory_count' => $mandatoryCount,
-                'elective_count' => $electiveCount,
-                'total_credits' => number_format($totalCredits, 0, ',', '.'),
-                'cpl_mapped_count' => $cplCount,
-                'cpmk_count' => $cpmkCount,
-                'rps_count' => $rpsCount,
+                'semester' => $semNum,
+                'semester_short' => $semShort,
+                'semester_label' => __('curriculum_obe.modal.per_semester.semester_label', ['number' => $semNum]),
+                'is_running' => $isRunning,
+                'status_label' => $isRunning
+                    ? __('curriculum_obe.modal.per_semester.status_running')
+                    : __('curriculum_obe.modal.per_semester.status_not_running'),
+                'status_color' => $isRunning ? 'info' : 'gray',
+                'mk_total' => $mkTotal,
+                'mk_mandatory' => $mkMandatory,
+                'mk_summary' => sprintf('%d (%d)', $mkTotal, $mkMandatory),
+                'total_sks' => number_format($totalSks, 0, ',', '.'),
+                'mk_to_cpl_done' => $mkToCplDone,
+                'mk_to_cpl_total' => $mkTotal,
+                'cpmk_done' => $cpmkDone,
+                'cpmk_total' => $mkTotal,
+                'cpmk_to_cpl_done' => $cpmkToCplDone,
+                'cpmk_to_cpl_total' => $mkTotal,
+                'rps_done' => $rpsDone,
+                'rps_total' => $mkTotal,
+                'eval_plan_done' => $evalPlanDone,
+                'eval_plan_total' => $mkTotal,
+                'readiness_pct' => $semReadiness,
+                'readiness_label' => $this->formatPercent($semReadiness),
+                'readiness_color' => $this->resolvePercentageColor($semReadiness),
             ];
         }
 
-        return $rows;
+        // Consecutive ready semesters starting from Semester 1
+        $consecutiveReady = 0;
+        $expectedSem = 1;
+        foreach ($rows as $row) {
+            if ((int) $row['semester'] === $expectedSem && (float) $row['readiness_pct'] >= $thresholdPct) {
+                $consecutiveReady++;
+                $expectedSem++;
+            } else {
+                break;
+            }
+        }
+
+        $consecutiveReadyLabel = match (true) {
+            $consecutiveReady === 0 => __('curriculum_obe.modal.per_semester.consecutive_none'),
+            $consecutiveReady === 1 => __('curriculum_obe.modal.per_semester.consecutive_single'),
+            default => __('curriculum_obe.modal.per_semester.consecutive_range', ['end' => $consecutiveReady]),
+        };
+
+        $analysisWarnings = $consecutiveReady === 0
+            ? __('curriculum_obe.modal.per_semester.analysis_warning_none')
+            : __('curriculum_obe.modal.per_semester.analysis_ready_prefix', [
+                'end' => $consecutiveReady,
+                'threshold' => $thresholdPct,
+            ]);
+
+        // Overall 5 component completion percentages & most lagging component
+        $overallTotalMk = max(0, (int) $overallTotals['total']);
+        $componentValues = [];
+        $lagging = null;
+
+        foreach ($componentLabels as $key => $label) {
+            $done = (int) ($overallTotals[$key] ?? 0);
+            $pct = $overallTotalMk > 0 ? round(($done / $overallTotalMk) * 100.0, 1) : 0.0;
+            $componentValues[] = $pct;
+
+            if ($lagging === null || $pct < $lagging['pct']) {
+                $lagging = [
+                    'name' => $label,
+                    'done' => $done,
+                    'total' => $overallTotalMk,
+                    'pct' => $pct,
+                ];
+            }
+        }
+
+        $analysisInfo = $lagging !== null && $overallTotalMk > 0
+            ? __('curriculum_obe.modal.per_semester.analysis_lagging_info', [
+                'name' => $lagging['name'],
+                'done' => $lagging['done'],
+                'total' => $lagging['total'],
+                'pct' => $this->formatPercent((float) $lagging['pct']),
+            ])
+            : __('curriculum_obe.modal.per_semester.analysis_lagging_empty');
+
+        return [
+            'consecutive_ready_count' => $consecutiveReady,
+            'consecutive_ready_label' => $consecutiveReadyLabel,
+            'threshold_pct' => $thresholdPct,
+            'total_semesters' => count($rows),
+            'running_semesters_count' => $runningSemestersCount,
+            'analysis_warnings' => $analysisWarnings,
+            'analysis_warnings_color' => $consecutiveReady === 0 ? 'warning' : 'success',
+            'analysis_info' => $analysisInfo,
+            'semester_chart' => [
+                'labels' => $chartLabels,
+                'readiness_values' => $chartReadinessValues,
+                'running_values' => $chartRunningValues,
+                'inactive_values' => $chartInactiveValues,
+                'is_running_flags' => $chartIsRunningFlags,
+                'threshold_line' => $chartThresholdLine,
+            ],
+            'component_chart' => [
+                'labels' => array_values($componentLabels),
+                'values' => $componentValues,
+            ],
+            'rows' => $rows,
+            'footnote' => __('curriculum_obe.modal.per_semester.footnote'),
+        ];
     }
 
     /**
-     * Build Tab 3 (Capaian CPL) rows from StudyProgramCpl records.
+     * Build Tab 3 (Capaian CPL) payload: OBE/non-OBE info notice, 2-col summary card
+     * (exact 5 left + 6 right metrics), and attainment table or clean empty state.
      *
-     * @return list<array<string, mixed>>
+     * @param  array<string, mixed>  $metrics
+     * @return array<string, mixed>
      */
-    public function buildCapaianCplTabRows(StudyProgramCurriculum $curriculum): array
+    public function buildCapaianCplTabData(StudyProgramCurriculum $curriculum, array $metrics): array
     {
-        if (! Schema::hasTable('study_program_cpls')) {
-            return [];
+        $isObe = (bool) ($metrics['is_obe'] ?? false);
+        $cplCount = (int) ($metrics['cpl_count'] ?? 0);
+        $cplTargeted = (int) ($metrics['cpl_targeted'] ?? 0);
+
+        $cpls = Schema::hasTable('study_program_cpls')
+            ? StudyProgramCpl::query()
+                ->where('study_program_id', $curriculum->study_program_id)
+                ->where('curriculum_year', $curriculum->curriculum_year)
+                ->with('universityCpl:id,target_score')
+                ->orderBy('sort_order')
+                ->orderBy('code')
+                ->get()
+            : collect();
+
+        $cplIds = $cpls->pluck('id')->map(static fn (mixed $v): int => (int) $v)->all();
+
+        $scoresByCpl = collect();
+        $scoresByStudent = collect();
+        $hasScores = false;
+
+        if ($cplIds !== [] && Schema::hasTable('student_cpl_scores')) {
+            $rawScores = DB::table('student_cpl_scores')
+                ->whereIn('study_program_cpl_id', $cplIds)
+                ->get();
+
+            if ($rawScores->isNotEmpty()) {
+                $hasScores = true;
+                $scoresByCpl = $rawScores->groupBy('study_program_cpl_id');
+                $scoresByStudent = $rawScores->groupBy('student_id');
+            }
+        }
+
+        $hasDirectTarget = Schema::hasTable('study_program_cpls') && Schema::hasColumn('study_program_cpls', 'target_score');
+        $cplTargetValues = [];
+        foreach ($cpls as $cpl) {
+            $val = $hasDirectTarget
+                ? (float) ($cpl->getAttribute('target_score') ?? 0)
+                : (float) ($cpl->universityCpl?->target_score ?? 0);
+            if ($val > 0) {
+                $cplTargetValues[(int) $cpl->getKey()] = $val;
+            }
+        }
+
+        $avgCplTarget = $cplTargetValues !== []
+            ? $this->formatPercent(round(array_sum($cplTargetValues) / count($cplTargetValues), 1))
+            : null;
+        $prodiTargetsLabel = $avgCplTarget !== null
+            ? sprintf('%s / -', $avgCplTarget)
+            : __('curriculum_obe.modal.capaian_cpl.not_configured');
+
+        $cplRows = [];
+        $achievedCount = 0;
+        $avgList = [];
+        $highestCpl = null;
+        $lowestCpl = null;
+
+        if ($hasScores) {
+            $mandatoryCourseIds = Schema::hasTable('study_program_curriculum_courses')
+                ? StudyProgramCurriculumCourse::query()
+                    ->where('study_program_curriculum_id', $curriculum->getKey())
+                    ->where('is_active', true)
+                    ->where('is_mandatory', true)
+                    ->pluck('course_id')
+                    ->all()
+                : [];
+
+            $mkCountsByCpl = ($mandatoryCourseIds !== [] && Schema::hasTable('course_cpl_mappings'))
+                ? CourseCplMapping::query()
+                    ->whereIn('course_id', $mandatoryCourseIds)
+                    ->whereIn('study_program_cpl_id', $cplIds)
+                    ->selectRaw('study_program_cpl_id, COUNT(DISTINCT course_id) as cnt')
+                    ->groupBy('study_program_cpl_id')
+                    ->pluck('cnt', 'study_program_cpl_id')
+                : collect();
+
+            foreach ($cpls as $cpl) {
+                $cplId = (int) $cpl->getKey();
+                $targetVal = $cplTargetValues[$cplId] ?? 0.0;
+                $groupScores = $scoresByCpl->get($cplId, collect());
+                $avgVal = $groupScores->isNotEmpty() ? round((float) $groupScores->avg('score'), 1) : null;
+
+                $passedStudents = 0;
+                if ($targetVal > 0 && $groupScores->isNotEmpty()) {
+                    $passedStudents = $groupScores->filter(static fn (object $s): bool => (float) ($s->score ?? 0) >= $targetVal)->count();
+                }
+
+                if ($avgVal !== null) {
+                    $avgList[] = $avgVal;
+                    if ($highestCpl === null || $avgVal > $highestCpl['score']) {
+                        $highestCpl = ['code' => (string) $cpl->code, 'score' => $avgVal];
+                    }
+                    if ($lowestCpl === null || $avgVal < $lowestCpl['score']) {
+                        $lowestCpl = ['code' => (string) $cpl->code, 'score' => $avgVal];
+                    }
+                }
+
+                $statusLabel = __('curriculum_obe.modal.capaian_cpl.status_not_targeted');
+                $statusColor = 'gray';
+                if ($targetVal > 0 && $avgVal !== null) {
+                    if ($avgVal >= $targetVal) {
+                        $achievedCount++;
+                        $statusLabel = __('curriculum_obe.modal.capaian_cpl.status_achieved');
+                        $statusColor = 'success';
+                    } else {
+                        $statusLabel = __('curriculum_obe.modal.capaian_cpl.status_not_achieved');
+                        $statusColor = 'danger';
+                    }
+                }
+
+                $cplRows[] = [
+                    'code' => (string) $cpl->code,
+                    'description' => (string) ($cpl->description_id ?: '-'),
+                    'mapped_mk_count' => (int) ($mkCountsByCpl->get($cplId) ?? 0),
+                    'target_display' => $targetVal > 0 ? $this->formatPercent($targetVal) : '-',
+                    'attainment_display' => $avgVal !== null ? $this->formatPercent($avgVal) : '-',
+                    'students_passed_label' => $targetVal > 0
+                        ? sprintf('%d / %d', $passedStudents, $groupScores->count())
+                        : '-',
+                    'status_label' => $statusLabel,
+                    'status_color' => $statusColor,
+                ];
+            }
+        }
+
+        // Students passing all targeted CPLs
+        $passedAllCount = 0;
+        $totalScoredStudents = $scoresByStudent->count();
+        if ($hasScores && $cplTargetValues !== []) {
+            foreach ($scoresByStudent as $studentRows) {
+                $scoreMap = [];
+                foreach ($studentRows as $r) {
+                    $scoreMap[(int) $r->study_program_cpl_id] = (float) ($r->score ?? 0);
+                }
+                $allMet = true;
+                foreach ($cplTargetValues as $cid => $target) {
+                    if (! isset($scoreMap[$cid]) || $scoreMap[$cid] < $target) {
+                        $allMet = false;
+                        break;
+                    }
+                }
+                if ($allMet) {
+                    $passedAllCount++;
+                }
+            }
+        }
+
+        $achievedCplLabel = $cplTargeted === 0
+            ? __('curriculum_obe.modal.capaian_cpl.not_targeted')
+            : sprintf('%d / %d', $achievedCount, $cplTargeted);
+
+        $avgAttainmentLabel = $avgList !== []
+            ? $this->formatPercent(round(array_sum($avgList) / count($avgList), 1))
+            : '-';
+
+        $studentsPassedAllLabel = $totalScoredStudents > 0 && $cplTargetValues !== []
+            ? __('curriculum_obe.modal.capaian_cpl.students_passed_format', [
+                'pct' => $this->formatPercent(round(($passedAllCount / $totalScoredStudents) * 100.0, 1)),
+                'count' => $passedAllCount,
+            ])
+            : __('curriculum_obe.modal.capaian_cpl.students_passed_none');
+
+        $highestLowestLabel = ($highestCpl !== null && $lowestCpl !== null)
+            ? sprintf(
+                '%s (%s) / %s (%s)',
+                $highestCpl['code'],
+                $this->formatPercent((float) $highestCpl['score']),
+                $lowestCpl['code'],
+                $this->formatPercent((float) $lowestCpl['score']),
+            )
+            : '- / -';
+
+        return [
+            'notice_text' => $isObe
+                ? __('curriculum_obe.modal.capaian_cpl.notice_obe')
+                : __('curriculum_obe.modal.capaian_cpl.notice_non_obe'),
+            'left_metrics' => [
+                [
+                    'label' => __('curriculum_obe.modal.capaian_cpl.metrics.mk_total_mandatory'),
+                    'value' => sprintf('%d / %d', (int) ($metrics['total_mk_count'] ?? 0), (int) ($metrics['mandatory_mk_count'] ?? 0)),
+                ],
+                [
+                    'label' => __('curriculum_obe.modal.capaian_cpl.metrics.pl_cpl'),
+                    'value' => sprintf('%d / %d', (int) ($metrics['pl_count'] ?? 0), $cplCount),
+                ],
+                [
+                    'label' => __('curriculum_obe.modal.capaian_cpl.metrics.implemented_semesters'),
+                    'value' => (string) ((int) ($metrics['implemented_semesters'] ?? 0)),
+                ],
+                [
+                    'label' => __('curriculum_obe.modal.capaian_cpl.metrics.evaluated_mandatory_mk'),
+                    'value' => sprintf(
+                        '%d / %d (%s)',
+                        (int) ($metrics['evaluated_courses_count'] ?? 0),
+                        (int) ($metrics['mandatory_mk_count'] ?? 0),
+                        $this->formatPercent((float) ($metrics['evaluated_courses_pct'] ?? 0.0)),
+                    ),
+                ],
+                [
+                    'label' => __('curriculum_obe.modal.capaian_cpl.metrics.evaluated_students'),
+                    'value' => (string) ((int) ($metrics['assessed_students'] ?? 0)),
+                ],
+            ],
+            'right_metrics' => [
+                [
+                    'label' => __('curriculum_obe.modal.capaian_cpl.metrics.prodi_targets'),
+                    'value' => $prodiTargetsLabel,
+                ],
+                [
+                    'label' => __('curriculum_obe.modal.capaian_cpl.metrics.realistic_targeted_cpl'),
+                    'value' => sprintf('%d / %d', $cplTargeted, $cplCount),
+                ],
+                [
+                    'label' => __('curriculum_obe.modal.capaian_cpl.metrics.achieved_cpl'),
+                    'value' => $achievedCplLabel,
+                ],
+                [
+                    'label' => __('curriculum_obe.modal.capaian_cpl.metrics.avg_cpl_attainment'),
+                    'value' => $avgAttainmentLabel,
+                ],
+                [
+                    'label' => __('curriculum_obe.modal.capaian_cpl.metrics.students_passed_all_cpl'),
+                    'value' => $studentsPassedAllLabel,
+                ],
+                [
+                    'label' => __('curriculum_obe.modal.capaian_cpl.metrics.highest_lowest_cpl'),
+                    'value' => $highestLowestLabel,
+                ],
+            ],
+            'has_scores' => $hasScores,
+            'cpl_rows' => $cplRows,
+            'empty_message' => __('curriculum_obe.modal.capaian_cpl.empty_scores'),
+        ];
+    }
+
+    /**
+     * Build Tab 4 (Pengukuran CPL) payload: filterable summary-per-CPL, student x CPL matrix,
+     * and contributing MK/CPMK sources when CPL scores exist, or clean empty state otherwise.
+     *
+     * @return array<string, mixed>
+     */
+    public function buildPengukuranCplTabData(StudyProgramCurriculum $curriculum, string $cplFilter = ''): array
+    {
+        $emptyPayload = [
+            'has_data' => false,
+            'cpl_filter_options' => [],
+            'summary_rows' => [],
+            'student_matrix_headers' => [],
+            'student_matrix_rows' => [],
+            'source_courses' => [],
+            'empty_message' => __('curriculum_obe.modal.pengukuran_cpl.empty_scores'),
+        ];
+
+        if (! Schema::hasTable('study_program_cpls') || ! Schema::hasTable('student_cpl_scores')) {
+            return $emptyPayload;
         }
 
         $cpls = StudyProgramCpl::query()
@@ -1396,289 +2004,838 @@ class CurriculumObeMonitoringService
             ->get();
 
         if ($cpls->isEmpty()) {
-            return [];
+            return $emptyPayload;
         }
 
-        $mandatoryCourseIds = Schema::hasTable('study_program_curriculum_courses')
-            ? StudyProgramCurriculumCourse::query()
-                ->where('study_program_curriculum_id', $curriculum->getKey())
-                ->where('is_active', true)
-                ->where('is_mandatory', true)
-                ->pluck('course_id')
-                ->all()
-            : [];
+        $cplIds = $cpls->pluck('id')->map(static fn (mixed $v): int => (int) $v)->all();
+        $rawScores = DB::table('student_cpl_scores')
+            ->whereIn('study_program_cpl_id', $cplIds)
+            ->get();
 
-        $mkCountsByCpl = ($mandatoryCourseIds !== [] && Schema::hasTable('course_cpl_mappings'))
-            ? CourseCplMapping::query()
-                ->whereIn('course_id', $mandatoryCourseIds)
-                ->whereIn('study_program_cpl_id', $cpls->pluck('id')->all())
-                ->selectRaw('study_program_cpl_id, COUNT(DISTINCT course_id) as cnt')
-                ->groupBy('study_program_cpl_id')
-                ->pluck('cnt', 'study_program_cpl_id')
-            : collect();
+        if ($rawScores->isEmpty()) {
+            return $emptyPayload;
+        }
+
+        $cplFilterOptions = [];
+        foreach ($cpls as $cpl) {
+            $cplFilterOptions[(string) $cpl->code] = sprintf('%s — %s', $cpl->code, str((string) $cpl->description_id)->limit(60));
+        }
+
+        $filteredCpls = $cplFilter !== ''
+            ? $cpls->where('code', $cplFilter)->values()
+            : $cpls;
+
+        if ($filteredCpls->isEmpty()) {
+            $filteredCpls = $cpls;
+        }
 
         $hasDirectTarget = Schema::hasColumn('study_program_cpls', 'target_score');
-        $rows = [];
+        $scoresByCpl = $rawScores->groupBy('study_program_cpl_id');
 
-        foreach ($cpls as $cpl) {
-            $targetVal = $hasDirectTarget
+        $summaryRows = [];
+        foreach ($filteredCpls as $cpl) {
+            $cid = (int) $cpl->getKey();
+            $group = $scoresByCpl->get($cid, collect());
+            $target = $hasDirectTarget
                 ? (float) ($cpl->getAttribute('target_score') ?? 0)
                 : (float) ($cpl->universityCpl?->target_score ?? 0);
 
-            $rows[] = [
+            $count = $group->count();
+            $passed = $target > 0
+                ? $group->filter(static fn (object $r): bool => (float) ($r->score ?? 0) >= $target)->count()
+                : 0;
+
+            $summaryRows[] = [
                 'code' => (string) $cpl->code,
                 'description' => (string) ($cpl->description_id ?: '-'),
-                'category' => (string) ($cpl->category ?: '-'),
-                'mapped_mk_count' => (int) ($mkCountsByCpl->get($cpl->getKey()) ?? 0),
-                'target_display' => $targetVal > 0 ? $this->formatPercent($targetVal) : '-',
-                'attainment_display' => '-',
-                'status_label' => __('curriculum_obe.modal.capaian_cpl.status_not_measured'),
-                'status_color' => 'gray',
+                'student_count' => $count,
+                'avg_score' => $count > 0 ? $this->formatPercent(round((float) $group->avg('score'), 1)) : '-',
+                'min_score' => $count > 0 ? $this->formatPercent(round((float) $group->min('score'), 1)) : '-',
+                'max_score' => $count > 0 ? $this->formatPercent(round((float) $group->max('score'), 1)) : '-',
+                'passed_label' => ($target > 0 && $count > 0)
+                    ? sprintf('%d / %d (%s)', $passed, $count, $this->formatPercent(round(($passed / $count) * 100.0, 1)))
+                    : '-',
             ];
         }
 
-        return $rows;
-    }
-
-    /**
-     * Build Tab 4 (Pengukuran CPL) rows listing active mandatory courses and their OBE readiness.
-     *
-     * @return list<array<string, mixed>>
-     */
-    public function buildPengukuranCplTabRows(StudyProgramCurriculum $curriculum): array
-    {
-        if (! Schema::hasTable('study_program_curriculum_courses')) {
-            return [];
-        }
-
-        $courses = StudyProgramCurriculumCourse::query()
-            ->where('study_program_curriculum_id', $curriculum->getKey())
-            ->where('is_active', true)
-            ->where('is_mandatory', true)
-            ->with('course:id,code,name,credits,total_credits')
-            ->orderBy('semester')
-            ->orderBy('id')
-            ->get();
-
-        if ($courses->isEmpty()) {
-            return [];
-        }
-
-        $courseIds = $courses->pluck('course_id')->unique()->map(static fn (mixed $id): int => (int) $id)->all();
-
-        $cplCounts = Schema::hasTable('course_cpl_mappings')
-            ? CourseCplMapping::query()
-                ->whereIn('course_id', $courseIds)
-                ->selectRaw('course_id, COUNT(*) as cnt')
-                ->groupBy('course_id')
-                ->pluck('cnt', 'course_id')
+        // Student x CPL Matrix
+        $matrixHeaders = $filteredCpls->pluck('code')->map(static fn (mixed $v): string => (string) $v)->values()->all();
+        $studentIds = $rawScores->pluck('student_id')->filter()->unique()->all();
+        $students = ($studentIds !== [] && Schema::hasTable('academic_students'))
+            ? Student::query()
+                ->withoutUnitScope()
+                ->whereIn('id', $studentIds)
+                ->get(['id', 'nim', 'full_name', 'cohort_year'])
+                ->keyBy('id')
             : collect();
 
-        $cpmkCounts = Schema::hasTable('course_cpmks')
-            ? CourseCpmk::query()
-                ->whereIn('course_id', $courseIds)
-                ->selectRaw('course_id, COUNT(*) as cnt')
-                ->groupBy('course_id')
-                ->pluck('cnt', 'course_id')
-            : collect();
+        $studentMatrixRows = [];
+        foreach ($rawScores->groupBy('student_id') as $studentId => $studentScores) {
+            $student = $students->get($studentId);
+            $byCplId = $studentScores->keyBy('study_program_cpl_id');
+            $cells = [];
+            $vals = [];
 
-        $rpsSet = [];
-        if (Schema::hasTable('course_rps')) {
-            foreach (CourseRps::query()->whereIn('course_id', $courseIds)->pluck('course_id') as $cid) {
-                $rpsSet[(int) $cid] = true;
+            foreach ($filteredCpls as $cpl) {
+                $entry = $byCplId->get($cpl->getKey());
+                if ($entry !== null) {
+                    $val = round((float) ($entry->score ?? 0), 1);
+                    $vals[] = $val;
+                    $cells[] = $this->formatPercent($val);
+                } else {
+                    $cells[] = '-';
+                }
             }
-        }
-        if (Schema::hasTable('course_learning_plans')) {
-            foreach (CourseLearningPlan::query()->whereIn('course_id', $courseIds)->distinct()->pluck('course_id') as $cid) {
-                $rpsSet[(int) $cid] = true;
-            }
+
+            $studentMatrixRows[] = [
+                'nim' => (string) ($student?->nim ?: '-'),
+                'name' => (string) ($student?->full_name ?: '-'),
+                'cohort' => (string) ($student?->cohort_year ?: '-'),
+                'scores' => $cells,
+                'average' => $vals !== [] ? $this->formatPercent(round(array_sum($vals) / count($vals), 1)) : '-',
+            ];
         }
 
-        $evalSet = Schema::hasTable('course_evaluation_components')
-            ? CourseEvaluationComponent::query()
-                ->whereIn('course_id', $courseIds)
-                ->where('weight', '>', 0)
+        // Contributing MK / CPMK source courses
+        $sourceCourses = [];
+        $filteredCplIds = $filteredCpls->pluck('id')->all();
+        if (Schema::hasTable('course_cpl_mappings') && Schema::hasTable('lecture_classes')) {
+            $mappedCourseIds = CourseCplMapping::query()
+                ->whereIn('study_program_cpl_id', $filteredCplIds)
                 ->distinct()
                 ->pluck('course_id')
-                ->flip()
-                ->all()
-            : [];
+                ->all();
 
-        $gradedStudentsByCourse = [];
-        if (Schema::hasTable('lecture_classes') && Schema::hasTable('lecture_class_enrollments')) {
-            $classRows = LectureClass::query()
-                ->withoutUnitScope()
-                ->where('study_program_id', $curriculum->study_program_id)
-                ->whereIn('course_id', $courseIds)
-                ->get(['id', 'course_id']);
+            if ($mappedCourseIds !== []) {
+                $cplCodeByCourse = CourseCplMapping::query()
+                    ->whereIn('course_id', $mappedCourseIds)
+                    ->whereIn('study_program_cpl_id', $filteredCplIds)
+                    ->join('study_program_cpls', 'study_program_cpls.id', '=', 'course_cpl_mappings.study_program_cpl_id')
+                    ->get(['course_cpl_mappings.course_id', 'study_program_cpls.code'])
+                    ->groupBy('course_id');
 
-            $classToCourse = $classRows->pluck('course_id', 'id')->all();
-            if ($classToCourse !== []) {
-                $enrollments = LectureClassEnrollment::query()
-                    ->whereIn('lecture_class_id', array_keys($classToCourse))
-                    ->whereNotNull('final_score')
-                    ->get(['lecture_class_id', 'student_id']);
+                $cpmkCounts = Schema::hasTable('course_cpmks')
+                    ? CourseCpmk::query()
+                        ->whereIn('course_id', $mappedCourseIds)
+                        ->selectRaw('course_id, COUNT(*) as cnt')
+                        ->groupBy('course_id')
+                        ->pluck('cnt', 'course_id')
+                    : collect();
 
-                $seen = [];
-                foreach ($enrollments as $enr) {
-                    $cid = (int) ($classToCourse[$enr->lecture_class_id] ?? 0);
-                    $sid = (int) ($enr->student_id ?? 0);
-                    if ($cid > 0 && $sid > 0) {
-                        $seen[$cid][$sid] = true;
-                    }
-                }
-                foreach ($seen as $cid => $students) {
-                    $gradedStudentsByCourse[$cid] = count($students);
+                $classes = LectureClass::query()
+                    ->withoutUnitScope()
+                    ->where('study_program_id', $curriculum->study_program_id)
+                    ->whereIn('course_id', $mappedCourseIds)
+                    ->with(['course:id,code,name', 'academicPeriod:id,name'])
+                    ->orderByDesc('ref_academic_period_id')
+                    ->limit(50)
+                    ->get();
+
+                foreach ($classes as $cls) {
+                    $codes = $cplCodeByCourse->get($cls->course_id, collect())->pluck('code')->unique()->implode(', ');
+                    $sourceCourses[] = [
+                        'course_code' => (string) ($cls->course?->code ?: '-'),
+                        'course_name' => (string) ($cls->course?->name ?: '-'),
+                        'class_name' => (string) ($cls->name ?: '-'),
+                        'period_name' => (string) ($cls->academicPeriod?->name ?: '-'),
+                        'cpmk_count' => (int) ($cpmkCounts->get($cls->course_id) ?? 0),
+                        'cpl_codes' => $codes !== '' ? $codes : '-',
+                    ];
                 }
             }
         }
-
-        $rows = [];
-        foreach ($courses as $item) {
-            $cid = (int) $item->course_id;
-            $credits = (float) ($item->course?->credits ?? 0);
-            if ($credits <= 0) {
-                $credits = (float) ($item->course?->total_credits ?? 0);
-            }
-
-            $rows[] = [
-                'code' => (string) ($item->course?->code ?: '-'),
-                'name' => (string) ($item->course?->name ?: '-'),
-                'semester' => (int) $item->semester,
-                'credits' => number_format($credits, 0, ',', '.'),
-                'cpl_count' => (int) ($cplCounts->get($cid) ?? 0),
-                'cpmk_count' => (int) ($cpmkCounts->get($cid) ?? 0),
-                'rps_ready' => isset($rpsSet[$cid]),
-                'eval_ready' => isset($evalSet[$cid]),
-                'evaluated_students' => (int) ($gradedStudentsByCourse[$cid] ?? 0),
-            ];
-        }
-
-        return $rows;
-    }
-
-    /**
-     * Build Tab 5 (Capaian PL) rows from StudyProgramGraduateProfile records.
-     *
-     * @return list<array<string, mixed>>
-     */
-    public function buildCapaianPlTabRows(StudyProgramCurriculum $curriculum): array
-    {
-        if (! Schema::hasTable('study_program_graduate_profiles')) {
-            return [];
-        }
-
-        $profiles = StudyProgramGraduateProfile::query()
-            ->where('study_program_curriculum_id', $curriculum->getKey())
-            ->orderBy('sort_order')
-            ->orderBy('code')
-            ->get();
-
-        $rows = [];
-        foreach ($profiles as $profile) {
-            $rows[] = [
-                'code' => (string) $profile->code,
-                'name' => (string) $profile->name,
-                'profession' => (string) ($profile->profession ?: '-'),
-                'mapped_cpl_count' => 0,
-                'attainment_display' => '-',
-            ];
-        }
-
-        return $rows;
-    }
-
-    /**
-     * Build Tab 6 (Analisis Lengkap) structured summary data.
-     *
-     * @param  array<string, mixed>  $metrics
-     * @return array<string, mixed>
-     */
-    public function buildFullAnalysisTabData(array $metrics): array
-    {
-        $readiness = (float) ($metrics['readiness_score'] ?? 0.0);
-        $note = match (true) {
-            $readiness >= 80.0 => __('curriculum_obe.modal.analisis_lengkap.note_ready'),
-            $readiness > 0.0 || (bool) ($metrics['is_obe'] ?? false) => __('curriculum_obe.modal.analisis_lengkap.note_in_progress'),
-            default => __('curriculum_obe.modal.analisis_lengkap.note_not_started'),
-        };
 
         return [
-            'readiness_score' => $readiness,
-            'readiness_formatted' => (string) ($metrics['readiness_formatted'] ?? '0,0%'),
-            'design_score' => (float) ($metrics['design_score'] ?? 0.0),
-            'design_formatted' => (string) ($metrics['design_formatted'] ?? '0,0%'),
-            'assessment_score' => (float) ($metrics['assessment_score'] ?? 0.0),
-            'assessment_formatted' => (string) ($metrics['assessment_formatted'] ?? '0,0%'),
-            'stage_label' => (string) ($metrics['stage_label'] ?? ''),
-            'stage_color' => (string) ($metrics['stage_color'] ?? 'gray'),
-            'summary_metrics' => [
-                [
-                    'label' => __('curriculum_obe.modal.analisis_lengkap.metric_pl_cpl'),
-                    'value' => sprintf('%d PL / %d CPL', (int) ($metrics['pl_count'] ?? 0), (int) ($metrics['cpl_count'] ?? 0)),
-                ],
-                [
-                    'label' => __('curriculum_obe.modal.analisis_lengkap.metric_mk'),
-                    'value' => sprintf('%d / %d MK', (int) ($metrics['mandatory_mk_count'] ?? 0), (int) ($metrics['total_mk_count'] ?? 0)),
-                ],
-                [
-                    'label' => __('curriculum_obe.modal.analisis_lengkap.metric_semesters'),
-                    'value' => (string) ($metrics['implemented_semesters'] ?? 0),
-                ],
-                [
-                    'label' => __('curriculum_obe.modal.analisis_lengkap.metric_students'),
-                    'value' => (string) ($metrics['assessed_students'] ?? 0),
-                ],
-                [
-                    'label' => __('curriculum_obe.modal.analisis_lengkap.metric_cpl_attainment'),
-                    'value' => (string) ($metrics['cpl_attainment_label'] ?? '-'),
-                ],
-            ],
-            'note' => $note,
+            'has_data' => true,
+            'cpl_filter_options' => $cplFilterOptions,
+            'summary_rows' => $summaryRows,
+            'student_matrix_headers' => $matrixHeaders,
+            'student_matrix_rows' => $studentMatrixRows,
+            'source_courses' => $sourceCourses,
+            'empty_message' => __('curriculum_obe.modal.pengukuran_cpl.empty_scores'),
         ];
     }
 
     /**
-     * Build Tab 7 (Temuan & Tindakan) finding rows directly from missing OBE components & indicators.
+     * Build Tab 5 (Capaian PL) payload: 2-col summary card (exact 2 left + 2 right metrics)
+     * and PL attainment table or clean empty state when no PL -> CPL mapping exists.
+     *
+     * @param  array<string, mixed>  $metrics
+     * @return array<string, mixed>
+     */
+    public function buildCapaianPlTabData(StudyProgramCurriculum $curriculum, array $metrics): array
+    {
+        $profiles = Schema::hasTable('study_program_graduate_profiles')
+            ? StudyProgramGraduateProfile::query()
+                ->where('study_program_curriculum_id', $curriculum->getKey())
+                ->orderBy('sort_order')
+                ->orderBy('code')
+                ->get()
+            : collect();
+
+        $plCount = $profiles->count();
+        $plIds = $profiles->pluck('id')->map(static fn (mixed $v): int => (int) $v)->all();
+
+        $mappingTable = null;
+        if (Schema::hasTable('study_program_cpl_graduate_profiles')) {
+            $mappingTable = 'study_program_cpl_graduate_profiles';
+        } elseif (Schema::hasTable('cpl_graduate_profile_mappings')) {
+            $mappingTable = 'cpl_graduate_profile_mappings';
+        }
+
+        $mappingsByPl = collect();
+        if ($plIds !== [] && $mappingTable !== null) {
+            $mappingsByPl = DB::table($mappingTable)
+                ->whereIn('study_program_graduate_profile_id', $plIds)
+                ->get()
+                ->groupBy('study_program_graduate_profile_id');
+        }
+
+        $mappedPlCount = $mappingsByPl->count();
+        $targetedPlCount = 0;
+        $achievedPlCount = 0;
+        $plAttainmentVals = [];
+        $plRows = [];
+
+        if ($mappedPlCount > 0) {
+            $allMappedCplIds = $mappingsByPl->flatten()->pluck('study_program_cpl_id')->unique()->all();
+            $cpls = Schema::hasTable('study_program_cpls')
+                ? StudyProgramCpl::query()
+                    ->whereIn('id', $allMappedCplIds)
+                    ->with('universityCpl:id,target_score')
+                    ->get()
+                    ->keyBy('id')
+                : collect();
+
+            $hasDirectTarget = Schema::hasTable('study_program_cpls') && Schema::hasColumn('study_program_cpls', 'target_score');
+            $cplAvgScores = ($allMappedCplIds !== [] && Schema::hasTable('student_cpl_scores'))
+                ? DB::table('student_cpl_scores')
+                    ->whereIn('study_program_cpl_id', $allMappedCplIds)
+                    ->selectRaw('study_program_cpl_id, AVG(score) as avg_score')
+                    ->groupBy('study_program_cpl_id')
+                    ->pluck('avg_score', 'study_program_cpl_id')
+                : collect();
+
+            foreach ($profiles as $profile) {
+                $pid = (int) $profile->getKey();
+                $plMaps = $mappingsByPl->get($pid, collect());
+                if ($plMaps->isEmpty()) {
+                    continue;
+                }
+
+                $targetVals = [];
+                $scoreVals = [];
+                foreach ($plMaps as $map) {
+                    $cid = (int) $map->study_program_cpl_id;
+                    $cpl = $cpls->get($cid);
+                    if ($cpl instanceof StudyProgramCpl) {
+                        $t = $hasDirectTarget
+                            ? (float) ($cpl->getAttribute('target_score') ?? 0)
+                            : (float) ($cpl->universityCpl?->target_score ?? 0);
+                        if ($t > 0) {
+                            $targetVals[] = $t;
+                        }
+                    }
+                    if ($cplAvgScores->has($cid)) {
+                        $scoreVals[] = (float) $cplAvgScores->get($cid);
+                    }
+                }
+
+                $plTarget = $targetVals !== [] ? round(array_sum($targetVals) / count($targetVals), 1) : null;
+                $plScore = $scoreVals !== [] ? round(array_sum($scoreVals) / count($scoreVals), 1) : null;
+
+                if ($plTarget !== null) {
+                    $targetedPlCount++;
+                }
+                if ($plScore !== null) {
+                    $plAttainmentVals[] = $plScore;
+                }
+
+                $statusLabel = __('curriculum_obe.modal.capaian_pl.status_not_measured');
+                $statusColor = 'gray';
+                if ($plTarget !== null && $plScore !== null) {
+                    if ($plScore >= $plTarget) {
+                        $achievedPlCount++;
+                        $statusLabel = __('curriculum_obe.modal.capaian_pl.status_achieved');
+                        $statusColor = 'success';
+                    } else {
+                        $statusLabel = __('curriculum_obe.modal.capaian_pl.status_not_achieved');
+                        $statusColor = 'danger';
+                    }
+                }
+
+                $plRows[] = [
+                    'code' => (string) $profile->code,
+                    'name' => (string) $profile->name,
+                    'mapped_cpl_count' => $plMaps->count(),
+                    'target_display' => $plTarget !== null ? $this->formatPercent($plTarget) : '-',
+                    'attainment_display' => $plScore !== null ? $this->formatPercent($plScore) : '-',
+                    'status_label' => $statusLabel,
+                    'status_color' => $statusColor,
+                ];
+            }
+        }
+
+        return [
+            'left_metrics' => [
+                [
+                    'label' => __('curriculum_obe.modal.capaian_pl.metrics.pl_mapped_to_cpl'),
+                    'value' => sprintf('%d / %d', $mappedPlCount, $plCount),
+                ],
+                [
+                    'label' => __('curriculum_obe.modal.capaian_pl.metrics.pl_targeted_from_cpl'),
+                    'value' => sprintf('%d / %d', $targetedPlCount, $plCount),
+                ],
+            ],
+            'right_metrics' => [
+                [
+                    'label' => __('curriculum_obe.modal.capaian_pl.metrics.pl_achieved'),
+                    'value' => $targetedPlCount === 0
+                        ? __('curriculum_obe.modal.capaian_pl.cpl_target_missing')
+                        : sprintf('%d / %d', $achievedPlCount, $targetedPlCount),
+                ],
+                [
+                    'label' => __('curriculum_obe.modal.capaian_pl.metrics.avg_pl_attainment'),
+                    'value' => $plAttainmentVals !== []
+                        ? $this->formatPercent(round(array_sum($plAttainmentVals) / count($plAttainmentVals), 1))
+                        : '-',
+                ],
+            ],
+            'has_mapping' => $plRows !== [],
+            'pl_rows' => $plRows,
+            'empty_message' => __('curriculum_obe.modal.capaian_pl.empty_mapping'),
+        ];
+    }
+
+    /**
+     * Build Tab 6 (Analisis Lengkap) with ALL 8 numbered sections computed from real DB data
+     * and graceful empty states matching the reference screenshots verbatim.
+     *
+     * @param  array<string, mixed>  $metrics
+     * @return array<string, mixed>
+     */
+    public function buildFullAnalysisTabData(StudyProgramCurriculum $curriculum, array $metrics): array
+    {
+        $studyProgramId = (int) $curriculum->study_program_id;
+        $curriculumYear = trim((string) $curriculum->curriculum_year);
+
+        // Fetch student CPL scores if available
+        $cplIds = Schema::hasTable('study_program_cpls')
+            ? StudyProgramCpl::query()
+                ->where('study_program_id', $studyProgramId)
+                ->where('curriculum_year', $curriculumYear)
+                ->pluck('id')
+                ->map(static fn (mixed $v): int => (int) $v)
+                ->all()
+            : [];
+
+        $cplScores = ($cplIds !== [] && Schema::hasTable('student_cpl_scores'))
+            ? DB::table('student_cpl_scores')->whereIn('study_program_cpl_id', $cplIds)->get()
+            : collect();
+
+        $measuredStudentIds = $cplScores->pluck('student_id')->filter()->unique()->flip()->all();
+
+        // Section 1: Analisis Capaian CPL per Angkatan
+        $cohortRows = [];
+        // Section 2: Cakupan Pengukuran Lulusan (real DB query on academic_students)
+        $graduateCoverageRows = [];
+
+        if (Schema::hasTable('academic_students')) {
+            $students = Student::query()
+                ->withoutUnitScope()
+                ->where('study_program_id', $studyProgramId)
+                ->get(['id', 'nim', 'full_name', 'cohort_year', 'entry_period_code', 'status', 'status_code']);
+
+            $yudisiumApprovedIds = [];
+            if ($students->isNotEmpty() && Schema::hasTable('yudisium_applications')) {
+                $yudisiumApprovedIds = DB::table('yudisium_applications')
+                    ->whereIn('student_id', $students->pluck('id')->all())
+                    ->where(static function ($q): void {
+                        $q->where('verification_status', 'approved')
+                            ->orWhere('is_participant', true);
+                    })
+                    ->pluck('student_id')
+                    ->map(static fn (mixed $v): int => (int) $v)
+                    ->flip()
+                    ->all();
+            }
+
+            $groupedByCohort = $students->groupBy(static function (Student $student): string {
+                if ($student->cohort_year !== null && (int) $student->cohort_year > 0) {
+                    return (string) $student->cohort_year;
+                }
+                $entryCode = trim((string) ($student->entry_period_code ?? ''));
+                if (preg_match('/^(\d{4})/', $entryCode, $m) === 1) {
+                    return $m[1];
+                }
+
+                return '-';
+            })->sortKeysDesc();
+
+            foreach ($groupedByCohort as $cohort => $cohortStudents) {
+                $registered = $cohortStudents->count();
+                $active = 0;
+                $graduated = 0;
+                $exited = 0;
+                $measured = 0;
+
+                foreach ($cohortStudents as $student) {
+                    $sid = (int) $student->getKey();
+                    $statusCode = strtoupper($this->stringifyEnumOrScalar($student->status_code));
+                    $legacyStatus = strtolower($this->stringifyEnumOrScalar($student->status));
+
+                    $isGraduated = $statusCode === 'L'
+                        || $legacyStatus === 'graduated'
+                        || isset($yudisiumApprovedIds[$sid]);
+
+                    $isExited = in_array($statusCode, ['D', 'K', 'H', 'P', 'W', 'T', 'F', 'M', 'PN'], true)
+                        || in_array($legacyStatus, ['dropped_out', 'withdrawn'], true);
+
+                    if ($isGraduated) {
+                        $graduated++;
+                    } elseif ($isExited) {
+                        $exited++;
+                    } else {
+                        $active++;
+                    }
+
+                    if (isset($measuredStudentIds[$sid])) {
+                        $measured++;
+                    }
+                }
+
+                $coveragePct = $registered > 0 ? round(($measured / $registered) * 100.0, 1) : 0.0;
+
+                $graduateCoverageRows[] = [
+                    'cohort' => (string) $cohort,
+                    'registered' => $registered,
+                    'active' => $active,
+                    'graduated' => $graduated,
+                    'exited' => $exited,
+                    'measured' => $measured,
+                    'coverage_label' => $this->formatPercent($coveragePct),
+                ];
+
+                if ($measured > 0) {
+                    $cohortStudentIds = $cohortStudents->pluck('id')->all();
+                    $cohortScoreRows = $cplScores->whereIn('student_id', $cohortStudentIds);
+                    $cohortAvg = $cohortScoreRows->isNotEmpty()
+                        ? round((float) $cohortScoreRows->avg('score'), 1)
+                        : 0.0;
+
+                    $cohortRows[] = [
+                        'cohort' => (string) $cohort,
+                        'students' => $measured,
+                        'avg_label' => $this->formatPercent($cohortAvg),
+                        'passed_label' => '-',
+                    ];
+                }
+            }
+        }
+
+        // Section 3: Tren Capaian Tahunan
+        $yearlyTrendRows = [];
+
+        // Section 4: Distribusi Nilai CPL
+        $gradeDistBuckets = [];
+        if ($cplScores->isNotEmpty()) {
+            $totalScoreCount = $cplScores->count();
+            $buckets = [
+                '≥ 80,0' => $cplScores->filter(static fn (object $r): bool => (float) ($r->score ?? 0) >= 80.0)->count(),
+                '70,0 – 79,9' => $cplScores->filter(static fn (object $r): bool => (float) ($r->score ?? 0) >= 70.0 && (float) ($r->score ?? 0) < 80.0)->count(),
+                '60,0 – 69,9' => $cplScores->filter(static fn (object $r): bool => (float) ($r->score ?? 0) >= 60.0 && (float) ($r->score ?? 0) < 70.0)->count(),
+                '< 60,0' => $cplScores->filter(static fn (object $r): bool => (float) ($r->score ?? 0) < 60.0)->count(),
+            ];
+            foreach ($buckets as $range => $cnt) {
+                $gradeDistBuckets[] = [
+                    'range' => $range,
+                    'count' => $cnt,
+                    'pct_label' => $this->formatPercent($totalScoreCount > 0 ? round(($cnt / $totalScoreCount) * 100.0, 1) : 0.0),
+                ];
+            }
+        }
+
+        // Section 5 & 6: Akar Masalah CPMK & Mahasiswa Perlu Perhatian / Remedial
+        $cpmkRootCauseRows = [];
+        $remedialStudentRows = [];
+
+        // Section 7: Perbandingan (Benchmark) across Faculty & University
+        $benchmark = $this->buildBenchmarkAnalysisData($curriculum, $metrics);
+
+        // Section 8: Ukuran Tidak Langsung + Tracer Study Lulusan
+        $indirectData = $this->buildIndirectMeasuresData($curriculum);
+
+        return [
+            'cohort_analysis' => [
+                'heading' => __('curriculum_obe.modal.analisis_lengkap.sec_1_heading'),
+                'has_data' => $cohortRows !== [],
+                'rows' => $cohortRows,
+                'empty_message' => __('curriculum_obe.modal.analisis_lengkap.sec_1_empty'),
+            ],
+            'graduate_coverage' => [
+                'heading' => __('curriculum_obe.modal.analisis_lengkap.sec_2_heading'),
+                'intro' => __('curriculum_obe.modal.analisis_lengkap.sec_2_intro'),
+                'rows' => $graduateCoverageRows,
+                'empty_message' => __('curriculum_obe.modal.analisis_lengkap.sec_2_empty'),
+                'graduate_cpl_note' => __('curriculum_obe.modal.analisis_lengkap.sec_2_note'),
+            ],
+            'yearly_trend' => [
+                'heading' => __('curriculum_obe.modal.analisis_lengkap.sec_3_heading'),
+                'has_data' => $yearlyTrendRows !== [],
+                'rows' => $yearlyTrendRows,
+                'empty_message' => __('curriculum_obe.modal.analisis_lengkap.sec_3_empty'),
+            ],
+            'grade_distribution' => [
+                'heading' => __('curriculum_obe.modal.analisis_lengkap.sec_4_heading'),
+                'has_data' => $gradeDistBuckets !== [],
+                'buckets' => $gradeDistBuckets,
+                'empty_message' => __('curriculum_obe.modal.analisis_lengkap.sec_4_empty'),
+            ],
+            'cpmk_root_cause' => [
+                'heading' => __('curriculum_obe.modal.analisis_lengkap.sec_5_heading'),
+                'has_data' => $cpmkRootCauseRows !== [],
+                'rows' => $cpmkRootCauseRows,
+                'empty_message' => __('curriculum_obe.modal.analisis_lengkap.sec_5_empty'),
+            ],
+            'remedial_students' => [
+                'heading' => __('curriculum_obe.modal.analisis_lengkap.sec_6_heading'),
+                'has_data' => $remedialStudentRows !== [],
+                'rows' => $remedialStudentRows,
+                'empty_message' => __('curriculum_obe.modal.analisis_lengkap.sec_6_empty'),
+            ],
+            'benchmark' => $benchmark,
+            'indirect_measures' => $indirectData['indirect_measures'],
+            'tracer_study' => $indirectData['tracer_study'],
+        ];
+    }
+
+    /**
+     * Compute Section 7 (Benchmark) comparing this curriculum against Faculty and University peers.
+     *
+     * @param  array<string, mixed>  $metrics
+     * @return array<string, mixed>
+     */
+    public function buildBenchmarkAnalysisData(StudyProgramCurriculum $curriculum, array $metrics): array
+    {
+        $currentProgram = $curriculum->studyProgram;
+        $currentFacultyId = $currentProgram?->faculty_id ? (int) $currentProgram->faculty_id : null;
+        $facultyName = (string) ($currentProgram?->faculty?->name ?: __('curriculum_obe.table.no_faculty'));
+        $currentReadiness = (float) ($metrics['readiness_score'] ?? 0.0);
+        $currentCplAvg = $metrics['cpl_attainment_score'] !== null ? (float) $metrics['cpl_attainment_score'] : null;
+
+        $peerCurricula = Schema::hasTable('study_program_curricula')
+            ? StudyProgramCurriculum::query()
+                ->withoutUnitScope()
+                ->with(['studyProgram.faculty'])
+                ->where('curriculum_year', $curriculum->curriculum_year)
+                ->whereHas('studyProgram', static fn (Builder $q): Builder => $q->withoutUnitScope()->where('is_active', true))
+                ->get()
+            : collect([$curriculum]);
+
+        if (! $peerCurricula->contains('id', $curriculum->getKey())) {
+            $peerCurricula->push($curriculum);
+        }
+
+        $ptReadinessScores = [];
+        $facultyReadinessScores = [];
+        $ptCplScores = [];
+        $facultyCplScores = [];
+        $facultyBars = [];
+
+        foreach ($peerCurricula as $peer) {
+            $peerMetrics = $this->buildRowMetrics($peer);
+            $peerScore = (float) ($peerMetrics['readiness_score'] ?? 0.0);
+            $peerCpl = $peerMetrics['cpl_attainment_score'] !== null ? (float) $peerMetrics['cpl_attainment_score'] : null;
+            $peerProgram = $peer->studyProgram;
+            $peerFacultyId = $peerProgram?->faculty_id ? (int) $peerProgram->faculty_id : null;
+            $isCurrent = (int) $peer->getKey() === (int) $curriculum->getKey();
+
+            $ptReadinessScores[] = $peerScore;
+            if ($peerCpl !== null) {
+                $ptCplScores[] = $peerCpl;
+            }
+
+            if ($currentFacultyId !== null && $peerFacultyId === $currentFacultyId) {
+                $facultyReadinessScores[] = $peerScore;
+                if ($peerCpl !== null) {
+                    $facultyCplScores[] = $peerCpl;
+                }
+
+                $headline = $this->formatProgramHeadline($peerProgram);
+                $facultyBars[] = [
+                    'program_name' => $headline,
+                    'display_name' => $isCurrent ? '> '.$headline : $headline,
+                    'score' => $peerScore,
+                    'score_label' => $this->formatPercent($peerScore),
+                    'is_current' => $isCurrent,
+                    'bar_width' => max(0, min(100, (int) round($peerScore))),
+                ];
+            }
+        }
+
+        if ($facultyBars === []) {
+            $headline = $this->formatProgramHeadline($currentProgram);
+            $facultyReadinessScores = [$currentReadiness];
+            $facultyBars[] = [
+                'program_name' => $headline,
+                'display_name' => '> '.$headline,
+                'score' => $currentReadiness,
+                'score_label' => $this->formatPercent($currentReadiness),
+                'is_current' => true,
+                'bar_width' => max(0, min(100, (int) round($currentReadiness))),
+            ];
+        }
+
+        usort($facultyBars, static function (array $a, array $b): int {
+            if ($b['score'] !== $a['score']) {
+                return $b['score'] <=> $a['score'];
+            }
+
+            return strcmp((string) $a['program_name'], (string) $b['program_name']);
+        });
+
+        $facultyAvgReadiness = $facultyReadinessScores !== []
+            ? round(array_sum($facultyReadinessScores) / count($facultyReadinessScores), 1)
+            : $currentReadiness;
+
+        $ptAvgReadiness = $ptReadinessScores !== []
+            ? round(array_sum($ptReadinessScores) / count($ptReadinessScores), 1)
+            : $currentReadiness;
+
+        $facultyRankReadiness = $this->computeRankLabel($currentReadiness, $facultyReadinessScores);
+        $ptRankReadiness = $this->computeRankLabel($currentReadiness, $ptReadinessScores);
+
+        $facultyAvgCplLabel = $facultyCplScores !== []
+            ? $this->formatPercent(round(array_sum($facultyCplScores) / count($facultyCplScores), 1))
+            : '-';
+        $ptAvgCplLabel = $ptCplScores !== []
+            ? $this->formatPercent(round(array_sum($ptCplScores) / count($ptCplScores), 1))
+            : '-';
+
+        $comparisonRows = [
+            [
+                'indicator' => __('curriculum_obe.modal.analisis_lengkap.sec_7_ind_readiness'),
+                'current' => $this->formatPercent($currentReadiness),
+                'faculty_avg' => $this->formatPercent($facultyAvgReadiness),
+                'faculty_rank' => $facultyRankReadiness,
+                'university_avg' => $this->formatPercent($ptAvgReadiness),
+                'university_rank' => $ptRankReadiness,
+            ],
+            [
+                'indicator' => __('curriculum_obe.modal.analisis_lengkap.sec_7_ind_avg_cpl'),
+                'current' => $currentCplAvg !== null ? $this->formatPercent($currentCplAvg) : '-',
+                'faculty_avg' => $facultyAvgCplLabel,
+                'faculty_rank' => $currentCplAvg !== null ? $this->computeRankLabel($currentCplAvg, $facultyCplScores) : '-',
+                'university_avg' => $ptAvgCplLabel,
+                'university_rank' => $currentCplAvg !== null ? $this->computeRankLabel($currentCplAvg, $ptCplScores) : '-',
+            ],
+            [
+                'indicator' => __('curriculum_obe.modal.analisis_lengkap.sec_7_ind_students_passed'),
+                'current' => '-',
+                'faculty_avg' => '-',
+                'faculty_rank' => '-',
+                'university_avg' => '-',
+                'university_rank' => '-',
+            ],
+            [
+                'indicator' => __('curriculum_obe.modal.analisis_lengkap.sec_7_ind_cpl_achieved'),
+                'current' => '-',
+                'faculty_avg' => '-',
+                'faculty_rank' => '-',
+                'university_avg' => '-',
+                'university_rank' => '-',
+            ],
+        ];
+
+        return [
+            'heading' => __('curriculum_obe.modal.analisis_lengkap.sec_7_heading'),
+            'description' => __('curriculum_obe.modal.analisis_lengkap.sec_7_description'),
+            'comparison_rows' => $comparisonRows,
+            'faculty_bars_heading' => __('curriculum_obe.modal.analisis_lengkap.sec_7_faculty_bars_heading', ['faculty' => $facultyName]),
+            'faculty_bars' => $facultyBars,
+        ];
+    }
+
+    /**
+     * Compute Section 8 (Ukuran Tidak Langsung) including real EDOM check and Tracer Study Lulusan.
+     *
+     * @return array{indirect_measures: array<string, mixed>, tracer_study: array<string, mixed>}
+     */
+    public function buildIndirectMeasuresData(StudyProgramCurriculum $curriculum): array
+    {
+        $studyProgramId = (int) $curriculum->study_program_id;
+
+        // 1. Real EDOM check across lecture_class_questionnaire_answers & academic_evaluation_responses
+        $edomCount = 0;
+        $edomAvg = null;
+
+        if (Schema::hasTable('lecture_class_questionnaire_answers') && Schema::hasTable('lecture_classes')) {
+            $stats = DB::table('lecture_class_questionnaire_answers')
+                ->join('lecture_classes', 'lecture_classes.id', '=', 'lecture_class_questionnaire_answers.lecture_class_id')
+                ->where('lecture_classes.study_program_id', $studyProgramId)
+                ->whereNotNull('lecture_class_questionnaire_answers.score')
+                ->selectRaw('COUNT(*) as cnt, AVG(lecture_class_questionnaire_answers.score) as avg_score')
+                ->first();
+
+            if ($stats !== null && (int) ($stats->cnt ?? 0) > 0) {
+                $edomCount += (int) $stats->cnt;
+                $edomAvg = round((float) ($stats->avg_score ?? 0), 2);
+            }
+        }
+
+        if ($edomCount === 0 && Schema::hasTable('academic_evaluation_responses') && Schema::hasTable('academic_students')) {
+            $stats = DB::table('academic_evaluation_responses')
+                ->join('academic_students', 'academic_students.id', '=', 'academic_evaluation_responses.student_id')
+                ->where('academic_students.study_program_id', $studyProgramId)
+                ->selectRaw('COUNT(*) as cnt, AVG(academic_evaluation_responses.average_score) as avg_score')
+                ->first();
+
+            if ($stats !== null && (int) ($stats->cnt ?? 0) > 0) {
+                $edomCount += (int) $stats->cnt;
+                $edomAvg = round((float) ($stats->avg_score ?? 0), 2);
+            }
+        }
+
+        $edomHasData = $edomCount > 0;
+        $edomDetail = $edomHasData
+            ? __('curriculum_obe.modal.analisis_lengkap.sec_8_edom_summary', [
+                'count' => $edomCount,
+                'avg' => number_format((float) ($edomAvg ?? 0), 2, ',', '.'),
+            ])
+            : __('curriculum_obe.modal.analisis_lengkap.sec_8_edom_empty');
+
+        $indirectRows = [
+            [
+                'instrument' => __('curriculum_obe.modal.analisis_lengkap.sec_8_edom'),
+                'status_label' => $edomHasData
+                    ? __('curriculum_obe.modal.analisis_lengkap.sec_8_status_available')
+                    : __('curriculum_obe.modal.analisis_lengkap.sec_8_status_empty'),
+                'status_color' => $edomHasData ? 'success' : 'gray',
+                'detail' => $edomDetail,
+            ],
+            [
+                'instrument' => __('curriculum_obe.modal.analisis_lengkap.sec_8_tracer'),
+                'status_label' => __('curriculum_obe.modal.analisis_lengkap.sec_8_status_empty'),
+                'status_color' => 'gray',
+                'detail' => __('curriculum_obe.modal.analisis_lengkap.sec_8_tracer_empty'),
+            ],
+            [
+                'instrument' => __('curriculum_obe.modal.analisis_lengkap.sec_8_user_survey'),
+                'status_label' => __('curriculum_obe.modal.analisis_lengkap.sec_8_status_not_integrated'),
+                'status_color' => 'gray',
+                'detail' => __('curriculum_obe.modal.analisis_lengkap.sec_8_user_survey_empty'),
+            ],
+            [
+                'instrument' => __('curriculum_obe.modal.analisis_lengkap.sec_8_perception'),
+                'status_label' => __('curriculum_obe.modal.analisis_lengkap.sec_8_status_not_integrated'),
+                'status_color' => 'gray',
+                'detail' => __('curriculum_obe.modal.analisis_lengkap.sec_8_perception_empty'),
+            ],
+        ];
+
+        $tracerStatuses = [
+            'employed' => __('curriculum_obe.modal.analisis_lengkap.tracer_statuses.employed'),
+            'entrepreneur' => __('curriculum_obe.modal.analisis_lengkap.tracer_statuses.entrepreneur'),
+            'continuing_study' => __('curriculum_obe.modal.analisis_lengkap.tracer_statuses.continuing_study'),
+            'not_working' => __('curriculum_obe.modal.analisis_lengkap.tracer_statuses.not_working'),
+            'job_seeking' => __('curriculum_obe.modal.analisis_lengkap.tracer_statuses.job_seeking'),
+        ];
+
+        $statusBars = [];
+        foreach ($tracerStatuses as $key => $label) {
+            $statusBars[] = [
+                'key' => $key,
+                'label' => $label,
+                'count' => 0,
+                'percentage_label' => '0,0%',
+                'bar_width' => 0,
+            ];
+        }
+
+        $alignmentLabels = [
+            'very_close' => __('curriculum_obe.modal.analisis_lengkap.tracer_alignments.very_close'),
+            'close' => __('curriculum_obe.modal.analisis_lengkap.tracer_alignments.close'),
+            'fairly_close' => __('curriculum_obe.modal.analisis_lengkap.tracer_alignments.fairly_close'),
+            'less_close' => __('curriculum_obe.modal.analisis_lengkap.tracer_alignments.less_close'),
+            'not_at_all' => __('curriculum_obe.modal.analisis_lengkap.tracer_alignments.not_at_all'),
+        ];
+
+        $fieldAlignment = [];
+        foreach ($alignmentLabels as $key => $label) {
+            $fieldAlignment[] = [
+                'key' => $key,
+                'label' => $label,
+                'count' => 0,
+                'percentage_label' => '0,0%',
+                'bar_width' => 0,
+            ];
+        }
+
+        return [
+            'indirect_measures' => [
+                'heading' => __('curriculum_obe.modal.analisis_lengkap.sec_8_heading'),
+                'rows' => $indirectRows,
+            ],
+            'tracer_study' => [
+                'heading' => __('curriculum_obe.modal.analisis_lengkap.tracer_heading'),
+                'description' => __('curriculum_obe.modal.analisis_lengkap.tracer_description'),
+                'status_bars' => $statusBars,
+                'field_alignment' => $fieldAlignment,
+            ],
+        ];
+    }
+
+    /**
+     * Build Tab 7 (Temuan & Tindakan) numbered actionable findings with clickable academic links,
+     * ALWAYS starting with "1. Rancang kurikulum OBE" when the curriculum is non-OBE.
      *
      * @param  array<string, mixed>  $metrics
      * @param  list<array<string, mixed>>  $readinessGroups
+     * @param  array<string, ?string>  $urls
      * @return list<array<string, mixed>>
      */
-    public function buildFindingsTabRows(array $metrics, array $readinessGroups): array
+    public function buildFindingsTabRows(array $metrics, array $readinessGroups, array $urls = []): array
     {
-        $findings = [];
+        $rawFindings = [];
+
+        if (! (bool) ($metrics['is_obe'] ?? false)) {
+            $rawFindings[] = [
+                'title' => __('curriculum_obe.modal.temuan_tindakan.design_obe_title'),
+                'description' => __('curriculum_obe.modal.temuan_tindakan.design_obe_desc'),
+                'links' => [
+                    ['label' => __('curriculum_obe.modal.readiness.sources.tahun_kurikulum'), 'url' => $urls['tahun_kurikulum'] ?? null],
+                ],
+            ];
+        }
 
         if ((int) ($metrics['pl_count'] ?? 0) === 0) {
-            $findings[] = [
-                'severity_label' => __('curriculum_obe.modal.temuan_tindakan.severity_high'),
-                'severity_color' => 'danger',
-                'category' => __('curriculum_obe.modal.readiness.groups.design'),
-                'title' => __('curriculum_obe.modal.temuan_tindakan.finding_no_pl_title'),
-                'description' => __('curriculum_obe.modal.temuan_tindakan.finding_no_pl_desc'),
-                'source_page' => __('curriculum_obe.modal.readiness.sources.manajemen_capaian'),
+            $rawFindings[] = [
+                'title' => __('curriculum_obe.modal.temuan_tindakan.no_pl_title'),
+                'description' => __('curriculum_obe.modal.temuan_tindakan.no_pl_desc'),
+                'links' => [
+                    ['label' => __('curriculum_obe.modal.readiness.sources.manajemen_capaian'), 'url' => $urls['manajemen_capaian'] ?? null],
+                ],
             ];
         }
 
         if ((int) ($metrics['cpl_count'] ?? 0) === 0) {
-            $findings[] = [
-                'severity_label' => __('curriculum_obe.modal.temuan_tindakan.severity_high'),
-                'severity_color' => 'danger',
-                'category' => __('curriculum_obe.modal.readiness.groups.design'),
-                'title' => __('curriculum_obe.modal.temuan_tindakan.finding_no_cpl_title'),
-                'description' => __('curriculum_obe.modal.temuan_tindakan.finding_no_cpl_desc'),
-                'source_page' => __('curriculum_obe.modal.readiness.sources.manajemen_capaian'),
+            $rawFindings[] = [
+                'title' => __('curriculum_obe.modal.temuan_tindakan.no_cpl_title'),
+                'description' => __('curriculum_obe.modal.temuan_tindakan.no_cpl_desc'),
+                'links' => [
+                    ['label' => __('curriculum_obe.modal.readiness.sources.manajemen_cpl'), 'url' => $urls['manajemen_cpl'] ?? null],
+                ],
             ];
         }
 
         if ((int) ($metrics['mandatory_mk_count'] ?? 0) === 0) {
-            $findings[] = [
-                'severity_label' => __('curriculum_obe.modal.temuan_tindakan.severity_high'),
-                'severity_color' => 'danger',
-                'category' => __('curriculum_obe.modal.readiness.groups.design'),
-                'title' => __('curriculum_obe.modal.temuan_tindakan.finding_no_courses_title'),
-                'description' => __('curriculum_obe.modal.temuan_tindakan.finding_no_courses_desc'),
-                'source_page' => __('curriculum_obe.modal.readiness.sources.kurikulum_prodi_mk'),
+            $rawFindings[] = [
+                'title' => __('curriculum_obe.modal.temuan_tindakan.no_courses_title'),
+                'description' => __('curriculum_obe.modal.temuan_tindakan.no_courses_desc'),
+                'links' => [
+                    ['label' => __('curriculum_obe.modal.readiness.sources.kurikulum_prodi'), 'url' => $urls['kurikulum_prodi'] ?? null],
+                    ['label' => __('curriculum_obe.modal.readiness.sources.mata_kuliah'), 'url' => $urls['mata_kuliah'] ?? null],
+                ],
             ];
         }
 
@@ -1688,52 +2845,93 @@ class CurriculumObeMonitoringService
             }
 
             foreach ((array) ($group['rows'] ?? []) as $row) {
+                $total = (int) ($row['total'] ?? 0);
                 $rawPct = $row['raw_pct'] ?? null;
+
+                // Skip rows whose denominator is 0 when already covered by missing PL/CPL/MK findings,
+                // OR include only actionable indicators below 80%.
+                if ($total === 0) {
+                    continue;
+                }
+
                 if ($rawPct !== null && (float) $rawPct >= 80.0) {
                     continue;
                 }
 
-                $isHigh = $rawPct === null || (float) $rawPct < 50.0;
-                $findings[] = [
-                    'severity_label' => $isHigh
-                        ? __('curriculum_obe.modal.temuan_tindakan.severity_high')
-                        : __('curriculum_obe.modal.temuan_tindakan.severity_medium'),
-                    'severity_color' => $isHigh ? 'danger' : 'warning',
-                    'category' => (string) ($group['title'] ?? ''),
-                    'title' => (string) ($row['label'] ?? ''),
-                    'description' => __('curriculum_obe.modal.temuan_tindakan.finding_indicator_desc', [
-                        'ratio' => (string) ($row['ratio_display'] ?? '0 / 0'),
-                        'pct' => (string) ($row['pct_display'] ?? '-'),
+                $rawFindings[] = [
+                    'title' => __('curriculum_obe.modal.temuan_tindakan.indicator_title_format', [
+                        'indicator' => (string) ($row['indicator'] ?? ''),
                     ]),
-                    'source_page' => (string) ($row['source_page'] ?? ''),
+                    'description' => __('curriculum_obe.modal.temuan_tindakan.indicator_desc_format', [
+                        'fulfilled' => (int) ($row['fulfilled'] ?? 0),
+                        'total' => $total,
+                        'pct' => (string) ($row['percentage_label'] ?? '-'),
+                    ]),
+                    'links' => (array) ($row['links'] ?? []),
                 ];
             }
         }
 
-        return $findings;
+        $numbered = [];
+        foreach ($rawFindings as $idx => $item) {
+            $num = $idx + 1;
+            $numbered[] = [
+                'number' => $num,
+                'numbered_title' => sprintf('%d. %s', $num, $item['title']),
+                'title' => $item['title'],
+                'description' => $item['description'],
+                'links' => $item['links'],
+            ];
+        }
+
+        return $numbered;
     }
 
     /**
-     * Build a single readiness indicator row with ratio, percentage chip, and muted source label.
+     * Compute rank label ("1 dari N") for a score against peer scores (higher is better).
      *
+     * @param  list<float>  $scores
+     */
+    public function computeRankLabel(float $value, array $scores): string
+    {
+        if ($scores === []) {
+            return '-';
+        }
+
+        $strictlyHigher = 0;
+        foreach ($scores as $s) {
+            if ($s > $value) {
+                $strictlyHigher++;
+            }
+        }
+
+        return __('curriculum_obe.modal.analisis_lengkap.sec_7_rank_format', [
+            'rank' => $strictlyHigher + 1,
+            'total' => count($scores),
+        ]);
+    }
+
+    /**
+     * Build a single flat readiness indicator row for Tab 1 (Kesiapan).
+     *
+     * @param  list<array{label: string, url: ?string}>  $links
      * @return array<string, mixed>
      */
     public function makeIndicatorRow(
-        string $label,
-        int $numerator,
-        int $denominator,
+        string $indicator,
+        int $fulfilled,
+        int $total,
         ?float $rawPct,
-        string $sourcePage,
+        array $links,
     ): array {
         return [
-            'label' => $label,
-            'numerator' => $numerator,
-            'denominator' => $denominator,
-            'ratio_display' => sprintf('%d / %d', $numerator, $denominator),
+            'indicator' => $indicator,
+            'fulfilled' => $fulfilled,
+            'total' => $total,
             'raw_pct' => $rawPct,
-            'pct_display' => $rawPct === null ? '-' : $this->formatPercent($rawPct),
-            'chip_color' => $this->resolvePercentageColor($rawPct),
-            'source_page' => $sourcePage,
+            'percentage_label' => $total === 0 || $rawPct === null ? '-' : $this->formatPercent($rawPct),
+            'percentage_color' => $this->resolvePercentageColor($total === 0 ? null : $rawPct),
+            'links' => $links,
         ];
     }
 

@@ -79,6 +79,11 @@ class CurriculumObeMonitoringPage extends Page implements HasForms, HasTable
      */
     public string $activeModalTab = self::MODAL_TAB_KESIAPAN;
 
+    /**
+     * Optional CPL code filter for Tab 4 (Pengukuran CPL) when CPL scores exist.
+     */
+    public string $measurementCplFilter = '';
+
     public static function getNavigationGroup(): ?string
     {
         return __('academic.nav_groups.monitoring');
@@ -353,9 +358,18 @@ class CurriculumObeMonitoringPage extends Page implements HasForms, HasTable
 
         $this->selectedCurriculumId = $curriculumId;
         $this->activeModalTab = self::MODAL_TAB_KESIAPAN;
+        $this->measurementCplFilter = '';
         unset($this->selectedCurriculumDetail);
 
         $this->dispatch('open-modal', id: 'curriculum-obe-detail-modal');
+    }
+
+    /**
+     * Refresh the computed modal payload whenever the Tab 4 CPL filter changes.
+     */
+    public function updatedMeasurementCplFilter(): void
+    {
+        unset($this->selectedCurriculumDetail);
     }
 
     /**
@@ -409,7 +423,10 @@ class CurriculumObeMonitoringPage extends Page implements HasForms, HasTable
             return ['found' => false];
         }
 
-        return app(CurriculumObeMonitoringService::class)->buildCurriculumDetailPayload($this->selectedCurriculumId);
+        return app(CurriculumObeMonitoringService::class)->buildCurriculumDetailPayload(
+            curriculumId: $this->selectedCurriculumId,
+            measurementCplFilter: $this->measurementCplFilter,
+        );
     }
 
     /**
