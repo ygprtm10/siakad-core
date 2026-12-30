@@ -53,7 +53,7 @@ class MonitoringPerkuliahanPage extends Page implements HasForms
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPresentationChartLine;
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 4;
 
     protected string $view = 'filament.academic.pages.monitoring-perkuliahan';
 
