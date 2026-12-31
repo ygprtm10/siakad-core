@@ -284,6 +284,11 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->grou
     Route::get('rep-isiabsensi', [AcademicReportController::class, 'attendanceFill'])->name('attendance-fill');
     Route::get('rep-perkuliahan', [AcademicReportController::class, 'lectureExecution'])->name('lecture-execution');
     Route::get('rep-mkmengulang', [AcademicReportController::class, 'repeatingCourses'])->name('repeating-courses');
+    Route::get('rep-angket', [AcademicReportController::class, 'questionnaire'])->name('questionnaire');
+    Route::get('rep-absensiujian', [AcademicReportController::class, 'examMinutes'])->name('exam-minutes');
+    Route::get('rep-kartuujian', [AcademicReportController::class, 'examCard'])->name('exam-card');
+    Route::get('rep-kurikulumprodi', [AcademicReportController::class, 'curriculumProgram'])->name('curriculum-program');
+    Route::get('rep-silabus', [AcademicReportController::class, 'courseSyllabus'])->name('course-syllabus');
     Route::get('rep-absensi', [AcademicReportController::class, 'attendance'])->name('attendance-sheet');
     Route::get('rep-khsmahasiswa', [AcademicReportController::class, 'khs'])->name('khs');
     Route::get('rep-krsmahasiswa', [AcademicReportController::class, 'krs'])->name('krs');

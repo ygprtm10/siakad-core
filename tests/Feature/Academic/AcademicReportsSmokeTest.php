@@ -10,11 +10,15 @@ use App\Filament\Academic\Pages\Reports\AttendanceRecapReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceSheetReportPage;
 use App\Filament\Academic\Pages\Reports\ClassJournalReportPage;
 use App\Filament\Academic\Pages\Reports\CollectiveKhsReportPage;
+use App\Filament\Academic\Pages\Reports\CourseSyllabusReportPage;
 use App\Filament\Academic\Pages\Reports\DropoutRiskReportPage;
+use App\Filament\Academic\Pages\Reports\ExamCardReportPage;
+use App\Filament\Academic\Pages\Reports\ExamMinutesReportPage;
 use App\Filament\Academic\Pages\Reports\GradeConversionReportPage;
 use App\Filament\Academic\Pages\Reports\KhsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsStatusReportPage;
+use App\Filament\Academic\Pages\Reports\QuestionnaireReportPage;
 use App\Filament\Academic\Pages\Reports\RepeatingCoursesReportPage;
 use App\Filament\Academic\Pages\Reports\SemesterScheduleReportPage;
 use App\Filament\Academic\Pages\Reports\StudentBlocksReportPage;
@@ -25,6 +29,7 @@ use App\Filament\Academic\Pages\Reports\StudentDiplomaReportPage;
 use App\Filament\Academic\Pages\Reports\StudentListReportPage;
 use App\Filament\Academic\Pages\Reports\StudentTranscriptReportPage;
 use App\Filament\Academic\Pages\Reports\StudyDurationReportPage;
+use App\Filament\Academic\Pages\Reports\StudyProgramCurriculumReportPage;
 use App\Filament\Academic\Pages\Reports\TemporaryTranscriptReportPage;
 use App\Filament\Academic\Pages\Reports\TransferStudentsReportPage;
 use App\Models\Academic\AcademicAppSetting;
@@ -1508,5 +1513,196 @@ class AcademicReportsSmokeTest extends TestCase
             ->assertSee('Detail')
             ->assertSee('title="Belum diaktifkan"', false)
             ->assertSee('disabled', false);
+    }
+
+    public function test_laporan_sidebar_sevima_ordering_and_perkuliahan_items_six_to_ten_end_to_end(): void
+    {
+        // 1. Verify exact SEVIMA ordering: Laporan Manual -> Mahasiswa -> Perkuliahan,
+        // and all 10 items inside Laporan > Perkuliahan in exact order 1..10.
+        $dashboardResponse = $this->get('/academic')->assertOk();
+        $html = (string) $dashboardResponse->getContent();
+
+        $laporanSectionPos = strpos($html, 'Laporan Manual');
+        $this->assertNotFalse($laporanSectionPos, 'Laporan Manual group must appear in /academic sidebar.');
+        $laporanHtml = substr($html, $laporanSectionPos);
+
+        $posManual = strpos($laporanHtml, 'Laporan Manual');
+        $posMahasiswa = strpos($laporanHtml, '/academic/repp-absensi');
+        $posPerkuliahan = strpos($laporanHtml, '/academic/repp-jadwalkuliah');
+
+        $this->assertNotFalse($posManual);
+        $this->assertNotFalse($posMahasiswa);
+        $this->assertNotFalse($posPerkuliahan);
+        $this->assertTrue($posManual < $posMahasiswa && $posMahasiswa < $posPerkuliahan, 'Expected Laporan Manual < Mahasiswa < Perkuliahan.');
+
+        $dashboardResponse->assertSeeInOrder([
+            'Jadwal Kuliah Semester Ini',
+            'Presentase Kehadiran Mahasiswa',
+            'Isi Absensi Mahasiswa',
+            'Pelaksanaan Perkuliahan',
+            'MK Mengulang',
+            'Laporan Kuesioner',
+            'Berita Acara Ujian',
+            'Kartu Ujian',
+            'Kurikulum Prodi',
+            'Silabus Mata Kuliah',
+        ]);
+
+        // 2. All 5 new filter pages return HTTP 200 and dispatch open-report-tab
+        $this->get('/academic/repp-angket')
+            ->assertOk()
+            ->assertSee('Laporan Kuesioner')
+            ->assertSee('Tampilkan')
+            ->assertSee('Lihat di Tab Baru');
+
+        $this->get('/academic/repp-absensiujian')
+            ->assertOk()
+            ->assertSee('Berita Acara Ujian')
+            ->assertSee('Semua Peserta Kelas')
+            ->assertSee('Kelompok Peserta Ujian')
+            ->assertSee('Halaman Berita Acara Ujian');
+
+        $this->get('/academic/repp-kartuujian')
+            ->assertOk()
+            ->assertSee('Kartu Ujian')
+            ->assertSee('Tampilkan');
+
+        $this->get('/academic/repp-kurikulumprodi')
+            ->assertOk()
+            ->assertSee('Laporan Daftar Kurikulum Prodi')
+            ->assertSee('Tahun Kurikulum');
+
+        $this->get('/academic/repp-silabus')
+            ->assertOk()
+            ->assertSee('Silabus Mata Kuliah')
+            ->assertSee('Pilih Jika hanya ingin menampilkan 1 Mata Kuliah');
+
+        foreach ([
+            QuestionnaireReportPage::class,
+            ExamMinutesReportPage::class,
+            ExamCardReportPage::class,
+            StudyProgramCurriculumReportPage::class,
+            CourseSyllabusReportPage::class,
+        ] as $pageClass) {
+            Livewire::test($pageClass)
+                ->call('openInNewTab')
+                ->assertHasNoFormErrors()
+                ->assertDispatched('open-report-tab');
+        }
+
+        // 3. GET /academic/rep-angket returns 200 with empty-questions notice & formula legend
+        $this->get('/academic/rep-angket?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'lecture_class_id' => $this->lectureClass->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN KUESIONER')
+            ->assertSee('Jumlah Responden: 0/2')
+            ->assertSee('Pertanyaan kuesioner pada periode ini belum dimasukkan')
+            ->assertSee('Skala Nilai')
+            ->assertSee('Rerata Per Kategori');
+
+        // 4. GET /academic/rep-absensiujian returns 200 with DAFTAR HADIR UAS, TANDA TANGAN, red legend, and BERITA ACARA UJIAN page
+        $this->get('/academic/rep-absensiujian?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'lecture_class_id' => $this->lectureClass->getKey(),
+            'exam_type' => 'UAS',
+            'show_minutes_page' => '1',
+            'show_signature' => '1',
+            'per_page' => '30',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('DAFTAR HADIR UAS')
+            ->assertSee('TANDA TANGAN')
+            ->assertSee('flag-red', false)
+            ->assertSee('* Mahasiswa masih memiliki tunggakan')
+            ->assertSee('** Kehadiran mahasiswa kurang dari batas minimal')
+            ->assertSee('*** Mahasiswa memiliki tunggakan keuangan dan kehadiran kurang dari batas minimal.')
+            ->assertSee('BERITA ACARA UJIAN')
+            ->assertSee('Synthetic Student One')
+            ->assertSee('Synthetic Student Two');
+
+        // 5. GET /academic/rep-kartuujian returns 200 with KARTU UAS, Memenuhi/Tidak Memenuhi, PARAF DOSEN, Ketua Prodi, 5-point Catatan + PDF
+        $this->get('/academic/rep-kartuujian?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'exam_type' => 'UAS',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('KARTU UAS')
+            ->assertSee('Memenuhi')
+            ->assertSee('Tidak Memenuhi')
+            ->assertSee('PARAF DOSEN')
+            ->assertSee('Ketua Prodi')
+            ->assertSee('Catatan :')
+            ->assertSee('Kartu ujian harus tetap dibawa selama ujian')
+            ->assertSee('Bagi mahasiswa yang melanggar ketentuan di atas, tidak diperkenankan mengikuti ujian.');
+
+        $examCardPdf = $this->get('/academic/rep-kartuujian?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'exam_type' => 'UAS',
+            'student_id' => $this->student->getKey(),
+            'format' => 'pdf',
+        ]));
+        $examCardPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $examCardPdf->headers->get('content-type'));
+
+        // 6. GET /academic/rep-kurikulumprodi returns 200 with all 9 headers + yellow empty banner when 0 courses in selected year
+        $this->get('/academic/rep-kurikulumprodi?'.http_build_query([
+            'study_program_id' => $this->studyProgram->getKey(),
+            'curriculum_year' => '1999',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN DAFTAR KURIKULUM PROGRAM STUDI')
+            ->assertSee('Tidak ada data yang ditemukan')
+            ->assertSee('No.')
+            ->assertSee('Kode')
+            ->assertSee('Matakuliah')
+            ->assertSee('Konsentrasi')
+            ->assertSee('SKS')
+            ->assertSee('Nilai Minimal')
+            ->assertSee('Semester')
+            ->assertSee('Wajib/Pilihan')
+            ->assertSee('Paket?')
+            ->assertSee('Data tidak ditemukan.');
+
+        // 7. GET /academic/rep-silabus returns 200 with RPS sections, (1)..(8), Rencana Evaluasi + PDF stream
+        $this->get('/academic/rep-silabus?'.http_build_query([
+            'curriculum_year' => '2026',
+            'course_id' => $this->course->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('RENCANA PEMBELAJARAN SEMESTER')
+            ->assertSee('OTORISASI')
+            ->assertSee('CPL-PRODI')
+            ->assertSee('Rencana Pembelajaran')
+            ->assertSee('(1)')
+            ->assertSee('(2)')
+            ->assertSee('(3)')
+            ->assertSee('(4)')
+            ->assertSee('(5)')
+            ->assertSee('(6)')
+            ->assertSee('(7)')
+            ->assertSee('(8)')
+            ->assertSee('Rencana Evaluasi')
+            ->assertSee('SYN101')
+            ->assertSee('Synthetic Software Engineering');
+
+        $syllabusPdf = $this->get('/academic/rep-silabus?'.http_build_query([
+            'curriculum_year' => '2026',
+            'course_id' => $this->course->getKey(),
+            'format' => 'pdf',
+        ]));
+        $syllabusPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $syllabusPdf->headers->get('content-type'));
     }
 }

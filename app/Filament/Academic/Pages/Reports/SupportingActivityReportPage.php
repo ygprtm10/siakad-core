@@ -28,7 +28,7 @@ class SupportingActivityReportPage extends Page implements HasForms
 
     protected static ?string $slug = 'repp-kegiatanpendukung';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 16;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSparkles;
 

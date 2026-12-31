@@ -678,6 +678,127 @@ class AcademicReportController extends Controller
     }
 
     /**
+     * Render Laporan > Perkuliahan > Laporan Kuesioner (rep-angket).
+     */
+    public function questionnaire(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'lecture_class_id' => ['nullable', 'integer'],
+            'lecturer_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildQuestionnaireReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_angket', $report);
+    }
+
+    /**
+     * Render Laporan > Perkuliahan > Berita Acara Ujian (rep-absensiujian).
+     */
+    public function examMinutes(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'lecture_class_id' => ['nullable', 'integer'],
+            'exam_type' => ['nullable', 'in:UTS,UAS,uts,uas'],
+            'exam_date' => ['nullable', 'date'],
+            'participant_scope' => ['nullable', 'in:all,group'],
+            'show_minutes_page' => ['nullable'],
+            'show_signature' => ['nullable'],
+            'per_page' => ['nullable', 'string', 'max:20'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildExamMinutesReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_absensiujian', $report);
+    }
+
+    /**
+     * Render Laporan > Perkuliahan > Kartu Ujian (rep-kartuujian).
+     */
+    public function examCard(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'cohort_year' => ['nullable', 'string', 'max:10'],
+            'exam_type' => ['nullable', 'in:UTS,UAS,uts,uas'],
+            'student_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildExamCardReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_kartuujian', $report);
+    }
+
+    /**
+     * Render Laporan > Perkuliahan > Kurikulum Prodi (rep-kurikulumprodi).
+     */
+    public function curriculumProgram(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'study_program_id' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'curriculum_year' => ['nullable', 'string', 'max:20'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildStudyProgramCurriculumReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_kurikulumprodi', $report);
+    }
+
+    /**
+     * Render Laporan > Perkuliahan > Silabus Mata Kuliah (rep-silabus).
+     */
+    public function courseSyllabus(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'curriculum_year' => ['nullable', 'string', 'max:20'],
+            'study_program_id' => ['nullable', 'integer'],
+            'course_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildCourseSyllabusReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_silabus', $report);
+    }
+
+    /**
      * Stream DomPDF A4 PDF when format=pdf and DomPDF is installed, or render HTML print view.
      *
      * @param  array<string, mixed>  $report
