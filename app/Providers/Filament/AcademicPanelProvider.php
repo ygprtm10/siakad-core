@@ -37,13 +37,17 @@ use App\Filament\Academic\Pages\Reports\KmStudentKrsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\KrsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsStatusReportPage;
+use App\Filament\Academic\Pages\Reports\LecturerAttendanceFillReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerAttendanceRecapReportPage;
+use App\Filament\Academic\Pages\Reports\LecturerBiodataCompletenessReportPage;
+use App\Filament\Academic\Pages\Reports\LecturerEdomReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerHonorariumReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerListReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerRatioReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerScheduleRecapReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerSemesterScheduleReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerTeachingSkReportPage;
+use App\Filament\Academic\Pages\Reports\LecturerTeachingSksRecapReportPage;
 use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
 use App\Filament\Academic\Pages\Reports\ManualReportPage;
 use App\Filament\Academic\Pages\Reports\QuestionnaireReportPage;
@@ -456,7 +460,11 @@ class AcademicPanelProvider extends PanelProvider
                         || AdvisorDistributionReportPage::canAccess()
                         || AdvisingJournalReportPage::canAccess()
                         || AdvisorStudentsReportPage::canAccess()
-                        || LecturerHonorariumReportPage::canAccess()),
+                        || LecturerHonorariumReportPage::canAccess()
+                        || LecturerBiodataCompletenessReportPage::canAccess()
+                        || LecturerAttendanceFillReportPage::canAccess()
+                        || LecturerEdomReportPage::canAccess()
+                        || LecturerTeachingSksRecapReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.reports.parents.nilai'))
                     ->key('academic.laporan.nilai')
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))

@@ -301,6 +301,10 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->grou
     Route::get('rep-rekapmengajar', [AcademicReportController::class, 'lecturerScheduleRecap'])->name('lecturer-schedule-recap');
     Route::get('rep-jurnalperwalian', [AcademicReportController::class, 'advisingJournal'])->name('advising-journal');
     Route::get('rep-honordosen', [AcademicReportController::class, 'lecturerHonorarium'])->name('lecturer-honorarium');
+    Route::get('rep-kelengkapanbiodosen', [AcademicReportController::class, 'lecturerBiodataCompleteness'])->name('lecturer-biodata-completeness');
+    Route::get('rep-isiabsensidosen', [AcademicReportController::class, 'lecturerAttendanceFill'])->name('lecturer-attendance-fill');
+    Route::get('rep-rekapedomdosen', [AcademicReportController::class, 'lecturerEdom'])->name('lecturer-edom');
+    Route::get('rep-bebansksajar', [AcademicReportController::class, 'lecturerTeachingSksRecap'])->name('lecturer-teaching-sks-recap');
     Route::get('rep-absensi', [AcademicReportController::class, 'attendance'])->name('attendance-sheet');
     Route::get('rep-khsmahasiswa', [AcademicReportController::class, 'khs'])->name('khs');
     Route::get('rep-krsmahasiswa', [AcademicReportController::class, 'krs'])->name('krs');

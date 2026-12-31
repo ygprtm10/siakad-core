@@ -25,13 +25,17 @@ use App\Filament\Academic\Pages\Reports\KhsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\KrsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsStatusReportPage;
+use App\Filament\Academic\Pages\Reports\LecturerAttendanceFillReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerAttendanceRecapReportPage;
+use App\Filament\Academic\Pages\Reports\LecturerBiodataCompletenessReportPage;
+use App\Filament\Academic\Pages\Reports\LecturerEdomReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerHonorariumReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerListReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerRatioReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerScheduleRecapReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerSemesterScheduleReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerTeachingSkReportPage;
+use App\Filament\Academic\Pages\Reports\LecturerTeachingSksRecapReportPage;
 use App\Filament\Academic\Pages\Reports\QuestionnaireReportPage;
 use App\Filament\Academic\Pages\Reports\RepeatingCoursesReportPage;
 use App\Filament\Academic\Pages\Reports\SemesterScheduleReportPage;
@@ -49,14 +53,18 @@ use App\Filament\Academic\Pages\Reports\TransferStudentsReportPage;
 use App\Models\Academic\AcademicAppSetting;
 use App\Models\Academic\Course;
 use App\Models\Academic\Curriculum;
+use App\Models\Academic\EdomCategory;
 use App\Models\Academic\Employee;
 use App\Models\Academic\FinalThesis;
 use App\Models\Academic\LectureClass;
 use App\Models\Academic\LectureClassEnrollment;
 use App\Models\Academic\LectureClassLecturer;
+use App\Models\Academic\LectureClassQuestionnaireAnswer;
 use App\Models\Academic\LectureClassSession;
+use App\Models\Academic\LectureClassSessionLecturer;
 use App\Models\Academic\LectureClassSessionStudentAttendance;
 use App\Models\Academic\LectureClassWeeklySchedule;
+use App\Models\Academic\QuestionnaireQuestion;
 use App\Models\Academic\Student;
 use App\Models\Academic\StudentConsultationNote;
 use App\Models\Academic\StudentSemesterStatus;
@@ -2359,5 +2367,283 @@ class AcademicReportsSmokeTest extends TestCase
         ]));
         $honorPdf->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $honorPdf->headers->get('content-type'));
+    }
+
+    public function test_laporan_dosen_items_eleven_to_fourteen_sidebar_ordering_filter_pages_and_outputs(): void
+    {
+        // Partially fill synthetic advisor biodata (campus_email + birth_place filled; personal_email + alma_mater_university blank)
+        $this->advisor->update([
+            'birth_place' => 'Synthetic City',
+            'campus_email' => 'advisor.synthetic@campus.test',
+            'personal_email' => null,
+            'alma_mater_university' => null,
+        ]);
+
+        // Add explicit lecturer attendance records: session 1 = present (H -> att-h), session 2 = absent (A -> att-abs)
+        $this->session->update([
+            'session_date' => '2026-09-07',
+            'status' => LectureClassSession::STATUS_COMPLETED,
+        ]);
+
+        $secondSession = LectureClassSession::query()->create([
+            'lecture_class_id' => $this->lectureClass->getKey(),
+            'session_number' => 2,
+            'session_date' => '2026-09-14',
+            'start_time' => '08:00:00',
+            'end_time' => '10:30:00',
+            'status' => LectureClassSession::STATUS_COMPLETED,
+        ]);
+
+        LectureClassSessionLecturer::query()->create([
+            'lecture_class_session_id' => $this->session->getKey(),
+            'employee_id' => $this->advisor->getKey(),
+            'attendance_status' => LectureClassSessionLecturer::STATUS_PRESENT,
+        ]);
+
+        LectureClassSessionLecturer::query()->create([
+            'lecture_class_session_id' => $secondSession->getKey(),
+            'employee_id' => $this->advisor->getKey(),
+            'attendance_status' => LectureClassSessionLecturer::STATUS_ABSENT,
+        ]);
+
+        // Create synthetic EDOM category, scale question, and 1 student response to verify real average + predicate calculation
+        $category = EdomCategory::query()->firstOrCreate(
+            ['name' => 'Capaian Pembelajaran'],
+            ['sort_order' => 1],
+        );
+
+        $question = QuestionnaireQuestion::query()->create([
+            'ref_academic_period_id' => $this->period->getKey(),
+            'edom_category_id' => $category->getKey(),
+            'category' => $category->name,
+            'question_type' => QuestionnaireQuestion::TYPE_SCALE,
+            'question_text' => 'Synthetic EDOM question text',
+            'sort_order' => 1,
+            'is_essay' => false,
+            'is_active' => true,
+        ]);
+
+        $enrollment = LectureClassEnrollment::query()
+            ->where('lecture_class_id', $this->lectureClass->getKey())
+            ->where('student_id', $this->student->getKey())
+            ->firstOrFail();
+
+        LectureClassQuestionnaireAnswer::query()->create([
+            'lecture_class_id' => $this->lectureClass->getKey(),
+            'employee_id' => $this->advisor->getKey(),
+            'lecture_class_enrollment_id' => $enrollment->getKey(),
+            'questionnaire_question_id' => $question->getKey(),
+            'score' => 4,
+            'submitted_at' => now(),
+        ]);
+
+        // 1. Sidebar ordering on GET /academic under Laporan > Dosen includes items 1..14 in exact order
+        $this->get('/academic')
+            ->assertOk()
+            ->assertSeeInOrder([
+                'Jadwal Mengajar Semester Dosen',
+                'Daftar Dosen',
+                'Rasio Dosen',
+                'Rekap Presensi Dosen',
+                'SK Jadwal Mengajar Dosen',
+                'Rekap Jadwal Mengajar Dosen',
+                'Distribusi Dosen Wali',
+                'Jurnal Perwalian',
+                'Dosen Pembimbing',
+                'Honorarium Dosen',
+                'Kelengkapan Biodata Dosen',
+                'Detail Presensi Dosen',
+                'Laporan EDOM Per Dosen',
+                'Rekap Beban SKS Ajar',
+            ]);
+
+        // 2. All 4 new filter pages return 200 and dispatch open-report-tab cleanly
+        $this->get('/academic/repp-kelengkapanbiodosen')
+            ->assertOk()
+            ->assertSee('Kelengkapan Biodata Dosen')
+            ->assertSee('Unit Kerja')
+            ->assertSee('Status Aktif')
+            ->assertSee('Jenis Pegawai')
+            ->assertSee('Tampilkan')
+            ->assertSee('Lihat di Tab Baru');
+
+        $this->get('/academic/repp-isiabsensidosen')
+            ->assertOk()
+            ->assertSee('Isi Presensi Dosen')
+            ->assertSee('Periode Akademik')
+            ->assertSee('Program Studi')
+            ->assertSee('Kelas Perkuliahan');
+
+        $this->get('/academic/repp-rekapedomdosen')
+            ->assertOk()
+            ->assertSee('Laporan EDOM')
+            ->assertSee('Homebase Dosen')
+            ->assertSee('Template');
+
+        $this->get('/academic/repp-bebansksajar')
+            ->assertOk()
+            ->assertSee('Rekapitulasi')
+            ->assertSee('Beban SKS Ajar Dosen')
+            ->assertSee('Periode Akademik')
+            ->assertSee('Unit Kerja');
+
+        foreach ([
+            LecturerBiodataCompletenessReportPage::class,
+            LecturerAttendanceFillReportPage::class,
+            LecturerTeachingSksRecapReportPage::class,
+        ] as $pageClass) {
+            Livewire::test($pageClass)
+                ->call('openInNewTab')
+                ->assertHasNoFormErrors()
+                ->assertDispatched('open-report-tab');
+        }
+
+        Livewire::test(LecturerEdomReportPage::class)
+            ->fillForm(['template' => 'detail'])
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        // 3. GET /academic/rep-kelengkapanbiodosen returns 200 with all 15 headers, completeness indicators, and valid PDF
+        $this->get('/academic/rep-kelengkapanbiodosen?'.http_build_query([
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('KELENGKAPAN BIODATA DOSEN')
+            ->assertSee('No.')
+            ->assertSee('NIP')
+            ->assertSee('Nama')
+            ->assertSee('NIDN')
+            ->assertSee('Tempat Lahir')
+            ->assertSee('Tanggal Lahir')
+            ->assertSee('Agama')
+            ->assertSee('Alamat Rumah')
+            ->assertSee('No. Telepon')
+            ->assertSee('Email Kampus')
+            ->assertSee('Email Pribadi')
+            ->assertSee('Jab. Fungsional')
+            ->assertSee('Jab. Struktural')
+            ->assertSee('Pend. Terakhir')
+            ->assertSee('Universitas Asal')
+            ->assertSee('Synthetic Advisor Lecturer')
+            ->assertSee('sym-ok', false)
+            ->assertSee('sym-no', false);
+
+        $biodataPdf = $this->get('/academic/rep-kelengkapanbiodosen?'.http_build_query([
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'format' => 'pdf',
+            'use_kop' => '1',
+        ]));
+        $biodataPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $biodataPdf->headers->get('content-type'));
+
+        // 4. GET /academic/rep-isiabsensidosen returns 200 with ISI PRESENSI DOSEN, TATAP MUKA, att-h & att-abs styling
+        $this->get('/academic/rep-isiabsensidosen?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'study_program_id' => $this->studyProgram->getKey(),
+            'lecture_class_id' => $this->lectureClass->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('ISI PRESENSI DOSEN')
+            ->assertSee('TATAP MUKA')
+            ->assertSee('Synthetic Advisor Lecturer')
+            ->assertSee('att-h', false)
+            ->assertSee('att-abs', false);
+
+        // 5. GET /academic/rep-rekapedomdosen returns 200 for BOTH templates + PDF stream + pure predicate helper check
+        $service = app(\App\Services\Academic\AcademicReportService::class);
+        $this->assertSame('-', $service->resolveEdomPredicate(null, 1));
+        $this->assertSame('-', $service->resolveEdomPredicate(4.0, 0));
+        $this->assertSame('Sangat Baik', $service->resolveEdomPredicate(4.0, 2));
+        $this->assertSame('Baik', $service->resolveEdomPredicate(75.0, 2));
+        $this->assertSame('Cukup', $service->resolveEdomPredicate(60.0, 2));
+        $this->assertSame('Kurang', $service->resolveEdomPredicate(40.0, 2));
+
+        $this->get('/academic/rep-rekapedomdosen?'.http_build_query([
+            'homebase_unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'academic_period_id' => $this->period->getKey(),
+            'template' => 'recap',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('Rekapitulasi EDOM Dosen')
+            ->assertSee('No')
+            ->assertSee('Periode')
+            ->assertSee('NIP')
+            ->assertSee('Dosen')
+            ->assertSee('Homebase Dosen')
+            ->assertSee('Kurikulum')
+            ->assertSee('Kode Mata Kuliah')
+            ->assertSee('Mata Kuliah')
+            ->assertSee('Kelas')
+            ->assertSee('Kategori Edom')
+            ->assertSee('Rerata per Kategori')
+            ->assertSee('Predikat Kategori')
+            ->assertSee('Capaian Pembelajaran')
+            ->assertSee('4,00')
+            ->assertSee('Sangat Baik');
+
+        $this->get('/academic/rep-rekapedomdosen?'.http_build_query([
+            'homebase_unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'academic_period_id' => $this->period->getKey(),
+            'template' => 'detail',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('Laporan EDOM')
+            ->assertSee('Kategori')
+            ->assertSee('Predikat')
+            ->assertSee('Responden')
+            ->assertSee('Prosentase Pengisian')
+            ->assertSee('Rerata per Kelas')
+            ->assertSee('Total Rerata Semua Kelas')
+            ->assertSee('Keterangan :')
+            ->assertSee('Rerata Perkategori = Nilai Perkategori / Jumlah Responden / Jumlah Pertanyaan Perkategori')
+            ->assertSee('Rerata Perkelas = Total Nilai / Responden / Jumlah Pertanyaan')
+            ->assertSee('1 dari 2')
+            ->assertSee('50,00')
+            ->assertSee('4,00');
+
+        $edomPdf = $this->get('/academic/rep-rekapedomdosen?'.http_build_query([
+            'homebase_unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'academic_period_id' => $this->period->getKey(),
+            'template' => 'detail',
+            'format' => 'pdf',
+            'use_kop' => '1',
+        ]));
+        $edomPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $edomPdf->headers->get('content-type'));
+
+        // 6. GET /academic/rep-bebansksajar returns 200 with all 5 headers, comma decimal formatting, and PDF stream
+        $this->get('/academic/rep-bebansksajar?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('REKAPITULASI BEBAN SKS AJAR DOSEN')
+            ->assertSee('No')
+            ->assertSee('NIP')
+            ->assertSee('NIDN')
+            ->assertSee('Nama')
+            ->assertSee('Total SKS Ajar')
+            ->assertSee('Synthetic Advisor Lecturer')
+            ->assertSee(',00');
+
+        $sksRecapPdf = $this->get('/academic/rep-bebansksajar?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'format' => 'pdf',
+            'use_kop' => '1',
+        ]));
+        $sksRecapPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $sksRecapPdf->headers->get('content-type'));
     }
 }

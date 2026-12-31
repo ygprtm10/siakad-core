@@ -1208,6 +1208,105 @@ class AcademicReportController extends Controller
     }
 
     /**
+     * Render Laporan > Dosen > Kelengkapan Biodata Dosen (rep-kelengkapanbiodosen).
+     */
+    public function lecturerBiodataCompleteness(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'active_status' => ['nullable', 'string', 'max:40'],
+            'employee_status_id' => ['nullable', 'string', 'max:40'],
+            'employee_type' => ['nullable', 'integer'],
+            'employee_type_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildLecturerBiodataCompletenessData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_kelengkapanbiodosen', $report);
+    }
+
+    /**
+     * Render Laporan > Dosen > Detail Presensi Dosen (rep-isiabsensidosen).
+     */
+    public function lecturerAttendanceFill(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'study_program_id' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'lecture_class_id' => ['nullable', 'integer'],
+            'lecturer_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildLecturerAttendanceFillData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_isiabsensidosen', $report);
+    }
+
+    /**
+     * Render Laporan > Dosen > Laporan EDOM Per Dosen (rep-rekapedomdosen).
+     */
+    public function lecturerEdom(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'homebase_unit_key' => ['nullable', 'string', 'max:100'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'lecturer_id' => ['nullable', 'integer'],
+            'template' => ['nullable', 'in:recap,detail'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildLecturerEdomReportData(array_merge($request->query(), $validated));
+
+        $view = ($report['template'] ?? 'recap') === 'detail'
+            ? 'academic.reports.rep_rekapedomdosen_detail'
+            : 'academic.reports.rep_rekapedomdosen_recap';
+
+        return $this->respond($request, $view, $report);
+    }
+
+    /**
+     * Render Laporan > Dosen > Rekap Beban SKS Ajar (rep-bebansksajar).
+     */
+    public function lecturerTeachingSksRecap(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildLecturerTeachingSksRecapData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_bebansksajar', $report);
+    }
+
+    /**
      * Stream DomPDF A4 PDF when format=pdf and DomPDF is installed, or render HTML print view.
      *
      * @param  array<string, mixed>  $report
