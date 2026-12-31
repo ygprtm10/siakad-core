@@ -24,6 +24,7 @@ use App\Http\Controllers\Academic\KemahasiswaanReportController;
 use App\Http\Controllers\Academic\LectureClassAttendanceReportController;
 use App\Http\Controllers\Academic\LectureClassExcelController;
 use App\Http\Controllers\Academic\LectureClassRpsPrintController;
+use App\Http\Controllers\Academic\LectureMonitoringController;
 use App\Http\Controllers\Academic\LetterRequestPrintController;
 use App\Http\Controllers\Academic\LetterTemplatePreviewController;
 use App\Http\Controllers\Academic\MonitoringPerkuliahanPrintController;
@@ -238,6 +239,12 @@ Route::middleware(['auth'])->get('/academic/list-kelas/{lectureClass}/template-n
 
 Route::middleware(['auth'])->get('/academic/rep-monitoring-perkuliahan', [MonitoringPerkuliahanPrintController::class, 'show'])
     ->name('academic.monitoring.lectures.print');
+
+// Authenticated SIM Akademik Monitoring > Perkuliahan A4 print views (portrait summary & landscape report A1-A4).
+Route::middleware(['auth'])->get('/academic/monitoring-perkuliahan/cetak-ringkasan', [LectureMonitoringController::class, 'printSummary'])
+    ->name('academic.monitoring.lecture.print-summary');
+Route::middleware(['auth'])->get('/academic/monitoring-perkuliahancetak', [LectureMonitoringController::class, 'printReport'])
+    ->name('academic.monitoring.lecture.print-report');
 
 // Authenticated SIM Akademik Monitoring > Siklus Akademik A4 print views (portrait summary & landscape report).
 Route::middleware(['auth'])->get('/academic/monitoring-siklusakademik/cetak-ringkasan', [AcademicCycleMonitoringController::class, 'printSummary'])

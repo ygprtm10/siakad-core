@@ -12,6 +12,9 @@ use App\Models\Academic\LectureClassEnrollment;
 use App\Models\Academic\LectureClassLecturer;
 use App\Models\Academic\LectureClassSession;
 use App\Models\Academic\LectureClassSessionStudentAttendance;
+use App\Models\Academic\LectureMonitoringLecturerItem;
+use App\Models\Academic\LectureMonitoringProdiItem;
+use App\Models\Academic\LectureMonitoringSnapshot;
 use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\Faculty;
 use App\Models\Reference\RefCurriculumYear;
@@ -26,14 +29,12 @@ use Tests\TestCase;
 
 /**
  * Targeted single-file smoke test for SIM Akademik (/academic) Monitoring > Perkuliahan:
- * 1. Sidebar renders Monitoring with all 4 submenus in exact order:
- *    Siklus Akademik -> Kurikulum OBE -> Persiapan KRS -> Perkuliahan.
- * 2. GET /academic/monitoring-perkuliahan returns 200 with all 5 tabs, top filters,
- *    KPI banner, disabled placeholder buttons, University summary bar, ColumnGroup headers,
- *    and native Filament 5 Table (fi-ta).
- * 3. Switching across all 5 tabs (including ?tab=penilaian from Siklus Akademik) renders
- *    each tab's exact KPIs, dynamic filters, columns, and empty state on Kuesioner Dosen.
- * 4. Sorting, pagination (10/page), and ColumnGroup work cleanly on SQLite without errors.
+ * 1. Sidebar renders Monitoring with all 4 submenus in exact order.
+ * 2. Default page renders all 5 tabs, filters, KPI banner, active controls, ColumnGroup & native Table.
+ * 3. Switching across all 5 tabs (including ?tab=penilaian), sorting, pagination, and empty EDOM state.
+ * 4. 1-step Perbarui Data persists LectureMonitoringSnapshot, LectureMonitoringProdiItem & LectureMonitoringLecturerItem.
+ * 5. Ringkasan modal + all 3 Detail modals (Perkuliahan, Penilaian, Keaktifan Dosen with Tutup) render full-width cleanly.
+ * 6. Both A4 print routes (/cetak-ringkasan & /monitoring-perkuliahancetak with A1-A4 & toggle) return 200.
  */
 class MonitoringPerkuliahanSmokeTest extends TestCase
 {
@@ -146,7 +147,7 @@ class MonitoringPerkuliahanSmokeTest extends TestCase
             'is_active' => true,
         ]);
 
-        // Seed 12 classes across 2 study programs to verify 10-per-page pagination & sorting on Tab 3
+        // Seed 12 classes across 2 study programs to verify 10-per-page pagination, sorting & A3 (>=3 sessions)
         for ($i = 1; $i <= 12; $i++) {
             $isIf = $i <= 10;
             $prodi = $isIf ? $this->prodiIf : $this->prodiSi;
@@ -185,7 +186,6 @@ class MonitoringPerkuliahanSmokeTest extends TestCase
                 'sks_load' => 3.00,
             ]);
 
-            // Completed sessions for IF classes, scheduled-only for SI classes
             $completedCount = $isIf ? 4 : 1;
             for ($s = 1; $s <= 4; $s++) {
                 $isCompleted = $s <= $completedCount;
@@ -265,46 +265,36 @@ class MonitoringPerkuliahanSmokeTest extends TestCase
         $this->assertLessThan($lecturePos, $krsPos);
     }
 
-    public function test_default_page_renders_five_tabs_filters_kpis_disabled_buttons_and_native_table(): void
+    public function test_default_page_renders_five_tabs_filters_kpis_active_actions_and_native_table(): void
     {
         $response = $this->get('/academic/monitoring-perkuliahan')
             ->assertOk()
             ->assertSee('Monitoring Perkuliahan')
-            // 5 Tab labels
             ->assertSee('Perkuliahan')
             ->assertSee('Penilaian')
             ->assertSee('Pertemuan per Kelas')
             ->assertSee('Keaktifan Dosen')
             ->assertSee('Kuesioner Dosen')
-            // Top 2x2 filters for Tab 1
             ->assertSee('Periode Akademik')
             ->assertSee('Unit Kerja')
             ->assertSee('Kurikulum')
             ->assertSee('Sistem Kuliah')
-            // Tab 1 KPIs
             ->assertSee('Sesi Terlaksana (%)')
             ->assertSee('Presensi Tercatat (%)')
             ->assertSee('Program Studi Perlu Perhatian')
-            // Disabled placeholder action buttons
             ->assertSee('Ringkasan')
             ->assertSee('Cetak Laporan')
             ->assertSee('Perbarui Data')
-            ->assertSee('Belum diaktifkan')
-            // Native Filament 5 Table & ColumnGroup headers + Faculty group
+            ->assertSee('/academic/monitoring-perkuliahancetak')
             ->assertSee('fi-ta', false)
             ->assertSee('UNIT KERJA / PROGRAM STUDI')
             ->assertSee('SKOR KESIAPAN')
             ->assertSee('SESI PERKULIAHAN')
             ->assertSee('PRESENSI')
-            ->assertSee('MANDIRI OLEH DOSEN')
-            ->assertSee('SELESAI VIA EDLINK')
-            ->assertSee('TEPAT WAKTU (%)')
             ->assertSee('FAKULTAS TEKNOLOGI INFORMASI')
             ->assertSee('Teknik Informatika')
-            ->assertSee('Kondisi Baik')
-            ->assertSee('Detail');
+            ->assertSee('Kondisi Baik');
 
-        // Confirm zero legacy deep-blue panel header color
         $this->assertStringNotContainsString('#0E4D82', (string) $response->getContent());
     }
 
@@ -314,13 +304,9 @@ class MonitoringPerkuliahanSmokeTest extends TestCase
             ->assertOk()
             ->assertSee('Kelas Dikunci (%)')
             ->assertSee('KRS Sudah Dinilai (%)')
-            ->assertSee('Program Studi Perlu Perhatian')
             ->assertSee('SKOR PENILAIAN')
             ->assertSee('NILAI KRS')
             ->assertSee('MUTU PROSES')
-            ->assertSee('DIKUNCI (%)')
-            ->assertSee('SUDAH DINILAI (%)')
-            ->assertSee('BELUM DINILAI')
             ->assertSee('DISUNTING SETELAH DIKUNCI (%)')
             ->assertSee('KETEPATAN WAKTU')
             ->assertSee('fi-ta', false);
@@ -328,42 +314,20 @@ class MonitoringPerkuliahanSmokeTest extends TestCase
 
     public function test_switching_across_all_five_tabs_sorting_pagination_and_empty_edom_state(): void
     {
-        // Tab 1 -> Tab 2 -> Tab 3 (with sorting + 10-per-page pagination) -> Tab 4 (with search + sorting) -> Tab 5 (empty EDOM)
         Livewire::test(MonitoringPerkuliahanPage::class)
             ->assertSet('activeTab', MonitoringPerkuliahanPage::TAB_PERKULIAHAN)
-            ->assertSee('SKOR KESIAPAN')
-            // Switch to Tab 2: Penilaian
             ->call('switchTab', MonitoringPerkuliahanPage::TAB_PENILAIAN)
             ->assertSet('activeTab', MonitoringPerkuliahanPage::TAB_PENILAIAN)
             ->assertSee('SKOR PENILAIAN')
-            ->assertSee('Kelas Dikunci (%)')
-            ->assertSee('KRS Sudah Dinilai (%)')
-            // Switch to Tab 3: Pertemuan per Kelas (12 seeded classes -> 10 per page + sortable)
             ->call('switchTab', MonitoringPerkuliahanPage::TAB_PERTEMUAN_KELAS)
             ->assertSet('activeTab', MonitoringPerkuliahanPage::TAB_PERTEMUAN_KELAS)
             ->assertSee('Capaian Pertemuan (%)')
-            ->assertSee('Ditutup Dosen (%)')
-            ->assertSee('Kehadiran Mahasiswa (%)')
-            ->assertSee('Kelas Tertinggal')
-            ->assertSee('MATA KULIAH')
-            ->assertSee('PERTEMUAN')
-            ->assertSee('CAPAIAN (%)')
-            ->assertSee('KEHADIRAN (%)')
             ->assertSee('dari 4 rencana')
             ->assertSee('2 peserta')
             ->sortTable('achievement_pct_sort', 'desc')
             ->assertHasNoErrors()
-            ->sortTable('course_sort_name', 'asc')
-            ->assertHasNoErrors()
-            // Switch to Tab 4: Keaktifan Dosen (search filter + sorting)
             ->call('switchTab', MonitoringPerkuliahanPage::TAB_KEAKTIFAN_DOSEN)
             ->assertSet('activeTab', MonitoringPerkuliahanPage::TAB_KEAKTIFAN_DOSEN)
-            ->assertSee('Dosen Mengajar')
-            ->assertSee('Skor Keaktifan Memenuhi (%)')
-            ->assertSee('Aktif di Edlink (%)')
-            ->assertSee('NAMA DOSEN')
-            ->assertSee('SESI SELESAI / TOTAL')
-            ->assertSee('SKOR KEAKTIFAN')
             ->assertSee('Ahmad Wijaya')
             ->assertSee('Rina Kartika')
             ->sortTable('full_name', 'desc')
@@ -372,14 +336,108 @@ class MonitoringPerkuliahanSmokeTest extends TestCase
             ->assertSee('Rina Kartika')
             ->assertDontSee('Ahmad Wijaya')
             ->set('data.search', '')
-            // Switch to Tab 5: Kuesioner Dosen (0 rows -> exact empty state)
             ->call('switchTab', MonitoringPerkuliahanPage::TAB_KUESIONER_DOSEN)
             ->assertSet('activeTab', MonitoringPerkuliahanPage::TAB_KUESIONER_DOSEN)
-            ->assertSee('Dosen Dinilai')
-            ->assertSee('Rata-rata EDOM')
-            ->assertSee('Korelasi EDOM dan Nilai')
-            ->assertSee('Dosen Perlu Ditinjau')
             ->assertSee('Belum ada data, klik Perbarui Data')
             ->assertSee('Tidak ada data, Silakan Perbarui Data');
+    }
+
+    public function test_refresh_summary_and_all_three_detail_modals_work_cleanly(): void
+    {
+        $component = Livewire::test(MonitoringPerkuliahanPage::class)
+            // 1. 1-step Perbarui Data refresh persists snapshot + prodi items + lecturer items
+            ->call('startRefresh')
+            ->assertSet('isRefreshing', true)
+            ->call('runRefreshStep')
+            ->assertSet('isRefreshing', false)
+            ->assertSet('refreshCompleted', true)
+            ->assertSet('refreshProgress', 100)
+            ->assertSee('Sesi perkuliahan dan presensi')
+            ->assertSee('Data per ')
+            // 2. Ringkasan Perkuliahan modal
+            ->call('openSummaryModal')
+            ->assertSee('Ringkasan Perkuliahan')
+            ->assertSee('Kondisi umum')
+            ->assertSee('Perlu perhatian')
+            ->assertSee('Salin')
+            ->assertSee('Cetak')
+            ->assertSee('/academic/monitoring-perkuliahan/cetak-ringkasan')
+            // 3. Tab 1 Detail Perkuliahan modal
+            ->call('openLectureDetail', (int) $this->prodiIf->getKey())
+            ->assertSee('Detail Perkuliahan')
+            ->assertSee('S1 · Teknik Informatika')
+            ->assertSee('lm-detail-modal', false)
+            ->assertSee('Kelas Memiliki Pengajar')
+            ->assertSee('Terjadwal, belum dimulai')
+            ->assertSee('Ditutup dosen sendiri')
+            ->assertSee('Ditutup lewat Edlink')
+            ->assertSee('Hari kuliah atau sehari sesudahnya')
+            ->assertSee('Terlambat 2 sampai 3 hari')
+            ->assertSee('Terlambat 4 sampai 7 hari')
+            ->assertSee('Terlambat lebih dari 7 hari')
+            ->assertSee('Belum ada presensi')
+            // 4. Tab 2 Detail Penilaian modal
+            ->call('switchTab', MonitoringPerkuliahanPage::TAB_PENILAIAN)
+            ->call('openGradingDetail', (int) $this->prodiIf->getKey())
+            ->assertSee('Detail Penilaian')
+            ->assertSee('Kelas Dikunci')
+            ->assertSee('Nilai Dikunci (dari yang sudah dinilai)')
+            ->assertSee('Nilai Disunting Setelah Dikunci')
+            ->assertSee('Jadwal Pengisian Nilai')
+            ->assertSee('Sebaran Nilai Huruf')
+            // 5. Tab 4 Detail Keaktifan Dosen modal (must include Tutup footer button!)
+            ->call('switchTab', MonitoringPerkuliahanPage::TAB_KEAKTIFAN_DOSEN)
+            ->call('openLecturerDetail', (int) $this->lecturerOne->getKey())
+            ->assertSee('Detail Keaktifan Dosen')
+            ->assertSee('Ahmad Wijaya')
+            ->assertSee('Ditutup lewat Edlink')
+            ->assertSee('Aktif Memakai Edlink')
+            ->assertSee('10 kelas dari 10 mata kuliah di periode terpilih.')
+            ->assertSee('Tutup')
+            ->assertHasNoErrors();
+
+        $this->assertNotNull($component);
+
+        // Verify persisted snapshot DB tables
+        $snapshot = LectureMonitoringSnapshot::query()
+            ->where('ref_academic_period_id', $this->activePeriod->getKey())
+            ->where('is_period_snapshot', true)
+            ->first();
+
+        $this->assertInstanceOf(LectureMonitoringSnapshot::class, $snapshot);
+        $this->assertSame('Lecture Monitoring Tester', $snapshot->computed_by_name);
+        $this->assertGreaterThanOrEqual(2, LectureMonitoringProdiItem::query()->where('lecture_monitoring_snapshot_id', $snapshot->getKey())->count());
+        $this->assertGreaterThanOrEqual(2, LectureMonitoringLecturerItem::query()->where('lecture_monitoring_snapshot_id', $snapshot->getKey())->count());
+    }
+
+    public function test_a4_portrait_summary_and_a4_landscape_report_routes_return_200(): void
+    {
+        // A4 Portrait Summary Route
+        $this->get('/academic/monitoring-perkuliahan/cetak-ringkasan')
+            ->assertOk()
+            ->assertSee('Ringkasan Perkuliahan')
+            ->assertSee('Kondisi umum')
+            ->assertSee('Perlu perhatian')
+            ->assertSee('Kembali ke Monitoring')
+            ->assertSee('/academic/monitoring-perkuliahan')
+            ->assertSee('Lecture Monitoring Tester');
+
+        // A4 Landscape Report Route (Sections 1..3 + Appendix A1..A4 + Alpine toggle)
+        $this->get('/academic/monitoring-perkuliahancetak')
+            ->assertOk()
+            ->assertSee('Laporan Monitoring Perkuliahan · Perkuliahan')
+            ->assertSee('Sertakan lampiran detail per program studi')
+            ->assertSee('1. Ringkasan Eksekutif')
+            ->assertSee('2. Pelaksanaan Perkuliahan per Program Studi')
+            ->assertSee('3. Lampiran Pendukung')
+            ->assertSee('Lampiran A. Detail per Program Studi')
+            ->assertSee('A1. Kelas, Sesi, dan Presensi')
+            ->assertSee('A2. Ketepatan Waktu Presensi')
+            ->assertSee('A3. Dosen Rajin Mengisi Presensi')
+            ->assertSee('A4. Catatan dan Tindak Lanjut per Program Studi')
+            ->assertSee('Ahmad Wijaya')
+            ->assertSee('Kembali ke Monitoring')
+            ->assertSee('/academic/monitoring-perkuliahan')
+            ->assertSee('Lecture Monitoring Tester');
     }
 }

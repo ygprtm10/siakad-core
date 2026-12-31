@@ -16,6 +16,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -36,10 +37,11 @@ use Livewire\Attributes\Url;
 /**
  * SIM Akademik (/academic) Monitoring > Perkuliahan (slug: monitoring-perkuliahan).
  *
- * Upgraded native Filament 5 read-only monitoring dashboard featuring dynamic 2x2
- * reactive filters, neutral/semantic KPI summary banner with disabled placeholder
- * actions, URL-synced 5 horizontal tabs, University summary strip on Tabs 1-2,
- * and native Filament 5 HasTable + ColumnGroup across all 5 tabs.
+ * Native Filament 5 monitoring dashboard with dynamic 2x2 reactive filters,
+ * neutral/semantic KPI banner, Ringkasan modal + A4 portrait print, 1-step
+ * Perbarui Data persistent snapshot refresh modal, A4 landscape Cetak Laporan
+ * (Sections 1-3 + Appendix A1-A4), URL-synced 5 horizontal tabs, native Filament 5
+ * HasTable + ColumnGroup, and full-width Detail modals on Tabs 1, 2, and 4.
  *
  * @property-read Schema $form
  */
@@ -89,6 +91,34 @@ class MonitoringPerkuliahanPage extends Page implements HasForms, HasTable
      */
     #[Url(as: 'tab')]
     public string $activeTab = self::TAB_PERKULIAHAN;
+
+    // Selected record IDs for the 3 active Detail modals
+    public ?int $selectedLectureProdiId = null;
+
+    public ?int $selectedGradingProdiId = null;
+
+    public ?int $selectedLecturerId = null;
+
+    // 1-step Perbarui Data Perkuliahan modal reactive state
+    public bool $isRefreshing = false;
+
+    public bool $refreshCompleted = false;
+
+    public int $refreshProgress = 0;
+
+    public string $refreshDurationLabel = '';
+
+    public string $refreshInitiatorName = '';
+
+    /**
+     * @var array<int, string>
+     */
+    public array $refreshStepStatuses = [];
+
+    /**
+     * @var array<int, string>
+     */
+    public array $refreshStepDurations = [];
 
     public static function getNavigationGroup(): ?string
     {
@@ -146,7 +176,7 @@ class MonitoringPerkuliahanPage extends Page implements HasForms, HasTable
             ? $queryYear
             : null;
 
-        $querySystem = request()->query('lecture_system_id');
+        $querySystem = request()->query('study_system') ?? request()->query('lecture_system_id');
         $lectureSystemId = is_numeric($querySystem) && array_key_exists((int) $querySystem, $systemOptions)
             ? (int) $querySystem
             : null;
@@ -164,6 +194,7 @@ class MonitoringPerkuliahanPage extends Page implements HasForms, HasTable
 
         $rawTab = request()->query('tab', $this->activeTab);
         $this->activeTab = $monitoringService->normalizeTab(is_string($rawTab) ? $rawTab : $this->activeTab);
+        $this->initializeRefreshState();
     }
 
     /**
@@ -267,9 +298,176 @@ class MonitoringPerkuliahanPage extends Page implements HasForms, HasTable
     }
 
     /**
+     * Open Ringkasan Perkuliahan modal respecting active filters.
+     */
+    public function openSummaryModal(): void
+    {
+        unset($this->summaryModalData);
+        $this->dispatch('open-modal', id: 'lecture-monitoring-summary-modal');
+    }
+
+    /**
+     * Close Ringkasan Perkuliahan modal cleanly.
+     */
+    public function closeSummaryModal(): void
+    {
+        $this->dispatch('close-modal', id: 'lecture-monitoring-summary-modal');
+    }
+
+    /**
+     * Show Filament success toast after Alpine copies plain-text summary to clipboard.
+     */
+    public function notifySummaryCopied(): void
+    {
+        Notification::make()
+            ->success()
+            ->title(__('lecture_monitoring.notifications.summary_copied'))
+            ->send();
+    }
+
+    /**
+     * Start the 1-step Perbarui Data Perkuliahan snapshot refresh workflow.
+     */
+    public function startRefresh(): void
+    {
+        $user = Auth::user();
+        $initiator = $user instanceof User ? (string) $user->name : __('lecture_monitoring.system_user');
+
+        $this->initializeRefreshState();
+        $this->refreshStepStatuses[0] = 'running';
+        $this->isRefreshing = true;
+        $this->refreshCompleted = false;
+        $this->refreshProgress = 0;
+        $this->refreshDurationLabel = '';
+        $this->refreshInitiatorName = $initiator;
+
+        $this->dispatch('open-modal', id: 'lecture-monitoring-refresh-modal');
+        $this->js('setTimeout(() => $wire.runRefreshStep(), 80)');
+    }
+
+    /**
+     * Execute the single refresh step (0% -> 100%), persist snapshot tables, and refresh UI.
+     */
+    public function runRefreshStep(): void
+    {
+        if (! $this->isRefreshing) {
+            return;
+        }
+
+        $filters = $this->resolvedFilters();
+        $periodId = (int) ($filters['period_id'] ?? 0);
+
+        if ($periodId <= 0) {
+            $this->isRefreshing = false;
+
+            return;
+        }
+
+        $user = Auth::user();
+        $snapshot = app(LectureMonitoringService::class)->computeAndStoreSnapshot(
+            academicPeriodId: $periodId,
+            userId: $user instanceof User ? (int) $user->getKey() : null,
+            userName: $this->refreshInitiatorName !== '' ? $this->refreshInitiatorName : null,
+        );
+
+        $durationMs = (int) ($snapshot->duration_ms ?? 0);
+        $durationLabel = $durationMs < 1000
+            ? __('lecture_monitoring.refresh_modal.duration_under_one')
+            : __('lecture_monitoring.refresh_modal.duration_seconds', ['seconds' => (int) max(1, round($durationMs / 1000))]);
+
+        $this->refreshStepStatuses[0] = 'done';
+        $this->refreshStepDurations[0] = $durationLabel;
+        $this->refreshDurationLabel = $durationLabel;
+        $this->refreshProgress = 100;
+        $this->isRefreshing = false;
+        $this->refreshCompleted = true;
+
+        $this->refreshViewAndTable();
+
+        Notification::make()
+            ->success()
+            ->title(__('lecture_monitoring.notifications.refreshed'))
+            ->send();
+    }
+
+    /**
+     * Close Perbarui Data Perkuliahan modal cleanly.
+     */
+    public function closeRefreshModal(): void
+    {
+        $this->dispatch('close-modal', id: 'lecture-monitoring-refresh-modal');
+    }
+
+    /**
+     * Open Tab 1 Detail Perkuliahan modal for the selected study program.
+     */
+    public function openLectureDetail(int $studyProgramId): void
+    {
+        if ($studyProgramId <= 0) {
+            return;
+        }
+
+        $this->selectedLectureProdiId = $studyProgramId;
+        unset($this->lectureDetailPayload);
+        $this->dispatch('open-modal', id: 'lecture-monitoring-lecture-detail-modal');
+    }
+
+    /**
+     * Close Tab 1 Detail Perkuliahan modal.
+     */
+    public function closeLectureDetailModal(): void
+    {
+        $this->dispatch('close-modal', id: 'lecture-monitoring-lecture-detail-modal');
+    }
+
+    /**
+     * Open Tab 2 Detail Penilaian modal for the selected study program.
+     */
+    public function openGradingDetail(int $studyProgramId): void
+    {
+        if ($studyProgramId <= 0) {
+            return;
+        }
+
+        $this->selectedGradingProdiId = $studyProgramId;
+        unset($this->gradingDetailPayload);
+        $this->dispatch('open-modal', id: 'lecture-monitoring-grading-detail-modal');
+    }
+
+    /**
+     * Close Tab 2 Detail Penilaian modal.
+     */
+    public function closeGradingDetailModal(): void
+    {
+        $this->dispatch('close-modal', id: 'lecture-monitoring-grading-detail-modal');
+    }
+
+    /**
+     * Open Tab 4 Detail Keaktifan Dosen modal for the selected lecturer.
+     */
+    public function openLecturerDetail(int $lecturerId): void
+    {
+        if ($lecturerId <= 0) {
+            return;
+        }
+
+        $this->selectedLecturerId = $lecturerId;
+        unset($this->lecturerDetailPayload);
+        $this->dispatch('open-modal', id: 'lecture-monitoring-lecturer-detail-modal');
+    }
+
+    /**
+     * Close Tab 4 Detail Keaktifan Dosen modal.
+     */
+    public function closeLecturerDetailModal(): void
+    {
+        $this->dispatch('close-modal', id: 'lecture-monitoring-lecturer-detail-modal');
+    }
+
+    /**
      * Banner metadata computed from active tab and reactive filters (zero @php in Blade).
      *
-     * @return array{period_name: string, unit_label: string, status_text: string, subtitle: string}
+     * @return array{period_name: string, unit_label: string, status_text: string, data_timestamp: string, subtitle: string}
      */
     #[Computed]
     public function bannerMeta(): array
@@ -322,6 +520,116 @@ class MonitoringPerkuliahanPage extends Page implements HasForms, HasTable
     }
 
     /**
+     * Banner Cetak Laporan URL forwarding active period_id, unit_key, curriculum_year, and study_system.
+     */
+    #[Computed]
+    public function printReportUrl(): string
+    {
+        $filters = $this->resolvedFilters();
+        $params = array_filter([
+            'period_id' => $filters['period_id'],
+            'unit_key' => $filters['unit_key'],
+            'curriculum_year' => $filters['curriculum_year'],
+            'study_system' => $filters['lecture_system_id'],
+        ], static fn (mixed $v): bool => filled($v));
+
+        return route('academic.monitoring.lecture.print-report', $params);
+    }
+
+    /**
+     * Ringkasan Perkuliahan modal view payload respecting active filters.
+     *
+     * @return array<string, mixed>
+     */
+    #[Computed]
+    public function summaryModalData(): array
+    {
+        return app(LectureMonitoringService::class)->buildSummaryModalData($this->resolvedFilters());
+    }
+
+    /**
+     * View-ready checklist for the 1-step Perbarui Data Perkuliahan modal.
+     *
+     * @return list<array{index: int, label: string, status: string, duration_label: string}>
+     */
+    #[Computed]
+    public function refreshStepsView(): array
+    {
+        $items = [];
+        foreach (LectureMonitoringService::refreshSteps() as $idx => $label) {
+            $status = $this->refreshStepStatuses[$idx] ?? 'pending';
+            $durationLabel = match ($status) {
+                'done' => (string) ($this->refreshStepDurations[$idx] ?? __('lecture_monitoring.refresh_modal.duration_under_one')),
+                'running' => __('lecture_monitoring.refresh_modal.step_running'),
+                default => __('lecture_monitoring.refresh_modal.step_pending'),
+            };
+
+            $items[] = [
+                'index' => $idx,
+                'label' => $label,
+                'status' => $status,
+                'duration_label' => $durationLabel,
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * Tab 1 Detail Perkuliahan modal payload.
+     *
+     * @return array<string, mixed>
+     */
+    #[Computed]
+    public function lectureDetailPayload(): array
+    {
+        if ($this->selectedLectureProdiId === null || $this->selectedLectureProdiId <= 0) {
+            return ['found' => false];
+        }
+
+        return app(LectureMonitoringService::class)->buildLectureDetailPayload(
+            $this->selectedLectureProdiId,
+            $this->resolvedFilters(),
+        );
+    }
+
+    /**
+     * Tab 2 Detail Penilaian modal payload.
+     *
+     * @return array<string, mixed>
+     */
+    #[Computed]
+    public function gradingDetailPayload(): array
+    {
+        if ($this->selectedGradingProdiId === null || $this->selectedGradingProdiId <= 0) {
+            return ['found' => false];
+        }
+
+        return app(LectureMonitoringService::class)->buildGradingDetailPayload(
+            $this->selectedGradingProdiId,
+            $this->resolvedFilters(),
+        );
+    }
+
+    /**
+     * Tab 4 Detail Keaktifan Dosen modal payload.
+     *
+     * @return array<string, mixed>
+     */
+    #[Computed]
+    public function lecturerDetailPayload(): array
+    {
+        if ($this->selectedLecturerId === null || $this->selectedLecturerId <= 0) {
+            return ['found' => false];
+        }
+
+        return app(LectureMonitoringService::class)->buildLecturerDetailPayload(
+            $this->selectedLecturerId,
+            $this->resolvedFilters(),
+        );
+    }
+
+    /**
      * Ordered metadata for the 5 horizontal monitoring tabs rendered in Blade.
      *
      * @return list<array{key: string, label: string, icon: string, active: bool}>
@@ -366,7 +674,7 @@ class MonitoringPerkuliahanPage extends Page implements HasForms, HasTable
     }
 
     /**
-     * Configure Tab 1 (Perkuliahan): Faculty-grouped collapsible Table with ColumnGroup headers.
+     * Configure Tab 1 (Perkuliahan): Faculty-grouped collapsible Table with ColumnGroup headers & active Detail modal.
      */
     private function configurePerkuliahanTable(Table $table): Table
     {
@@ -437,12 +745,22 @@ class MonitoringPerkuliahanPage extends Page implements HasForms, HasTable
                         ->alignCenter(),
                 ])->alignCenter(),
             ])
-            ->recordActions([$this->buildDisabledDetailAction()])
+            ->recordActions([
+                Action::make('detail')
+                    ->label(__('lecture_monitoring.actions.detail'))
+                    ->icon(Heroicon::OutlinedMagnifyingGlass)
+                    ->button()
+                    ->hiddenLabel()
+                    ->color('info')
+                    ->size('sm')
+                    ->tooltip(__('lecture_monitoring.actions.detail_tooltip'))
+                    ->action(fn (StudyProgram $record) => $this->openLectureDetail((int) $record->getKey())),
+            ])
             ->recordActionsColumnLabel(__('lecture_monitoring.columns.actions'));
     }
 
     /**
-     * Configure Tab 2 (Penilaian): Faculty-grouped collapsible Table with ColumnGroup headers.
+     * Configure Tab 2 (Penilaian): Faculty-grouped collapsible Table with ColumnGroup headers & active Detail modal.
      */
     private function configurePenilaianTable(Table $table): Table
     {
@@ -521,7 +839,17 @@ class MonitoringPerkuliahanPage extends Page implements HasForms, HasTable
                         ->alignCenter(),
                 ])->alignCenter(),
             ])
-            ->recordActions([$this->buildDisabledDetailAction()])
+            ->recordActions([
+                Action::make('detail')
+                    ->label(__('lecture_monitoring.actions.detail'))
+                    ->icon(Heroicon::OutlinedMagnifyingGlass)
+                    ->button()
+                    ->hiddenLabel()
+                    ->color('info')
+                    ->size('sm')
+                    ->tooltip(__('lecture_monitoring.actions.detail_tooltip'))
+                    ->action(fn (StudyProgram $record) => $this->openGradingDetail((int) $record->getKey())),
+            ])
             ->recordActionsColumnLabel(__('lecture_monitoring.columns.actions'));
     }
 
@@ -622,7 +950,7 @@ class MonitoringPerkuliahanPage extends Page implements HasForms, HasTable
     }
 
     /**
-     * Configure Tab 4 (Keaktifan Dosen): Paginated (10/page) & sortable Employee Table.
+     * Configure Tab 4 (Keaktifan Dosen): Paginated (10/page) & sortable Employee Table with active Detail modal.
      */
     private function configureKeaktifanDosenTable(Table $table): Table
     {
@@ -701,12 +1029,22 @@ class MonitoringPerkuliahanPage extends Page implements HasForms, HasTable
                     ->color(fn (Employee $record): string => (string) $this->lecturerActivityMetrics($record)['score_color'])
                     ->alignCenter(),
             ])
-            ->recordActions([$this->buildDisabledDetailAction()])
+            ->recordActions([
+                Action::make('detail')
+                    ->label(__('lecture_monitoring.actions.detail'))
+                    ->icon(Heroicon::OutlinedMagnifyingGlass)
+                    ->button()
+                    ->hiddenLabel()
+                    ->color('info')
+                    ->size('sm')
+                    ->tooltip(__('lecture_monitoring.actions.detail_tooltip'))
+                    ->action(fn (Employee $record) => $this->openLecturerDetail((int) $record->getKey())),
+            ])
             ->recordActionsColumnLabel(__('lecture_monitoring.columns.actions'));
     }
 
     /**
-     * Configure Tab 5 (Kuesioner Dosen): Paginated (10/page) native Table backed by real EDOM rows.
+     * Configure Tab 5 (Kuesioner Dosen): Paginated (10/page) native Table backed by real EDOM rows (Detail disabled).
      */
     private function configureKuesionerDosenTable(Table $table): Table
     {
@@ -788,7 +1126,7 @@ class MonitoringPerkuliahanPage extends Page implements HasForms, HasTable
     }
 
     /**
-     * Build the cleanly disabled outlined Detail placeholder row action (tooltip: Belum diaktifkan).
+     * Build the cleanly disabled Detail placeholder row action (kept for Tab 5 while unpopulated).
      */
     private function buildDisabledDetailAction(): Action
     {
@@ -796,7 +1134,7 @@ class MonitoringPerkuliahanPage extends Page implements HasForms, HasTable
             ->label(__('lecture_monitoring.actions.detail'))
             ->icon(Heroicon::OutlinedMagnifyingGlass)
             ->button()
-            ->outlined()
+            ->hiddenLabel()
             ->color('gray')
             ->size('sm')
             ->disabled()
@@ -873,7 +1211,16 @@ class MonitoringPerkuliahanPage extends Page implements HasForms, HasTable
     }
 
     /**
-     * Reset computed caches and native Filament 5 Table on any filter change.
+     * Initialize 1-step refresh checklist to pending state.
+     */
+    private function initializeRefreshState(): void
+    {
+        $this->refreshStepStatuses = [0 => 'pending'];
+        $this->refreshStepDurations = [];
+    }
+
+    /**
+     * Reset computed caches and native Filament 5 Table on any filter or snapshot change.
      */
     private function refreshViewAndTable(): void
     {
@@ -907,6 +1254,12 @@ class MonitoringPerkuliahanPage extends Page implements HasForms, HasTable
             $this->summaryKpis,
             $this->institutionSummaryRow,
             $this->isQuestionnaireTabEmpty,
+            $this->printReportUrl,
+            $this->summaryModalData,
+            $this->refreshStepsView,
+            $this->lectureDetailPayload,
+            $this->gradingDetailPayload,
+            $this->lecturerDetailPayload,
             $this->tabItems,
         );
     }

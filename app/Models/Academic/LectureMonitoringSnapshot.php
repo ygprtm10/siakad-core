@@ -7,10 +7,12 @@ use App\Models\Reference\RefLearningSystem;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Cached monitoring snapshot for SIM Akademik Monitoring > Perkuliahan
- * keyed by (ref_academic_period_id, unit_key, curriculum_year, lecture_system_id).
+ * Persisted monitoring snapshot for SIM Akademik Monitoring > Perkuliahan,
+ * storing period-level refresh timestamps, executive summary payload, and
+ * linked per-study-program and per-lecturer snapshot item rows.
  */
 class LectureMonitoringSnapshot extends Model
 {
@@ -29,9 +31,14 @@ class LectureMonitoringSnapshot extends Model
         'unit_key',
         'curriculum_year',
         'lecture_system_id',
+        'is_period_snapshot',
         'summary_payload',
         'refreshed_by',
         'refreshed_at',
+        'computed_at',
+        'computed_by',
+        'computed_by_name',
+        'duration_ms',
     ];
 
     /**
@@ -44,9 +51,13 @@ class LectureMonitoringSnapshot extends Model
         return [
             'ref_academic_period_id' => 'integer',
             'lecture_system_id' => 'integer',
+            'is_period_snapshot' => 'boolean',
             'summary_payload' => 'array',
             'refreshed_by' => 'integer',
             'refreshed_at' => 'datetime',
+            'computed_at' => 'datetime',
+            'computed_by' => 'integer',
+            'duration_ms' => 'integer',
         ];
     }
 
@@ -78,5 +89,35 @@ class LectureMonitoringSnapshot extends Model
     public function refreshedByUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'refreshed_by');
+    }
+
+    /**
+     * Get the user who computed this period monitoring snapshot.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function computedByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'computed_by');
+    }
+
+    /**
+     * Get per-study-program lecture & grading snapshot items.
+     *
+     * @return HasMany<LectureMonitoringProdiItem, $this>
+     */
+    public function prodiItems(): HasMany
+    {
+        return $this->hasMany(LectureMonitoringProdiItem::class, 'lecture_monitoring_snapshot_id');
+    }
+
+    /**
+     * Get per-lecturer activity snapshot items.
+     *
+     * @return HasMany<LectureMonitoringLecturerItem, $this>
+     */
+    public function lecturerItems(): HasMany
+    {
+        return $this->hasMany(LectureMonitoringLecturerItem::class, 'lecture_monitoring_snapshot_id');
     }
 }

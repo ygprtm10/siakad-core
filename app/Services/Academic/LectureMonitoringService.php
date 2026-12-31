@@ -2,6 +2,7 @@
 
 namespace App\Services\Academic;
 
+use App\Filament\Academic\Pages\MonitoringPerkuliahanPage;
 use App\Models\Academic\AcademicUnitSetting;
 use App\Models\Academic\Employee;
 use App\Models\Academic\EvaluationResponse;
@@ -13,14 +14,19 @@ use App\Models\Academic\LectureClassQuestionnaireAnswer;
 use App\Models\Academic\LectureClassSession;
 use App\Models\Academic\LectureClassSessionStudentAttendance;
 use App\Models\Academic\LectureClassStudentScoreLog;
+use App\Models\Academic\LectureMonitoringLecturerItem;
+use App\Models\Academic\LectureMonitoringProdiItem;
 use App\Models\Academic\LectureMonitoringSnapshot;
 use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\RefLearningSystem;
 use App\Models\Reference\StudyProgram;
+use App\Models\User;
 use App\Settings\CampusSettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -105,10 +111,221 @@ class LectureMonitoringService
     }
 
     /**
+     * Ordered refresh step labels for the 1-step Perbarui Data Perkuliahan modal.
+     *
+     * @return list<string>
+     */
+    public static function refreshSteps(): array
+    {
+        return [
+            __('lecture_monitoring.refresh_modal.step_1'),
+        ];
+    }
+
+    /**
+     * Retrieve the latest persisted period-level monitoring snapshot, if any.
+     */
+    public function getLatestPeriodSnapshot(?int $academicPeriodId): ?LectureMonitoringSnapshot
+    {
+        if ($academicPeriodId === null || $academicPeriodId <= 0 || ! $this->hasTable('lecture_monitoring_snapshots')) {
+            return null;
+        }
+
+        $query = LectureMonitoringSnapshot::query()
+            ->where('ref_academic_period_id', $academicPeriodId);
+
+        if ($this->hasColumn('lecture_monitoring_snapshots', 'is_period_snapshot')) {
+            $periodSnapshot = (clone $query)
+                ->where('is_period_snapshot', true)
+                ->latest('computed_at')
+                ->latest('id')
+                ->first();
+
+            if ($periodSnapshot instanceof LectureMonitoringSnapshot) {
+                return $periodSnapshot;
+            }
+        }
+
+        return $query->latest('refreshed_at')->latest('id')->first();
+    }
+
+    /**
+     * Compute real live aggregates for the academic period and transactionally persist
+     * LectureMonitoringSnapshot + LectureMonitoringProdiItem + LectureMonitoringLecturerItem.
+     */
+    public function computeAndStoreSnapshot(
+        int $academicPeriodId,
+        ?int $userId = null,
+        ?string $userName = null,
+    ): LectureMonitoringSnapshot {
+        $startedAt = microtime(true);
+        $now = now();
+
+        $user = Auth::user();
+        $resolvedUserId = $userId ?? ($user instanceof User ? (int) $user->getKey() : null);
+        $resolvedUserName = filled($userName)
+            ? (string) $userName
+            : ($user instanceof User ? (string) $user->name : __('lecture_monitoring.system_user'));
+
+        $universityKey = StudyProgramSettingService::buildUnitKey(
+            AcademicUnitSetting::UNIT_TYPE_UNIVERSITY,
+            0,
+        );
+
+        $this->clearMemoCache();
+
+        $periodFilters = $this->normalizeFilters([
+            'period_id' => $academicPeriodId,
+            'unit_key' => $universityKey,
+        ]);
+
+        $bundle = $this->getScopeBundle($periodFilters);
+        $summaryData = $this->buildSummaryModalData($periodFilters, $resolvedUserName);
+
+        $prodiPayloadMap = [];
+        foreach ($bundle['lecture_by_prodi'] as $prodiId => $lectureRow) {
+            $pid = (int) $prodiId;
+            $prodiPayloadMap[$pid] = [
+                'lecture_metrics' => $this->buildLectureDetailPayload($pid, $periodFilters),
+                'grading_metrics' => $this->buildGradingDetailPayload($pid, $periodFilters),
+            ];
+        }
+
+        $lecturerPayloadRows = [];
+        foreach ($bundle['lecturer_metrics'] as $empId => $lecturerRow) {
+            $eid = (int) $empId;
+            $detail = $this->buildLecturerDetailPayload($eid, $periodFilters);
+            $lecturerPayloadRows[] = [
+                'employee_id' => $eid,
+                'study_program_id' => $lecturerRow['homebase_program_id'] ?? null,
+                'lecturer_name' => (string) ($lecturerRow['lecturer_name'] ?? '-'),
+                'metrics' => [
+                    'class_count' => (int) ($lecturerRow['class_count'] ?? 0),
+                    'completed_sessions' => (int) ($lecturerRow['completed_sessions'] ?? 0),
+                    'total_sessions' => (int) ($lecturerRow['total_sessions'] ?? 0),
+                    'manual_pct' => (float) ($lecturerRow['manual_pct'] ?? 0.0),
+                    'attendance_pct' => (float) ($lecturerRow['attendance_pct'] ?? 0.0),
+                    'on_time_pct' => (float) ($lecturerRow['on_time_pct'] ?? 0.0),
+                    'edlink_pct' => $lecturerRow['edlink_pct'],
+                    'activity_score' => (int) ($lecturerRow['activity_score'] ?? 0),
+                    'discipline_score' => (float) ($lecturerRow['discipline_score'] ?? 0.0),
+                    'taught_classes' => $detail['taught_classes'] ?? [],
+                ],
+            ];
+        }
+
+        $durationMs = max(1, (int) round((microtime(true) - $startedAt) * 1000));
+
+        $summaryPayload = [
+            'kpis' => $summaryData['kpis'],
+            'conditions' => $summaryData['conditions'],
+            'attention_items' => $summaryData['attention_items'],
+            'copy_text' => $summaryData['copy_text'],
+            'lecture_totals' => $bundle['lecture_totals'],
+            'grading_totals' => $bundle['grading_totals'],
+        ];
+
+        $snapshot = DB::transaction(function () use (
+            $academicPeriodId,
+            $universityKey,
+            $summaryPayload,
+            $resolvedUserId,
+            $resolvedUserName,
+            $durationMs,
+            $now,
+            $prodiPayloadMap,
+            $lecturerPayloadRows,
+        ): LectureMonitoringSnapshot {
+            $hasPeriodFlag = $this->hasColumn('lecture_monitoring_snapshots', 'is_period_snapshot');
+            $hasComputedAt = $this->hasColumn('lecture_monitoring_snapshots', 'computed_at');
+
+            $existingQuery = LectureMonitoringSnapshot::query()
+                ->where('ref_academic_period_id', $academicPeriodId);
+
+            if ($hasPeriodFlag) {
+                $existingQuery->where('is_period_snapshot', true);
+            } else {
+                $existingQuery
+                    ->where('unit_key', $universityKey)
+                    ->whereNull('curriculum_year')
+                    ->whereNull('lecture_system_id');
+            }
+
+            $existing = $existingQuery->latest('id')->first();
+
+            $attributes = [
+                'ref_academic_period_id' => $academicPeriodId,
+                'unit_key' => $universityKey,
+                'curriculum_year' => null,
+                'lecture_system_id' => null,
+                'summary_payload' => $summaryPayload,
+                'refreshed_by' => $resolvedUserId,
+                'refreshed_at' => $now,
+            ];
+
+            if ($hasPeriodFlag) {
+                $attributes['is_period_snapshot'] = true;
+            }
+            if ($hasComputedAt) {
+                $attributes['computed_at'] = $now;
+                $attributes['computed_by'] = $resolvedUserId;
+                $attributes['computed_by_name'] = $resolvedUserName;
+                $attributes['duration_ms'] = $durationMs;
+            }
+
+            if ($existing instanceof LectureMonitoringSnapshot) {
+                $existing->update($attributes);
+                $snapshot = $existing->refresh();
+            } else {
+                $snapshot = LectureMonitoringSnapshot::query()->create($attributes);
+            }
+
+            if ($this->hasTable('lecture_monitoring_prodi_items')) {
+                LectureMonitoringProdiItem::query()
+                    ->where('lecture_monitoring_snapshot_id', $snapshot->getKey())
+                    ->delete();
+
+                foreach ($prodiPayloadMap as $prodiId => $payload) {
+                    LectureMonitoringProdiItem::query()->create([
+                        'lecture_monitoring_snapshot_id' => $snapshot->getKey(),
+                        'study_program_id' => $prodiId,
+                        'lecture_metrics' => $payload['lecture_metrics'],
+                        'grading_metrics' => $payload['grading_metrics'],
+                        'computed_at' => $now,
+                    ]);
+                }
+            }
+
+            if ($this->hasTable('lecture_monitoring_lecturer_items')) {
+                LectureMonitoringLecturerItem::query()
+                    ->where('lecture_monitoring_snapshot_id', $snapshot->getKey())
+                    ->delete();
+
+                foreach ($lecturerPayloadRows as $row) {
+                    LectureMonitoringLecturerItem::query()->create([
+                        'lecture_monitoring_snapshot_id' => $snapshot->getKey(),
+                        'employee_id' => $row['employee_id'],
+                        'study_program_id' => $row['study_program_id'],
+                        'lecturer_name' => $row['lecturer_name'],
+                        'metrics' => $row['metrics'],
+                        'computed_at' => $now,
+                    ]);
+                }
+            }
+
+            return $snapshot;
+        });
+
+        $this->clearMemoCache();
+
+        return $snapshot;
+    }
+
+    /**
      * Resolve banner heading metadata (period name, active unit label, and status line).
      *
      * @param  array<string, mixed>  $filters
-     * @return array{period_name: string, unit_label: string, status_text: string, subtitle: string}
+     * @return array{period_name: string, unit_label: string, status_text: string, data_timestamp: string, subtitle: string}
      */
     public function resolveBannerMeta(string $tab, array $filters): array
     {
@@ -121,11 +338,19 @@ class LectureMonitoringService
         $periodName = $period instanceof AcademicPeriod ? (string) $period->name : '-';
         $unitLabel = $this->resolveUnitLabel($normalizedFilters['unit_key']);
 
+        $snapshot = $this->getLatestPeriodSnapshot($normalizedFilters['period_id']);
+        $snapshotTime = $snapshot instanceof LectureMonitoringSnapshot
+            ? ($snapshot->computed_at ?? $snapshot->refreshed_at)
+            : null;
+        $formattedTimestamp = ($snapshotTime ?? now())
+            ->locale(app()->getLocale())
+            ->translatedFormat('j F Y, H:i');
+
         if ($normalizedTab === self::TAB_KUESIONER_DOSEN && $this->buildQuestionnaireRows($normalizedFilters) === []) {
             $statusText = __('lecture_monitoring.banner.status_empty_questionnaire');
         } else {
-            $statusText = __('lecture_monitoring.banner.status_live', [
-                'time' => now()->locale(app()->getLocale())->translatedFormat('j F Y, H:i'),
+            $statusText = __('lecture_monitoring.banner.status_snapshot', [
+                'time' => $formattedTimestamp,
             ]);
         }
 
@@ -133,6 +358,7 @@ class LectureMonitoringService
             'period_name' => $periodName,
             'unit_label' => $unitLabel,
             'status_text' => $statusText,
+            'data_timestamp' => $formattedTimestamp,
             'subtitle' => __('lecture_monitoring.banner.subtitle', [
                 'period' => $periodName,
                 'unit' => $unitLabel,
@@ -768,6 +994,1181 @@ class LectureMonitoringService
         $first = reset($options);
 
         return is_string($first) ? (string) preg_replace('/^—+\s*/u', '', $first) : '-';
+    }
+
+    /**
+     * Build Tab 1 Detail modal payload (Detail Perkuliahan · {Jenjang} · {Prodi}).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildLectureDetailPayload(int $studyProgramId, array $filters): array
+    {
+        if ($studyProgramId <= 0 || ! $this->hasTable('ref_study_programs')) {
+            return ['found' => false];
+        }
+
+        $prodi = StudyProgram::query()->withoutUnitScope()->with('faculty')->find($studyProgramId);
+        if (! $prodi instanceof StudyProgram) {
+            return ['found' => false];
+        }
+
+        $normalized = $this->normalizeFilters($filters);
+        $metrics = $this->buildProdiMetrics(self::TAB_PERKULIAHAN, $prodi, $normalized);
+        $classes = $this->loadProdiScopedClasses($studyProgramId, $normalized);
+
+        $classCount = $classes->count();
+        $classesWithLecturer = 0;
+        $lecturerIds = [];
+
+        $scheduledNotStarted = 0;
+        $started = 0;
+        $completed = 0;
+        $rescheduled = 0;
+        $selfClosed = 0;
+        $edlinkClosed = 0;
+
+        $startedOrCompleted = 0;
+        $hasAttendanceCount = 0;
+
+        $bucketSameOrNext = 0;
+        $bucketLate23 = 0;
+        $bucketLate47 = 0;
+        $bucketLateOver7 = 0;
+        $bucketNoAttendance = 0;
+
+        foreach ($classes as $class) {
+            if ($class->lecturers->isNotEmpty()) {
+                $classesWithLecturer++;
+                foreach ($class->lecturers as $assignment) {
+                    if ($assignment->employee_id) {
+                        $lecturerIds[(int) $assignment->employee_id] = true;
+                    }
+                }
+            }
+
+            foreach ($class->sessions as $session) {
+                $status = (string) $session->status;
+                if ($status === LectureClassSession::STATUS_SCHEDULED) {
+                    $scheduledNotStarted++;
+                } elseif ($status === LectureClassSession::STATUS_STARTED) {
+                    $started++;
+                } elseif ($status === LectureClassSession::STATUS_COMPLETED) {
+                    $completed++;
+                    if ($session->completion_source === LectureClassSession::COMPLETION_SOURCE_LECTURER_MANUAL) {
+                        $selfClosed++;
+                    } elseif ($session->completion_source === LectureClassSession::COMPLETION_SOURCE_EDLINK) {
+                        $edlinkClosed++;
+                    }
+                } elseif ($status === LectureClassSession::STATUS_RESCHEDULED) {
+                    $rescheduled++;
+                }
+
+                if (in_array($status, [LectureClassSession::STATUS_STARTED, LectureClassSession::STATUS_COMPLETED], true)) {
+                    $startedOrCompleted++;
+                    $hasAttendance = (bool) $session->has_attendance || $session->studentAttendances->isNotEmpty();
+
+                    if ($hasAttendance) {
+                        $hasAttendanceCount++;
+                        $bucket = $this->classifySessionTimelinessBucket($session);
+                        match ($bucket) {
+                            'same_or_next_day' => $bucketSameOrNext++,
+                            'late_2_3' => $bucketLate23++,
+                            'late_4_7' => $bucketLate47++,
+                            default => $bucketLateOver7++,
+                        };
+                    } else {
+                        $bucketNoAttendance++;
+                    }
+                }
+            }
+        }
+
+        $classesWithLecturerPct = $classCount > 0 ? round(($classesWithLecturer / $classCount) * 100.0, 1) : 0.0;
+        $hasAttendancePct = $startedOrCompleted > 0 ? round(($hasAttendanceCount / $startedOrCompleted) * 100.0, 1) : 0.0;
+        $timelinessDenom = max(1, $startedOrCompleted);
+
+        $sameOrNextPct = $startedOrCompleted > 0 ? round(($bucketSameOrNext / $timelinessDenom) * 100.0, 1) : 0.0;
+        $late23Pct = $startedOrCompleted > 0 ? round(($bucketLate23 / $timelinessDenom) * 100.0, 1) : 0.0;
+        $late47Pct = $startedOrCompleted > 0 ? round(($bucketLate47 / $timelinessDenom) * 100.0, 1) : 0.0;
+        $lateOver7Pct = $startedOrCompleted > 0 ? round(($bucketLateOver7 / $timelinessDenom) * 100.0, 1) : 0.0;
+        $noAttendancePct = $startedOrCompleted > 0 ? round(($bucketNoAttendance / $timelinessDenom) * 100.0, 1) : 0.0;
+
+        $unassignedClasses = max(0, $classCount - $classesWithLecturer);
+        $lateCount = $bucketLate23 + $bucketLate47 + $bucketLateOver7;
+
+        $notes = [];
+        $followUps = [];
+
+        if ($classCount === 0) {
+            $notes[] = __('lecture_monitoring.detail_modals.lecture.note_no_classes');
+        } else {
+            if ($unassignedClasses > 0) {
+                $notes[] = __('lecture_monitoring.detail_modals.lecture.note_classes_without_lecturer', ['count' => $unassignedClasses]);
+                $followUps[] = __('lecture_monitoring.detail_modals.lecture.followup_assign_lecturers', ['count' => $unassignedClasses]);
+            }
+            if ($bucketNoAttendance > 0) {
+                $notes[] = __('lecture_monitoring.detail_modals.lecture.note_missing_attendance', ['count' => $bucketNoAttendance]);
+                $followUps[] = __('lecture_monitoring.detail_modals.lecture.followup_record_attendance', ['count' => $bucketNoAttendance]);
+            }
+            if ($lateCount > 0) {
+                $notes[] = __('lecture_monitoring.detail_modals.lecture.note_late_attendance', ['count' => $lateCount]);
+                $followUps[] = __('lecture_monitoring.detail_modals.lecture.followup_improve_timeliness');
+            }
+            if ($scheduledNotStarted + $started + $completed + $rescheduled === 0) {
+                $followUps[] = __('lecture_monitoring.detail_modals.lecture.followup_schedule_sessions');
+            }
+            if ($notes === []) {
+                $notes[] = __('lecture_monitoring.detail_modals.lecture.note_good_execution');
+            }
+        }
+
+        $prodiTitleLabel = $this->formatProdiDegreeTitle($prodi);
+        $periodName = $this->resolvePeriodName($normalized['period_id']);
+
+        return [
+            'found' => true,
+            'study_program_id' => $studyProgramId,
+            'title' => __('lecture_monitoring.detail_modals.lecture.title', ['prodi' => $prodiTitleLabel]),
+            'subtitle' => __('lecture_monitoring.summary_modal.subtitle', [
+                'period' => $periodName,
+                'unit' => $prodi->faculty?->name ?: '-',
+            ]),
+            'score' => (int) $metrics['score'],
+            'score_display' => (string) $metrics['score_display'],
+            'status_label' => (string) $metrics['score_status'],
+            'status_color' => (string) $metrics['score_color'],
+            'classes_lecturers' => [
+                [
+                    'key' => 'class_count',
+                    'label' => __('lecture_monitoring.detail_modals.lecture.row_class_count'),
+                    'count' => $classCount,
+                    'pct_label' => '-',
+                    'color' => 'gray',
+                ],
+                [
+                    'key' => 'classes_with_lecturer',
+                    'label' => __('lecture_monitoring.detail_modals.lecture.row_classes_with_lecturer'),
+                    'count' => $classesWithLecturer,
+                    'pct_label' => $this->formatPercent($classesWithLecturerPct),
+                    'color' => $this->resolvePercentageColor($classesWithLecturerPct),
+                ],
+                [
+                    'key' => 'teaching_lecturers',
+                    'label' => __('lecture_monitoring.detail_modals.lecture.row_teaching_lecturers'),
+                    'count' => count($lecturerIds),
+                    'pct_label' => '-',
+                    'color' => 'gray',
+                ],
+            ],
+            'sessions' => [
+                [
+                    'key' => 'scheduled',
+                    'label' => __('lecture_monitoring.detail_modals.lecture.row_scheduled'),
+                    'count' => $scheduledNotStarted,
+                ],
+                [
+                    'key' => 'started',
+                    'label' => __('lecture_monitoring.detail_modals.lecture.row_started'),
+                    'count' => $started,
+                ],
+                [
+                    'key' => 'completed',
+                    'label' => __('lecture_monitoring.detail_modals.lecture.row_completed'),
+                    'count' => $completed,
+                ],
+                [
+                    'key' => 'rescheduled',
+                    'label' => __('lecture_monitoring.detail_modals.lecture.row_rescheduled'),
+                    'count' => $rescheduled,
+                ],
+                [
+                    'key' => 'self_closed',
+                    'label' => __('lecture_monitoring.detail_modals.lecture.row_self_closed'),
+                    'count' => $selfClosed,
+                ],
+                [
+                    'key' => 'edlink_closed',
+                    'label' => __('lecture_monitoring.detail_modals.lecture.row_edlink_closed'),
+                    'count' => $edlinkClosed,
+                ],
+            ],
+            'attendance_recorded' => [
+                [
+                    'key' => 'started_or_completed',
+                    'label' => __('lecture_monitoring.detail_modals.lecture.row_started_or_completed'),
+                    'count' => $startedOrCompleted,
+                    'pct_label' => '-',
+                    'color' => 'gray',
+                ],
+                [
+                    'key' => 'has_attendance',
+                    'label' => __('lecture_monitoring.detail_modals.lecture.row_has_attendance'),
+                    'count' => $hasAttendanceCount,
+                    'pct_label' => $this->formatPercent($hasAttendancePct),
+                    'color' => $this->resolvePercentageColor($hasAttendancePct),
+                ],
+            ],
+            'attendance_timeliness' => [
+                [
+                    'key' => 'same_or_next_day',
+                    'label' => __('lecture_monitoring.detail_modals.lecture.bucket_same_or_next_day'),
+                    'count' => $bucketSameOrNext,
+                    'pct_label' => $this->formatPercent($sameOrNextPct),
+                    'color' => 'success',
+                ],
+                [
+                    'key' => 'late_2_3',
+                    'label' => __('lecture_monitoring.detail_modals.lecture.bucket_late_2_3'),
+                    'count' => $bucketLate23,
+                    'pct_label' => $this->formatPercent($late23Pct),
+                    'color' => $bucketLate23 > 0 ? 'warning' : 'gray',
+                ],
+                [
+                    'key' => 'late_4_7',
+                    'label' => __('lecture_monitoring.detail_modals.lecture.bucket_late_4_7'),
+                    'count' => $bucketLate47,
+                    'pct_label' => $this->formatPercent($late47Pct),
+                    'color' => $bucketLate47 > 0 ? 'warning' : 'gray',
+                ],
+                [
+                    'key' => 'late_over_7',
+                    'label' => __('lecture_monitoring.detail_modals.lecture.bucket_late_over_7'),
+                    'count' => $bucketLateOver7,
+                    'pct_label' => $this->formatPercent($lateOver7Pct),
+                    'color' => $bucketLateOver7 > 0 ? 'danger' : 'gray',
+                ],
+                [
+                    'key' => 'no_attendance',
+                    'label' => __('lecture_monitoring.detail_modals.lecture.bucket_no_attendance'),
+                    'count' => $bucketNoAttendance,
+                    'pct_label' => $this->formatPercent($noAttendancePct),
+                    'color' => $bucketNoAttendance > 0 ? 'danger' : 'gray',
+                ],
+            ],
+            'raw_counts' => [
+                'class_count' => $classCount,
+                'classes_with_lecturer' => $classesWithLecturer,
+                'teaching_lecturers' => count($lecturerIds),
+                'scheduled' => $scheduledNotStarted,
+                'started' => $started,
+                'completed' => $completed,
+                'rescheduled' => $rescheduled,
+                'self_closed' => $selfClosed,
+                'edlink_closed' => $edlinkClosed,
+                'started_or_completed' => $startedOrCompleted,
+                'has_attendance' => $hasAttendanceCount,
+                'has_attendance_pct' => $hasAttendancePct,
+                'bucket_same_or_next' => $bucketSameOrNext,
+                'bucket_late_2_3' => $bucketLate23,
+                'bucket_late_4_7' => $bucketLate47,
+                'bucket_late_over_7' => $bucketLateOver7,
+                'bucket_no_attendance' => $bucketNoAttendance,
+            ],
+            'notes' => $notes,
+            'follow_ups' => $followUps,
+        ];
+    }
+
+    /**
+     * Build Tab 2 Detail modal payload (Detail Penilaian · {Jenjang} · {Prodi}).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildGradingDetailPayload(int $studyProgramId, array $filters): array
+    {
+        if ($studyProgramId <= 0 || ! $this->hasTable('ref_study_programs')) {
+            return ['found' => false];
+        }
+
+        $prodi = StudyProgram::query()->withoutUnitScope()->with('faculty')->find($studyProgramId);
+        if (! $prodi instanceof StudyProgram) {
+            return ['found' => false];
+        }
+
+        $normalized = $this->normalizeFilters($filters);
+        $metrics = $this->buildProdiMetrics(self::TAB_PENILAIAN, $prodi, $normalized);
+        $classes = $this->loadProdiScopedClasses($studyProgramId, $normalized);
+
+        $classIds = $classes->pluck('id')->map(static fn (mixed $id): int => (int) $id)->all();
+        $editedAfterLockMap = $this->resolveEditedAfterLockClassIds($classes, $classIds);
+
+        $classCount = $classes->count();
+        $lockedClasses = 0;
+        $editedAfterLockCount = 0;
+        $totalKrs = 0;
+        $gradedKrs = 0;
+        $lockedGradedKrs = 0;
+        $lockTimestamps = [];
+        $letterCounts = [];
+
+        foreach ($classes as $class) {
+            $isClassLocked = (bool) $class->is_grade_locked;
+            if ($isClassLocked) {
+                $lockedClasses++;
+                if (isset($editedAfterLockMap[(int) $class->getKey()])) {
+                    $editedAfterLockCount++;
+                }
+                if ($class->grade_locked_at !== null) {
+                    $lockTimestamps[] = $class->grade_locked_at;
+                }
+            }
+
+            foreach ($class->enrollments as $enrollment) {
+                $totalKrs++;
+                $hasGrade = $enrollment->final_score !== null || filled($enrollment->grade_letter);
+                if ($hasGrade) {
+                    $gradedKrs++;
+                    $effectiveLocked = $enrollment->is_grade_locked_override !== null
+                        ? (bool) $enrollment->is_grade_locked_override
+                        : $isClassLocked;
+
+                    if ($effectiveLocked) {
+                        $lockedGradedKrs++;
+                    }
+                }
+
+                if (filled($enrollment->grade_letter)) {
+                    $letter = strtoupper(trim((string) $enrollment->grade_letter));
+                    $letterCounts[$letter] = ($letterCounts[$letter] ?? 0) + 1;
+                }
+            }
+        }
+
+        $lockedClassesPct = $classCount > 0 ? round(($lockedClasses / $classCount) * 100.0, 1) : 0.0;
+        $gradedKrsPct = $totalKrs > 0 ? round(($gradedKrs / $totalKrs) * 100.0, 1) : 0.0;
+        $lockedOfGradedPct = $gradedKrs > 0 ? round(($lockedGradedKrs / $gradedKrs) * 100.0, 1) : 0.0;
+        $editedAfterLockPct = $lockedClasses > 0 ? round(($editedAfterLockCount / $lockedClasses) * 100.0, 1) : 0.0;
+
+        // Grading schedule from AcademicUnitSetting (Schema-guarded)
+        $scheduleLabel = __('lecture_monitoring.detail_modals.grading.not_filled');
+        $hasSchedule = false;
+        if (
+            $normalized['period_id'] !== null
+            && $this->hasTable('academic_unit_settings')
+            && $this->hasColumn('academic_unit_settings', 'grading_start_date')
+            && $this->hasColumn('academic_unit_settings', 'grading_end_date')
+        ) {
+            $setting = AcademicUnitSetting::query()
+                ->where('ref_academic_period_id', $normalized['period_id'])
+                ->where('unit_type', AcademicUnitSetting::UNIT_TYPE_STUDY_PROGRAM)
+                ->where('unit_id', $studyProgramId)
+                ->first();
+
+            if ($setting instanceof AcademicUnitSetting && ($setting->grading_start_date !== null || $setting->grading_end_date !== null)) {
+                $hasSchedule = true;
+                $startStr = $setting->grading_start_date?->locale(app()->getLocale())->translatedFormat('j F Y') ?? '-';
+                $endStr = $setting->grading_end_date?->locale(app()->getLocale())->translatedFormat('j F Y') ?? '-';
+                $scheduleLabel = __('lecture_monitoring.detail_modals.grading.date_range', [
+                    'start' => $startStr,
+                    'end' => $endStr,
+                ]);
+            }
+        }
+
+        $lockedDatesLabel = '-';
+        if ($lockTimestamps !== []) {
+            usort($lockTimestamps, static fn (Carbon $a, Carbon $b): int => $a->getTimestamp() <=> $b->getTimestamp());
+            $firstLock = $lockTimestamps[0]->locale(app()->getLocale())->translatedFormat('j F Y');
+            $lastLock = $lockTimestamps[count($lockTimestamps) - 1]->locale(app()->getLocale())->translatedFormat('j F Y');
+            $lockedDatesLabel = $firstLock === $lastLock
+                ? $firstLock
+                : __('lecture_monitoring.detail_modals.grading.date_range', [
+                    'start' => $firstLock,
+                    'end' => $lastLock,
+                ]);
+        }
+
+        // Letter grade distribution sorted cleanly A..E
+        $canonicalOrder = ['A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'E'];
+        $letterTotal = array_sum($letterCounts);
+        uksort($letterCounts, static function (string $a, string $b) use ($canonicalOrder): int {
+            $posA = array_search($a, $canonicalOrder, true);
+            $posB = array_search($b, $canonicalOrder, true);
+            if ($posA !== false && $posB !== false) {
+                return $posA <=> $posB;
+            }
+            if ($posA !== false) {
+                return -1;
+            }
+            if ($posB !== false) {
+                return 1;
+            }
+
+            return strcmp($a, $b);
+        });
+
+        $distributionRows = [];
+        foreach ($letterCounts as $letter => $cnt) {
+            $sharePct = $letterTotal > 0 ? round(($cnt / $letterTotal) * 100.0, 1) : 0.0;
+            $distributionRows[] = [
+                'letter' => $letter,
+                'count' => $cnt,
+                'percentage_label' => $this->formatPercent($sharePct),
+            ];
+        }
+
+        $distributionNote = $letterTotal > 0
+            ? __('lecture_monitoring.detail_modals.grading.distribution_note', [
+                'graded' => $letterTotal,
+                'total' => $totalKrs,
+            ])
+            : __('lecture_monitoring.detail_modals.grading.distribution_empty');
+
+        $unlockedClasses = max(0, $classCount - $lockedClasses);
+        $ungradedKrs = max(0, $totalKrs - $gradedKrs);
+
+        $notes = [];
+        $followUps = [];
+
+        if ($classCount === 0) {
+            $notes[] = __('lecture_monitoring.detail_modals.grading.note_no_classes');
+        } else {
+            if ($unlockedClasses > 0) {
+                $notes[] = __('lecture_monitoring.detail_modals.grading.note_unlocked_classes', ['count' => $unlockedClasses]);
+                $followUps[] = __('lecture_monitoring.detail_modals.grading.followup_lock_classes', ['count' => $unlockedClasses]);
+            }
+            if ($ungradedKrs > 0) {
+                $notes[] = __('lecture_monitoring.detail_modals.grading.note_ungraded_krs', ['count' => $ungradedKrs]);
+                $followUps[] = __('lecture_monitoring.detail_modals.grading.followup_complete_grades', ['count' => $ungradedKrs]);
+            }
+            if ($editedAfterLockCount > 0) {
+                $notes[] = __('lecture_monitoring.detail_modals.grading.note_edited_after_lock', ['count' => $editedAfterLockCount]);
+                $followUps[] = __('lecture_monitoring.detail_modals.grading.followup_audit_post_lock', ['count' => $editedAfterLockCount]);
+            }
+            if (! $hasSchedule) {
+                $notes[] = __('lecture_monitoring.detail_modals.grading.note_schedule_missing');
+                $followUps[] = __('lecture_monitoring.detail_modals.grading.followup_set_schedule');
+            }
+            if ($notes === []) {
+                $notes[] = __('lecture_monitoring.detail_modals.grading.note_good_grading');
+            }
+        }
+
+        $prodiTitleLabel = $this->formatProdiDegreeTitle($prodi);
+        $periodName = $this->resolvePeriodName($normalized['period_id']);
+
+        return [
+            'found' => true,
+            'study_program_id' => $studyProgramId,
+            'title' => __('lecture_monitoring.detail_modals.grading.title', ['prodi' => $prodiTitleLabel]),
+            'subtitle' => __('lecture_monitoring.summary_modal.subtitle', [
+                'period' => $periodName,
+                'unit' => $prodi->faculty?->name ?: '-',
+            ]),
+            'score' => (int) $metrics['score'],
+            'score_display' => (string) $metrics['score_display'],
+            'status_label' => (string) $metrics['score_status'],
+            'status_color' => (string) $metrics['score_color'],
+            'classes_grades' => [
+                [
+                    'key' => 'class_count',
+                    'label' => __('lecture_monitoring.detail_modals.grading.row_class_count'),
+                    'count' => $classCount,
+                    'pct_label' => '-',
+                    'color' => 'gray',
+                ],
+                [
+                    'key' => 'locked_classes',
+                    'label' => __('lecture_monitoring.detail_modals.grading.row_locked_classes'),
+                    'count' => $lockedClasses,
+                    'pct_label' => $this->formatPercent($lockedClassesPct),
+                    'color' => $this->resolvePercentageColor($lockedClassesPct),
+                ],
+                [
+                    'key' => 'krs_count',
+                    'label' => __('lecture_monitoring.detail_modals.grading.row_krs_count'),
+                    'count' => $totalKrs,
+                    'pct_label' => '-',
+                    'color' => 'gray',
+                ],
+                [
+                    'key' => 'graded_krs',
+                    'label' => __('lecture_monitoring.detail_modals.grading.row_graded_krs'),
+                    'count' => $gradedKrs,
+                    'pct_label' => $this->formatPercent($gradedKrsPct),
+                    'color' => $this->resolvePercentageColor($gradedKrsPct),
+                ],
+                [
+                    'key' => 'locked_graded_krs',
+                    'label' => __('lecture_monitoring.detail_modals.grading.row_locked_graded_krs'),
+                    'count' => $lockedGradedKrs,
+                    'pct_label' => $this->formatPercent($lockedOfGradedPct),
+                    'color' => $this->resolvePercentageColor($lockedOfGradedPct),
+                ],
+                [
+                    'key' => 'edited_after_lock',
+                    'label' => __('lecture_monitoring.detail_modals.grading.row_edited_after_lock'),
+                    'count' => $editedAfterLockCount,
+                    'pct_label' => $this->formatPercent($editedAfterLockPct),
+                    'color' => $this->resolvePercentageColor($editedAfterLockPct, invert: true),
+                ],
+            ],
+            'grading_schedule' => [
+                'schedule_label' => $scheduleLabel,
+                'locked_dates_label' => $lockedDatesLabel,
+            ],
+            'grade_distribution' => [
+                'rows' => $distributionRows,
+                'distribution_note' => $distributionNote,
+            ],
+            'notes' => $notes,
+            'follow_ups' => $followUps,
+        ];
+    }
+
+    /**
+     * Build Tab 4 Detail modal payload (Detail Keaktifan Dosen · {Lecturer Name}).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildLecturerDetailPayload(int $lecturerId, array $filters): array
+    {
+        if ($lecturerId <= 0 || ! $this->hasTable('academic_lecturers')) {
+            return ['found' => false];
+        }
+
+        $lecturer = Employee::query()->withoutUnitScope()->with('homebaseProgram')->find($lecturerId);
+        if (! $lecturer instanceof Employee) {
+            return ['found' => false];
+        }
+
+        $normalized = $this->normalizeFilters($filters);
+        $metrics = $this->buildLecturerActivityMetrics($lecturer, $normalized);
+
+        $periodId = $normalized['period_id'];
+        $programIds = $this->resolveScopedProgramIds($normalized['unit_key']);
+
+        $taughtClassesQuery = LectureClass::query()
+            ->withoutUnitScope()
+            ->whereHas('lecturers', static fn (Builder $q): Builder => $q->where('employee_id', $lecturerId))
+            ->with(['course', 'studyProgram', 'sessions.studentAttendances']);
+
+        if ($periodId !== null) {
+            $taughtClassesQuery->where('ref_academic_period_id', $periodId);
+        }
+        if ($programIds !== []) {
+            $taughtClassesQuery->whereIn('study_program_id', $programIds);
+        }
+
+        $taughtClasses = $taughtClassesQuery->orderBy('course_id')->orderBy('name')->get();
+
+        $totalSessions = 0;
+        $heldSessions = 0;
+        $selfClosedSessions = 0;
+        $edlinkClosedSessions = 0;
+        $hasAttendanceSessions = 0;
+        $courseIds = [];
+        $taughtClassRows = [];
+
+        foreach ($taughtClasses as $class) {
+            if ($class->course_id) {
+                $courseIds[(int) $class->course_id] = true;
+            }
+
+            $cTotal = $class->sessions->count();
+            $cDone = 0;
+            $cManual = 0;
+            $cEdlink = 0;
+            $cAttendance = 0;
+
+            foreach ($class->sessions as $session) {
+                if ($session->status === LectureClassSession::STATUS_COMPLETED) {
+                    $cDone++;
+                    if ($session->completion_source === LectureClassSession::COMPLETION_SOURCE_LECTURER_MANUAL) {
+                        $cManual++;
+                    } elseif ($session->completion_source === LectureClassSession::COMPLETION_SOURCE_EDLINK) {
+                        $cEdlink++;
+                    }
+
+                    if ((bool) $session->has_attendance || $session->studentAttendances->isNotEmpty()) {
+                        $cAttendance++;
+                    }
+                }
+            }
+
+            $totalSessions += $cTotal;
+            $heldSessions += $cDone;
+            $selfClosedSessions += $cManual;
+            $edlinkClosedSessions += $cEdlink;
+            $hasAttendanceSessions += $cAttendance;
+
+            $cSessionsPct = $cTotal > 0 ? round(($cDone / $cTotal) * 100.0, 1) : 0.0;
+            $cSelfClosedPct = $cDone > 0 ? round(($cManual / $cDone) * 100.0, 1) : 0.0;
+            $cAttPct = $cDone > 0 ? round(($cAttendance / $cDone) * 100.0, 1) : 0.0;
+            $cEdlinkPct = ($cDone > 0 && $cEdlink > 0) ? round(($cEdlink / $cDone) * 100.0, 1) : null;
+
+            $taughtClassRows[] = [
+                'class_id' => (int) $class->getKey(),
+                'course_name' => (string) ($class->course?->name ?? '-'),
+                'course_code' => (string) ($class->course?->code ?? '-'),
+                'class_name' => (string) $class->name,
+                'credits' => LectureClassService::formatSksNumber($class->effective_credits),
+                'sessions_label' => sprintf('%d / %d', $cDone, $cTotal),
+                'sessions_pct' => $this->formatPercent($cSessionsPct),
+                'self_closed_pct' => $this->formatPercent($cSelfClosedPct),
+                'self_closed_color' => $this->resolvePercentageColor($cSelfClosedPct),
+                'attendance_pct' => $this->formatPercent($cAttPct),
+                'attendance_color' => $this->resolvePercentageColor($cAttPct),
+                'edlink_label' => $cEdlinkPct !== null ? $this->formatPercent($cEdlinkPct) : '-',
+            ];
+        }
+
+        $unheldSessions = max(0, $totalSessions - $heldSessions);
+        $heldPct = $totalSessions > 0 ? round(($heldSessions / $totalSessions) * 100.0, 1) : 0.0;
+        $selfClosedPct = $heldSessions > 0 ? round(($selfClosedSessions / $heldSessions) * 100.0, 1) : 0.0;
+        $hasAttendancePct = $heldSessions > 0 ? round(($hasAttendanceSessions / $heldSessions) * 100.0, 1) : 0.0;
+        $edlinkPct = $heldSessions > 0 ? round(($edlinkClosedSessions / $heldSessions) * 100.0, 1) : 0.0;
+        $isActiveEdlink = $edlinkClosedSessions > 0;
+
+        $lecturerName = (string) $lecturer->full_name_with_titles;
+        $scoreValue = (float) ($metrics['activity_score'] ?? 0);
+        $periodName = $this->resolvePeriodName($periodId);
+
+        return [
+            'found' => true,
+            'employee_id' => $lecturerId,
+            'title' => __('lecture_monitoring.detail_modals.lecturer.title', ['name' => $lecturerName]),
+            'subtitle' => __('lecture_monitoring.summary_modal.subtitle', [
+                'period' => $periodName,
+                'unit' => (string) ($metrics['unit_label'] ?? '-'),
+            ]),
+            'activity_score_label' => number_format($scoreValue, 1, ',', '.'),
+            'status_label' => (string) ($metrics['score_status'] ?? '-'),
+            'status_color' => (string) ($metrics['score_color'] ?? 'gray'),
+            'study_program_label' => (string) ($metrics['unit_label'] ?? '-'),
+            'lecturer_identifier' => (string) ($lecturer->nip ?: $lecturer->nidn ?: ''),
+            'lecture_sessions' => [
+                [
+                    'key' => 'total',
+                    'label' => __('lecture_monitoring.detail_modals.lecturer.row_total_sessions'),
+                    'count' => $totalSessions,
+                    'pct_label' => '-',
+                    'color' => 'gray',
+                ],
+                [
+                    'key' => 'held',
+                    'label' => __('lecture_monitoring.detail_modals.lecturer.row_held_sessions'),
+                    'count' => $heldSessions,
+                    'pct_label' => $this->formatPercent($heldPct),
+                    'color' => $this->resolvePercentageColor($heldPct),
+                ],
+                [
+                    'key' => 'unheld',
+                    'label' => __('lecture_monitoring.detail_modals.lecturer.row_unheld_sessions'),
+                    'count' => $unheldSessions,
+                    'pct_label' => '-',
+                    'color' => 'gray',
+                ],
+                [
+                    'key' => 'self_closed',
+                    'label' => __('lecture_monitoring.detail_modals.lecturer.row_self_closed'),
+                    'count' => $selfClosedSessions,
+                    'pct_label' => $this->formatPercent($selfClosedPct),
+                    'color' => $this->resolvePercentageColor($selfClosedPct),
+                ],
+                [
+                    'key' => 'has_attendance',
+                    'label' => __('lecture_monitoring.detail_modals.lecturer.row_has_attendance'),
+                    'count' => $hasAttendanceSessions,
+                    'pct_label' => $this->formatPercent($hasAttendancePct),
+                    'color' => $this->resolvePercentageColor($hasAttendancePct),
+                ],
+            ],
+            'edlink_usage' => [
+                'closed_count' => $edlinkClosedSessions,
+                'closed_pct_label' => $this->formatPercent($edlinkPct),
+                'is_active' => $isActiveEdlink,
+                'active_label' => $isActiveEdlink
+                    ? __('lecture_monitoring.status_badges.yes')
+                    : __('lecture_monitoring.status_badges.no'),
+                'active_color' => $isActiveEdlink ? 'success' : 'gray',
+            ],
+            'taught_classes_subtitle' => __('lecture_monitoring.detail_modals.lecturer.taught_classes_subtitle', [
+                'classes' => $taughtClasses->count(),
+                'courses' => count($courseIds),
+            ]),
+            'taught_classes' => $taughtClassRows,
+        ];
+    }
+
+    /**
+     * Build Ringkasan Perkuliahan modal & A4 portrait summary print payload.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildSummaryModalData(array $filters, ?string $userName = null): array
+    {
+        $normalized = $this->normalizeFilters($filters);
+        $bundle = $this->getScopeBundle($normalized);
+        $banner = $this->resolveBannerMeta(self::TAB_PERKULIAHAN, $normalized);
+        $totals = $bundle['lecture_totals'];
+
+        $heldPct = (float) $totals['sessions_held_pct'];
+        $attPct = (float) $totals['attendance_recorded_pct'];
+        $onTimePct = (float) $totals['attendance_on_time_pct'];
+
+        $conditions = [];
+        if ((int) $totals['scheduled_sessions'] > 0) {
+            $conditions[] = __('lecture_monitoring.summary_modal.condition_sessions', ['pct' => number_format($heldPct, 1)]);
+            $conditions[] = __('lecture_monitoring.summary_modal.condition_attendance', ['pct' => number_format($attPct, 1)]);
+            $conditions[] = __('lecture_monitoring.summary_modal.condition_on_time', ['pct' => number_format($onTimePct, 1)]);
+        } else {
+            $conditions[] = __('lecture_monitoring.summary_modal.condition_no_sessions');
+        }
+
+        $attentionItems = [];
+        $allProdi = array_values($bundle['lecture_by_prodi']);
+        usort($allProdi, static fn (array $a, array $b): int => ((int) $a['score']) <=> ((int) $b['score']));
+
+        foreach ($allProdi as $row) {
+            if ((int) $row['score'] < 60) {
+                $attentionItems[] = sprintf(
+                    '%s — %s (%d kelas, %d/%d sesi selesai, presensi %s)',
+                    (string) $row['unit_label'],
+                    (string) $row['score_display'],
+                    (int) $row['class_count'],
+                    (int) $row['completed_sessions'],
+                    (int) $row['scheduled_sessions'],
+                    (string) $row['attendance_recorded_label'],
+                );
+            }
+        }
+
+        $totalProdiCount = count($allProdi);
+        $attentionCount = count($attentionItems);
+        $title = __('lecture_monitoring.summary_modal.title');
+        $subtitle = __('lecture_monitoring.summary_modal.subtitle', [
+            'period' => $banner['period_name'],
+            'unit' => $banner['unit_label'],
+        ]);
+        $attentionHeading = __('lecture_monitoring.summary_modal.attention_heading', [
+            'count' => $attentionCount,
+            'total' => $totalProdiCount,
+        ]);
+        $attentionEmpty = __('lecture_monitoring.summary_modal.attention_empty');
+
+        $copyLines = [
+            $title,
+            $subtitle,
+            __('lecture_monitoring.banner.status_snapshot', ['time' => $banner['data_timestamp']]),
+            '',
+            __('lecture_monitoring.summary_modal.conditions_heading').':',
+        ];
+        foreach ($conditions as $cond) {
+            $copyLines[] = '- '.$cond;
+        }
+        $copyLines[] = '';
+        $copyLines[] = $attentionHeading.':';
+        if ($attentionItems !== []) {
+            foreach ($attentionItems as $idx => $item) {
+                $copyLines[] = ($idx + 1).'. '.$item;
+            }
+        } else {
+            $copyLines[] = '- '.$attentionEmpty;
+        }
+
+        $queryParams = array_filter([
+            'period_id' => $normalized['period_id'],
+            'unit_key' => $normalized['unit_key'],
+            'curriculum_year' => $normalized['curriculum_year'],
+            'lecture_system_id' => $normalized['lecture_system_id'],
+        ], static fn (mixed $v): bool => filled($v));
+
+        $kop = $this->buildKopMetadata();
+        $printedAt = now()->locale(app()->getLocale())->translatedFormat('j F Y, H:i');
+        $preparedBy = $this->resolveActorName($userName);
+
+        return [
+            'title' => $title,
+            'subtitle' => $subtitle,
+            'period_name' => $banner['period_name'],
+            'scope_label' => $this->buildScopeSummaryLabel($normalized),
+            'data_timestamp' => $banner['data_timestamp'],
+            'printed_at' => $printedAt,
+            'kpis' => [
+                'sessions_held' => $this->formatPercent($heldPct),
+                'attendance_recorded' => $this->formatPercent($attPct),
+                'attention_programs' => $attentionCount,
+            ],
+            'conditions' => $conditions,
+            'attention_count' => $attentionCount,
+            'total_prodi_count' => $totalProdiCount,
+            'attention_heading' => $attentionHeading,
+            'attention_items' => $attentionItems,
+            'attention_empty' => $attentionEmpty,
+            'copy_text' => implode("\n", $copyLines),
+            'print_summary_url' => route('academic.monitoring.lecture.print-summary', $queryParams),
+            'back_url' => MonitoringPerkuliahanPage::getUrl([], panel: 'academic'),
+            'kop' => $kop,
+            'footer_prepared_line' => __('lecture_monitoring.report.footer_prepared', [
+                'user' => $preparedBy,
+                'time' => $printedAt,
+            ]),
+            'footer_source_line' => __('lecture_monitoring.report.footer_source', [
+                'institution' => $kop['institution_name'],
+            ]),
+        ];
+    }
+
+    /**
+     * Build formal A4 landscape printable report payload for Laporan Monitoring Perkuliahan · Perkuliahan
+     * (Sections 1-3 + Appendix A: A1-A4).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildPrintableReportData(
+        array $filters,
+        ?int $userId = null,
+        ?string $userName = null,
+    ): array {
+        $normalized = $this->normalizeFilters($filters);
+        $bundle = $this->getScopeBundle($normalized);
+        $summary = $this->buildSummaryModalData($normalized, $userName);
+        $institutionRow = $this->getInstitutionSummaryRow(self::TAB_PERKULIAHAN, $normalized);
+
+        $programIds = $this->resolveScopedProgramIds($normalized['unit_key']);
+        $programs = ($programIds !== [] && $this->hasTable('ref_study_programs'))
+            ? StudyProgram::query()
+                ->withoutUnitScope()
+                ->with('faculty')
+                ->whereIn('id', $programIds)
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get()
+            : collect();
+
+        $programsByFaculty = [];
+        foreach ($programs as $prodi) {
+            $facultyName = (string) ($prodi->faculty?->name ?: __('lecture_monitoring.table.no_faculty'));
+            $programsByFaculty[$facultyName][] = $prodi;
+        }
+        ksort($programsByFaculty);
+
+        $s2Faculties = [];
+        $a1Faculties = [];
+        $a2Faculties = [];
+        $a4Faculties = [];
+
+        foreach ($programsByFaculty as $facultyName => $facultyProdis) {
+            $s2Rows = [];
+            $a1Rows = [];
+            $a2Rows = [];
+            $a4Rows = [];
+
+            foreach ($facultyProdis as $prodi) {
+                $prodiId = (int) $prodi->getKey();
+                $prodiMetrics = $bundle['lecture_by_prodi'][$prodiId] ?? $this->emptyLectureProdiMetrics($prodi);
+                $detail = $this->buildLectureDetailPayload($prodiId, $normalized);
+                $raw = $detail['raw_counts'] ?? [];
+
+                $s2Rows[] = [
+                    'unit_label' => (string) $prodiMetrics['unit_label'],
+                    'score_display' => (string) $prodiMetrics['score_display'],
+                    'score_color' => (string) $prodiMetrics['score_color'],
+                    'class_count' => (int) $prodiMetrics['class_count'],
+                    'scheduled_sessions' => (int) $prodiMetrics['scheduled_sessions'],
+                    'completed_sessions' => (int) $prodiMetrics['completed_sessions'],
+                    'manual_completed_sessions' => (int) $prodiMetrics['manual_completed_sessions'],
+                    'edlink_completed_sessions' => (int) $prodiMetrics['edlink_completed_sessions'],
+                    'attendance_recorded_label' => (string) $prodiMetrics['attendance_recorded_label'],
+                    'attendance_on_time_label' => (string) $prodiMetrics['attendance_on_time_label'],
+                ];
+
+                $a1Rows[] = [
+                    'unit_label' => (string) $prodiMetrics['unit_label'],
+                    'class_count' => (int) ($raw['class_count'] ?? 0),
+                    'classes_with_lecturer' => (int) ($raw['classes_with_lecturer'] ?? 0),
+                    'teaching_lecturers' => (int) ($raw['teaching_lecturers'] ?? 0),
+                    'scheduled' => (int) ($raw['scheduled'] ?? 0),
+                    'started' => (int) ($raw['started'] ?? 0),
+                    'completed' => (int) ($raw['completed'] ?? 0),
+                    'rescheduled' => (int) ($raw['rescheduled'] ?? 0),
+                    'self_closed' => (int) ($raw['self_closed'] ?? 0),
+                    'edlink_closed' => (int) ($raw['edlink_closed'] ?? 0),
+                    'started_or_completed' => (int) ($raw['started_or_completed'] ?? 0),
+                    'has_attendance' => (int) ($raw['has_attendance'] ?? 0),
+                    'has_attendance_pct_label' => $this->formatPercent((float) ($raw['has_attendance_pct'] ?? 0.0)),
+                ];
+
+                $a2Rows[] = [
+                    'unit_label' => (string) $prodiMetrics['unit_label'],
+                    'same_or_next_day' => (int) ($raw['bucket_same_or_next'] ?? 0),
+                    'late_2_3' => (int) ($raw['bucket_late_2_3'] ?? 0),
+                    'late_4_7' => (int) ($raw['bucket_late_4_7'] ?? 0),
+                    'late_over_7' => (int) ($raw['bucket_late_over_7'] ?? 0),
+                    'no_attendance' => (int) ($raw['bucket_no_attendance'] ?? 0),
+                ];
+
+                $a4Rows[] = [
+                    'unit_label' => (string) $prodiMetrics['unit_label'],
+                    'score_display' => (string) $prodiMetrics['score_display'],
+                    'score_color' => (string) $prodiMetrics['score_color'],
+                    'notes' => (array) ($detail['notes'] ?? []),
+                    'follow_ups' => (array) ($detail['follow_ups'] ?? []),
+                ];
+            }
+
+            $s2Faculties[] = ['faculty_name' => $facultyName, 'rows' => $s2Rows];
+            $a1Faculties[] = ['faculty_name' => $facultyName, 'rows' => $a1Rows];
+            $a2Faculties[] = ['faculty_name' => $facultyName, 'rows' => $a2Rows];
+            $a4Faculties[] = ['faculty_name' => $facultyName, 'rows' => $a4Rows];
+        }
+
+        // A3. Diligent lecturers (>= 3 completed sessions per faculty, sorted by discipline score desc, capped top 5 per faculty)
+        $prodiFacultyLookup = [];
+        foreach ($programs as $prodi) {
+            $prodiFacultyLookup[(int) $prodi->getKey()] = (string) ($prodi->faculty?->name ?: __('lecture_monitoring.table.no_faculty'));
+        }
+
+        $a3ByFaculty = [];
+        foreach ($bundle['lecturer_metrics'] as $lecturerRow) {
+            if ((int) ($lecturerRow['completed_sessions'] ?? 0) < 3) {
+                continue;
+            }
+
+            $homebaseId = $lecturerRow['homebase_program_id'] ?? null;
+            $facultyName = ($homebaseId !== null && isset($prodiFacultyLookup[(int) $homebaseId]))
+                ? $prodiFacultyLookup[(int) $homebaseId]
+                : __('lecture_monitoring.table.no_faculty');
+
+            $a3ByFaculty[$facultyName][] = [
+                'unit_label' => (string) ($lecturerRow['unit_label'] ?? '-'),
+                'lecturer_name' => (string) ($lecturerRow['lecturer_name'] ?? '-'),
+                'class_count' => (int) ($lecturerRow['class_count'] ?? 0),
+                'completed_sessions' => (int) ($lecturerRow['completed_sessions'] ?? 0),
+                'attendance_pct_label' => (string) ($lecturerRow['attendance_pct_label'] ?? '0.0%'),
+                'on_time_pct_label' => $this->formatPercent((float) ($lecturerRow['on_time_pct'] ?? 0.0)),
+                'discipline_score' => (float) ($lecturerRow['discipline_score'] ?? 0.0),
+                'discipline_score_label' => number_format((float) ($lecturerRow['discipline_score'] ?? 0.0), 1),
+            ];
+        }
+        ksort($a3ByFaculty);
+
+        $a3Rows = [];
+        foreach ($a3ByFaculty as $facultyRows) {
+            usort($facultyRows, static function (array $a, array $b): int {
+                $scoreCmp = $b['discipline_score'] <=> $a['discipline_score'];
+                if ($scoreCmp !== 0) {
+                    return $scoreCmp;
+                }
+
+                return $b['completed_sessions'] <=> $a['completed_sessions'];
+            });
+
+            foreach (array_slice($facultyRows, 0, 5) as $topRow) {
+                $a3Rows[] = $topRow;
+            }
+        }
+
+        $preparedBy = $this->resolveActorName($userName, $userId);
+        $printedAt = now()->locale(app()->getLocale())->translatedFormat('j F Y, H:i');
+        $kop = $summary['kop'];
+
+        return [
+            'title' => __('lecture_monitoring.report.title'),
+            'subtitle' => __('lecture_monitoring.report.subtitle', [
+                'period' => $summary['period_name'],
+                'unit' => $this->resolveUnitLabel($normalized['unit_key']),
+            ]),
+            'back_url' => MonitoringPerkuliahanPage::getUrl([], panel: 'academic'),
+            'kop' => $kop,
+            'meta' => [
+                'period' => $summary['period_name'],
+                'scope' => $summary['scope_label'],
+                'data_state' => $summary['data_timestamp'],
+                'printed_at' => $printedAt,
+            ],
+            'kpis' => $summary['kpis'],
+            'conditions' => $summary['conditions'],
+            's2_faculties' => $s2Faculties,
+            's2_total_row' => $institutionRow,
+            'a1_faculties' => $a1Faculties,
+            'a2_faculties' => $a2Faculties,
+            'a3_rows' => $a3Rows,
+            'a4_faculties' => $a4Faculties,
+            'footer_prepared_line' => __('lecture_monitoring.report.footer_prepared', [
+                'user' => $preparedBy,
+                'time' => $printedAt,
+            ]),
+            'footer_source_line' => __('lecture_monitoring.report.footer_source', [
+                'institution' => $kop['institution_name'],
+            ]),
+        ];
+    }
+
+    /**
+     * Load LectureClasses for a single study program respecting active period, curriculum, and system filters.
+     *
+     * @param  array{period_id: ?int, unit_key: ?string, curriculum_year: ?string, lecture_system_id: ?int, search: string}  $filters
+     * @return Collection<int, LectureClass>
+     */
+    private function loadProdiScopedClasses(int $studyProgramId, array $filters): Collection
+    {
+        if ($filters['period_id'] === null || ! $this->hasTable('lecture_classes')) {
+            return collect();
+        }
+
+        $query = LectureClass::query()
+            ->withoutUnitScope()
+            ->where('ref_academic_period_id', $filters['period_id'])
+            ->where('study_program_id', $studyProgramId)
+            ->with(['course', 'lecturers.employee', 'sessions.studentAttendances', 'enrollments']);
+
+        if ($filters['curriculum_year'] !== null && $this->hasColumn('lecture_classes', 'curriculum_year')) {
+            $query->where('curriculum_year', $filters['curriculum_year']);
+        }
+
+        if ($filters['lecture_system_id'] !== null && $this->hasColumn('lecture_classes', 'lecture_system_id')) {
+            $query->where('lecture_system_id', $filters['lecture_system_id']);
+        }
+
+        return $query->get();
+    }
+
+    /**
+     * Classify a session with attendance into one of the 4 timeliness buckets.
+     */
+    private function classifySessionTimelinessBucket(LectureClassSession $session): string
+    {
+        if ((bool) $session->is_attendance_on_time) {
+            return 'same_or_next_day';
+        }
+
+        $sessionDate = $session->session_date;
+        $recordedAt = $session->studentAttendances
+            ->pluck('recorded_at')
+            ->filter()
+            ->sort()
+            ->first();
+
+        if (! $recordedAt instanceof Carbon) {
+            $recordedAt = $session->completed_at ?? $session->updated_at;
+        }
+
+        if (! $sessionDate instanceof Carbon || ! $recordedAt instanceof Carbon) {
+            return 'same_or_next_day';
+        }
+
+        $daysDiff = max(0, (int) $sessionDate->copy()->startOfDay()->diffInDays($recordedAt->copy()->startOfDay(), false));
+
+        if ($daysDiff <= 1) {
+            return 'same_or_next_day';
+        }
+
+        if ($daysDiff <= 3) {
+            return 'late_2_3';
+        }
+
+        if ($daysDiff <= 7) {
+            return 'late_4_7';
+        }
+
+        return 'late_over_7';
+    }
+
+    /**
+     * Format study program title with degree level (e.g. "S1 · Teknik Informatika").
+     */
+    private function formatProdiDegreeTitle(StudyProgram $prodi): string
+    {
+        $degree = trim((string) ($prodi->degree_level ?? ''));
+        $name = trim((string) $prodi->name);
+
+        return $degree !== '' ? sprintf('%s · %s', $degree, $name) : $name;
+    }
+
+    /**
+     * Resolve period name cleanly from period ID.
+     */
+    private function resolvePeriodName(?int $periodId): string
+    {
+        if ($periodId === null || ! $this->hasTable('ref_academic_periods')) {
+            return '-';
+        }
+
+        $period = AcademicPeriod::query()->find($periodId);
+
+        return $period instanceof AcademicPeriod ? (string) $period->name : '-';
+    }
+
+    /**
+     * Build human-readable scope summary string for report metadata strips.
+     *
+     * @param  array{period_id: ?int, unit_key: ?string, curriculum_year: ?string, lecture_system_id: ?int, search: string}  $filters
+     */
+    private function buildScopeSummaryLabel(array $filters): string
+    {
+        $parts = [$this->resolveUnitLabel($filters['unit_key'])];
+
+        if ($filters['curriculum_year'] !== null) {
+            $parts[] = __('lecture_monitoring.filters.curriculum').' '.$filters['curriculum_year'];
+        }
+
+        if ($filters['lecture_system_id'] !== null && $this->hasTable('ref_learning_systems')) {
+            $sysName = RefLearningSystem::query()->whereKey($filters['lecture_system_id'])->value('name');
+            if (filled($sysName)) {
+                $parts[] = (string) $sysName;
+            }
+        }
+
+        return implode(' · ', $parts);
+    }
+
+    /**
+     * Build institutional letterhead metadata from CampusSettings.
+     *
+     * @return array{institution_name: string, institution_address_line: string, institution_logo_url: ?string}
+     */
+    private function buildKopMetadata(): array
+    {
+        /** @var CampusSettings $campus */
+        $campus = app(CampusSettings::class);
+        $logoUrl = null;
+        if (filled($campus->logo_path) && Storage::disk('public')->exists($campus->logo_path)) {
+            $logoUrl = Storage::disk('public')->url($campus->logo_path);
+        }
+
+        $addressParts = array_filter([
+            $campus->address,
+            $campus->phone,
+            $campus->email,
+            $campus->website,
+        ]);
+
+        return [
+            'institution_name' => (string) ($campus->letterhead_title ?: $campus->institution_name ?: config('app.name')),
+            'institution_address_line' => implode(' · ', $addressParts),
+            'institution_logo_url' => $logoUrl,
+        ];
+    }
+
+    /**
+     * Resolve dynamic preparer/initiator display name from explicit arg, userId, or auth()->user().
+     */
+    private function resolveActorName(?string $userName = null, ?int $userId = null): string
+    {
+        if (filled($userName)) {
+            return (string) $userName;
+        }
+
+        $authUser = Auth::user();
+        if ($authUser instanceof User && filled($authUser->name)) {
+            return (string) $authUser->name;
+        }
+
+        if ($userId !== null && $userId > 0) {
+            $found = User::query()->whereKey($userId)->value('name');
+            if (filled($found)) {
+                return (string) $found;
+            }
+        }
+
+        return __('lecture_monitoring.system_user');
     }
 
     /**
@@ -1549,6 +2950,7 @@ class LectureMonitoringService
             $classManual = 0;
             $classEdlink = 0;
             $classAttRecorded = 0;
+            $classAttOnTime = 0;
 
             foreach ($class->sessions as $session) {
                 if ($session->status === LectureClassSession::STATUS_COMPLETED) {
@@ -1561,6 +2963,9 @@ class LectureMonitoringService
 
                     if ((bool) $session->has_attendance || $session->studentAttendances->isNotEmpty()) {
                         $classAttRecorded++;
+                        if ((bool) $session->is_attendance_on_time) {
+                            $classAttOnTime++;
+                        }
                     }
                 }
             }
@@ -1585,6 +2990,7 @@ class LectureMonitoringService
                         'manual_completed' => 0,
                         'edlink_completed' => 0,
                         'attendance_recorded' => 0,
+                        'attendance_on_time' => 0,
                     ];
                 }
 
@@ -1600,6 +3006,7 @@ class LectureMonitoringService
                 $lecturerAccumulator[$empId]['manual_completed'] += $classManual;
                 $lecturerAccumulator[$empId]['edlink_completed'] += $classEdlink;
                 $lecturerAccumulator[$empId]['attendance_recorded'] += $classAttRecorded;
+                $lecturerAccumulator[$empId]['attendance_on_time'] += $classAttOnTime;
             }
         }
 
@@ -1644,6 +3051,7 @@ class LectureMonitoringService
 
             $lecturerMetrics[$empId] = [
                 'employee_id' => $empId,
+                'homebase_program_id' => $employee->homebase_program_id !== null ? (int) $employee->homebase_program_id : null,
                 'lecturer_name' => (string) $employee->full_name_with_titles,
                 'lecturer_identifier' => (string) ($employee->nip ?: $employee->nidn ?: ''),
                 'unit_label' => (string) $unitLabel,
@@ -1658,6 +3066,10 @@ class LectureMonitoringService
                 'attendance_pct' => $attPct,
                 'attendance_pct_label' => $this->formatPercent($attPct),
                 'attendance_pct_color' => $this->resolvePercentageColor($attPct),
+                'on_time_pct' => $completedSessions > 0 ? round(($acc['attendance_on_time'] / $completedSessions) * 100.0, 1) : 0.0,
+                'discipline_score' => $completedSessions > 0
+                    ? round((($attPct + round(($acc['attendance_on_time'] / $completedSessions) * 100.0, 1)) / 2.0), 1)
+                    : 0.0,
                 'edlink_pct' => $edlinkPct,
                 'edlink_display' => $edlinkPct !== null ? $this->formatPercent($edlinkPct) : '-',
                 'edlink_color' => $edlinkPct !== null ? $this->resolvePercentageColor($edlinkPct) : 'gray',
