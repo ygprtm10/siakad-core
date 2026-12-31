@@ -75,6 +75,63 @@
             border-top: 1px solid rgba(128, 128, 128, 0.14);
             vertical-align: middle;
         }
+        /* Scoped full-width table geometry strictly for Kuota per Program Studi modal */
+        .proj-quota-modal,
+        .proj-quota-modal * {
+            box-sizing: border-box;
+        }
+        .proj-quota-modal {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 0.9rem;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+        }
+        .proj-quota-modal .proj-quota-table-wrap {
+            width: 100%;
+            min-width: 0;
+            overflow-x: auto;
+            border-radius: 0.65rem;
+            border: 1px solid rgba(128, 128, 128, 0.22);
+        }
+        .proj-quota-modal table {
+            display: table;
+            width: 100%;
+            min-width: 100%;
+            border-collapse: collapse;
+        }
+        .proj-quota-modal th {
+            padding: 0.55rem 0.65rem;
+            font-size: 0.71rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+            background: rgba(148, 163, 184, 0.08);
+        }
+        .proj-quota-modal td {
+            padding: 0.55rem 0.65rem;
+            font-size: 0.8rem;
+            border-top: 1px solid rgba(128, 128, 128, 0.14);
+            vertical-align: middle;
+        }
+        .proj-quota-modal tfoot td {
+            background: rgba(148, 163, 184, 0.1);
+            font-weight: 700;
+            border-top: 1px solid rgba(128, 128, 128, 0.28);
+        }
+        .proj-shared-tag {
+            display: inline-block;
+            margin-left: 0.25rem;
+            padding: 0.08rem 0.38rem;
+            border-radius: 9999px;
+            font-size: 0.66rem;
+            font-weight: 600;
+            border: 1px solid rgba(100, 116, 139, 0.35);
+            background: rgba(148, 163, 184, 0.14);
+            opacity: 0.85;
+            white-space: nowrap;
+        }
     </style>
 
     <div class="min-w-0 w-full max-w-full" style="display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; width: 100%; max-width: 100%; min-width: 0;">
@@ -149,27 +206,55 @@
                         </div>
 
                         <div class="shrink-0" style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">
-                            <x-filament::button
-                                type="button"
-                                size="sm"
-                                color="gray"
-                                icon="heroicon-o-cog-6-tooth"
-                                disabled
-                                :tooltip="__('class_projection.disabled_tooltip')"
-                            >
-                                {{ __('class_projection.actions.study_program_setting') }}
-                            </x-filament::button>
+                            @if (filled($this->shortcutUrls['study_program_setting'] ?? null))
+                                <x-filament::button
+                                    tag="a"
+                                    :href="$this->shortcutUrls['study_program_setting']"
+                                    target="_blank"
+                                    rel="noopener"
+                                    size="sm"
+                                    color="gray"
+                                    icon="heroicon-o-arrow-top-right-on-square"
+                                >
+                                    {{ __('class_projection.actions.study_program_setting') }}
+                                </x-filament::button>
+                            @else
+                                <x-filament::button
+                                    type="button"
+                                    size="sm"
+                                    color="gray"
+                                    icon="heroicon-o-arrow-top-right-on-square"
+                                    disabled
+                                    :tooltip="__('class_projection.disabled_tooltip')"
+                                >
+                                    {{ __('class_projection.actions.study_program_setting') }}
+                                </x-filament::button>
+                            @endif
 
-                            <x-filament::button
-                                type="button"
-                                size="sm"
-                                color="gray"
-                                icon="heroicon-o-user-group"
-                                disabled
-                                :tooltip="__('class_projection.disabled_tooltip')"
-                            >
-                                {{ __('class_projection.actions.advisor_setting') }}
-                            </x-filament::button>
+                            @if (filled($this->shortcutUrls['advisor_setting'] ?? null))
+                                <x-filament::button
+                                    tag="a"
+                                    :href="$this->shortcutUrls['advisor_setting']"
+                                    target="_blank"
+                                    rel="noopener"
+                                    size="sm"
+                                    color="gray"
+                                    icon="heroicon-o-arrow-top-right-on-square"
+                                >
+                                    {{ __('class_projection.actions.advisor_setting') }}
+                                </x-filament::button>
+                            @else
+                                <x-filament::button
+                                    type="button"
+                                    size="sm"
+                                    color="gray"
+                                    icon="heroicon-o-arrow-top-right-on-square"
+                                    disabled
+                                    :tooltip="__('class_projection.disabled_tooltip')"
+                                >
+                                    {{ __('class_projection.actions.advisor_setting') }}
+                                </x-filament::button>
+                            @endif
                         </div>
                     </div>
 
@@ -321,16 +406,30 @@
                     {{ __('class_projection.table.heading') }}
                 </h3>
 
-                <x-filament::button
-                    type="button"
-                    size="sm"
-                    color="gray"
-                    icon="heroicon-o-academic-cap"
-                    disabled
-                    :tooltip="__('class_projection.disabled_tooltip')"
-                >
-                    {{ __('class_projection.actions.lecture_classes') }}
-                </x-filament::button>
+                @if (filled($this->shortcutUrls['lecture_classes'] ?? null))
+                    <x-filament::button
+                        tag="a"
+                        :href="$this->shortcutUrls['lecture_classes']"
+                        target="_blank"
+                        rel="noopener"
+                        size="sm"
+                        color="gray"
+                        icon="heroicon-o-arrow-top-right-on-square"
+                    >
+                        {{ __('class_projection.actions.lecture_classes') }}
+                    </x-filament::button>
+                @else
+                    <x-filament::button
+                        type="button"
+                        size="sm"
+                        color="gray"
+                        icon="heroicon-o-arrow-top-right-on-square"
+                        disabled
+                        :tooltip="__('class_projection.disabled_tooltip')"
+                    >
+                        {{ __('class_projection.actions.lecture_classes') }}
+                    </x-filament::button>
+                @endif
             </div>
 
             <div class="min-w-0 w-full max-w-full" data-class-projection-table style="min-width: 0; width: 100%; max-width: 100%;">
@@ -544,6 +643,116 @@
                 wire:click="startRefresh"
             >
                 {{ __('class_projection.actions.reload_data') }}
+            </x-filament::button>
+        </x-slot>
+    </x-filament::modal>
+
+    <!-- MODAL 3: KUOTA PER PROGRAM STUDI (8-COLUMN FULL-WIDTH TABLE) -->
+    <x-filament::modal id="class-projection-quota-modal" width="5xl">
+        <x-slot name="heading">
+            {{ $this->selectedQuotaModalData['title'] ?? __('class_projection.quota_modal.title') }}
+        </x-slot>
+
+        <x-slot name="description">
+            {{ $this->selectedQuotaModalData['subtitle'] ?? '' }}
+        </x-slot>
+
+        @if ($this->selectedQuotaModalData['found'] ?? false)
+            <div class="proj-quota-modal">
+                <x-filament::callout
+                    :color="$this->selectedQuotaModalData['callout_color']"
+                    :icon="$this->selectedQuotaModalData['callout_icon']"
+                    :description="$this->selectedQuotaModalData['callout_message']"
+                />
+
+                <div class="proj-quota-table-wrap">
+                    <table>
+                        <colgroup>
+                            <col style="width: 24%;">
+                            <col style="width: 6%;">
+                            <col style="width: 11%;">
+                            <col style="width: 10%;">
+                            <col style="width: 12%;">
+                            <col style="width: 13%;">
+                            <col style="width: 10%;">
+                            <col style="width: 14%;">
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th style="width: 24%; text-align: left;">{{ __('class_projection.quota_modal.col_prodi') }}</th>
+                                <th style="width: 6%; text-align: center;">{{ __('class_projection.quota_modal.col_sem') }}</th>
+                                <th style="width: 11%; text-align: center;">{{ __('class_projection.quota_modal.col_students') }}</th>
+                                <th style="width: 10%; text-align: center;">{{ __('class_projection.quota_modal.col_krs_taken') }}</th>
+                                <th style="width: 12%; text-align: center;">{{ __('class_projection.quota_modal.col_usable_classes') }}</th>
+                                <th style="width: 13%; text-align: center;">{{ __('class_projection.quota_modal.col_capacity') }}</th>
+                                <th style="width: 10%; text-align: center;">{{ __('class_projection.quota_modal.col_shortage') }}</th>
+                                <th style="width: 14%; text-align: left;">{{ __('class_projection.quota_modal.col_classes') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($this->selectedQuotaModalData['rows'] as $row)
+                                <tr wire:key="proj-quota-row-{{ $loop->index }}">
+                                    <td style="font-weight: 600;">{{ $row['prodi_name'] }}</td>
+                                    <td style="text-align: center; font-variant-numeric: tabular-nums;">{{ $row['semester'] }}</td>
+                                    <td style="text-align: center; font-weight: 700; font-variant-numeric: tabular-nums;">{{ $row['students'] }}</td>
+                                    <td style="text-align: center; font-variant-numeric: tabular-nums;">{{ $row['krs_taken'] }}</td>
+                                    <td style="text-align: center; font-variant-numeric: tabular-nums;">{{ $row['usable_classes'] }}</td>
+                                    <td style="text-align: center; font-variant-numeric: tabular-nums;">
+                                        <span>{{ $row['capacity'] }}</span>
+                                        @if ($row['is_shared'])
+                                            <span class="proj-shared-tag">{{ __('class_projection.quota_modal.shared_tag') }}</span>
+                                        @endif
+                                    </td>
+                                    <td
+                                        class="{{ $row['shortage'] > 0 ? 'cp-text-danger' : '' }}"
+                                        style="text-align: center; font-weight: {{ $row['shortage'] > 0 ? '700' : '500' }}; font-variant-numeric: tabular-nums;"
+                                    >
+                                        {{ $row['shortage_label'] }}
+                                    </td>
+                                    <td>{{ $row['class_names'] }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="2">{{ __('class_projection.quota_modal.total_label') }}</td>
+                                <td style="text-align: center; font-variant-numeric: tabular-nums;">
+                                    {{ $this->selectedQuotaModalData['totals']['students'] }}
+                                </td>
+                                <td style="text-align: center; font-variant-numeric: tabular-nums;">
+                                    {{ $this->selectedQuotaModalData['totals']['krs_taken'] }}
+                                </td>
+                                <td style="text-align: center; font-variant-numeric: tabular-nums;">
+                                    {{ $this->selectedQuotaModalData['totals']['usable_classes'] }}
+                                </td>
+                                <td style="text-align: center; font-variant-numeric: tabular-nums;">
+                                    {{ $this->selectedQuotaModalData['totals']['capacity'] }}
+                                </td>
+                                <td
+                                    class="{{ $this->selectedQuotaModalData['totals']['shortage'] > 0 ? 'cp-text-danger' : '' }}"
+                                    style="text-align: center; font-variant-numeric: tabular-nums;"
+                                >
+                                    {{ $this->selectedQuotaModalData['totals']['shortage_label'] }}
+                                </td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <p style="margin: 0; font-size: 0.75rem; opacity: 0.76; line-height: 1.5;">
+                    {{ $this->selectedQuotaModalData['note'] }}
+                </p>
+            </div>
+        @endif
+
+        <x-slot name="footerActions">
+            <x-filament::button
+                type="button"
+                color="gray"
+                wire:click="closeQuotaModal"
+            >
+                {{ __('class_projection.actions.close') }}
             </x-filament::button>
         </x-slot>
     </x-filament::modal>

@@ -330,16 +330,17 @@ class ProyeksiKelasSmokeTest extends TestCase
             ->assertSee('TIF102')
             ->assertSee('Matematika Diskrit')
             ->assertSee('Kelas Cukup')
-            // Disabled placeholder buttons
+            // 3 Wired External Shortcut Buttons (panel: 'academic')
             ->assertSee('Setting Program Studi')
             ->assertSee('Setting Dosen PA')
             ->assertSee('Kelas Kuliah');
 
         $html = (string) $response->getContent();
         $this->assertStringNotContainsString('#0E4D82', $html);
-        $this->assertMatchesRegularExpression('/disabled[^>]*>[\s\S]*?Setting Program Studi/i', $html);
-        $this->assertMatchesRegularExpression('/disabled[^>]*>[\s\S]*?Setting Dosen PA/i', $html);
-        $this->assertMatchesRegularExpression('/disabled[^>]*>[\s\S]*?Kelas Kuliah/i', $html);
+        $this->assertStringContainsString('/academic/list-settingprodi', $html);
+        $this->assertStringContainsString('/academic/set-dpa?period_id='.$this->activePeriod->getKey(), $html);
+        $this->assertStringContainsString('/academic/list-kelas', $html);
+        $this->assertStringContainsString('target="_blank"', $html);
     }
 
     public function test_one_step_refresh_persists_snapshot_and_populates_summary_modal(): void
@@ -427,5 +428,93 @@ class ProyeksiKelasSmokeTest extends TestCase
             ->assertSee('Kembali ke Proyeksi Kelas')
             ->assertSee('/academic/proyeksikelas')
             ->assertSee('Class Projection Tester');
+
+        // Confirm Lampiran A course group header uses full colspan="8"
+        $reportResponse = $this->get(route('academic.monitoring.class-projection.print-report', [
+            'period_id' => $this->activePeriod->getKey(),
+            'curriculum_year' => '2026',
+        ]));
+        $this->assertStringContainsString('colspan="8"', (string) $reportResponse->getContent());
+    }
+
+    public function test_quota_by_study_program_modal_renders_eight_columns_total_row_and_note(): void
+    {
+        $snapshot = app(ClassProjectionService::class)->computeAndStoreSnapshot(
+            academicPeriodId: (int) $this->activePeriod->getKey(),
+            curriculumYear: '2026',
+            userId: (int) $this->admin->getKey(),
+            userName: (string) $this->admin->name,
+        );
+
+        $shortageItem = ClassProjectionItem::query()
+            ->where('class_projection_snapshot_id', $snapshot->getKey())
+            ->where('course_code', 'TIF101')
+            ->firstOrFail();
+
+        $component = Livewire::test(ClassProjectionPage::class)
+            ->call('openQuotaModal', $shortageItem->getKey())
+            ->assertDispatched('open-modal', id: 'class-projection-quota-modal')
+            ->assertSee('Kuota per Program Studi')
+            ->assertSee('TIF101 · Pemrograman Dasar · Periode 20261')
+            ->assertSee('Terdapat kekurangan daya tampung pada 1 dari 1 program studi (1 kursi).')
+            ->assertSee('PROGRAM STUDI')
+            ->assertSee('SEM')
+            ->assertSee('JUMLAH MAHASISWA')
+            ->assertSee('AMBIL KRS')
+            ->assertSee('KELAS DAPAT DIPAKAI')
+            ->assertSee('DAYA TAMPUNG')
+            ->assertSee('KEKURANGAN')
+            ->assertSee('KELAS')
+            ->assertSee('Total')
+            ->assertSee('Kolom Daya Tampung per baris sudah memperhitungkan sebaran program studi')
+            ->assertDontSee('rowspan', false)
+            ->assertOk();
+
+        $html = $component->html();
+        $this->assertStringContainsString('proj-quota-modal', $html);
+        $this->assertStringContainsString('display: table;', $html);
+    }
+
+    public function test_pembimbing_akademik_set_dpa_page_renders_filters_columns_disabled_actions_and_empty_state(): void
+    {
+        // Create a second lecturer with zero advised students to verify empty state
+        $emptyLecturer = Lecturer::query()->create([
+            'homebase_program_id' => $this->prodi->getKey(),
+            'nip' => '198905052015011009',
+            'nidn' => '0405058909',
+            'full_name' => 'Budi Hartono',
+            'is_active' => true,
+        ]);
+
+        $response = $this->get('/academic/set-dpa?period_id='.$this->activePeriod->getKey())
+            ->assertOk()
+            ->assertSee('Pembimbing Akademik')
+            ->assertSee('Daftar Mahasiswa Anak Bimbing')
+            ->assertSee('Periode')
+            ->assertSee('Program Studi')
+            ->assertSee('Dosen')
+            ->assertSee('Cari Pembimbing Akademik')
+            ->assertSee('Tambah Mahasiswa')
+            ->assertSee('Pindah DPA')
+            ->assertSee('Hapus Mahasiswa')
+            ->assertSee('NIM')
+            ->assertSee('Nama')
+            ->assertSee('Prodi')
+            ->assertSee('Angkatan')
+            ->assertSee('Smt')
+            ->assertSee('Status')
+            ->assertSee('DPA')
+            ->assertSee('Hapus');
+
+        $html = (string) $response->getContent();
+        $this->assertStringNotContainsString('#0E4D82', $html);
+        $this->assertMatchesRegularExpression('/disabled[^>]*>[\s\S]*?Tambah Mahasiswa/i', $html);
+        $this->assertMatchesRegularExpression('/disabled[^>]*>[\s\S]*?Pindah DPA/i', $html);
+        $this->assertMatchesRegularExpression('/disabled[^>]*>[\s\S]*?Hapus Mahasiswa/i', $html);
+
+        // Verify empty state when lecturer has no advised students
+        $this->get('/academic/set-dpa?period_id='.$this->activePeriod->getKey().'&lecturer_id='.$emptyLecturer->getKey())
+            ->assertOk()
+            ->assertSee('Dosen tidak memiliki mahasiswa anak bimbing');
     }
 }

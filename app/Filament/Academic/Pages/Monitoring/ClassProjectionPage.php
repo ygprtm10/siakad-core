@@ -52,6 +52,11 @@ class ClassProjectionPage extends Page implements HasForms, HasTable
      */
     public ?array $data = [];
 
+    /**
+     * Selected ClassProjectionItem ID for the Kuota per Program Studi modal.
+     */
+    public ?int $selectedQuotaItemId = null;
+
     // 1-step Perbarui Data modal reactive state
     public bool $isRefreshing = false;
 
@@ -269,11 +274,12 @@ class ClassProjectionPage extends Page implements HasForms, HasTable
                     ->sortable()
                     ->alignCenter(),
 
-                // 6. JUMLAH PROGRAM STUDI (non-interactive badge per skip scope)
+                // 6. JUMLAH PROGRAM STUDI (clickable primary badge opening Kuota per Program Studi modal)
                 TextColumn::make('study_program_count')
                     ->label(__('class_projection.table.cols.prodi_count'))
                     ->state(static fn (ClassProjectionItem $record): HtmlString => app(ClassProjectionService::class)->renderProdiCountBadgeHtml($record))
                     ->html()
+                    ->action(fn (ClassProjectionItem $record) => $this->openQuotaModal($record->getKey()))
                     ->sortable()
                     ->alignCenter(),
 
@@ -360,6 +366,29 @@ class ClassProjectionPage extends Page implements HasForms, HasTable
                     ->searchable()
                     ->wrap(),
             ]);
+    }
+
+    /**
+     * Open the Kuota per Program Studi modal for a specific ClassProjectionItem row.
+     */
+    public function openQuotaModal(int|string $itemId): void
+    {
+        $id = (int) $itemId;
+        if ($id <= 0) {
+            return;
+        }
+
+        $this->selectedQuotaItemId = $id;
+        unset($this->selectedQuotaModalData);
+        $this->dispatch('open-modal', id: 'class-projection-quota-modal');
+    }
+
+    /**
+     * Close the Kuota per Program Studi modal cleanly.
+     */
+    public function closeQuotaModal(): void
+    {
+        $this->dispatch('close-modal', id: 'class-projection-quota-modal');
     }
 
     /**
@@ -534,11 +563,39 @@ class ClassProjectionPage extends Page implements HasForms, HasTable
     }
 
     /**
+     * View-ready Kuota per Program Studi modal payload for the selected course row.
+     *
+     * @return array<string, mixed>
+     */
+    #[Computed]
+    public function selectedQuotaModalData(): array
+    {
+        if ($this->selectedQuotaItemId === null || $this->selectedQuotaItemId <= 0) {
+            return ['found' => false];
+        }
+
+        return app(ClassProjectionService::class)->buildCourseQuotaModalData($this->selectedQuotaItemId);
+    }
+
+    /**
+     * Verified panel: 'academic' shortcut URLs for Setting Program Studi, Setting Dosen PA, and Kelas Kuliah.
+     *
+     * @return array{study_program_setting: ?string, advisor_setting: ?string, lecture_classes: ?string}
+     */
+    #[Computed]
+    public function shortcutUrls(): array
+    {
+        $periodId = (int) ($this->resolvedFilters()['academic_period_id'] ?? 0);
+
+        return app(ClassProjectionService::class)->buildShortcutUrls($periodId);
+    }
+
+    /**
      * Reset computed payloads and native Filament 5 Table on filter or refresh updates.
      */
     private function refreshTableAndStats(): void
     {
-        unset($this->pageViewData, $this->summaryModalData, $this->printReportUrl);
+        unset($this->pageViewData, $this->summaryModalData, $this->printReportUrl, $this->shortcutUrls, $this->selectedQuotaModalData);
         $this->resetTable();
     }
 

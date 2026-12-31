@@ -6,7 +6,10 @@ use App\Enums\SemesterType;
 use App\Enums\StudentStatus;
 use App\Enums\StudentStatusCode;
 use App\Enums\StudyPlanStatus;
+use App\Filament\Academic\Pages\AcademicAdvisorPage;
 use App\Filament\Academic\Pages\Monitoring\ClassProjectionPage;
+use App\Filament\Academic\Pages\StudyProgramSettings\ListStudyProgramSettings;
+use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
 use App\Models\Academic\AcademicUnitSetting;
 use App\Models\Academic\ClassProjectionItem;
 use App\Models\Academic\ClassProjectionSnapshot;
@@ -568,6 +571,7 @@ class ClassProjectionService
                     'id' => $cid,
                     'course_id' => $courseId,
                     'course_code' => $courseCode,
+                    'owner_study_program_id' => (int) $cls->study_program_id,
                     'name' => trim((string) $cls->name),
                     'capacity' => $hasCapacity ? max(0, (int) ($cls->capacity ?? 0)) : 0,
                     'study_program_ids' => $prodiIds,
@@ -788,9 +792,17 @@ class ClassProjectionService
                 );
                 $prodiClassCount = count($prodiClasses);
                 $prodiCapacity = 0;
+                $prodiOwnCapacity = 0;
+                $prodiHasShared = false;
                 $prodiClassNames = [];
                 foreach ($prodiClasses as $pc) {
-                    $prodiCapacity += (int) $pc['capacity'];
+                    $cap = (int) $pc['capacity'];
+                    $prodiCapacity += $cap;
+                    if ((int) ($pc['owner_study_program_id'] ?? 0) === (int) $pid) {
+                        $prodiOwnCapacity += $cap;
+                    } else {
+                        $prodiHasShared = true;
+                    }
                     if ($pc['name'] !== '') {
                         $prodiClassNames[$pc['name']] = $pc['name'];
                     }
@@ -888,6 +900,8 @@ class ClassProjectionService
                     'krs_taken' => $prodiKrsTakenCount,
                     'usable_classes' => $prodiClassCount,
                     'capacity' => $prodiCapacity,
+                    'own_capacity' => $prodiOwnCapacity,
+                    'is_shared' => $prodiHasShared,
                     'shortage' => max(0, $prodiProjectedCount - $prodiCapacity),
                     'class_names' => $prodiClassNames !== [] ? implode(', ', array_values($prodiClassNames)) : '-',
                 ];
@@ -1728,15 +1742,136 @@ class ClassProjectionService
     }
 
     /**
-     * Render non-interactive muted primary badge for Column 6 (JUMLAH PROGRAM STUDI).
+     * Build view-ready Kuota per Program Studi modal payload for a single ClassProjectionItem.
+     *
+     * @return array<string, mixed>
+     */
+    public function buildCourseQuotaModalData(int $projectionItemId): array
+    {
+        if ($projectionItemId <= 0 || ! Schema::hasTable('class_projection_items')) {
+            return ['found' => false];
+        }
+
+        $item = ClassProjectionItem::query()
+            ->with('snapshot.academicPeriod')
+            ->find($projectionItemId);
+
+        if (! $item instanceof ClassProjectionItem) {
+            return ['found' => false];
+        }
+
+        $periodCode = $item->snapshot?->academicPeriod?->code ?: '-';
+
+        $rows = [];
+        $totalStudents = 0;
+        $totalKrsTaken = 0;
+        $totalUsableClasses = 0;
+        $totalOwnCapacity = 0;
+        $totalShortage = 0;
+        $shortageProdiCount = 0;
+
+        foreach ((array) $item->quota_by_prodi as $qr) {
+            $students = (int) ($qr['students'] ?? 0);
+            $krsTaken = (int) ($qr['krs_taken'] ?? 0);
+            $usableClasses = (int) ($qr['usable_classes'] ?? 0);
+            $capacity = (int) ($qr['capacity'] ?? 0);
+            $isShared = (bool) ($qr['is_shared'] ?? false);
+            $ownCapacity = array_key_exists('own_capacity', $qr)
+                ? (int) $qr['own_capacity']
+                : ($isShared ? 0 : $capacity);
+            $shortage = (int) ($qr['shortage'] ?? max(0, $students - $capacity));
+
+            $totalStudents += $students;
+            $totalKrsTaken += $krsTaken;
+            $totalUsableClasses += $usableClasses;
+            $totalOwnCapacity += $ownCapacity;
+            $totalShortage += $shortage;
+            if ($shortage > 0) {
+                $shortageProdiCount++;
+            }
+
+            $rows[] = [
+                'prodi_name' => (string) ($qr['prodi_name'] ?? '-'),
+                'semester' => (int) ($qr['semester'] ?? $item->semester),
+                'students' => $students,
+                'krs_taken' => $krsTaken,
+                'usable_classes' => $usableClasses,
+                'capacity' => $capacity,
+                'own_capacity' => $ownCapacity,
+                'is_shared' => $isShared,
+                'shortage' => $shortage,
+                'shortage_label' => $shortage > 0 ? (string) $shortage : '-',
+                'class_names' => filled($qr['class_names'] ?? null) ? (string) $qr['class_names'] : '-',
+            ];
+        }
+
+        $prodiCount = count($rows);
+        $hasShortage = $totalShortage > 0;
+
+        return [
+            'found' => true,
+            'title' => __('class_projection.quota_modal.title'),
+            'subtitle' => __('class_projection.quota_modal.subtitle', [
+                'code' => $item->course_code,
+                'name' => $item->course_name,
+                'period' => $periodCode,
+            ]),
+            'callout_color' => $hasShortage ? 'danger' : 'success',
+            'callout_icon' => $hasShortage ? 'heroicon-o-exclamation-triangle' : 'heroicon-o-check-circle',
+            'callout_message' => $hasShortage
+                ? __('class_projection.quota_modal.callout_shortage', [
+                    'shortage_prodi' => $shortageProdiCount,
+                    'total' => $prodiCount,
+                    'shortage_seats' => $totalShortage,
+                ])
+                : __('class_projection.quota_modal.callout_sufficient', [
+                    'total' => $prodiCount,
+                ]),
+            'rows' => $rows,
+            'totals' => [
+                'students' => $totalStudents,
+                'krs_taken' => $totalKrsTaken,
+                'usable_classes' => $totalUsableClasses,
+                'capacity' => $totalOwnCapacity,
+                'shortage' => $totalShortage,
+                'shortage_label' => $totalShortage > 0 ? (string) $totalShortage : '-',
+            ],
+            'note' => __('class_projection.quota_modal.note'),
+        ];
+    }
+
+    /**
+     * Resolve external shortcut button URLs explicitly using panel: 'academic'.
+     *
+     * @return array{study_program_setting: ?string, advisor_setting: ?string, lecture_classes: ?string}
+     */
+    public function buildShortcutUrls(int $academicPeriodId): array
+    {
+        $periodParams = $academicPeriodId > 0 ? ['period_id' => $academicPeriodId] : [];
+
+        return [
+            'study_program_setting' => $this->krsService->resolveSafeAcademicUrl(
+                static fn (): string => ListStudyProgramSettings::getUrl([], panel: 'academic'),
+            ),
+            'advisor_setting' => $this->krsService->resolveSafeAcademicUrl(
+                static fn (): string => AcademicAdvisorPage::getUrl($periodParams, panel: 'academic'),
+            ),
+            'lecture_classes' => $this->krsService->resolveSafeAcademicUrl(
+                static fn (): string => LectureClassResource::getUrl('index', [], panel: 'academic'),
+            ),
+        ];
+    }
+
+    /**
+     * Render clickable primary badge button for Column 6 (JUMLAH PROGRAM STUDI).
      */
     public function renderProdiCountBadgeHtml(ClassProjectionItem $record): HtmlString
     {
         $count = (int) $record->study_program_count;
 
         return new HtmlString(
-            '<span style="display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.16rem 0.55rem; border-radius: 9999px; border: 1px solid rgba(37, 99, 235, 0.28); background: rgba(37, 99, 235, 0.1); color: #2563EB; font-size: 0.74rem; font-weight: 700; font-variant-numeric: tabular-nums;">'
-            .'<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21" /></svg>'
+            '<span style="display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.6rem; border-radius: 9999px; border: 1px solid rgba(37, 99, 235, 0.35); background: rgba(37, 99, 235, 0.12); color: #2563EB; font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer;">'
+            .'<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21" /></svg>'
             .'<span>'.e((string) $count).'</span>'
             .'</span>'
         );

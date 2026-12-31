@@ -642,22 +642,24 @@
                 </p>
 
                 @if (! empty($report['appendix_a_courses']))
-                    @foreach ($report['appendix_a_courses'] as $courseBlock)
-                        <h3 class="sub-heading">{{ $courseBlock['heading'] }}</h3>
-                        <table class="report-table">
-                            <thead>
-                                <tr>
-                                    <th class="text-left" style="width: 28%;">{{ __('class_projection.report.a_cols.prodi') }}</th>
-                                    <th style="width: 6%;">{{ __('class_projection.report.a_cols.sem') }}</th>
-                                    <th style="width: 10%;">{{ __('class_projection.report.a_cols.students') }}</th>
-                                    <th style="width: 10%;">{{ __('class_projection.report.a_cols.krs_taken') }}</th>
-                                    <th style="width: 11%;">{{ __('class_projection.report.a_cols.usable_classes') }}</th>
-                                    <th style="width: 11%;">{{ __('class_projection.report.a_cols.capacity') }}</th>
-                                    <th style="width: 10%;">{{ __('class_projection.report.a_cols.shortage') }}</th>
-                                    <th class="text-left" style="width: 14%;">{{ __('class_projection.report.a_cols.class_names') }}</th>
+                    <table class="report-table">
+                        <thead>
+                            <tr>
+                                <th class="text-left" style="width: 28%;">{{ __('class_projection.report.a_cols.prodi') }}</th>
+                                <th style="width: 6%;">{{ __('class_projection.report.a_cols.sem') }}</th>
+                                <th style="width: 10%;">{{ __('class_projection.report.a_cols.students') }}</th>
+                                <th style="width: 10%;">{{ __('class_projection.report.a_cols.krs_taken') }}</th>
+                                <th style="width: 11%;">{{ __('class_projection.report.a_cols.usable_classes') }}</th>
+                                <th style="width: 11%;">{{ __('class_projection.report.a_cols.capacity') }}</th>
+                                <th style="width: 10%;">{{ __('class_projection.report.a_cols.shortage') }}</th>
+                                <th class="text-left" style="width: 14%;">{{ __('class_projection.report.a_cols.class_names') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($report['appendix_a_courses'] as $courseBlock)
+                                <tr class="faculty-banner-row">
+                                    <td colspan="8">{{ $courseBlock['heading'] }}</td>
                                 </tr>
-                            </thead>
-                            <tbody>
                                 @foreach ($courseBlock['rows'] as $qr)
                                     <tr>
                                         <td class="text-left"><strong>{{ $qr['prodi_name'] }}</strong></td>
@@ -670,9 +672,9 @@
                                         <td class="text-left">{{ $qr['class_names'] }}</td>
                                     </tr>
                                 @endforeach
-                            </tbody>
-                        </table>
-                    @endforeach
+                            @endforeach
+                        </tbody>
+                    </table>
                 @else
                     <div class="empty-box">{{ __('class_projection.report.sections.appendix_a_empty') }}</div>
                 @endif
