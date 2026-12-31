@@ -17,16 +17,20 @@ use App\Filament\Academic\Pages\Reports\FinalThesisStudentRecapReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisSupervisionReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisTotalStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\GradeDistributionReportPage;
+use App\Filament\Academic\Pages\Reports\KhsReportPage;
 use App\Filament\Academic\Pages\Reports\KmGradesByClassReportPage;
 use App\Filament\Academic\Pages\Reports\KmGradesByStudentReportPage;
 use App\Filament\Academic\Pages\Reports\KmStudentKrsReportPage;
+use App\Filament\Academic\Pages\Reports\KrsReportPage;
 use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
+use App\Filament\Academic\Pages\Reports\ManualReportPage;
 use App\Filament\Academic\Pages\Reports\SkkmReportPage;
 use App\Filament\Academic\Pages\Reports\SkpiListReportPage;
 use App\Filament\Academic\Pages\Reports\StudentAcademicStatusReportPage;
 use App\Filament\Academic\Pages\Reports\StudentAchievementRecapReportPage;
 use App\Filament\Academic\Pages\Reports\StudentDiplomaReportPage;
 use App\Filament\Academic\Pages\Reports\StudentGradesReportPage;
+use App\Filament\Academic\Pages\Reports\StudentListReportPage;
 use App\Filament\Academic\Pages\Reports\StudentProgramRecapReportPage;
 use App\Filament\Academic\Pages\Reports\StudentSemesterStatusReportPage;
 use App\Filament\Academic\Pages\Reports\StudentTranscriptReportPage;
@@ -356,6 +360,12 @@ class AcademicPanelProvider extends PanelProvider
                         || DepartmentResource::canViewAny()
                         || BuildingResource::canViewAny()
                         || CampusLocationResource::canViewAny()),
+                NavigationItem::make(static fn (): string => __('academic_reports.parents.manual_reports'))
+                    ->key('academic.laporan.laporan_manual')
+                    ->group(static fn (): string => __('academic.nav_groups.laporan'))
+                    ->icon(Heroicon::OutlinedDocumentText)
+                    ->sort(0)
+                    ->visible(static fn (): bool => ManualReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.reports.parents.perkuliahan'))
                     ->key('academic.laporan.perkuliahan')
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))
@@ -370,6 +380,9 @@ class AcademicPanelProvider extends PanelProvider
                     ->icon(Heroicon::OutlinedUserGroup)
                     ->sort(2)
                     ->visible(static fn (): bool => AttendanceSheetReportPage::canAccess()
+                        || KhsReportPage::canAccess()
+                        || KrsReportPage::canAccess()
+                        || StudentListReportPage::canAccess()
                         || TransferStudentsReportPage::canAccess()
                         || StudentTranscriptReportPage::canAccess()
                         || StudentDiplomaReportPage::canAccess()),

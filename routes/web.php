@@ -4,6 +4,7 @@ use App\Http\Controllers\Academic\AcademicAdminReportController;
 use App\Http\Controllers\Academic\AcademicAdvisorReportController;
 use App\Http\Controllers\Academic\AcademicClassReportController;
 use App\Http\Controllers\Academic\AcademicCycleMonitoringController;
+use App\Http\Controllers\Academic\AcademicReportController;
 use App\Http\Controllers\Academic\ActiveStudentCertificateController;
 use App\Http\Controllers\Academic\CourseLearningPlanTemplateController;
 use App\Http\Controllers\Academic\CourseRpsPrintController;
@@ -276,9 +277,13 @@ Route::middleware(['auth'])->get('/academic/list-mhspa/template-import', [Academ
 
 // Authenticated SIM Akademik Laporan class, grade, administrasi & dosen output endpoints (HTML, PDF, Excel).
 Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->group(function (): void {
+    Route::get('rep-laporan-manual', [AcademicReportController::class, 'manualReport'])->name('manual');
     Route::get('rep-matakuliah', [AcademicClassReportController::class, 'courses'])->name('courses');
     Route::get('rep-perkuliahan', [AcademicClassReportController::class, 'lectureExecution'])->name('lecture-execution');
-    Route::get('rep-absensi', [AcademicClassReportController::class, 'attendanceSheet'])->name('attendance-sheet');
+    Route::get('rep-absensi', [AcademicReportController::class, 'attendance'])->name('attendance-sheet');
+    Route::get('rep-khsmahasiswa', [AcademicReportController::class, 'khs'])->name('khs');
+    Route::get('rep-krsmahasiswa', [AcademicReportController::class, 'krs'])->name('krs');
+    Route::get('rep-daftarmhs', [AcademicReportController::class, 'studentList'])->name('student-list');
     Route::get('rep-nilaikuliah', [AcademicClassReportController::class, 'lectureGrades'])->name('lecture-grades');
     Route::get('rep-nilaimhs', [AcademicClassReportController::class, 'studentGrades'])->name('student-grades');
     Route::get('rep-distribusinilai', [AcademicClassReportController::class, 'gradeDistribution'])->name('grade-distribution');

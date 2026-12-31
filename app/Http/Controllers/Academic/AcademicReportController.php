@@ -1,0 +1,216 @@
+<?php
+
+namespace App\Http\Controllers\Academic;
+
+use App\Enums\UserRole;
+use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Services\Academic\AcademicReportService;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Filament\Facades\Filament;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Auth;
+
+/**
+ * Authenticated printable report controller serving HTML and DomPDF A4 outputs
+ * for SIM Akademik Laporan > Laporan Manual and Laporan > Mahasiswa:
+ * - GET /academic/rep-laporan-manual (academic.reports.manual)
+ * - GET /academic/rep-absensi (academic.reports.attendance-sheet)
+ * - GET /academic/rep-khsmahasiswa (academic.reports.khs)
+ * - GET /academic/rep-krsmahasiswa (academic.reports.krs)
+ * - GET /academic/rep-daftarmhs (academic.reports.student-list)
+ */
+class AcademicReportController extends Controller
+{
+    public function __construct(
+        private readonly AcademicReportService $reportService,
+    ) {}
+
+    /**
+     * Render Laporan > Laporan Manual > Cetak Laporan Manual (rep-laporan-manual).
+     */
+    public function manualReport(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'template_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildManualReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_laporan_manual', $report);
+    }
+
+    /**
+     * Render Laporan > Mahasiswa > Daftar Hadir (rep-absensi).
+     */
+    public function attendance(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'period_id' => ['nullable', 'integer'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'study_program_id' => ['nullable', 'integer'],
+            'lecturer_id' => ['nullable', 'integer'],
+            'lecture_class_id' => ['nullable', 'integer'],
+            'orientation' => ['nullable', 'in:landscape,portrait'],
+            'per_page' => ['nullable', 'string', 'max:20'],
+            'students_per_page' => ['nullable', 'string', 'max:20'],
+            'use_approval' => ['nullable'],
+            'show_signature' => ['nullable'],
+            'print_date' => ['nullable', 'date'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildAttendanceSheetData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_absensi', $report);
+    }
+
+    /**
+     * Render Laporan > Mahasiswa > KHS (rep-khsmahasiswa).
+     */
+    public function khs(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'period_id' => ['nullable', 'integer'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'cohort_year' => ['nullable', 'string', 'max:10'],
+            'student_id' => ['nullable', 'integer'],
+            'use_signature' => ['nullable'],
+            'show_signature' => ['nullable'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildKhsReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_khsmahasiswa', $report);
+    }
+
+    /**
+     * Render Laporan > Mahasiswa > KRS (rep-krsmahasiswa).
+     */
+    public function krs(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'period_id' => ['nullable', 'integer'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'cohort_year' => ['nullable', 'string', 'max:10'],
+            'student_id' => ['nullable', 'integer'],
+            'use_signature' => ['nullable'],
+            'show_signature' => ['nullable'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildKrsReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_krsmahasiswa', $report);
+    }
+
+    /**
+     * Render Laporan > Mahasiswa > Daftar Mahasiswa (rep-daftarmhs).
+     */
+    public function studentList(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'unit' => ['nullable', 'string', 'max:100'],
+            'study_program_id' => ['nullable', 'integer'],
+            'concentration' => ['nullable', 'string', 'max:150'],
+            'entry_period_ids' => ['nullable', 'array', 'max:2'],
+            'entry_period_ids.*' => ['integer'],
+            'student_statuses' => ['nullable', 'array'],
+            'lecture_system_ids' => ['nullable', 'array'],
+            'class_groups' => ['nullable', 'array'],
+            'admission_track_ids' => ['nullable', 'array'],
+            'admission_wave_ids' => ['nullable', 'array'],
+            'special_needs' => ['nullable', 'string', 'max:100'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:500'],
+            'semester_period_id' => ['nullable', 'integer'],
+            'semester_status' => ['nullable', 'string', 'max:20'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+            'use_signature' => ['nullable'],
+            'use_approval' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildStudentListReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_daftarmhs', $report);
+    }
+
+    /**
+     * Stream DomPDF A4 PDF when format=pdf and DomPDF is installed, or render HTML print view.
+     *
+     * @param  array<string, mixed>  $report
+     */
+    private function respond(Request $request, string $view, array $report): Response
+    {
+        $format = strtolower((string) $request->query('format', 'html'));
+        $slug = (string) ($report['filename_slug'] ?? 'laporan-akademik');
+        $orientation = (string) ($report['orientation'] ?? 'portrait');
+
+        if ($format === 'pdf' && class_exists(Pdf::class)) {
+            return Pdf::loadView($view, [
+                'report' => $report,
+                'isPdf' => true,
+            ])
+                ->setPaper('a4', $orientation)
+                ->stream("{$slug}.pdf");
+        }
+
+        return response()->view($view, [
+            'report' => $report,
+            'isPdf' => false,
+        ]);
+    }
+
+    /**
+     * Authorize /academic panel access and sync session/user locale.
+     */
+    private function authorizeAcademic(Request $request): User
+    {
+        $user = Auth::user();
+
+        if (
+            ! $user instanceof User
+            || ! $user->is_active
+            || $user->isExpired()
+            || ! $user->canAccessPanel(Filament::getPanel('academic'))
+            || (
+                ! LectureClassResource::canViewAny()
+                && ! $user->hasAnyRole(UserRole::academicStaffRoles())
+            )
+        ) {
+            abort(403);
+        }
+
+        $locale = (string) ($request->session()->get('locale') ?: $user->locale ?: config('app.locale', 'id'));
+
+        if (in_array($locale, ['id', 'en'], true)) {
+            App::setLocale($locale);
+        }
+
+        return $user;
+    }
+}

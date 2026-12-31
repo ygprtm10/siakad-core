@@ -233,6 +233,7 @@
             }
         }
     </style>
+    @stack('styles')
 </head>
 <body>
     @if (! ($isPdf ?? false))
@@ -241,7 +242,7 @@
             <div class="toolbar-actions">
                 @if (! empty($report['back_url']))
                     <a href="{{ $report['back_url'] }}" class="back-btn">
-                        {{ __('academic.class_data.class_attendance.actions.back_to_list') }}
+                        {{ $report['back_label'] ?? __('academic_reports.common.actions.back') }}
                     </a>
                 @endif
                 @if (! empty($report['pdf_url']))
