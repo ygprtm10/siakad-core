@@ -3,16 +3,22 @@
 namespace App\Services\Academic;
 
 use App\Enums\StudentStatusCode;
+use App\Filament\Academic\Pages\Reports\AttendanceRecapReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceSheetReportPage;
+use App\Filament\Academic\Pages\Reports\CollectiveKhsReportPage;
 use App\Filament\Academic\Pages\Reports\DropoutRiskReportPage;
 use App\Filament\Academic\Pages\Reports\KhsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsReportPage;
+use App\Filament\Academic\Pages\Reports\KrsStatusReportPage;
 use App\Filament\Academic\Pages\Reports\ManualReportPage;
 use App\Filament\Academic\Pages\Reports\StudentBlocksReportPage;
+use App\Filament\Academic\Pages\Reports\StudentCardReportPage;
+use App\Filament\Academic\Pages\Reports\StudentDiplomaReportPage;
 use App\Filament\Academic\Pages\Reports\StudentListReportPage;
 use App\Filament\Academic\Pages\Reports\StudentTranscriptReportPage;
 use App\Filament\Academic\Pages\Reports\TemporaryTranscriptReportPage;
 use App\Filament\Academic\Pages\Reports\TransferStudentsReportPage;
+use App\Models\Academic\AcademicAppSetting;
 use App\Models\Academic\AcademicUnitSetting;
 use App\Models\Academic\Employee;
 use App\Models\Academic\FinalProject;
@@ -21,6 +27,7 @@ use App\Models\Academic\LectureClass;
 use App\Models\Academic\LectureClassEnrollment;
 use App\Models\Academic\LectureClassLecturer;
 use App\Models\Academic\LectureClassSession;
+use App\Models\Academic\LectureClassSessionStudentAttendance;
 use App\Models\Academic\ReportTemplate;
 use App\Models\Academic\Student;
 use App\Models\Academic\StudentGradeConversion;
@@ -2912,6 +2919,741 @@ class AcademicReportService
             'name' => $clean !== '' ? $clean : '........................................',
             'id_label' => $idLabel,
             'signature_url' => $signatureUrl,
+        ];
+    }
+
+    /**
+     * KRS status filter options for Status KRS Mahasiswa.
+     *
+     * @return array<string, string>
+     */
+    public static function krsStatusFilterOptions(): array
+    {
+        return [
+            'not_taken' => __('academic_reports.krs_status.statuses.not_taken'),
+            'taken' => __('academic_reports.krs_status.statuses.taken'),
+        ];
+    }
+
+    /**
+     * KRS validation filter options for Status KRS Mahasiswa.
+     *
+     * @return array<string, string>
+     */
+    public static function krsValidationFilterOptions(): array
+    {
+        return [
+            'unvalidated' => __('academic_reports.krs_status.validations.unvalidated'),
+            'validated' => __('academic_reports.krs_status.validations.validated'),
+        ];
+    }
+
+    /**
+     * Check whether an active KTM front background image has been uploaded in academic_app_settings.
+     */
+    public function hasKtmBackgroundImage(): bool
+    {
+        return $this->resolveKtmBackgroundDataUri() !== null;
+    }
+
+    /**
+     * Resolve uploaded KTM front background image from academic_app_settings.ktm_front_bg_path
+     * as a base64 data URI for reliable offline DomPDF rendering.
+     */
+    public function resolveKtmBackgroundDataUri(): ?string
+    {
+        if (
+            ! Schema::hasTable('academic_app_settings')
+            || ! Schema::hasColumn('academic_app_settings', 'ktm_front_bg_path')
+        ) {
+            return null;
+        }
+
+        $path = AcademicAppSetting::query()->orderBy('id')->value('ktm_front_bg_path');
+
+        return filled($path) ? $this->encodePublicImageDataUri((string) $path) : null;
+    }
+
+    /**
+     * Build multi-student formal diploma payload for Laporan > Mahasiswa > Ijazah Mahasiswa
+     * (GET /academic/rep-ijazah, streaming DomPDF A4 landscape by default).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildDiplomaPdfData(array $filters): array
+    {
+        $unitKey = filled($filters['unit'] ?? null)
+            ? (string) $filters['unit']
+            : (filled($filters['unit_key'] ?? null) ? (string) $filters['unit_key'] : null);
+        $yudisiumPeriodId = is_numeric($filters['yudisium_period_id'] ?? null) ? (int) $filters['yudisium_period_id'] : null;
+        $entryYear = filled($filters['entry_year'] ?? null) ? trim((string) $filters['entry_year']) : null;
+        $studentId = is_numeric($filters['student_id'] ?? null) ? (int) $filters['student_id'] : null;
+
+        $kop = $this->buildInstitutionKop();
+        $leadership = $this->resolveUniversityLeadership();
+        $students = $this->queryTranscriptStudents($unitKey, $entryYear, null, $studentId, $yudisiumPeriodId);
+
+        $yudisiumByStudent = collect();
+        if ($students->isNotEmpty() && Schema::hasTable('yudisium_applications')) {
+            $appQuery = YudisiumApplication::query()
+                ->whereIn('student_id', $students->pluck('id')->all())
+                ->orderByDesc('id');
+            if ($yudisiumPeriodId !== null) {
+                $appQuery->where('yudisium_period_id', $yudisiumPeriodId);
+            }
+            $yudisiumByStudent = $appQuery->get()->unique('student_id')->keyBy('student_id');
+        }
+
+        $locale = app()->getLocale();
+        $defaultIssueDate = now()->locale($locale)->translatedFormat('j F Y');
+        $issueCity = $kop['city'] !== '' ? $kop['city'] : $kop['institution_name'];
+
+        $formattedStudents = [];
+        foreach ($students as $student) {
+            /** @var YudisiumApplication|null $yudisium */
+            $yudisium = $yudisiumByStudent->get($student->getKey());
+            $program = $student->studyProgram;
+
+            $diplomaNumber = (string) (
+                $yudisium?->diploma_number
+                ?: $yudisium?->pisn_number
+                ?: (Schema::hasColumn('academic_students', 'diploma_number') ? $student->diploma_number : '')
+                ?: '-'
+            );
+
+            $birthDateLabel = $student->birth_date !== null
+                ? $student->birth_date->locale($locale)->translatedFormat('j F Y')
+                : '-';
+
+            $accreditationRaw = trim((string) ($program?->accreditation_rank ?: $program?->accreditation ?: ''));
+            $accreditationStatus = $accreditationRaw !== ''
+                ? __('academic_reports.diploma.accreditation_default').' '.mb_strtoupper($accreditationRaw)
+                : __('academic_reports.diploma.accreditation_default');
+
+            $accreditationSk = trim((string) ($program?->accreditation_decree_number ?: ''));
+            $accreditationDateLabel = $program?->accreditation_decree_date !== null
+                ? $program->accreditation_decree_date->locale($locale)->translatedFormat('j F Y')
+                : '';
+
+            $degreeTitle = trim((string) ($program?->degree_title ?: ''));
+            if ($degreeTitle === '') {
+                $degreeTitle = match (strtoupper(trim((string) ($program?->degree_level ?? 'S1')))) {
+                    'D3' => 'Ahli Madya',
+                    'D4' => 'Sarjana Terapan',
+                    'S2' => 'Magister',
+                    'S3' => 'Doktor',
+                    default => 'Sarjana',
+                };
+            }
+            $degreeAbbr = trim((string) ($program?->degree_short_title ?: ''));
+
+            $issueDateCarbon = $yudisium?->diploma_date ?? $yudisium?->graduation_date;
+            $issueDateLabel = $issueDateCarbon !== null
+                ? $issueDateCarbon->locale($locale)->translatedFormat('j F Y')
+                : $defaultIssueDate;
+
+            $deanName = trim((string) ($program?->faculty?->dean_name ?: ''));
+            $rectorName = $leadership['rector_name'];
+
+            $formattedStudents[] = [
+                'diploma_number' => $diplomaNumber,
+                'name' => (string) ($student->full_name ?: '-'),
+                'nim' => (string) ($student->nim ?: '-'),
+                'birth_date_label' => $birthDateLabel,
+                'birth_place' => (string) ($student->birth_place ?: '-'),
+                'study_program_name' => (string) ($program?->name ?: '-'),
+                'accreditation_status' => $accreditationStatus,
+                'accreditation_sk' => $accreditationSk,
+                'accreditation_date_label' => $accreditationDateLabel,
+                'faculty_name' => (string) ($program?->faculty?->name ?: '-'),
+                'degree_title_upper' => mb_strtoupper($degreeTitle),
+                'degree_abbr' => $degreeAbbr,
+                'issue_city' => $issueCity,
+                'issue_date_label' => $issueDateLabel,
+                'dean_name' => $deanName !== '' ? $deanName : '........................................',
+                'rector_name' => $rectorName !== '' ? $rectorName : '........................................',
+                'institution_name' => $kop['institution_name'],
+            ];
+        }
+
+        return [
+            'title' => __('academic_reports.diploma.toolbar_title'),
+            'heading' => __('academic_reports.diploma.heading'),
+            'orientation' => 'landscape',
+            'use_kop' => false,
+            'show_kop' => false,
+            'kop' => $kop,
+            'students' => $formattedStudents,
+            'back_url' => StudentDiplomaReportPage::getUrl([], panel: 'academic'),
+            'filename_slug' => 'ijazah-mahasiswa',
+        ];
+    }
+
+    /**
+     * Build payload for Laporan > Mahasiswa > Status KRS Mahasiswa (GET /academic/rep-krsmhs).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildKrsStatusReportData(array $filters): array
+    {
+        $periodId = is_numeric($filters['period_id'] ?? null)
+            ? (int) $filters['period_id']
+            : (is_numeric($filters['academic_period_id'] ?? null) ? (int) $filters['academic_period_id'] : $this->resolveDefaultAcademicPeriodId());
+        $unitKey = filled($filters['unit'] ?? null)
+            ? (string) $filters['unit']
+            : (filled($filters['unit_key'] ?? null) ? (string) $filters['unit_key'] : null);
+        $entryYear = filled($filters['entry_year'] ?? null) ? trim((string) $filters['entry_year']) : null;
+        $lectureSystemId = is_numeric($filters['lecture_system_id'] ?? null)
+            ? (int) $filters['lecture_system_id']
+            : (is_numeric($filters['study_system'] ?? null) ? (int) $filters['study_system'] : null);
+        $krsStatus = strtolower(trim((string) ($filters['krs_status'] ?? 'not_taken'))) === 'taken' ? 'taken' : 'not_taken';
+        $krsValidation = strtolower(trim((string) ($filters['krs_validation'] ?? 'unvalidated'))) === 'validated' ? 'validated' : 'unvalidated';
+        $belowSksLimit = $this->resolveBooleanFilter($filters, 'below_sks_limit', 'under_sks', false);
+        $useKop = $this->resolveBooleanFilter($filters, 'use_kop', 'show_kop', true);
+
+        $kop = $this->buildInstitutionKop();
+        $rows = [];
+
+        if (Schema::hasTable('academic_students')) {
+            $query = Student::query()
+                ->withoutUnitScope()
+                ->with([
+                    'studyProgram',
+                    'academicAdvisor',
+                    'advisorLecturer',
+                    'semesterStatuses',
+                ]);
+
+            if (filled($unitKey)) {
+                $programIds = $this->resolveStudyProgramIdsForUnit($unitKey);
+                if ($programIds === []) {
+                    $query->whereRaw('1 = 0');
+                } else {
+                    $query->whereIn('study_program_id', $programIds);
+                }
+            }
+
+            if ($entryYear !== null) {
+                $this->applyCohortYearFilter($query, $entryYear);
+            }
+
+            if ($lectureSystemId !== null && Schema::hasColumn('academic_students', 'lecture_system_id')) {
+                $query->where('lecture_system_id', $lectureSystemId);
+            }
+
+            $students = $query->orderBy('study_program_id')->orderBy('nim')->get();
+
+            $enrolledSksByStudent = [];
+            if ($periodId !== null && $students->isNotEmpty() && Schema::hasTable('lecture_class_enrollments')) {
+                $enrollments = LectureClassEnrollment::query()
+                    ->whereIn('student_id', $students->pluck('id')->all())
+                    ->whereHas('lectureClass', static fn (Builder $q): Builder => $q->withoutUnitScope()->where('ref_academic_period_id', $periodId))
+                    ->with('lectureClass.course')
+                    ->get();
+
+                foreach ($enrollments as $enrollment) {
+                    $sid = (int) $enrollment->student_id;
+                    $enrolledSksByStudent[$sid] = ($enrolledSksByStudent[$sid] ?? 0)
+                        + $this->progressService->resolveEnrollmentCredits($enrollment);
+                }
+            }
+
+            $rowNo = 1;
+            foreach ($students as $student) {
+                $sid = (int) $student->getKey();
+                /** @var StudentSemesterStatus|null $akm */
+                $akm = $periodId !== null
+                    ? $student->semesterStatuses->firstWhere('ref_academic_period_id', $periodId)
+                    : null;
+
+                $enrolledSks = $enrolledSksByStudent[$sid] ?? 0;
+                $totalSks = $enrolledSks > 0 ? $enrolledSks : (int) ($akm?->semester_credits ?? 0);
+                $maxSks = (int) ($akm?->max_credit_limit ?: 24);
+
+                $hasTakenKrs = $enrolledSks > 0
+                    || $totalSks > 0
+                    || (bool) ($akm?->is_krs_submitted ?? false)
+                    || (bool) ($akm?->is_krs_approved ?? false);
+
+                $isValidated = (bool) ($akm?->is_krs_approved ?? false)
+                    || ($akm instanceof StudentSemesterStatus && $akm->krs_status === StudentSemesterStatus::KRS_APPROVED);
+
+                if ($krsStatus === 'not_taken' && $hasTakenKrs) {
+                    continue;
+                }
+
+                if ($krsStatus === 'taken') {
+                    if (! $hasTakenKrs) {
+                        continue;
+                    }
+                    if ($krsValidation === 'validated' && ! $isValidated) {
+                        continue;
+                    }
+                    if ($krsValidation === 'unvalidated' && $isValidated) {
+                        continue;
+                    }
+                }
+
+                if ($belowSksLimit && $totalSks >= $maxSks) {
+                    continue;
+                }
+
+                $advisor = $this->resolveAdvisorForStudent($student, $akm);
+                $studentStatusCode = $this->stringifyEnumOrScalar($student->status_code, 'A');
+                $semesterStatusCode = $akm instanceof StudentSemesterStatus
+                    ? $this->stringifyEnumOrScalar($akm->status_code, 'N')
+                    : 'N';
+
+                $rows[] = [
+                    'no' => $rowNo++,
+                    'nim' => (string) ($student->nim ?: '-'),
+                    'name' => (string) ($student->full_name ?: '-'),
+                    'study_program' => (string) ($student->studyProgram?->formatted_name ?: $student->studyProgram?->name ?: '-'),
+                    'advisor_name' => $advisor['name'],
+                    'student_status_code' => $studentStatusCode,
+                    'semester_status_code' => $semesterStatusCode,
+                    'total_sks' => $totalSks,
+                    'max_sks' => $maxSks,
+                ];
+            }
+        }
+
+        $statusSuffix = $krsStatus === 'taken'
+            ? __('academic_reports.krs_status.status_suffix_taken')
+            : __('academic_reports.krs_status.status_suffix_not_taken');
+        $lectureSystems = $this->getLectureSystemOptions();
+        $systemLabel = $lectureSystemId !== null
+            ? ($lectureSystems[$lectureSystemId] ?? __('academic_reports.common.all_label'))
+            : __('academic_reports.common.all_label');
+
+        return [
+            'title' => __('academic_reports.krs_status.toolbar_title'),
+            'heading' => __('academic_reports.krs_status.report_title_prefix').' - '.$statusSuffix,
+            'subheading_period' => mb_strtoupper($this->resolvePeriodName($periodId)),
+            'subheading_unit' => mb_strtoupper($this->resolveUnitDisplayLabel($unitKey)),
+            'subheading_cohort' => $entryYear !== null
+                ? __('academic_reports.krs_status.cohort_prefix', ['year' => $entryYear])
+                : __('academic_reports.krs_status.all_cohorts'),
+            'subheading_system' => mb_strtoupper($systemLabel),
+            'orientation' => 'portrait',
+            'use_kop' => $useKop,
+            'show_kop' => $useKop,
+            'kop' => $kop,
+            'rows' => $rows,
+            'back_url' => KrsStatusReportPage::getUrl([], panel: 'academic'),
+            'filename_slug' => 'status-krs-mahasiswa',
+        ];
+    }
+
+    /**
+     * Build multi-student CR80 KTM card PDF payload for Laporan > Mahasiswa > KTM Per Mahasiswa
+     * (GET /academic/rep-ktm, 3 cards per A4 portrait page via DomPDF).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildStudentCardPdfData(array $filters): array
+    {
+        $studentId = is_numeric($filters['student_id'] ?? null) ? (int) $filters['student_id'] : null;
+        $unitKey = filled($filters['unit'] ?? null)
+            ? (string) $filters['unit']
+            : (filled($filters['unit_key'] ?? null) ? (string) $filters['unit_key'] : null);
+        $entryPeriodId = is_numeric($filters['entry_period_id'] ?? null) ? (int) $filters['entry_period_id'] : null;
+        $validUntilRaw = filled($filters['valid_until'] ?? null) ? trim((string) $filters['valid_until']) : null;
+
+        $kop = $this->buildInstitutionKop();
+        $backgroundUri = $this->resolveKtmBackgroundDataUri();
+        $locale = app()->getLocale();
+
+        $validityLabel = __('academic_reports.student_card.valid_default');
+        if ($validUntilRaw !== null) {
+            try {
+                $parsed = Carbon::parse($validUntilRaw);
+                $validityLabel = __('academic_reports.student_card.valid_until_prefix', [
+                    'date' => $parsed->locale($locale)->translatedFormat('j F Y'),
+                ]);
+            } catch (Throwable) {
+                $validityLabel = __('academic_reports.student_card.valid_until_prefix', ['date' => $validUntilRaw]);
+            }
+        }
+
+        $cards = [];
+        if (Schema::hasTable('academic_students')) {
+            $query = Student::query()
+                ->withoutUnitScope()
+                ->with(['studyProgram.faculty', 'entryPeriod']);
+
+            if ($studentId !== null) {
+                $query->whereKey($studentId);
+            } else {
+                if (filled($unitKey)) {
+                    $programIds = $this->resolveStudyProgramIdsForUnit($unitKey);
+                    if ($programIds === []) {
+                        $query->whereRaw('1 = 0');
+                    } else {
+                        $query->whereIn('study_program_id', $programIds);
+                    }
+                }
+
+                if ($entryPeriodId !== null && Schema::hasColumn('academic_students', 'entry_period_id')) {
+                    $periodCode = Schema::hasTable('ref_academic_periods')
+                        ? AcademicPeriod::query()->whereKey($entryPeriodId)->value('code')
+                        : null;
+
+                    $query->where(static function (Builder $builder) use ($entryPeriodId, $periodCode): void {
+                        $builder->where('entry_period_id', $entryPeriodId);
+                        if (filled($periodCode) && Schema::hasColumn('academic_students', 'entry_period_code')) {
+                            $builder->orWhere('entry_period_code', (string) $periodCode);
+                        }
+                    });
+                }
+            }
+
+            $students = $query->orderBy('nim')->limit(150)->get();
+            foreach ($students as $student) {
+                $photoUri = filled($student->photo_path)
+                    ? $this->encodePublicImageDataUri((string) $student->photo_path)
+                    : null;
+
+                $birthPlace = trim((string) ($student->birth_place ?: ''));
+                $birthDate = $student->birth_date !== null
+                    ? $student->birth_date->locale($locale)->translatedFormat('d M Y')
+                    : '';
+                $birthInfo = implode(' / ', array_filter([$birthPlace, $birthDate])) ?: '-';
+
+                $facultyName = trim((string) ($student->studyProgram?->faculty?->name ?: ''));
+                $prodiName = trim((string) ($student->studyProgram?->name ?: ''));
+                $facultyProgram = implode(' / ', array_filter([$facultyName, $prodiName])) ?: '-';
+
+                $entryPeriodLabel = (string) (
+                    $student->entryPeriod?->name
+                    ?: $student->entry_period_code
+                    ?: $student->cohort_year
+                    ?: '-'
+                );
+
+                $cards[] = [
+                    'nim' => (string) ($student->nim ?: '-'),
+                    'name' => (string) ($student->full_name ?: '-'),
+                    'birth_info' => $birthInfo,
+                    'faculty_program' => $facultyProgram,
+                    'entry_period_label' => $entryPeriodLabel,
+                    'validity_label' => $validityLabel,
+                    'photo_data_uri' => $photoUri,
+                ];
+            }
+        }
+
+        return [
+            'title' => __('academic_reports.student_card.toolbar_title'),
+            'heading' => __('academic_reports.student_card.heading'),
+            'orientation' => 'portrait',
+            'use_kop' => false,
+            'show_kop' => false,
+            'kop' => $kop,
+            'background_data_uri' => $backgroundUri,
+            'has_background' => $backgroundUri !== null,
+            'cards' => $cards,
+            'card_pages' => $cards !== [] ? array_chunk($cards, 3) : [],
+            'back_url' => StudentCardReportPage::getUrl([], panel: 'academic'),
+            'filename_slug' => 'ktm-mahasiswa',
+        ];
+    }
+
+    /**
+     * Build payload for Laporan > Mahasiswa > Rekap Absensi Mahasiswa (GET /academic/rep-rekapabsenmhs).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildAttendanceRecapReportData(array $filters): array
+    {
+        $unitKey = filled($filters['unit'] ?? null)
+            ? (string) $filters['unit']
+            : (is_numeric($filters['study_program_id'] ?? null) ? (string) $filters['study_program_id'] : null);
+        $periodId = is_numeric($filters['period_id'] ?? null)
+            ? (int) $filters['period_id']
+            : (is_numeric($filters['academic_period_id'] ?? null) ? (int) $filters['academic_period_id'] : $this->resolveDefaultAcademicPeriodId());
+        $lecturerId = is_numeric($filters['lecturer_id'] ?? null) ? (int) $filters['lecturer_id'] : null;
+        $useKop = $this->resolveBooleanFilter($filters, 'use_kop', 'show_kop', true);
+
+        $kop = $this->buildInstitutionKop();
+        $classesPayload = [];
+
+        if (Schema::hasTable('lecture_classes')) {
+            $query = LectureClass::query()
+                ->withoutUnitScope()
+                ->with([
+                    'academicPeriod',
+                    'studyProgram',
+                    'course',
+                    'lecturers.employee',
+                    'sessions',
+                    'enrollments.student',
+                ]);
+
+            if ($periodId !== null) {
+                $query->where('ref_academic_period_id', $periodId);
+            }
+
+            if (filled($unitKey)) {
+                $programIds = $this->resolveStudyProgramIdsForUnit($unitKey);
+                if ($programIds === []) {
+                    $query->whereRaw('1 = 0');
+                } else {
+                    $query->whereIn('study_program_id', $programIds);
+                }
+            }
+
+            if ($lecturerId !== null) {
+                $query->whereHas('lecturers', static fn (Builder $q): Builder => $q->where('employee_id', $lecturerId));
+            }
+
+            $classes = $query->orderBy('study_program_id')->orderBy('course_id')->orderBy('name')->get();
+            $curriculumSemesters = $this->buildCurriculumSemesterLookup($classes);
+
+            $hasAttendanceTable = Schema::hasTable('lecture_class_session_student_attendances');
+            $hasValidCol = $hasAttendanceTable && Schema::hasColumn('lecture_class_session_student_attendances', 'is_valid');
+
+            $allSessionIds = $classes->flatMap(static fn (LectureClass $c) => $c->sessions->pluck('id'))->unique()->values()->all();
+            $attendancesBySession = collect();
+            if ($hasAttendanceTable && $allSessionIds !== []) {
+                $attendancesBySession = LectureClassSessionStudentAttendance::query()
+                    ->whereIn('lecture_class_session_id', $allSessionIds)
+                    ->get()
+                    ->groupBy('lecture_class_session_id');
+            }
+
+            foreach ($classes as $class) {
+                $sessionIds = $class->sessions->pluck('id')->all();
+                $meetingTotal = $class->sessions->count() > 0
+                    ? $class->sessions->count()
+                    : max(1, (int) ($class->meeting_count ?: 16));
+
+                // Aggregate attendance counters per student_id / student_nim
+                $countsByKey = [];
+                foreach ($sessionIds as $sessionId) {
+                    foreach ($attendancesBySession->get($sessionId, collect()) as $att) {
+                        $studentKey = $att->student_id !== null
+                            ? 'id:'.(int) $att->student_id
+                            : 'nim:'.trim((string) $att->student_nim);
+
+                        if (! isset($countsByKey[$studentKey])) {
+                            $countsByKey[$studentKey] = [
+                                'valid_a' => 0, 'valid_h' => 0, 'valid_i' => 0, 'valid_s' => 0,
+                                'invalid_a' => 0, 'invalid_h' => 0, 'invalid_i' => 0, 'invalid_s' => 0,
+                            ];
+                        }
+
+                        $bucket = ($hasValidCol && $att->is_valid === false) ? 'invalid_' : 'valid_';
+                        $code = match (strtolower(trim((string) $att->status))) {
+                            'present', 'h', 'hadir' => 'h',
+                            'excused', 'i', 'izin' => 'i',
+                            'sick', 's', 'sakit' => 's',
+                            default => 'a',
+                        };
+
+                        $countsByKey[$studentKey][$bucket.$code]++;
+                    }
+                }
+
+                $enrollments = $class->enrollments
+                    ->sortBy(static fn (LectureClassEnrollment $e): string => (string) ($e->student?->nim ?: $e->student_nim ?: ''))
+                    ->values();
+
+                $studentRows = [];
+                $rowNo = 1;
+                foreach ($enrollments as $enrollment) {
+                    $keyById = $enrollment->student_id !== null ? 'id:'.(int) $enrollment->student_id : null;
+                    $keyByNim = 'nim:'.trim((string) ($enrollment->student?->nim ?: $enrollment->student_nim ?: ''));
+                    $c = ($keyById !== null && isset($countsByKey[$keyById]))
+                        ? $countsByKey[$keyById]
+                        : ($countsByKey[$keyByNim] ?? [
+                            'valid_a' => 0, 'valid_h' => 0, 'valid_i' => 0, 'valid_s' => 0,
+                            'invalid_a' => 0, 'invalid_h' => 0, 'invalid_i' => 0, 'invalid_s' => 0,
+                        ]);
+
+                    $pctRaw = round(($c['valid_h'] / max(1, $meetingTotal)) * 100, 2);
+
+                    $cohort = filled($enrollment->student?->cohort_year)
+                        ? (string) $enrollment->student->cohort_year
+                        : (filled($enrollment->entry_year) ? (string) $enrollment->entry_year : '-');
+
+                    $studentRows[] = [
+                        'no' => $rowNo++,
+                        'nim' => (string) ($enrollment->student?->nim ?: $enrollment->student_nim ?: '-'),
+                        'name' => (string) ($enrollment->student?->full_name ?: $enrollment->student_name ?: '-'),
+                        'cohort' => $cohort,
+                        'meeting_total' => $meetingTotal,
+                        'valid_a' => $c['valid_a'],
+                        'valid_h' => $c['valid_h'],
+                        'valid_i' => $c['valid_i'],
+                        'valid_s' => $c['valid_s'],
+                        'invalid_a' => $c['invalid_a'],
+                        'invalid_h' => $c['invalid_h'],
+                        'invalid_i' => $c['invalid_i'],
+                        'invalid_s' => $c['invalid_s'],
+                        'attendance_pct' => $this->formatCleanNumber($pctRaw),
+                    ];
+                }
+
+                $lecturerNames = $class->lecturers
+                    ->map(static fn (LectureClassLecturer $item): string => (string) ($item->employee?->full_name_with_titles ?? ''))
+                    ->filter(static fn (string $name): bool => $name !== '')
+                    ->values()
+                    ->all();
+
+                $semesterKey = sprintf('%d:%s:%d', (int) $class->study_program_id, (string) $class->curriculum_year, (int) $class->course_id);
+                $semester = $curriculumSemesters[$semesterKey] ?? ($class->course?->default_semester ?: '-');
+
+                $classesPayload[] = [
+                    'period_label' => (string) ($class->academicPeriod?->name ?: '-'),
+                    'course_code' => (string) ($class->course?->code ?: '-'),
+                    'course_name' => (string) ($class->course?->name ?: '-'),
+                    'class_name' => (string) $class->name,
+                    'lecturer_name' => $lecturerNames !== [] ? implode(', ', $lecturerNames) : '-',
+                    'study_program_name' => (string) ($class->studyProgram?->formatted_name ?: $class->studyProgram?->name ?: '-'),
+                    'sks' => LectureClassService::formatSksNumber($class->effective_credits),
+                    'semester' => (string) $semester,
+                    'meeting_total' => $meetingTotal,
+                    'rows' => $studentRows,
+                ];
+            }
+        }
+
+        return [
+            'title' => __('academic_reports.attendance_recap.toolbar_title'),
+            'heading' => __('academic_reports.attendance_recap.report_title'),
+            'orientation' => 'portrait',
+            'use_kop' => $useKop,
+            'show_kop' => $useKop,
+            'kop' => $kop,
+            'classes' => $classesPayload,
+            'back_url' => AttendanceRecapReportPage::getUrl([], panel: 'academic'),
+            'filename_slug' => 'rekap-presensi-mahasiswa',
+        ];
+    }
+
+    /**
+     * Build multi-student, multi-semester payload for Laporan > Mahasiswa > KHS Mahasiswa Kolektif
+     * (GET /academic/rep-khsmhskolektif).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildCollectiveKhsReportData(array $filters): array
+    {
+        $unitKey = filled($filters['unit'] ?? null)
+            ? (string) $filters['unit']
+            : (is_numeric($filters['study_program_id'] ?? null) ? (string) $filters['study_program_id'] : null);
+        $entryYear = filled($filters['entry_year'] ?? null) ? trim((string) $filters['entry_year']) : null;
+        $studentId = is_numeric($filters['student_id'] ?? null) ? (int) $filters['student_id'] : null;
+        $useSignature = $this->resolveBooleanFilter($filters, 'use_signature', 'show_signature', false);
+        $useKop = $this->resolveBooleanFilter($filters, 'use_kop', 'show_kop', true);
+
+        $kop = $this->buildInstitutionKop();
+        $students = $this->queryTranscriptStudents($unitKey, $entryYear, null, $studentId, null);
+        $printDateLabel = now()->locale(app()->getLocale())->translatedFormat('j F Y');
+        $cityDateLabel = $kop['city'] !== '' ? $kop['city'].', '.$printDateLabel : $printDateLabel;
+
+        $formattedStudents = [];
+        foreach ($students as $student) {
+            $student->loadMissing(['studyProgram.faculty', 'academicAdvisor', 'advisorLecturer']);
+            $collective = $this->transcriptAndKhsService->buildCollectiveKhsData($student);
+            $advisor = $this->resolveAdvisorForStudent($student, $student->resolveLatestSemesterStatus());
+
+            $kaprodiName = trim((string) ($student->studyProgram?->head_of_program_name ?: ''));
+            $kaprodiEmployee = null;
+            if ($kaprodiName !== '' && Schema::hasTable('academic_lecturers')) {
+                $kaprodiEmployee = Employee::query()
+                    ->withoutUnitScope()
+                    ->where('full_name', $kaprodiName)
+                    ->first()
+                    ?? Employee::query()
+                        ->withoutUnitScope()
+                        ->where('full_name', 'like', '%'.Str::limit($kaprodiName, 40, '').'%')
+                        ->first();
+            }
+
+            $idLabel = '';
+            $idNumber = '';
+            if ($kaprodiEmployee instanceof Employee) {
+                if (filled($kaprodiEmployee->nidn)) {
+                    $idLabel = 'NIDN.';
+                    $idNumber = (string) $kaprodiEmployee->nidn;
+                } elseif (filled($kaprodiEmployee->nip)) {
+                    $idLabel = 'NIP.';
+                    $idNumber = (string) $kaprodiEmployee->nip;
+                }
+            }
+
+            $sigUri = ($useSignature && $kaprodiEmployee instanceof Employee && filled($kaprodiEmployee->signature_path))
+                ? $this->encodePublicImageDataUri((string) $kaprodiEmployee->signature_path)
+                : null;
+
+            $semesters = [];
+            foreach ($collective['semesters'] ?? [] as $sem) {
+                $rows = [];
+                foreach ($sem['rows'] ?? [] as $row) {
+                    $rows[] = [
+                        'no' => (int) $row['no'],
+                        'course_name' => (string) $row['course_name'],
+                        'course_code' => (string) $row['course_code'],
+                        'sks' => (int) $row['credits'],
+                        'hm' => (string) ($row['grade_letter'] ?? ''),
+                        'nm' => (string) ($row['grade_point_id'] ?? ''),
+                        'kn' => (string) ($row['bobot_id'] ?? ''),
+                        'ket' => (string) ($row['notes'] ?? ''),
+                    ];
+                }
+
+                $semesters[] = [
+                    'heading' => __('academic_reports.collective_khs.semester_heading', [
+                        'semester' => (int) ($sem['semester_number'] ?? 1),
+                        'period' => (string) ($sem['period_name'] ?? '-'),
+                    ]),
+                    'rows' => $rows,
+                    'total_sks' => (int) ($sem['total_sks'] ?? 0),
+                    'total_kn' => (string) ($sem['total_bobot_id'] ?? '0,00'),
+                    'ips' => (string) ($sem['ips_id'] ?? '0,00'),
+                    'ipk' => (string) ($sem['ipk_id'] ?? '0,00'),
+                ];
+            }
+
+            $formattedStudents[] = [
+                'nim' => (string) ($student->nim ?: '-'),
+                'full_name' => (string) ($student->full_name ?: '-'),
+                'study_program_name' => (string) ($student->studyProgram?->formatted_name ?: $student->studyProgram?->name ?: '-'),
+                'advisor_name' => $advisor['name'],
+                'semesters' => $semesters,
+                'city' => $kop['city'],
+                'print_date_label' => $printDateLabel,
+                'city_date_label' => $cityDateLabel,
+                'study_program_head_title' => __('academic_reports.khs.kaprodi_title', [
+                    'program' => (string) ($student->studyProgram?->name ?: '-'),
+                ]),
+                'study_program_head_name' => $kaprodiName !== '' ? $kaprodiName : '........................................',
+                'study_program_head_id_label' => $idLabel,
+                'study_program_head_id_number' => $idNumber,
+                'study_program_head_id_full' => $idNumber !== '' ? trim($idLabel.' '.$idNumber) : '',
+                'signature_data_uri' => $sigUri,
+            ];
+        }
+
+        return [
+            'is_batch_report' => true,
+            'title' => __('academic_reports.collective_khs.toolbar_title'),
+            'heading' => __('academic_reports.collective_khs.report_title'),
+            'orientation' => 'portrait',
+            'use_kop' => $useKop,
+            'show_kop' => $useKop,
+            'use_signature' => $useSignature,
+            'kop' => $kop,
+            'students' => $formattedStudents,
+            'back_url' => CollectiveKhsReportPage::getUrl([], panel: 'academic'),
+            'filename_slug' => 'khs-mahasiswa-kolektif',
         ];
     }
 

@@ -4,23 +4,20 @@ namespace App\Filament\Academic\Pages\Reports;
 
 use App\Filament\Academic\Pages\Reports\Concerns\InteractsWithClassReportPage;
 use App\Models\Academic\Student;
-use App\Services\Academic\YudisiumParticipantService;
+use App\Services\Academic\AcademicReportService;
 use App\Services\Academic\YudisiumService;
 use BackedEnum;
-use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 
 /**
- * Report filter page for SIM Akademik
- * Laporan > Mahasiswa > Ijazah Mahasiswa (slug: repp-ijazah, heading: Ijazah Mahasiswa).
- *
- * Uses the locked $navigationParentItem ('academic.laporan.mahasiswa') nested sidebar pattern
- * sorted right after Transkrip Mahasiswa (3).
+ * Report filter page for SIM Akademik Laporan > Mahasiswa > Ijazah Mahasiswa
+ * (slug: repp-ijazah, upgraded in place to stream formal DomPDF diploma PDFs).
  *
  * @property-read Schema $form
  */
@@ -30,11 +27,11 @@ class StudentDiplomaReportPage extends Page implements HasForms
 
     protected static ?string $slug = 'repp-ijazah';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 10;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedAcademicCap;
 
-    protected string $view = 'filament.academic.pages.reports.class-report-filter';
+    protected string $view = 'filament.academic.pages.reports.academic-report-filter';
 
     public static function getNavigationParentItem(): ?string
     {
@@ -43,36 +40,30 @@ class StudentDiplomaReportPage extends Page implements HasForms
 
     public static function getNavigationLabel(): string
     {
-        return __('yudisium.reports.student_diploma.nav_label');
+        return __('academic_reports.diploma.nav_label');
     }
 
     public function getTitle(): string|Htmlable
     {
-        return __('yudisium.reports.student_diploma.title');
+        return __('academic_reports.diploma.title');
     }
 
     public function mount(): void
     {
+        $service = app(AcademicReportService::class);
         $yudisiumService = app(YudisiumService::class);
-        $participantService = app(YudisiumParticipantService::class);
 
-        $periodOptions = $yudisiumService->getYudisiumPeriodOptions();
-        $unitOptions = $yudisiumService->getUnitFilterOptions();
-        $entryYearOptions = $participantService->getEntryYearOptions();
-
-        $queryPeriod = request()->query('yudisium_period_id');
-        $periodId = is_numeric($queryPeriod) && array_key_exists((int) $queryPeriod, $periodOptions)
-            ? (int) $queryPeriod
-            : null;
+        $unitOptions = $service->getHierarchicalUnitOptions();
+        $yudisiumOptions = $yudisiumService->getYudisiumPeriodOptions();
 
         $queryUnit = request()->query('unit') ?? request()->query('unit_key');
         $unitKey = is_string($queryUnit) && array_key_exists($queryUnit, $unitOptions)
             ? $queryUnit
-            : $yudisiumService->resolveDefaultUnitKey();
+            : $service->resolveDefaultUnitKey();
 
-        $queryEntryYear = request()->query('entry_year');
-        $entryYear = is_string($queryEntryYear) && array_key_exists($queryEntryYear, $entryYearOptions)
-            ? $queryEntryYear
+        $queryPeriod = request()->query('yudisium_period_id');
+        $periodId = is_numeric($queryPeriod) && array_key_exists((int) $queryPeriod, $yudisiumOptions)
+            ? (int) $queryPeriod
             : null;
 
         $queryStudent = request()->query('student_id');
@@ -82,8 +73,7 @@ class StudentDiplomaReportPage extends Page implements HasForms
             'student_id' => $studentId,
             'unit' => $unitKey,
             'yudisium_period_id' => $periodId,
-            'entry_year' => $entryYear,
-            'use_kop' => true,
+            'entry_year' => null,
         ]);
     }
 
@@ -95,51 +85,59 @@ class StudentDiplomaReportPage extends Page implements HasForms
             ->columns(1)
             ->components([
                 Select::make('student_id')
-                    ->label(__('yudisium.reports.student_diploma.fields.student'))
-                    ->placeholder(__('yudisium.reports.student_diploma.placeholders.search_student'))
-                    ->helperText(__('yudisium.reports.student_diploma.helpers.student_optional'))
+                    ->label(__('academic_reports.diploma.fields.student'))
+                    ->placeholder(__('academic_reports.diploma.placeholders.student'))
+                    ->helperText(__('academic_reports.diploma.helpers.student_optional'))
                     ->searchable()
                     ->native(false)
-                    ->options(static fn (): array => app(YudisiumParticipantService::class)->searchStudentOptions('', 50))
-                    ->getSearchResultsUsing(static fn (string $search): array => app(YudisiumParticipantService::class)->searchStudentOptions($search, 50))
+                    ->options(static fn (Get $get): array => app(AcademicReportService::class)->searchStudentOptions(
+                        '',
+                        filled($get('unit')) ? (string) $get('unit') : null,
+                        filled($get('entry_year')) ? (string) $get('entry_year') : null,
+                        50,
+                    ))
+                    ->getSearchResultsUsing(static fn (string $search, Get $get): array => app(AcademicReportService::class)->searchStudentOptions(
+                        $search,
+                        filled($get('unit')) ? (string) $get('unit') : null,
+                        filled($get('entry_year')) ? (string) $get('entry_year') : null,
+                        50,
+                    ))
                     ->getOptionLabelUsing(static function (mixed $value): ?string {
                         if (! is_numeric($value)) {
                             return null;
                         }
-                        $student = Student::query()->withoutUnitScope()->with('studyProgram')->find((int) $value);
+                        $student = Student::query()->withoutUnitScope()->find((int) $value);
 
                         return $student instanceof Student
-                            ? app(YudisiumParticipantService::class)->formatStudentOptionLabel($student)
+                            ? app(AcademicReportService::class)->formatStudentOptionLabel($student)
                             : null;
                     })
                     ->nullable(),
 
                 Select::make('unit')
-                    ->label(__('yudisium.reports.student_diploma.fields.unit'))
-                    ->options(static fn (): array => app(YudisiumService::class)->getUnitFilterOptions())
+                    ->label(__('academic_reports.diploma.fields.unit'))
+                    ->options(static fn (): array => app(AcademicReportService::class)->getHierarchicalUnitOptions())
                     ->searchable()
                     ->native(false)
+                    ->live()
                     ->required(),
 
                 Select::make('yudisium_period_id')
-                    ->label(__('yudisium.reports.student_diploma.fields.yudisium_period'))
-                    ->placeholder(__('yudisium.reports.student_diploma.placeholders.select_period'))
+                    ->label(__('academic_reports.diploma.fields.yudisium_period'))
+                    ->placeholder(__('academic_reports.diploma.placeholders.yudisium_period'))
                     ->options(static fn (): array => app(YudisiumService::class)->getYudisiumPeriodOptions())
-                    ->searchable()
-                    ->native(false)
-                    ->required(),
-
-                Select::make('entry_year')
-                    ->label(__('yudisium.reports.student_diploma.fields.entry_year'))
-                    ->placeholder(__('yudisium.reports.student_diploma.placeholders.select_entry_year'))
-                    ->options(static fn (): array => app(YudisiumParticipantService::class)->getEntryYearOptions())
                     ->searchable()
                     ->native(false)
                     ->nullable(),
 
-                Checkbox::make('use_kop')
-                    ->label(__('academic.reports.common.fields.use_kop'))
-                    ->default(true),
+                Select::make('entry_year')
+                    ->label(__('academic_reports.diploma.fields.entry_year'))
+                    ->placeholder(__('academic_reports.diploma.placeholders.entry_year'))
+                    ->options(static fn (): array => app(AcademicReportService::class)->getCohortYearOptions())
+                    ->searchable()
+                    ->native(false)
+                    ->live()
+                    ->nullable(),
             ]);
     }
 
@@ -150,7 +148,6 @@ class StudentDiplomaReportPage extends Page implements HasForms
             'unit_key' => $state['unit'] ?? null,
             'yudisium_period_id' => $state['yudisium_period_id'] ?? null,
             'entry_year' => $state['entry_year'] ?? null,
-            'use_kop' => ! empty($state['use_kop']) ? '1' : '0',
         ], static fn (mixed $v): bool => $v !== null && $v !== '');
 
         return route('academic.reports.student-diploma', $params);

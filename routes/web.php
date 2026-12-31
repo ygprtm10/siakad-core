@@ -287,6 +287,10 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->grou
     Route::get('rep-terancamdo', [AcademicReportController::class, 'dropoutRisk'])->name('dropout-risk');
     Route::get('rep-cekalmhs', [AcademicReportController::class, 'studentBlocks'])->name('student-blocks');
     Route::get('rep-transkripsmt', [AcademicReportController::class, 'temporaryTranscript'])->name('temporary-transcript');
+    Route::get('rep-krsmhs', [AcademicReportController::class, 'krsStatus'])->name('krs-status');
+    Route::get('rep-ktm', [AcademicReportController::class, 'studentCard'])->name('student-card');
+    Route::get('rep-rekapabsenmhs', [AcademicReportController::class, 'attendanceRecap'])->name('attendance-recap');
+    Route::get('rep-khsmhskolektif', [AcademicReportController::class, 'collectiveKhs'])->name('collective-khs');
     Route::get('rep-nilaikuliah', [AcademicClassReportController::class, 'lectureGrades'])->name('lecture-grades');
     Route::get('rep-nilaimhs', [AcademicClassReportController::class, 'studentGrades'])->name('student-grades');
     Route::get('rep-distribusinilai', [AcademicClassReportController::class, 'gradeDistribution'])->name('grade-distribution');
@@ -308,7 +312,7 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->grou
     Route::get('rep-totalmhsskripsi', [FinalThesisReportController::class, 'totalStudents'])->name('final-thesis-total-students');
     Route::get('rep-yudisium', [YudisiumDocumentReportController::class, 'yudisiumList'])->name('yudisium-list');
     Route::get('rep-transkrip', [AcademicReportController::class, 'transcript'])->name('student-transcript');
-    Route::get('rep-ijazah', [YudisiumDocumentReportController::class, 'studentDiploma'])->name('student-diploma');
+    Route::get('rep-ijazah', [AcademicReportController::class, 'diploma'])->name('student-diploma');
     Route::get('rep-kegiatanpendukung', [SupportingActivityController::class, 'report'])->name('supporting-activities');
 });
 

@@ -293,13 +293,130 @@ class AcademicReportController extends Controller
     }
 
     /**
+     * Render Laporan > Mahasiswa > Ijazah Mahasiswa (rep-ijazah, streams A4 landscape PDF by default).
+     */
+    public function diploma(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'student_id' => ['nullable', 'integer'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'yudisium_period_id' => ['nullable', 'integer'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'format' => ['nullable', 'in:html,pdf'],
+        ]);
+
+        $report = $this->reportService->buildDiplomaPdfData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_ijazah', $report, defaultFormat: 'pdf');
+    }
+
+    /**
+     * Render Laporan > Mahasiswa > Status KRS Mahasiswa (rep-krsmhs).
+     */
+    public function krsStatus(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'period_id' => ['nullable', 'integer'],
+            'academic_period_id' => ['nullable', 'integer'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'lecture_system_id' => ['nullable', 'integer'],
+            'study_system' => ['nullable', 'integer'],
+            'krs_status' => ['nullable', 'in:not_taken,taken'],
+            'krs_validation' => ['nullable', 'in:unvalidated,validated'],
+            'below_sks_limit' => ['nullable'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildKrsStatusReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_krsmhs', $report);
+    }
+
+    /**
+     * Render Laporan > Mahasiswa > KTM Per Mahasiswa (rep-ktm, streams A4 portrait CR80 PDF by default).
+     */
+    public function studentCard(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'student_id' => ['nullable', 'integer'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'entry_period_id' => ['nullable', 'integer'],
+            'valid_until' => ['nullable', 'date'],
+            'format' => ['nullable', 'in:html,pdf'],
+        ]);
+
+        $report = $this->reportService->buildStudentCardPdfData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_ktm', $report, defaultFormat: 'pdf');
+    }
+
+    /**
+     * Render Laporan > Mahasiswa > Rekap Absensi Mahasiswa (rep-rekapabsenmhs).
+     */
+    public function attendanceRecap(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'unit' => ['nullable', 'string', 'max:100'],
+            'study_program_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'academic_period_id' => ['nullable', 'integer'],
+            'lecturer_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildAttendanceRecapReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_rekapabsenmhs', $report);
+    }
+
+    /**
+     * Render Laporan > Mahasiswa > KHS Mahasiswa Kolektif (rep-khsmhskolektif).
+     */
+    public function collectiveKhs(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'unit' => ['nullable', 'string', 'max:100'],
+            'study_program_id' => ['nullable', 'integer'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'student_id' => ['nullable', 'integer'],
+            'use_signature' => ['nullable'],
+            'show_signature' => ['nullable'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildCollectiveKhsReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_khsmhskolektif', $report);
+    }
+
+    /**
      * Stream DomPDF A4 PDF when format=pdf and DomPDF is installed, or render HTML print view.
      *
      * @param  array<string, mixed>  $report
      */
-    private function respond(Request $request, string $view, array $report): Response
+    private function respond(Request $request, string $view, array $report, string $defaultFormat = 'html'): Response
     {
-        $format = strtolower((string) $request->query('format', 'html'));
+        $format = strtolower((string) $request->query('format', $defaultFormat));
         $slug = (string) ($report['filename_slug'] ?? 'laporan-akademik');
         $orientation = (string) ($report['orientation'] ?? 'portrait');
 

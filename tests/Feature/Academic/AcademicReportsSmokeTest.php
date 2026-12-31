@@ -3,15 +3,21 @@
 namespace Tests\Feature\Academic;
 
 use App\Enums\UserRole;
+use App\Filament\Academic\Pages\Reports\AttendanceRecapReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceSheetReportPage;
+use App\Filament\Academic\Pages\Reports\CollectiveKhsReportPage;
 use App\Filament\Academic\Pages\Reports\DropoutRiskReportPage;
 use App\Filament\Academic\Pages\Reports\KhsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsReportPage;
+use App\Filament\Academic\Pages\Reports\KrsStatusReportPage;
 use App\Filament\Academic\Pages\Reports\StudentBlocksReportPage;
+use App\Filament\Academic\Pages\Reports\StudentCardReportPage;
+use App\Filament\Academic\Pages\Reports\StudentDiplomaReportPage;
 use App\Filament\Academic\Pages\Reports\StudentListReportPage;
 use App\Filament\Academic\Pages\Reports\StudentTranscriptReportPage;
 use App\Filament\Academic\Pages\Reports\TemporaryTranscriptReportPage;
 use App\Filament\Academic\Pages\Reports\TransferStudentsReportPage;
+use App\Models\Academic\AcademicAppSetting;
 use App\Models\Academic\Course;
 use App\Models\Academic\Curriculum;
 use App\Models\Academic\Employee;
@@ -20,6 +26,7 @@ use App\Models\Academic\LectureClass;
 use App\Models\Academic\LectureClassEnrollment;
 use App\Models\Academic\LectureClassLecturer;
 use App\Models\Academic\LectureClassSession;
+use App\Models\Academic\LectureClassSessionStudentAttendance;
 use App\Models\Academic\LectureClassWeeklySchedule;
 use App\Models\Academic\Student;
 use App\Models\Academic\StudentSemesterStatus;
@@ -28,6 +35,8 @@ use App\Models\Reference\RefLearningSystem;
 use App\Models\Reference\StudyProgram;
 use App\Models\User;
 use App\Services\Academic\TransferStudentService;
+use App\Settings\CampusSettings;
+use Illuminate\Support\Facades\Storage;
 use Database\Seeders\AcademicSeeder;
 use Database\Seeders\CurriculumYearSeeder;
 use Database\Seeders\EmployeeSeeder;
@@ -68,6 +77,10 @@ class AcademicReportsSmokeTest extends TestCase
     private Student $student;
 
     private Student $studentTwo;
+
+    private Student $studentNoKrs;
+
+    private LectureClassSession $session;
 
     protected function setUp(): void
     {
@@ -187,7 +200,7 @@ class AcademicReportsSmokeTest extends TestCase
             'sort_order' => 1,
         ]);
 
-        LectureClassSession::query()->create([
+        $this->session = LectureClassSession::query()->create([
             'lecture_class_id' => $this->lectureClass->getKey(),
             'session_number' => 1,
             'session_date' => '2026-09-07',
@@ -281,6 +294,98 @@ class AcademicReportsSmokeTest extends TestCase
             'gpa' => 3.50,
             'status' => 'active',
             'status_code' => 'A',
+        ]);
+
+        $studentThreeUser = User::factory()->create([
+            'name' => 'Synthetic Student NoKrs',
+            'username' => '2026990003',
+            'email' => 'synthetic.student.03@campus.test',
+            'locale' => 'id',
+            'is_active' => true,
+        ]);
+
+        $this->studentNoKrs = Student::query()->withoutUnitScope()->create([
+            'user_id' => $studentThreeUser->getKey(),
+            'study_program_id' => $this->studyProgram->getKey(),
+            'curriculum_id' => $curriculum->getKey(),
+            'entry_period_id' => $this->period->getKey(),
+            'advisor_lecturer_id' => $this->advisor->getKey(),
+            'academic_advisor_id' => $this->advisor->getKey(),
+            'nim' => '2026990003',
+            'full_name' => 'Synthetic Student NoKrs',
+            'cohort_year' => 2026,
+            'current_semester' => 1,
+            'status' => 'active',
+            'status_code' => 'A',
+        ]);
+
+        // Student One: 2nd chronological semester enrollment for KHS Kolektif testing
+        $priorPeriod = AcademicPeriod::query()->firstOrCreate(
+            ['code' => '20252'],
+            [
+                'name' => '2025 Genap',
+                'academic_year' => '2025/2026',
+                'semester_type' => 2,
+                'is_active' => false,
+            ],
+        );
+
+        $priorClass = LectureClass::query()->withoutUnitScope()->create([
+            'ref_academic_period_id' => $priorPeriod->getKey(),
+            'study_program_id' => $this->studyProgram->getKey(),
+            'curriculum_year' => '2026',
+            'course_id' => $this->course->getKey(),
+            'name' => 'SYN-PREV',
+            'lecture_system_id' => $learningSystem->getKey(),
+            'capacity' => 40,
+            'enrolled_count' => 1,
+            'meeting_count' => 16,
+            'is_grade_locked' => true,
+            'is_grade_published' => true,
+        ]);
+
+        StudentSemesterStatus::query()->create([
+            'student_id' => $this->student->getKey(),
+            'ref_academic_period_id' => $priorPeriod->getKey(),
+            'semester_number' => 2,
+            'status_code' => 'A',
+            'status' => StudentSemesterStatus::STATUS_ACTIVE,
+            'semester_credits' => 3,
+            'ips' => 3.50,
+            'ipk' => 3.50,
+        ]);
+
+        LectureClassEnrollment::query()->create([
+            'lecture_class_id' => $priorClass->getKey(),
+            'student_id' => $this->student->getKey(),
+            'student_nim' => $this->student->nim,
+            'student_name' => $this->student->full_name,
+            'study_program_id' => $this->studyProgram->getKey(),
+            'entry_year' => '2026',
+            'krs_status' => LectureClassEnrollment::KRS_STATUS_APPROVED,
+            'final_score' => 81.00,
+            'grade_letter' => 'B+',
+            'grade_point' => 3.50,
+            'is_passed' => true,
+        ]);
+
+        // Valid & invalid attendance records for Rekap Absensi Mahasiswa
+        LectureClassSessionStudentAttendance::query()->create([
+            'lecture_class_session_id' => $this->session->getKey(),
+            'student_id' => $this->student->getKey(),
+            'student_nim' => $this->student->nim,
+            'student_name' => $this->student->full_name,
+            'status' => LectureClassSessionStudentAttendance::STATUS_PRESENT,
+            'is_valid' => true,
+        ]);
+
+        LectureClassSessionStudentAttendance::query()->create([
+            'lecture_class_session_id' => $this->session->getKey(),
+            'student_id' => $this->studentTwo->getKey(),
+            'student_nim' => $this->studentTwo->nim,
+            'student_name' => $this->studentTwo->full_name,
+            'status' => LectureClassSessionStudentAttendance::STATUS_ABSENT,
+            'is_valid' => false,
         ]);
 
         FinalThesis::query()->create([
@@ -419,7 +524,17 @@ class AcademicReportsSmokeTest extends TestCase
             ->assertSee('Daftar Cekal')
             ->assertSee('/academic/repp-cekalmhs')
             ->assertSee('Transkrip Sementara')
-            ->assertSee('/academic/repp-transkripsmt');
+            ->assertSee('/academic/repp-transkripsmt')
+            ->assertSee('Ijazah Mahasiswa')
+            ->assertSee('/academic/repp-ijazah')
+            ->assertSee('Status KRS Mahasiswa')
+            ->assertSee('/academic/repp-krsmhs')
+            ->assertSee('KTM Per Mahasiswa')
+            ->assertSee('/academic/repp-ktm')
+            ->assertSee('Rekap Absensi Mahasiswa')
+            ->assertSee('/academic/repp-rekapabsenmhs')
+            ->assertSee('KHS Mahasiswa Kolektif')
+            ->assertSee('/academic/repp-khsmhskolektif');
     }
 
     public function test_all_initial_five_filter_pages_return_200_and_student_list_enforces_max_two_entry_periods(): void
@@ -800,6 +915,179 @@ class AcademicReportsSmokeTest extends TestCase
         ]));
         $tempPdf->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $tempPdf->headers->get('content-type'));
+    }
+
+    public function test_batch_three_five_filter_pages_and_pdf_print_endpoints_work_end_to_end(): void
+    {
+        // Configure synthetic city so we verify dynamic issue_city (NOT hardcoded Jakarta)
+        $campus = app(CampusSettings::class);
+        $campus->address = 'Jl. Sintetik Raya No. 1, Syntheticopolis';
+        $campus->save();
+
+        // 1. All 5 filter pages return HTTP 200
+        $this->get('/academic/repp-ijazah')
+            ->assertOk()
+            ->assertSee('Ijazah Mahasiswa')
+            ->assertSee('Tampilkan')
+            ->assertSee('Lihat di Tab Baru');
+
+        $this->get('/academic/repp-krsmhs')
+            ->assertOk()
+            ->assertSee('Laporan Status KRS')
+            ->assertSee('Belum KRS')
+            ->assertSee('Sudah KRS');
+
+        $this->get('/academic/repp-ktm')
+            ->assertOk()
+            ->assertSee('KTM Mahasiswa')
+            ->assertSee('Berlaku Sampai');
+
+        $this->get('/academic/repp-rekapabsenmhs')
+            ->assertOk()
+            ->assertSee('Rekap Presensi Mahasiswa')
+            ->assertSee('Program Studi');
+
+        $this->get('/academic/repp-khsmhskolektif')
+            ->assertOk()
+            ->assertSee('KHS Mahasiswa Kolektif')
+            ->assertSee('Tanda Tangan');
+
+        foreach ([
+            StudentDiplomaReportPage::class,
+            KrsStatusReportPage::class,
+            StudentCardReportPage::class,
+            AttendanceRecapReportPage::class,
+            CollectiveKhsReportPage::class,
+        ] as $pageClass) {
+            Livewire::test($pageClass)
+                ->call('openInNewTab')
+                ->assertHasNoFormErrors()
+                ->assertDispatched('open-report-tab');
+        }
+
+        // 2. GET /academic/rep-ijazah: default PDF stream + HTML verification with dynamic city
+        $diplomaPdf = $this->get('/academic/rep-ijazah?'.http_build_query([
+            'entry_year' => '2026',
+        ]));
+        $diplomaPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $diplomaPdf->headers->get('content-type'));
+
+        $this->get('/academic/rep-ijazah?'.http_build_query([
+            'entry_year' => '2026',
+            'format' => 'html',
+        ]))
+            ->assertOk()
+            ->assertSee('IJAZAH')
+            ->assertSee('TERAKREDITASI')
+            ->assertSee('Dekan,')
+            ->assertSee('Rektor,')
+            ->assertSee('Syntheticopolis')
+            ->assertDontSee('Jakarta')
+            ->assertSee('Synthetic Student One');
+
+        // 3. GET /academic/rep-krsmhs: 9 headers + Belum KRS vs Sudah KRS filtering
+        $this->get('/academic/rep-krsmhs?'.http_build_query([
+            'period_id' => $this->period->getKey(),
+            'krs_status' => 'not_taken',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN DAFTAR STATUS KRS MAHASISWA - BELUM KRS')
+            ->assertSee('NIM')
+            ->assertSee('NAMA')
+            ->assertSee('PRODI')
+            ->assertSee('Dosen Wali')
+            ->assertSee('STATUS MHS')
+            ->assertSee('STATUS SMT')
+            ->assertSee('JUMLAH SKS')
+            ->assertSee('BATAS SKS')
+            ->assertSee('Synthetic Student NoKrs')
+            ->assertDontSee('Synthetic Student One');
+
+        $this->get('/academic/rep-krsmhs?'.http_build_query([
+            'period_id' => $this->period->getKey(),
+            'krs_status' => 'taken',
+            'krs_validation' => 'unvalidated',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN DAFTAR STATUS KRS MAHASISWA - SUDAH KRS')
+            ->assertSee('Synthetic Student One')
+            ->assertDontSee('Synthetic Student NoKrs');
+
+        // 4. GET /academic/rep-ktm: default PDF stream + graceful fallback + uploaded background test
+        $ktmPdf = $this->get('/academic/rep-ktm?'.http_build_query([
+            'entry_period_id' => $this->period->getKey(),
+        ]));
+        $ktmPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $ktmPdf->headers->get('content-type'));
+
+        // Graceful fallback when KTM background is unset
+        $this->get('/academic/rep-ktm?'.http_build_query([
+            'entry_period_id' => $this->period->getKey(),
+            'format' => 'html',
+        ]))
+            ->assertOk()
+            ->assertSee('Synthetic Student One')
+            ->assertSee('Synthetic Student Two')
+            ->assertSee('Berlaku selama menjadi Mahasiswa')
+            ->assertDontSee('alt="KTM Background"', false);
+
+        // Uploaded KTM background rendered as base64 data URI when configured in academic_app_settings
+        Storage::fake('public');
+        $tinyPng = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+        Storage::disk('public')->put('ktm-backgrounds/synthetic-bg.png', $tinyPng);
+        AcademicAppSetting::current()->update([
+            'ktm_front_bg_path' => 'ktm-backgrounds/synthetic-bg.png',
+        ]);
+
+        $this->get('/academic/rep-ktm?'.http_build_query([
+            'entry_period_id' => $this->period->getKey(),
+            'valid_until' => '2029-12-31',
+            'format' => 'html',
+        ]))
+            ->assertOk()
+            ->assertSee('alt="KTM Background"', false)
+            ->assertSee('data:image/png;base64,', false)
+            ->assertSee('Berlaku sampai');
+
+        // 5. GET /academic/rep-rekapabsenmhs: grouped Valid/Tidak Valid A/H/I/S + Persentase Kehadiran (%)
+        $this->get('/academic/rep-rekapabsenmhs?'.http_build_query([
+            'period_id' => $this->period->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('REKAP PRESENSI MAHASISWA')
+            ->assertSee('Valid')
+            ->assertSee('Tidak Valid')
+            ->assertSee('Persentase Kehadiran (%)')
+            ->assertSee('SYN101')
+            ->assertSee('Synthetic Student One');
+
+        // 6. GET /academic/rep-khsmhskolektif: multi-semester KHS Kolektif HTML + PDF
+        $this->get('/academic/rep-khsmhskolektif?'.http_build_query([
+            'student_id' => $this->student->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('KARTU HASIL STUDI (KHS) Kolektif')
+            ->assertSee('2025 Genap')
+            ->assertSee((string) $this->period->name)
+            ->assertSee('Indeks Prestasi Semester (IPS)')
+            ->assertSee('Indeks Prestasi Komulatif (IPK)')
+            ->assertSee('Ketua Prodi')
+            ->assertSee('Synthetic Student One');
+
+        $collectivePdf = $this->get('/academic/rep-khsmhskolektif?'.http_build_query([
+            'student_id' => $this->student->getKey(),
+            'format' => 'pdf',
+        ]));
+        $collectivePdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $collectivePdf->headers->get('content-type'));
     }
 
     public function test_disabling_use_kop_cleanly_omits_kop_header_across_reports(): void

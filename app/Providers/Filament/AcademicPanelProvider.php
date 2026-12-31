@@ -7,8 +7,10 @@ use App\Filament\Academic\Pages\CourseReportPage;
 use App\Filament\Academic\Pages\GradeAssignments;
 use App\Filament\Academic\Pages\Reports\AdvisorDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\AdvisorStudentsReportPage;
+use App\Filament\Academic\Pages\Reports\AttendanceRecapReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceSheetReportPage;
 use App\Filament\Academic\Pages\Reports\ClassJournalReportPage;
+use App\Filament\Academic\Pages\Reports\CollectiveKhsReportPage;
 use App\Filament\Academic\Pages\Reports\DropoutRiskReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisExamGradesReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisExamScheduleReportPage;
@@ -23,6 +25,7 @@ use App\Filament\Academic\Pages\Reports\KmGradesByClassReportPage;
 use App\Filament\Academic\Pages\Reports\KmGradesByStudentReportPage;
 use App\Filament\Academic\Pages\Reports\KmStudentKrsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsReportPage;
+use App\Filament\Academic\Pages\Reports\KrsStatusReportPage;
 use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
 use App\Filament\Academic\Pages\Reports\ManualReportPage;
 use App\Filament\Academic\Pages\Reports\SkkmReportPage;
@@ -30,6 +33,7 @@ use App\Filament\Academic\Pages\Reports\SkpiListReportPage;
 use App\Filament\Academic\Pages\Reports\StudentAcademicStatusReportPage;
 use App\Filament\Academic\Pages\Reports\StudentAchievementRecapReportPage;
 use App\Filament\Academic\Pages\Reports\StudentBlocksReportPage;
+use App\Filament\Academic\Pages\Reports\StudentCardReportPage;
 use App\Filament\Academic\Pages\Reports\StudentDiplomaReportPage;
 use App\Filament\Academic\Pages\Reports\StudentGradesReportPage;
 use App\Filament\Academic\Pages\Reports\StudentListReportPage;
@@ -391,7 +395,11 @@ class AcademicPanelProvider extends PanelProvider
                         || StudentTranscriptReportPage::canAccess()
                         || StudentBlocksReportPage::canAccess()
                         || TemporaryTranscriptReportPage::canAccess()
-                        || StudentDiplomaReportPage::canAccess()),
+                        || StudentDiplomaReportPage::canAccess()
+                        || KrsStatusReportPage::canAccess()
+                        || StudentCardReportPage::canAccess()
+                        || AttendanceRecapReportPage::canAccess()
+                        || CollectiveKhsReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.reports.parents.nilai'))
                     ->key('academic.laporan.nilai')
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))
