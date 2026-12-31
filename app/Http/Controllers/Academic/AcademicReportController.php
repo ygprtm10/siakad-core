@@ -1064,6 +1064,150 @@ class AcademicReportController extends Controller
     }
 
     /**
+     * Render Laporan > Dosen > Rekap Jadwal Mengajar Dosen (rep-rekapmengajar).
+     */
+    public function lecturerScheduleRecap(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'study_program_id' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'curriculum_year' => ['nullable', 'string', 'max:20'],
+            'study_system' => ['nullable', 'integer'],
+            'lecture_system_id' => ['nullable', 'integer'],
+            'lecture_class_id' => ['nullable', 'integer'],
+            'lecturer_id' => ['nullable', 'integer'],
+            'show_total_sks' => ['nullable'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildLecturerTeachingScheduleRecapData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_rekapmengajar', $report);
+    }
+
+    /**
+     * Render Laporan > Dosen > Distribusi Dosen Wali (rep-distribusidosenwali, HTML/PDF/XLSX).
+     */
+    public function advisorDistribution(Request $request): Response|StreamedResponse
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'study_program_id' => ['nullable', 'string', 'max:100'],
+            'format' => ['nullable', 'in:html,pdf,xlsx'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildAdvisorDistributionReportData(array_merge($request->query(), $validated));
+
+        if (strtolower((string) $request->query('format', 'html')) === 'xlsx') {
+            return $this->classReportService->streamExcelExport(
+                (string) $report['title'],
+                (array) ($report['excel_headers'] ?? []),
+                (array) ($report['excel_rows'] ?? []),
+                ((string) ($report['filename_slug'] ?? 'distribusi-dosen-wali')).'.xlsx',
+            );
+        }
+
+        return $this->respond($request, 'academic.reports.rep_distribusidosenwali', $report);
+    }
+
+    /**
+     * Render Laporan > Dosen > Jurnal Perwalian (rep-jurnalperwalian).
+     */
+    public function advisingJournal(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'lecturer_id' => ['nullable', 'integer'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'cohort_year' => ['nullable', 'string', 'max:10'],
+            'student_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildAdvisingJournalReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_jurnalperwalian', $report);
+    }
+
+    /**
+     * Render Laporan > Dosen > Dosen Pembimbing (rep-dpa, HTML/PDF/XLSX).
+     */
+    public function supervisorStudents(Request $request): Response|StreamedResponse
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'study_program_id' => ['nullable', 'string', 'max:100'],
+            'guidance_type' => ['nullable', 'string', 'max:40'],
+            'lecturer_id' => ['nullable', 'integer'],
+            'employee_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf,xlsx'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildSupervisorReportData(array_merge($request->query(), $validated));
+
+        if (strtolower((string) $request->query('format', 'html')) === 'xlsx') {
+            return $this->classReportService->streamExcelExport(
+                (string) $report['title'],
+                (array) ($report['excel_headers'] ?? []),
+                (array) ($report['excel_rows'] ?? []),
+                ((string) ($report['filename_slug'] ?? 'dosen-pembimbing')).'.xlsx',
+            );
+        }
+
+        return $this->respond($request, 'academic.reports.rep_dpa', $report);
+    }
+
+    /**
+     * Render Laporan > Dosen > Honorarium Dosen (rep-honordosen).
+     */
+    public function lecturerHonorarium(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'start_date' => ['nullable', 'string', 'max:30'],
+            'end_date' => ['nullable', 'string', 'max:30'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'employee_types' => ['nullable'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildLecturerHonorariumReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_honordosen', $report);
+    }
+
+    /**
      * Stream DomPDF A4 PDF when format=pdf and DomPDF is installed, or render HTML print view.
      *
      * @param  array<string, mixed>  $report

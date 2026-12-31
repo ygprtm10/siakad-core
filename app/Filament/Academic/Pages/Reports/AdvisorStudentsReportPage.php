@@ -3,9 +3,9 @@
 namespace App\Filament\Academic\Pages\Reports;
 
 use App\Filament\Academic\Pages\Reports\Concerns\InteractsWithClassReportPage;
-use App\Services\Academic\AcademicAdvisorReportService;
 use App\Services\Academic\AcademicAdvisorService;
 use App\Services\Academic\AcademicClassReportService;
+use App\Services\Academic\AcademicReportService;
 use App\Services\Academic\SemesterStatusService;
 use BackedEnum;
 use Filament\Forms\Components\Checkbox;
@@ -30,11 +30,11 @@ class AdvisorStudentsReportPage extends Page implements HasForms
 
     protected static ?string $slug = 'repp-dpa';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 9;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
 
-    protected string $view = 'filament.academic.pages.reports.class-report-filter';
+    protected string $view = 'filament.academic.pages.reports.academic-report-filter';
 
     public static function getNavigationParentItem(): ?string
     {
@@ -68,7 +68,7 @@ class AdvisorStudentsReportPage extends Page implements HasForms
             : $semesterService->resolveDefaultUnitKey();
 
         $this->form->fill([
-            'guidance_type' => AcademicAdvisorReportService::GUIDANCE_ACADEMIC_ADVISOR,
+            'guidance_type' => 'academic',
             'period_id' => $periodId,
             'unit' => $unitKey,
             'employee_id' => null,
@@ -86,8 +86,8 @@ class AdvisorStudentsReportPage extends Page implements HasForms
             ->components([
                 Select::make('guidance_type')
                     ->label(__('academic.reports.advisor_students.fields.guidance_type'))
-                    ->options(static fn (): array => AcademicAdvisorReportService::guidanceTypeOptions())
-                    ->default(AcademicAdvisorReportService::GUIDANCE_ACADEMIC_ADVISOR)
+                    ->options(static fn (): array => AcademicReportService::supervisorGuidanceTypeOptions())
+                    ->default('academic')
                     ->native(false)
                     ->required(),
 
@@ -129,10 +129,13 @@ class AdvisorStudentsReportPage extends Page implements HasForms
     protected function buildReportUrl(array $state): string
     {
         $params = array_filter([
-            'guidance_type' => $state['guidance_type'] ?? AcademicAdvisorReportService::GUIDANCE_ACADEMIC_ADVISOR,
+            'guidance_type' => $state['guidance_type'] ?? 'academic',
+            'academic_period_id' => $state['period_id'] ?? null,
             'period_id' => $state['period_id'] ?? null,
             'unit' => $state['unit'] ?? null,
+            'unit_key' => $state['unit'] ?? null,
             'employee_id' => $state['employee_id'] ?? null,
+            'lecturer_id' => $state['employee_id'] ?? null,
             'format' => $state['format'] ?? 'html',
             'use_kop' => ! empty($state['use_kop']) ? '1' : '0',
         ], static fn (mixed $value): bool => $value !== null && $value !== '');

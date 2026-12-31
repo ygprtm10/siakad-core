@@ -4,6 +4,7 @@ namespace App\Filament\Academic\Pages\Reports;
 
 use App\Filament\Academic\Pages\Reports\Concerns\InteractsWithClassReportPage;
 use App\Services\Academic\AcademicClassReportService;
+use App\Services\Academic\AcademicReportService;
 use App\Services\Academic\SemesterStatusService;
 use BackedEnum;
 use Filament\Forms\Components\Checkbox;
@@ -32,7 +33,7 @@ class AdvisorDistributionReportPage extends Page implements HasForms
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChartBar;
 
-    protected string $view = 'filament.academic.pages.reports.class-report-filter';
+    protected string $view = 'filament.academic.pages.reports.academic-report-filter';
 
     public static function getNavigationParentItem(): ?string
     {
@@ -110,8 +111,10 @@ class AdvisorDistributionReportPage extends Page implements HasForms
     protected function buildReportUrl(array $state): string
     {
         $params = array_filter([
+            'academic_period_id' => $state['period_id'] ?? null,
             'period_id' => $state['period_id'] ?? null,
             'unit' => $state['unit'] ?? null,
+            'unit_key' => $state['unit'] ?? null,
             'format' => $state['format'] ?? 'html',
             'use_kop' => ! empty($state['use_kop']) ? '1' : '0',
         ], static fn (mixed $value): bool => $value !== null && $value !== '');

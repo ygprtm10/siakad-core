@@ -4,6 +4,9 @@ namespace Tests\Feature\Academic;
 
 use App\Enums\UserRole;
 use App\Filament\Academic\Pages\CourseReportPage;
+use App\Filament\Academic\Pages\Reports\AdvisingJournalReportPage;
+use App\Filament\Academic\Pages\Reports\AdvisorDistributionReportPage;
+use App\Filament\Academic\Pages\Reports\AdvisorStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceFillReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceMonitoringReportPage;
 use App\Filament\Academic\Pages\Reports\AttendancePercentageReportPage;
@@ -23,8 +26,10 @@ use App\Filament\Academic\Pages\Reports\KrsDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\KrsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsStatusReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerAttendanceRecapReportPage;
+use App\Filament\Academic\Pages\Reports\LecturerHonorariumReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerListReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerRatioReportPage;
+use App\Filament\Academic\Pages\Reports\LecturerScheduleRecapReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerSemesterScheduleReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerTeachingSkReportPage;
 use App\Filament\Academic\Pages\Reports\QuestionnaireReportPage;
@@ -53,6 +58,7 @@ use App\Models\Academic\LectureClassSession;
 use App\Models\Academic\LectureClassSessionStudentAttendance;
 use App\Models\Academic\LectureClassWeeklySchedule;
 use App\Models\Academic\Student;
+use App\Models\Academic\StudentConsultationNote;
 use App\Models\Academic\StudentSemesterStatus;
 use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\RefLearningSystem;
@@ -2125,5 +2131,233 @@ class AcademicReportsSmokeTest extends TestCase
         ]));
         $teachingSkPdf->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $teachingSkPdf->headers->get('content-type'));
+    }
+
+    public function test_laporan_dosen_items_six_to_ten_sidebar_ordering_filter_pages_and_outputs(): void
+    {
+        // Mark session 1 completed and add a 2nd completed session in Sep 2026 so REALISASI = 3 SKS x 2 sessions = 6.
+        $this->session->update([
+            'session_date' => '2026-09-07',
+            'status' => LectureClassSession::STATUS_COMPLETED,
+        ]);
+
+        LectureClassSession::query()->create([
+            'lecture_class_id' => $this->lectureClass->getKey(),
+            'session_number' => 2,
+            'session_date' => '2026-09-14',
+            'start_time' => '08:00:00',
+            'end_time' => '10:30:00',
+            'status' => LectureClassSession::STATUS_COMPLETED,
+        ]);
+
+        // Add a synthetic advising consultation note for Jurnal Perwalian verification.
+        $akm = StudentSemesterStatus::query()
+            ->where('student_id', $this->student->getKey())
+            ->where('ref_academic_period_id', $this->period->getKey())
+            ->firstOrFail();
+
+        StudentConsultationNote::query()->create([
+            'student_semester_status_id' => $akm->getKey(),
+            'student_id' => $this->student->getKey(),
+            'advisor_employee_id' => $this->advisor->getKey(),
+            'consultation_date' => '2026-09-02',
+            'notes' => 'Synthetic KRS study plan consultation topic',
+        ]);
+
+        // 1. Sidebar ordering on GET /academic under Laporan > Dosen includes items 1..10 in exact order
+        $this->get('/academic')
+            ->assertOk()
+            ->assertSeeInOrder([
+                'Jadwal Mengajar Semester Dosen',
+                'Daftar Dosen',
+                'Rasio Dosen',
+                'Rekap Presensi Dosen',
+                'SK Jadwal Mengajar Dosen',
+                'Rekap Jadwal Mengajar Dosen',
+                'Distribusi Dosen Wali',
+                'Jurnal Perwalian',
+                'Dosen Pembimbing',
+                'Honorarium Dosen',
+            ]);
+
+        // 2. All 5 filter pages return 200 and dispatch open-report-tab cleanly
+        $this->get('/academic/repp-rekapmengajar')
+            ->assertOk()
+            ->assertSee('Rekap Jadwal Mengajar Dosen')
+            ->assertSee('Tampilkan Total SKS');
+
+        $this->get('/academic/repp-distribusidosenwali')
+            ->assertOk()
+            ->assertSee('Distribusi Dosen Wali')
+            ->assertSee('Tampilkan')
+            ->assertSee('Lihat di Tab Baru');
+
+        $this->get('/academic/repp-jurnalperwalian')
+            ->assertOk()
+            ->assertSee('Jurnal Perwalian')
+            ->assertSee('Unit Kerja');
+
+        $this->get('/academic/repp-dpa')
+            ->assertOk()
+            ->assertSee('Mahasiswa Bimbingan')
+            ->assertSee('Jenis Bimbingan');
+
+        $this->get('/academic/repp-honordosen')
+            ->assertOk()
+            ->assertSee('Honorarium Dosen')
+            ->assertSee('Jenis Pegawai');
+
+        foreach ([
+            LecturerScheduleRecapReportPage::class,
+            AdvisorDistributionReportPage::class,
+            AdvisingJournalReportPage::class,
+            AdvisorStudentsReportPage::class,
+            LecturerHonorariumReportPage::class,
+        ] as $pageClass) {
+            Livewire::test($pageClass)
+                ->call('openInNewTab')
+                ->assertHasNoFormErrors()
+                ->assertDispatched('open-report-tab');
+        }
+
+        // 3. GET /academic/rep-rekapmengajar returns 200 with all 11 headers + Total SKS when enabled
+        $this->get('/academic/rep-rekapmengajar?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'study_program_id' => $this->studyProgram->getKey(),
+            'show_total_sks' => '1',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('REKAP JADWAL MENGAJAR PERIODE')
+            ->assertSee('No')
+            ->assertSee('Kode')
+            ->assertSee('Mata Kuliah')
+            ->assertSee('SKS')
+            ->assertSee('Smt')
+            ->assertSee('Kelas')
+            ->assertSee('NIP')
+            ->assertSee('Dosen Pengajar')
+            ->assertSee('Jadwal')
+            ->assertSee('Kuota')
+            ->assertSee('Peserta')
+            ->assertSee('Total SKS')
+            ->assertSee('SYN101')
+            ->assertSee('Synthetic Advisor Lecturer')
+            ->assertSee('Senin, 08:00 s.d 10:30')
+            ->assertSee('Ketua Prodi');
+
+        // 4. GET /academic/rep-distribusidosenwali returns 200 with grouped Angkatan + dynamic cohort year + Total
+        $this->get('/academic/rep-distribusidosenwali?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN DISTRIBUSI DOSEN WALI')
+            ->assertSee('Angkatan')
+            ->assertSee('2026')
+            ->assertSee('Total')
+            ->assertSee('199001012020011099-Dr. Synthetic Advisor Lecturer, M.Kom.');
+
+        // 5. GET /academic/rep-jurnalperwalian returns 200 with all 7 headers + synthetic consultation row
+        $this->get('/academic/rep-jurnalperwalian?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('JURNAL PERWALIAN')
+            ->assertSee('No')
+            ->assertSee('NIM')
+            ->assertSee('Nama')
+            ->assertSee('Nama Dosen')
+            ->assertSee('Angkatan')
+            ->assertSee('Tanggal Konsultasi')
+            ->assertSee('Topik Konsultasi')
+            ->assertSee('2 September 2026')
+            ->assertSee('Synthetic KRS study plan consultation topic');
+
+        // 6. GET /academic/rep-dpa returns 200 for academic, proposal, and thesis guidance types
+        $this->get('/academic/rep-dpa?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'guidance_type' => 'academic',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN DOSEN PEMBIMBING AKADEMIK')
+            ->assertSee('No.')
+            ->assertSee('NIM')
+            ->assertSee('Nama')
+            ->assertSee('No. HP')
+            ->assertSee('Email')
+            ->assertSee('Semester')
+            ->assertSee('2026990001')
+            ->assertSee('Synthetic Student One');
+
+        $this->get('/academic/rep-dpa?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'guidance_type' => 'proposal',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN DOSEN PEMBIMBING PROPOSAL');
+
+        $this->get('/academic/rep-dpa?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'guidance_type' => 'thesis',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN DOSEN PEMBIMBING TUGAS AKHIR');
+
+        // 7. GET /academic/rep-honordosen returns 200 verifying REALISASI = SKS x KEHADIRAN (3 x 2 = 6) + PDF stream
+        $honorResponse = $this->get('/academic/rep-honordosen?'.http_build_query([
+            'start_date' => '2026-09-01',
+            'end_date' => '2026-09-30',
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]));
+
+        $honorResponse
+            ->assertOk()
+            ->assertSee('HONORARIUM DOSEN')
+            ->assertSee('SKS')
+            ->assertSee('KEHADIRAN')
+            ->assertSee('REALISASI')
+            ->assertSee('PPH 5%')
+            ->assertSee('TOTAL DITERIMA KESELURUHAN')
+            ->assertSee('SYN101 - Synthetic Software Engineering')
+            ->assertSee('Synthetic Advisor Lecturer');
+
+        // Verify exact REALISASI = SKS (3) x KEHADIRAN (2) = 6 via service calculation as well as rendered row.
+        $honorData = app(\App\Services\Academic\AcademicReportService::class)->buildLecturerHonorariumReportData([
+            'start_date' => '2026-09-01',
+            'end_date' => '2026-09-30',
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+        ]);
+        $this->assertNotEmpty($honorData['rows']);
+        $this->assertSame(3.0, (float) $honorData['rows'][0]['sks_t']);
+        $this->assertSame(2, (int) $honorData['rows'][0]['att_t']);
+        $this->assertSame(6.0, (float) $honorData['rows'][0]['real_t']);
+
+        $honorPdf = $this->get('/academic/rep-honordosen?'.http_build_query([
+            'start_date' => '2026-09-01',
+            'end_date' => '2026-09-30',
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'format' => 'pdf',
+            'use_kop' => '1',
+        ]));
+        $honorPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $honorPdf->headers->get('content-type'));
     }
 }
