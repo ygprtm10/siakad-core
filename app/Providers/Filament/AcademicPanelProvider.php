@@ -7,7 +7,9 @@ use App\Filament\Academic\Pages\CourseReportPage;
 use App\Filament\Academic\Pages\GradeAssignments;
 use App\Filament\Academic\Pages\Reports\AdvisorDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\AdvisorStudentsReportPage;
+use App\Filament\Academic\Pages\Reports\AttendanceFillReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceMonitoringReportPage;
+use App\Filament\Academic\Pages\Reports\AttendancePercentageReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceRecapReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceSheetReportPage;
 use App\Filament\Academic\Pages\Reports\ClassJournalReportPage;
@@ -30,6 +32,8 @@ use App\Filament\Academic\Pages\Reports\KrsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsStatusReportPage;
 use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
 use App\Filament\Academic\Pages\Reports\ManualReportPage;
+use App\Filament\Academic\Pages\Reports\RepeatingCoursesReportPage;
+use App\Filament\Academic\Pages\Reports\SemesterScheduleReportPage;
 use App\Filament\Academic\Pages\Reports\SkkmReportPage;
 use App\Filament\Academic\Pages\Reports\SkpiListReportPage;
 use App\Filament\Academic\Pages\Reports\StudentAcademicStatusReportPage;
@@ -383,7 +387,11 @@ class AcademicPanelProvider extends PanelProvider
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))
                     ->icon(Heroicon::OutlinedAcademicCap)
                     ->sort(1)
-                    ->visible(static fn (): bool => ClassJournalReportPage::canAccess()
+                    ->visible(static fn (): bool => SemesterScheduleReportPage::canAccess()
+                        || AttendancePercentageReportPage::canAccess()
+                        || AttendanceFillReportPage::canAccess()
+                        || ClassJournalReportPage::canAccess()
+                        || RepeatingCoursesReportPage::canAccess()
                         || SupportingActivityReportPage::canAccess()
                         || CourseReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.reports.parents.mahasiswa'))

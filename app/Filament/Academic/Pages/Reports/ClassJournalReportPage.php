@@ -27,7 +27,7 @@ class ClassJournalReportPage extends Page implements HasForms
 
     protected static ?string $slug = 'repp-perkuliahan';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 4;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
 

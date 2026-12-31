@@ -279,7 +279,11 @@ Route::middleware(['auth'])->get('/academic/list-mhspa/template-import', [Academ
 Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->group(function (): void {
     Route::get('rep-laporan-manual', [AcademicReportController::class, 'manualReport'])->name('manual');
     Route::get('rep-matakuliah', [AcademicClassReportController::class, 'courses'])->name('courses');
-    Route::get('rep-perkuliahan', [AcademicClassReportController::class, 'lectureExecution'])->name('lecture-execution');
+    Route::get('rep-jadwalkuliah', [AcademicReportController::class, 'semesterSchedule'])->name('semester-schedule');
+    Route::get('rep-prosentaseabs', [AcademicReportController::class, 'attendancePercentage'])->name('attendance-percentage');
+    Route::get('rep-isiabsensi', [AcademicReportController::class, 'attendanceFill'])->name('attendance-fill');
+    Route::get('rep-perkuliahan', [AcademicReportController::class, 'lectureExecution'])->name('lecture-execution');
+    Route::get('rep-mkmengulang', [AcademicReportController::class, 'repeatingCourses'])->name('repeating-courses');
     Route::get('rep-absensi', [AcademicReportController::class, 'attendance'])->name('attendance-sheet');
     Route::get('rep-khsmahasiswa', [AcademicReportController::class, 'khs'])->name('khs');
     Route::get('rep-krsmahasiswa', [AcademicReportController::class, 'krs'])->name('krs');
