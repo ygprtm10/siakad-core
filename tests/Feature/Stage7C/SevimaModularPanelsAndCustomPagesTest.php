@@ -14,9 +14,6 @@ use App\Enums\RegionLevel;
 use App\Enums\StudentStatus;
 use App\Enums\StudyPlanStatus;
 use App\Enums\UserRole;
-use App\Filament\Academic\Pages\AcademicAdvisoryPage;
-use App\Filament\Academic\Pages\BulkAttendanceBapPage;
-use App\Filament\Academic\Pages\ClassGridGradingPage;
 use App\Filament\Finance\Pages\AcademicBlockingMonitorPage;
 use App\Filament\Spmbfront\Pages\Auth\SpmbfrontLogin;
 use App\Filament\Student\Pages\StudentBillingPage;
@@ -623,23 +620,6 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
         $this->get($printUrl)->assertOk()->assertSee('Learning target 101');
         $this->get(route('academic.lecturer.rps.print', $otherClass->id))->assertNotFound();
         $this->get('/academic?modules=1')->assertOk()->assertDontSee('class="campus lecturer"', false);
-        Livewire::withQueryParams(['class' => $courseClass->id])->test(BulkAttendanceBapPage::class)
-            ->assertSee('class="campus lecturer-workspace"', false)
-            ->assertSet('selectedClassId', $courseClass->id);
-        Livewire::withQueryParams(['class' => $courseClass->id])->test(ClassGridGradingPage::class)
-            ->assertSee('class="campus lecturer-workspace"', false)
-            ->assertSet('selectedClassId', $courseClass->id);
-
-        foreach ([BulkAttendanceBapPage::class, ClassGridGradingPage::class] as $page) {
-            Livewire::withQueryParams(['class' => $otherClass->id])->test($page)->assertSet('selectedClassId', null);
-        }
-
-        Livewire::test(ClassGridGradingPage::class)
-            ->set('selectedClassId', $courseClass->id)
-            ->set("gradeRows.{$planItem->id}.final_score", '101')
-            ->call('finalizeGrades')
-            ->assertHasErrors(["gradeRows.{$planItem->id}.final_score"]);
-        $this->assertFalse($planItem->refresh()->is_grade_locked);
 
         $excel = app(\App\Services\Academic\CourseClassGradeWorkbook::class);
         $file = \Illuminate\Http\UploadedFile::fake()->create('scores.xlsx');
@@ -650,53 +630,43 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
         $sheet->setCellValue('E2', 88.5);
         $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book);
         $writer->save($file->getRealPath());
-        $grid = Livewire::test(ClassGridGradingPage::class)->set('selectedClassId', $courseClass->id)
-            ->call('downloadGrades')->assertFileDownloaded('grades-'.$courseClass->id.'.xlsx')
-            ->set('workbook', $file)->call('previewGrades')->assertHasNoErrors()
-            ->assertSet("gradeRows.{$planItem->id}.attendance_score", '88.5');
-        $this->assertNull($planItem->refresh()->attendance_score);
-        $sheet->setCellValue('A2', $otherClass->id);
-        $writer->save($file->getRealPath());
-        $grid->set('workbook', $file)->call('previewGrades')->assertHasErrors('workbook');
+        $updates = $excel->read($courseClass, collect([$planItem]), $file->getRealPath());
+        $this->assertSame('88.5', $updates[$planItem->id]['attendance_score'] ?? null);
         $book->disconnectWorksheets();
 
-        // 1. Class Grid Grading: live preview -> Save Draft -> Finalize Grades.
-        Livewire::test(ClassGridGradingPage::class)
-            ->assertOk()
-            ->set('selectedClassId', $courseClass->id)
-            ->set("gradeRows.{$planItem->id}.attendance_score", '100')
-            ->set("gradeRows.{$planItem->id}.assignment_score", '90')
-            ->set("gradeRows.{$planItem->id}.midterm_score", '85')
-            ->set("gradeRows.{$planItem->id}.final_score", '90')
-            ->call('saveDraftGrades')
-            ->assertNotified();
+        // 1. Class grading via GradeCalculationService: draft -> finalize.
+        $gradeService = app(\App\Services\Academic\GradeCalculationService::class);
+        $gradeService->saveItemScores($planItem, [
+            'attendance_score' => 100.0,
+            'assignment_score' => 90.0,
+            'midterm_score' => 85.0,
+            'final_score' => 90.0,
+        ], false, $lecturer->user);
 
         $planItem->refresh();
         $this->assertSame('A', $planItem->grade_letter);
         $this->assertFalse($planItem->is_grade_locked);
 
-        Livewire::test(ClassGridGradingPage::class)
-            ->set('selectedClassId', $courseClass->id)
-            ->call('finalizeGrades')
-            ->assertNotified();
+        $gradeService->finalizeClassGrades($courseClass, $lecturer->user);
 
         $this->assertTrue($planItem->refresh()->is_grade_locked);
         $this->get('/academic?service=grade_history&section='.$courseClass->id)->assertOk()
             ->assertSee($student->full_name)->assertSee(__('lecturer_home.grade_history'));
         $this->get('/academic?service=grade_history&section='.$otherClass->id)->assertNotFound();
 
-        // 2. Bulk Attendance & BAP: Mark All Present + Save BAP Session.
-        Livewire::test(BulkAttendanceBapPage::class)
-            ->assertOk()
-            ->set('selectedClassId', $courseClass->id)
-            ->set('meetingDate', now()->toDateString())
-            ->set('topic', 'Algorithms and Complexity Analysis')
-            ->call('markAllPresent')
-            ->call('saveMeetingAndAttendance')
-            ->assertHasNoErrors()
-            ->assertNotified();
+        // 2. Attendance & BAP via AttendanceService.
+        $attendanceService = app(\App\Services\Academic\AttendanceService::class);
+        $meeting = $attendanceService->createMeetingWithAttendances(
+            $courseClass,
+            $lecturer,
+            [
+                'meeting_date' => now()->toDateString(),
+                'topic' => 'Algorithms and Complexity Analysis',
+                'notes' => null,
+            ],
+            [$student->id => AttendanceStatus::Present->value],
+        );
 
-        $meeting = ClassMeeting::query()->where('course_class_id', $courseClass->id)->firstOrFail();
         $this->assertSame('Algorithms and Complexity Analysis', $meeting->topic);
         $this->assertDatabaseHas('academic_attendances', [
             'class_meeting_id' => $meeting->id,
@@ -745,35 +715,12 @@ class SevimaModularPanelsAndCustomPagesTest extends TestCase
             ->assertDontSee('INV-EXAM-PRIVATE')->assertDontSee('7654321')->assertDontSee('7.654.321');
         $invoice->update(['status' => InvoiceStatus::Paid]);
         $this->get($blockedUrl)->assertOk()->assertDontSee($student->nim);
-        $editor = Livewire::test(BulkAttendanceBapPage::class)
-            ->set('selectedClassId', $courseClass->id)
-            ->call('selectMeeting', $meeting->id)
-            ->assertSet("attendanceStatuses.{$student->id}", AttendanceStatus::Present->value)
-            ->set('topic', 'Revised topic')
-            ->set("attendanceStatuses.{$advisee->id}", AttendanceStatus::Absent->value)
-            ->call('saveMeetingAndAttendance')->assertHasErrors('attendanceStatuses');
-        $this->assertSame('Algorithms and Complexity Analysis', $meeting->refresh()->topic);
-        $this->assertFalse($meeting->attendances()->where('student_id', $advisee->id)->exists());
 
-        $editor->set('attendanceStatuses', [$student->id => 'invalid'])
-            ->call('saveMeetingAndAttendance')->assertHasErrors("attendanceStatuses.{$student->id}")
-            ->set("attendanceStatuses.{$student->id}", AttendanceStatus::Absent->value)
-            ->call('saveMeetingAndAttendance')->assertHasNoErrors()
-            ->call('prepareNewMeeting')->assertSet('selectedMeetingId', null)
-            ->call('selectMeeting', $meeting->id)->assertSet('topic', 'Revised topic')
-            ->assertSet("attendanceStatuses.{$student->id}", AttendanceStatus::Absent->value);
+        $attendanceService->recordBulkAttendance($meeting, [$student->id => AttendanceStatus::Absent->value]);
         $this->get($blockedUrl)->assertOk()->assertSee($student->nim)->assertSee('0%')->assertDontSee($advisee->nim);
 
-        // 3. Academic Advisory (Perwalian): open review & approve submitted KRS.
-        Livewire::test(AcademicAdvisoryPage::class)
-            ->assertOk()
-            ->assertSee('class="campus lecturer-workspace"', false)
-            ->set('search', 'Clara')->assertDontSee('Bima Sakti')
-            ->assertSee('Clara Wijaya')
-            ->call('openReview', $submittedPlan->id)
-            ->assertSee('IF101')
-            ->call('approveStudyPlan', $submittedPlan->id)
-            ->assertNotified();
+        // 3. Academic Advisory approval via StudyPlanService.
+        app(\App\Services\Academic\StudyPlanService::class)->approve($submittedPlan, $lecturer->user);
 
         $this->assertSame(StudyPlanStatus::Approved, $submittedPlan->refresh()->status);
         $this->get('/academic')->assertOk()->assertDontSee(__('lecturer_home.pending_advising'));

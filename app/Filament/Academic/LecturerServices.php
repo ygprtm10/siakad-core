@@ -2,12 +2,11 @@
 
 namespace App\Filament\Academic;
 
-use App\Filament\Academic\Pages\AcademicAdvisoryPage;
-use App\Filament\Academic\Pages\BulkAttendanceBapPage;
-use App\Filament\Academic\Pages\ClassGridGradingPage;
 use App\Filament\Academic\Pages\GradeAssignments;
 use App\Filament\Academic\Pages\LecturerConsultations;
-use App\Filament\Academic\Pages\ThesisSupervisionPage;
+use App\Filament\Academic\Resources\AcademicAdvisors\AcademicAdvisorResource;
+use App\Filament\Academic\Resources\FinalTheses\FinalThesisResource;
+use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
 
 final class LecturerServices
 {
@@ -15,15 +14,19 @@ final class LecturerServices
     {
         $links = [];
         foreach ([
-            'attendance' => [BulkAttendanceBapPage::class, 'clipboard-document-check'],
-            'grades' => [ClassGridGradingPage::class, 'chart-bar'],
-            'tasks' => [GradeAssignments::class, 'document-check'],
-            'advising' => [AcademicAdvisoryPage::class, 'academic-cap'],
-            'consult' => [LecturerConsultations::class, 'chat-bubble-left-right'],
-            'thesis' => [ThesisSupervisionPage::class, 'book-open'],
-        ] as $key => [$page, $icon]) {
-            if ($page::canAccess()) {
-                $links[$key] = ['url' => $page::getUrl(panel: 'academic'), 'icon' => 'heroicon-o-'.$icon, 'page' => $page];
+            'attendance' => [LectureClassResource::class, 'clipboard-document-check', 'index'],
+            'grades' => [LectureClassResource::class, 'chart-bar', 'index'],
+            'tasks' => [GradeAssignments::class, 'document-check', null],
+            'advising' => [AcademicAdvisorResource::class, 'academic-cap', 'index'],
+            'consult' => [LecturerConsultations::class, 'chat-bubble-left-right', null],
+            'thesis' => [FinalThesisResource::class, 'book-open', 'index'],
+        ] as $key => [$target, $icon, $resourcePage]) {
+            if ($resourcePage !== null) {
+                if ($target::canViewAny()) {
+                    $links[$key] = ['url' => $target::getUrl($resourcePage, [], panel: 'academic'), 'icon' => 'heroicon-o-'.$icon, 'page' => $target];
+                }
+            } elseif ($target::canAccess()) {
+                $links[$key] = ['url' => $target::getUrl(panel: 'academic'), 'icon' => 'heroicon-o-'.$icon, 'page' => $target];
             }
         }
 

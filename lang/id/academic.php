@@ -1,10 +1,6 @@
 <?php
 
 return [
-    'navigation' => [
-        'lecturer_workspace' => 'Ruang Kerja Dosen',
-    ],
-
     'nav_groups' => [
         'portal' => 'Portal',
         'perkuliahan' => 'Perkuliahan',
@@ -2610,49 +2606,12 @@ return [
 
     'lecturer_portal' => [
         'advising' => [
-            'navigation_label' => 'Perwalian (ACC KRS)',
-            'title' => 'Perwalian Akademik — Persetujuan KRS',
-            'filter_heading' => 'Filter Mahasiswa Bimbingan',
-            'list_heading' => 'Daftar KRS Mahasiswa Bimbingan',
             'status_all' => 'Semua Status',
-            'search_label' => 'Cari Mahasiswa',
             'search_placeholder' => 'Cari berdasarkan NIM atau nama mahasiswa...',
-            'review_krs' => 'Tinjau KRS',
-            'close_review' => 'Tutup',
-            'revision_note_placeholder' => 'Tulis catatan revisi wajib jika mengembalikan KRS...',
-            'actions_column' => 'Aksi',
-            'empty_advisees' => 'Tidak ada data KRS mahasiswa bimbingan yang sesuai filter.',
-        ],
-        'classes' => [
-            'navigation_label' => 'Kelas Mengajar',
-            'title' => 'Daftar Kelas & Jadwal Mengajar',
-        ],
-        'attendance' => [
-            'navigation_label' => 'Presensi Massal & BAP',
-            'title' => 'Berita Acara Perkuliahan (BAP) & Presensi Massal',
-            'select_class_heading' => 'Pilih Kelas Mengajar & Sesi Pertemuan',
-            'new_meeting_button' => 'Pertemuan Baru (BAP)',
-            'create_meeting_heading' => 'Buat Sesi Pertemuan Baru (BAP)',
-            'edit_meeting_heading' => 'Ubah Sesi Pertemuan (BAP)',
-            'mark_all_present' => 'Tandai Semua Hadir',
-            'save_bap_button' => 'Simpan BAP & Presensi',
-            'topic_placeholder' => 'Masukkan materi perkuliahan / ringkasan BAP...',
         ],
         'grading' => [
-            'navigation_label' => 'Grid Penilaian Kelas',
-            'title' => 'Grid Penilaian Kelas & Finalisasi Nilai',
-            'select_class_heading' => 'Pilih Kelas & Bobot Komponen Nilai',
-            'select_class_desc' => 'Isi komponen nilai secara langsung untuk melihat pratinjau nilai angka dan huruf sebelum menyimpan.',
-            'grid_heading' => 'Tabel Input Nilai Mahasiswa',
-            'save_draft' => 'Simpan Draf',
-            'draft_saved' => ':count baris nilai mahasiswa berhasil disimpan sebagai draf.',
-            'empty_students' => 'Belum ada mahasiswa dengan KRS disetujui pada kelas ini.',
             'status_finalized' => 'Final',
             'status_draft' => 'Draf',
-        ],
-        'final_projects' => [
-            'navigation_label' => 'Bimbingan & Sidang TA',
-            'title' => 'Log Bimbingan & Nilai Sidang Tugas Akhir',
         ],
     ],
 

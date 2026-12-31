@@ -133,8 +133,6 @@ class FinalProjectAndGraduationTest extends TestCase
 
         $this->actingAs($supervisor1->user);
         Filament::setCurrentPanel(Filament::getPanel('academic'));
-        Livewire::test(ThesisSupervisionPage::class)
-            ->assertSee('class="campus lecturer-workspace"', false)->assertSee($project->title);
         Livewire::test(\App\Livewire\Academic\LecturerThesisWorkspace::class)
             ->set('periodId', $project->academic_period_id)
             ->assertSee(__('lecturer_home.thesis_summary'))

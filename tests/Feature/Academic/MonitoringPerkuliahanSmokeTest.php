@@ -242,12 +242,54 @@ class MonitoringPerkuliahanSmokeTest extends TestCase
     {
         $response = $this->get('/academic')
             ->assertOk()
+            ->assertSee('Dasbor')
+            ->assertSee('Portal')
+            ->assertSee('Perkuliahan')
+            ->assertSee('Kemahasiswaan')
+            ->assertSee('Kampus Berdampak')
+            ->assertSee('Data Pelengkap')
+            ->assertSee('Laporan')
+            ->assertSee('Setting')
             ->assertSee('Monitoring')
             ->assertSee('Siklus Akademik')
             ->assertSee('Kurikulum OBE')
             ->assertSee('Persiapan KRS')
-            ->assertSee('Perkuliahan')
-            ->assertSee('/academic/monitoring-perkuliahan');
+            ->assertSee('/academic/monitoring-perkuliahan')
+            ->assertDontSee('Ruang Kerja Dosen')
+            ->assertDontSee('Perwalian (ACC KRS)')
+            ->assertDontSee('Presensi Massal &amp; BAP', false)
+            ->assertDontSee('Presensi Massal & BAP')
+            ->assertDontSee('Grid Penilaian Kelas')
+            ->assertDontSee('Bimbingan &amp; Sidang TA', false)
+            ->assertDontSee('Bimbingan & Sidang TA');
+
+        $panel = Filament::getPanel('academic');
+        $groupLabels = array_values(array_map(
+            static fn (\Filament\Navigation\NavigationGroup|string $group): string => $group instanceof \Filament\Navigation\NavigationGroup
+                ? (string) $group->getLabel()
+                : (string) $group,
+            $panel->getNavigationGroups(),
+        ));
+
+        $this->assertSame([
+            'Portal',
+            'Perkuliahan',
+            'Kemahasiswaan',
+            'Kampus Berdampak',
+            'Data Pelengkap',
+            'Laporan',
+            'Setting',
+            'Monitoring',
+        ], $groupLabels);
+
+        foreach ([
+            '/academic/academic-advisory-page',
+            '/academic/bulk-attendance-bap-page',
+            '/academic/class-grid-grading-page',
+            '/academic/thesis-supervision-page',
+        ] as $removedPath) {
+            $this->get($removedPath)->assertNotFound();
+        }
 
         $html = (string) $response->getContent();
         $siklusPos = strpos($html, '/academic/monitoring-siklusakademik');

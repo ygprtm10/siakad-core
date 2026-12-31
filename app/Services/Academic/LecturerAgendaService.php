@@ -45,9 +45,12 @@ class LecturerAgendaService
                 $q->where('first_supervisor_id', $lecturerId)->orWhere('second_supervisor_id', $lecturerId)
                     ->orWhere('first_examiner_id', $lecturerId)->orWhere('second_examiner_id', $lecturerId);
             })->get();
+        $thesisUrl = \App\Filament\Academic\Resources\FinalTheses\FinalThesisResource::canViewAny()
+            ? \App\Filament\Academic\Resources\FinalTheses\FinalThesisResource::getUrl('index', [], panel: 'academic')
+            : null;
         foreach ($defenses as $project) {
             $events->push(['uid' => 'defense-'.$project->id, 'start_time' => null, 'end_time' => null, 'date' => $project->defense_date->toDateString(), 'time' => '',
-                'type' => 'thesis', 'label' => $project->title, 'url' => \App\Filament\Academic\Pages\ThesisSupervisionPage::getUrl(panel: 'academic'), 'location' => null]);
+                'type' => 'thesis', 'label' => $project->title, 'url' => $thesisUrl, 'location' => null]);
         }
 
         return $events->sortBy(['date', 'time'])->values();
