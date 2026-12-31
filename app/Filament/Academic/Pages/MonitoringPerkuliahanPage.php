@@ -4,50 +4,70 @@ namespace App\Filament\Academic\Pages;
 
 use App\Enums\UserRole;
 use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
-use App\Models\Academic\LectureMonitoringSnapshot;
-use App\Models\Reference\AcademicPeriod;
+use App\Models\Academic\Employee;
+use App\Models\Academic\LectureClass;
+use App\Models\Reference\StudyProgram;
 use App\Models\User;
 use App\Services\Academic\LectureClassService;
 use App\Services\Academic\LectureMonitoringService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
-use Filament\Infolists\Components\RepeatableEntry;
-use Filament\Infolists\Components\RepeatableEntry\TableColumn;
-use Filament\Infolists\Components\TextEntry;
-use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Schemas\Components\Callout;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\ColumnGroup;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Grouping\Group;
+use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Url;
 
 /**
- * Custom Filament 5 monitoring dashboard for SIM Akademik Monitoring > Perkuliahan
- * (slug: monitoring-perkuliahan) with 2x2 live filter card, flat deep-blue KPI hero banner,
- * snapshot refresh workflow, Ringkasan modal, printable A4 report link, and 5 native tabs.
+ * SIM Akademik (/academic) Monitoring > Perkuliahan (slug: monitoring-perkuliahan).
+ *
+ * Upgraded native Filament 5 read-only monitoring dashboard featuring dynamic 2x2
+ * reactive filters, neutral/semantic KPI summary banner with disabled placeholder
+ * actions, URL-synced 5 horizontal tabs, University summary strip on Tabs 1-2,
+ * and native Filament 5 HasTable + ColumnGroup across all 5 tabs.
  *
  * @property-read Schema $form
  */
-class MonitoringPerkuliahanPage extends Page implements HasForms
+class MonitoringPerkuliahanPage extends Page implements HasForms, HasTable
 {
     use InteractsWithForms;
+    use InteractsWithTable;
 
-    public const TAB_LECTURES = 'lectures';
+    public const TAB_PERKULIAHAN = LectureMonitoringService::TAB_PERKULIAHAN;
 
-    public const TAB_GRADING = 'grading';
+    public const TAB_PENILAIAN = LectureMonitoringService::TAB_PENILAIAN;
 
-    public const TAB_MEETINGS = 'meetings';
+    public const TAB_PERTEMUAN_KELAS = LectureMonitoringService::TAB_PERTEMUAN_KELAS;
 
-    public const TAB_LECTURERS = 'lecturers';
+    public const TAB_KEAKTIFAN_DOSEN = LectureMonitoringService::TAB_KEAKTIFAN_DOSEN;
 
-    public const TAB_QUESTIONNAIRES = 'questionnaires';
+    public const TAB_KUESIONER_DOSEN = LectureMonitoringService::TAB_KUESIONER_DOSEN;
+
+    // Backward-compatible tab constant aliases
+    public const TAB_LECTURES = self::TAB_PERKULIAHAN;
+
+    public const TAB_GRADING = self::TAB_PENILAIAN;
+
+    public const TAB_MEETINGS = self::TAB_PERTEMUAN_KELAS;
+
+    public const TAB_LECTURERS = self::TAB_KEAKTIFAN_DOSEN;
+
+    public const TAB_QUESTIONNAIRES = self::TAB_KUESIONER_DOSEN;
 
     protected static ?string $slug = 'monitoring-perkuliahan';
 
@@ -58,13 +78,17 @@ class MonitoringPerkuliahanPage extends Page implements HasForms
     protected string $view = 'filament.academic.pages.monitoring-perkuliahan';
 
     /**
-     * Live filter form state (period_id, unit_key, curriculum_year, lecture_system_id).
+     * Live top filter form state (period_id, unit_key, curriculum_year, lecture_system_id, search).
      *
      * @var array<string, mixed>|null
      */
     public ?array $data = [];
 
-    public string $activeTab = self::TAB_LECTURES;
+    /**
+     * Active monitoring tab synced with ?tab= URL query string.
+     */
+    #[Url(as: 'tab')]
+    public string $activeTab = self::TAB_PERKULIAHAN;
 
     public static function getNavigationGroup(): ?string
     {
@@ -73,12 +97,12 @@ class MonitoringPerkuliahanPage extends Page implements HasForms
 
     public static function getNavigationLabel(): string
     {
-        return __('academic.monitoring.lectures.nav_label');
+        return __('lecture_monitoring.nav_label');
     }
 
     public function getTitle(): string|Htmlable
     {
-        return __('academic.monitoring.lectures.title');
+        return __('lecture_monitoring.title');
     }
 
     public static function canAccess(): bool
@@ -95,22 +119,24 @@ class MonitoringPerkuliahanPage extends Page implements HasForms
     }
 
     /**
-     * Hydrate filter defaults from optional query parameters forwarded by list-kelas.
+     * Initialize top reactive filters and normalize optional ?tab= query parameter.
      */
     public function mount(): void
     {
         $classService = app(LectureClassService::class);
+        $monitoringService = app(LectureMonitoringService::class);
+
         $periodOptions = $classService->getAcademicPeriodOptions();
         $unitOptions = $classService->getProdiFilterOptions();
         $yearOptions = $classService->getCurriculumYearOptions();
         $systemOptions = $classService->getLectureSystemOptions();
 
-        $queryPeriod = request()->query('period_id');
+        $queryPeriod = request()->query('period_id') ?? request()->query('academic_period_id');
         $periodId = is_numeric($queryPeriod) && array_key_exists((int) $queryPeriod, $periodOptions)
             ? (int) $queryPeriod
             : $classService->resolveDefaultAcademicPeriodId();
 
-        $queryUnit = request()->query('unit');
+        $queryUnit = request()->query('unit') ?? request()->query('unit_key');
         $unitKey = is_string($queryUnit) && array_key_exists($queryUnit, $unitOptions)
             ? $queryUnit
             : $classService->resolveDefaultProdiFilterKey();
@@ -125,30 +151,23 @@ class MonitoringPerkuliahanPage extends Page implements HasForms
             ? (int) $querySystem
             : null;
 
+        $querySearch = request()->query('search');
+        $search = is_string($querySearch) ? trim($querySearch) : '';
+
         $this->form->fill([
             'period_id' => $periodId,
             'unit_key' => $unitKey,
             'curriculum_year' => $curriculumYear,
             'lecture_system_id' => $lectureSystemId,
+            'search' => $search,
         ]);
 
-        $queryTab = strtolower((string) request()->query('tab', ''));
-        $tabMap = [
-            'perkuliahan' => self::TAB_LECTURES,
-            'lectures' => self::TAB_LECTURES,
-            'penilaian' => self::TAB_GRADING,
-            'grading' => self::TAB_GRADING,
-            'meetings' => self::TAB_MEETINGS,
-            'lecturers' => self::TAB_LECTURERS,
-            'questionnaires' => self::TAB_QUESTIONNAIRES,
-        ];
-        if (isset($tabMap[$queryTab])) {
-            $this->activeTab = $tabMap[$queryTab];
-        }
+        $rawTab = request()->query('tab', $this->activeTab);
+        $this->activeTab = $monitoringService->normalizeTab(is_string($rawTab) ? $rawTab : $this->activeTab);
     }
 
     /**
-     * Native Filament 5 2x2 top filter card form.
+     * Dynamic 2x2 top filter card adapting cleanly per active tab (zero raw HTML inputs).
      */
     public function form(Schema $schema): Schema
     {
@@ -160,286 +179,805 @@ class MonitoringPerkuliahanPage extends Page implements HasForms
                     ->columns(['default' => 1, 'md' => 2])
                     ->schema([
                         Select::make('period_id')
-                            ->label(__('academic.class_data.lecture_classes.filters.academic_period'))
+                            ->label(__('lecture_monitoring.filters.academic_period'))
                             ->options(static fn (): array => app(LectureClassService::class)->getAcademicPeriodOptions())
                             ->searchable()
                             ->native(false)
                             ->live()
-                            ->afterStateUpdated(fn () => $this->clearComputedCache()),
+                            ->afterStateUpdated(fn () => $this->refreshViewAndTable()),
 
                         Select::make('unit_key')
-                            ->label(__('academic.monitoring.lectures.filters.work_unit'))
+                            ->label(__('lecture_monitoring.filters.work_unit'))
                             ->options(static fn (): array => app(LectureClassService::class)->getProdiFilterOptions())
                             ->searchable()
                             ->native(false)
                             ->live()
-                            ->afterStateUpdated(fn () => $this->clearComputedCache()),
+                            ->afterStateUpdated(fn () => $this->refreshViewAndTable()),
 
                         Select::make('curriculum_year')
-                            ->label(__('academic.class_data.lecture_classes.filters.curriculum_year'))
+                            ->label(__('lecture_monitoring.filters.curriculum'))
                             ->options(static fn (): array => app(LectureClassService::class)->getCurriculumYearOptions())
-                            ->placeholder(__('academic.monitoring.lectures.filters.all_curricula'))
+                            ->placeholder(__('lecture_monitoring.filters.all_curricula'))
                             ->searchable()
                             ->native(false)
                             ->nullable()
                             ->live()
-                            ->afterStateUpdated(fn () => $this->clearComputedCache()),
+                            ->visible(fn (): bool => $this->isCurriculumFilterTab())
+                            ->afterStateUpdated(fn () => $this->refreshViewAndTable()),
 
                         Select::make('lecture_system_id')
-                            ->label(__('academic.class_data.lecture_classes.filters.lecture_system'))
+                            ->label(__('lecture_monitoring.filters.lecture_system'))
                             ->options(static fn (): array => app(LectureClassService::class)->getLectureSystemOptions())
-                            ->placeholder(__('academic.monitoring.lectures.filters.all_lecture_systems'))
+                            ->placeholder(__('lecture_monitoring.filters.all_lecture_systems'))
                             ->searchable()
                             ->native(false)
                             ->nullable()
                             ->live()
-                            ->afterStateUpdated(fn () => $this->clearComputedCache()),
+                            ->visible(fn (): bool => $this->isCurriculumFilterTab())
+                            ->afterStateUpdated(fn () => $this->refreshViewAndTable()),
+
+                        TextInput::make('search')
+                            ->label(__('lecture_monitoring.filters.search'))
+                            ->placeholder(__('lecture_monitoring.filters.search_placeholder'))
+                            ->prefixIcon(Heroicon::OutlinedMagnifyingGlass)
+                            ->live(debounce: 350)
+                            ->columnSpan(['default' => 1, 'md' => 2])
+                            ->visible(fn (): bool => $this->isSearchFilterTab())
+                            ->afterStateUpdated(fn () => $this->refreshViewAndTable()),
                     ]),
             ]);
     }
 
     /**
-     * Switch between the 5 native monitoring tabs.
+     * Native Filament 5 Table dynamically configured for each of the 5 monitoring tabs.
+     */
+    public function table(Table $table): Table
+    {
+        return match ($this->normalizedActiveTab()) {
+            self::TAB_PENILAIAN => $this->configurePenilaianTable($table),
+            self::TAB_PERTEMUAN_KELAS => $this->configurePertemuanKelasTable($table),
+            self::TAB_KEAKTIFAN_DOSEN => $this->configureKeaktifanDosenTable($table),
+            self::TAB_KUESIONER_DOSEN => $this->configureKuesionerDosenTable($table),
+            default => $this->configurePerkuliahanTable($table),
+        };
+    }
+
+    /**
+     * Switch between the 5 horizontal monitoring tabs and rebuild the native Filament Table cleanly.
      */
     public function switchTab(string $tab): void
     {
-        $allowed = [
-            self::TAB_LECTURES,
-            self::TAB_GRADING,
-            self::TAB_MEETINGS,
-            self::TAB_LECTURERS,
-            self::TAB_QUESTIONNAIRES,
-        ];
+        $normalized = app(LectureMonitoringService::class)->normalizeTab($tab);
 
-        if (in_array($tab, $allowed, true)) {
-            $this->activeTab = $tab;
-        }
-    }
-
-    /**
-     * Recompute and persist a fresh monitoring snapshot for the active filter scope.
-     */
-    public function refreshData(): void
-    {
-        $scope = $this->resolvedScope();
-
-        if ($scope['period_id'] === null || blank($scope['unit_key'])) {
-            Notification::make()
-                ->warning()
-                ->title(__('academic.monitoring.lectures.notifications.select_scope'))
-                ->send();
-
+        if ($normalized === $this->activeTab) {
             return;
         }
 
-        app(LectureMonitoringService::class)->refreshSnapshot(
-            $scope['period_id'],
-            (string) $scope['unit_key'],
-            $scope['curriculum_year'],
-            $scope['lecture_system_id'],
-            Auth::id(),
-        );
-
-        $this->clearComputedCache();
-
-        Notification::make()
-            ->success()
-            ->title(__('academic.monitoring.lectures.notifications.refreshed'))
-            ->send();
+        $this->activeTab = $normalized;
+        $this->syncTableAfterTabChange();
     }
 
     /**
-     * Modal action opened by the hero card's Ringkasan button.
+     * Ensure direct URL/Livewire property updates to $activeTab also rebuild the table.
      */
-    public function summaryAction(): Action
+    public function updatedActiveTab(): void
     {
-        return Action::make('summary')
-            ->label(__('academic.monitoring.lectures.actions.summary'))
-            ->modalHeading(__('academic.monitoring.lectures.summary_modal.heading'))
-            ->modalWidth('3xl')
-            ->modalSubmitAction(false)
-            ->modalCancelActionLabel(__('class_batch.close'))
-            ->modalCancelAction(static fn (Action $action): Action => $action->color('danger'))
-            ->schema(function (): array {
-                $viewData = $this->viewData;
-
-                if (! $viewData['has_snapshot']) {
-                    return [
-                        Callout::make(__('academic.monitoring.lectures.empty.no_snapshot_title'))
-                            ->description(__('academic.monitoring.lectures.empty.no_snapshot'))
-                            ->info(),
-                    ];
-                }
-
-                return [
-                    Grid::make(3)->schema([
-                        TextEntry::make('kpi_sessions')
-                            ->label(__('academic.monitoring.lectures.kpis.completed_sessions'))
-                            ->state($viewData['kpis']['completed_sessions']),
-                        TextEntry::make('kpi_attendance')
-                            ->label(__('academic.monitoring.lectures.kpis.recorded_attendance'))
-                            ->state($viewData['kpis']['recorded_attendance']),
-                        TextEntry::make('kpi_attention')
-                            ->label(__('academic.monitoring.lectures.kpis.attention_programs'))
-                            ->state((string) $viewData['kpis']['attention_programs_count']),
-                    ]),
-                    Callout::make(__('academic.monitoring.lectures.summary_modal.all_good'))
-                        ->success()
-                        ->visible($viewData['attention_programs'] === []),
-                    RepeatableEntry::make('attention_list')
-                        ->label(__('academic.monitoring.lectures.summary_modal.attention_heading'))
-                        ->state($viewData['attention_programs'])
-                        ->visible($viewData['attention_programs'] !== [])
-                        ->table([
-                            TableColumn::make(__('academic.monitoring.lectures.columns.unit')),
-                            TableColumn::make(__('academic.monitoring.lectures.columns.readiness')),
-                            TableColumn::make(__('academic.monitoring.lectures.columns.class_count')),
-                            TableColumn::make(__('academic.monitoring.lectures.columns.scheduled')),
-                        ])
-                        ->schema([
-                            TextEntry::make('unit_label'),
-                            TextEntry::make('readiness_display')->badge()->color('warning'),
-                            TextEntry::make('class_count'),
-                            TextEntry::make('scheduled_sessions'),
-                        ]),
-                ];
-            });
+        $this->activeTab = app(LectureMonitoringService::class)->normalizeTab($this->activeTab);
+        $this->syncTableAfterTabChange();
     }
 
     /**
-     * Pre-computed, logic-free view model for the Monitoring Perkuliahan Blade template.
+     * Banner metadata computed from active tab and reactive filters (zero @php in Blade).
      *
-     * @return array<string, mixed>
+     * @return array{period_name: string, unit_label: string, status_text: string, subtitle: string}
      */
     #[Computed]
-    public function viewData(): array
+    public function bannerMeta(): array
     {
-        $scope = $this->resolvedScope();
-        $monitoringService = app(LectureMonitoringService::class);
-        $classService = app(LectureClassService::class);
+        return app(LectureMonitoringService::class)->resolveBannerMeta(
+            $this->normalizedActiveTab(),
+            $this->resolvedFilters(),
+        );
+    }
 
-        $period = $scope['period_id'] !== null
-            ? AcademicPeriod::query()->find($scope['period_id'])
-            : null;
-        $periodName = $period instanceof AcademicPeriod ? (string) $period->name : '-';
-        $unitLabel = $monitoringService->resolveUnitLabel($scope['unit_key']);
+    /**
+     * Dynamic KPI cards tailored for the active monitoring tab (3 or 4 cards).
+     *
+     * @return list<array{key: string, label: string, value: string, color: string, icon: string}>
+     */
+    #[Computed]
+    public function summaryKpis(): array
+    {
+        return app(LectureMonitoringService::class)->getTabSummaryKpis(
+            $this->normalizedActiveTab(),
+            $this->resolvedFilters(),
+        );
+    }
 
-        $snapshot = ($scope['period_id'] !== null && filled($scope['unit_key']))
-            ? $monitoringService->getSnapshot(
-                $scope['period_id'],
-                (string) $scope['unit_key'],
-                $scope['curriculum_year'],
-                $scope['lecture_system_id'],
-            )
-            : null;
+    /**
+     * Top University / active unit summary row for Tabs 1 & 2 (null for Tabs 3-5).
+     *
+     * @return array<string, mixed>|null
+     */
+    #[Computed]
+    public function institutionSummaryRow(): ?array
+    {
+        return app(LectureMonitoringService::class)->getInstitutionSummaryRow(
+            $this->normalizedActiveTab(),
+            $this->resolvedFilters(),
+        );
+    }
 
-        $hasSnapshot = $snapshot instanceof LectureMonitoringSnapshot;
-        $payload = $hasSnapshot ? (array) $snapshot->summary_payload : [];
-
-        $statusText = $hasSnapshot
-            ? __('academic.monitoring.lectures.hero.refreshed_at', [
-                'time' => $snapshot->refreshed_at?->locale(app()->getLocale())->translatedFormat('j F Y, H:i') ?? '-',
-            ])
-            : __('academic.monitoring.lectures.hero.not_refreshed');
-
-        $listBaseUrl = LectureClassResource::getUrl('index', panel: 'academic');
-        $perkuliahanRows = [];
-        $attentionPrograms = [];
-
-        foreach ((array) ($payload['perkuliahan_rows'] ?? []) as $row) {
-            $readiness = (int) ($row['readiness_score'] ?? 0);
-            $readinessColor = $readiness >= 80 ? 'success' : ($readiness >= 50 ? 'warning' : 'danger');
-
-            $filterQuery = [
-                'filters' => array_filter([
-                    'ref_academic_period_id' => $scope['period_id'] !== null ? ['value' => (string) $scope['period_id']] : null,
-                    'prodi_pengampu' => ['value' => (string) ($row['unit_key'] ?? '')],
-                    'curriculum_year' => filled($scope['curriculum_year']) ? ['value' => (string) $scope['curriculum_year']] : null,
-                    'lecture_system_id' => $scope['lecture_system_id'] !== null ? ['value' => (string) $scope['lecture_system_id']] : null,
-                ]),
-            ];
-
-            $prepared = [
-                'study_program_id' => (int) ($row['study_program_id'] ?? 0),
-                'unit_label' => (string) ($row['unit_label'] ?? '-'),
-                'readiness_score' => $readiness,
-                'readiness_display' => $readiness.'%',
-                'readiness_color' => $readinessColor,
-                'class_count' => (int) ($row['class_count'] ?? 0),
-                'scheduled_sessions' => (int) ($row['scheduled_sessions'] ?? 0),
-                'completed_sessions' => (int) ($row['completed_sessions'] ?? 0),
-                'manual_completed_sessions' => (int) ($row['manual_completed_sessions'] ?? 0),
-                'edlink_completed_sessions' => (int) ($row['edlink_completed_sessions'] ?? 0),
-                'attendance_recorded_label' => number_format((float) ($row['attendance_recorded_pct'] ?? 0), 1).'%',
-                'attendance_on_time_label' => number_format((float) ($row['attendance_on_time_pct'] ?? 0), 1).'%',
-                'needs_attention' => (bool) ($row['needs_attention'] ?? false),
-                'classes_url' => $listBaseUrl.'?'.http_build_query($filterQuery),
-            ];
-
-            $perkuliahanRows[] = $prepared;
-
-            if ($prepared['needs_attention']) {
-                $attentionPrograms[] = $prepared;
-            }
+    /**
+     * Indicator whether Tab 5 (Kuesioner Dosen) currently has zero populated rows.
+     */
+    #[Computed]
+    public function isQuestionnaireTabEmpty(): bool
+    {
+        if ($this->normalizedActiveTab() !== self::TAB_KUESIONER_DOSEN) {
+            return false;
         }
 
-        $printQuery = array_filter([
-            'period_id' => $scope['period_id'],
-            'unit' => $scope['unit_key'],
-            'curriculum_year' => $scope['curriculum_year'],
-            'lecture_system_id' => $scope['lecture_system_id'],
-        ], static fn (mixed $v): bool => filled($v));
+        return app(LectureMonitoringService::class)->buildQuestionnaireRows($this->resolvedFilters()) === [];
+    }
+
+    /**
+     * Ordered metadata for the 5 horizontal monitoring tabs rendered in Blade.
+     *
+     * @return list<array{key: string, label: string, icon: string, active: bool}>
+     */
+    #[Computed]
+    public function tabItems(): array
+    {
+        $active = $this->normalizedActiveTab();
 
         return [
-            'has_snapshot' => $hasSnapshot,
-            'period_name' => $periodName,
-            'unit_label' => $unitLabel,
-            'status_text' => $statusText,
-            'print_url' => route('academic.monitoring.lectures.print', $printQuery),
-            'kpis' => [
-                'completed_sessions' => $hasSnapshot ? (string) ($payload['kpis']['completed_sessions'] ?? '—') : '—',
-                'recorded_attendance' => $hasSnapshot ? (string) ($payload['kpis']['recorded_attendance'] ?? '—') : '—',
-                'attention_programs_count' => $hasSnapshot ? (int) ($payload['kpis']['attention_programs_count'] ?? 0) : 0,
+            [
+                'key' => self::TAB_PERKULIAHAN,
+                'label' => __('lecture_monitoring.tabs.perkuliahan'),
+                'icon' => 'heroicon-o-calendar',
+                'active' => $active === self::TAB_PERKULIAHAN,
             ],
-            'perkuliahan_rows' => $perkuliahanRows,
-            'penilaian_rows' => (array) ($payload['penilaian_rows'] ?? []),
-            'meeting_rows' => (array) ($payload['meeting_rows'] ?? []),
-            'lecturer_rows' => (array) ($payload['lecturer_rows'] ?? []),
-            'attention_programs' => $attentionPrograms,
-            'class_service_ready' => $classService !== null,
+            [
+                'key' => self::TAB_PENILAIAN,
+                'label' => __('lecture_monitoring.tabs.penilaian'),
+                'icon' => 'heroicon-o-clipboard-document-check',
+                'active' => $active === self::TAB_PENILAIAN,
+            ],
+            [
+                'key' => self::TAB_PERTEMUAN_KELAS,
+                'label' => __('lecture_monitoring.tabs.pertemuankelas'),
+                'icon' => 'heroicon-o-calendar-days',
+                'active' => $active === self::TAB_PERTEMUAN_KELAS,
+            ],
+            [
+                'key' => self::TAB_KEAKTIFAN_DOSEN,
+                'label' => __('lecture_monitoring.tabs.keaktifandosen'),
+                'icon' => 'heroicon-o-user',
+                'active' => $active === self::TAB_KEAKTIFAN_DOSEN,
+            ],
+            [
+                'key' => self::TAB_KUESIONER_DOSEN,
+                'label' => __('lecture_monitoring.tabs.kuesionerdosen'),
+                'icon' => 'heroicon-o-chat-bubble-left-right',
+                'active' => $active === self::TAB_KUESIONER_DOSEN,
+            ],
         ];
     }
 
     /**
-     * Resolve current normalized scope values from form state.
+     * Configure Tab 1 (Perkuliahan): Faculty-grouped collapsible Table with ColumnGroup headers.
+     */
+    private function configurePerkuliahanTable(Table $table): Table
+    {
+        return $table
+            ->query(fn (): Builder => app(LectureMonitoringService::class)->buildProdiTableQuery($this->resolvedFilters()))
+            ->defaultGroup($this->buildFacultyGroup())
+            ->groupingSettingsHidden()
+            ->paginated(false)
+            ->emptyStateHeading(__('lecture_monitoring.table.empty_heading'))
+            ->emptyStateDescription(__('lecture_monitoring.table.empty_description'))
+            ->emptyStateIcon(Heroicon::OutlinedCalendar)
+            ->columns([
+                TextColumn::make('name')
+                    ->label(__('lecture_monitoring.columns.unit_prodi'))
+                    ->state(static fn (StudyProgram $record): string => (string) $record->formatted_name)
+                    ->weight('semibold')
+                    ->wrap(),
+
+                TextColumn::make('readiness_score')
+                    ->label(__('lecture_monitoring.columns.readiness_score'))
+                    ->state(fn (StudyProgram $record): string => (string) $this->prodiMetrics(self::TAB_PERKULIAHAN, $record)['score_display'])
+                    ->badge()
+                    ->color(fn (StudyProgram $record): string => (string) $this->prodiMetrics(self::TAB_PERKULIAHAN, $record)['score_color'])
+                    ->alignCenter(),
+
+                ColumnGroup::make(__('lecture_monitoring.columns.groups.class'), [
+                    TextColumn::make('class_count')
+                        ->label(__('lecture_monitoring.columns.perkuliahan.class_count'))
+                        ->state(fn (StudyProgram $record): int => (int) $this->prodiMetrics(self::TAB_PERKULIAHAN, $record)['class_count'])
+                        ->alignCenter(),
+                ])->alignCenter(),
+
+                ColumnGroup::make(__('lecture_monitoring.columns.groups.sessions'), [
+                    TextColumn::make('scheduled_sessions')
+                        ->label(__('lecture_monitoring.columns.perkuliahan.scheduled'))
+                        ->state(fn (StudyProgram $record): int => (int) $this->prodiMetrics(self::TAB_PERKULIAHAN, $record)['scheduled_sessions'])
+                        ->alignCenter(),
+
+                    TextColumn::make('completed_sessions')
+                        ->label(__('lecture_monitoring.columns.perkuliahan.completed'))
+                        ->state(fn (StudyProgram $record): int => (int) $this->prodiMetrics(self::TAB_PERKULIAHAN, $record)['completed_sessions'])
+                        ->alignCenter(),
+
+                    TextColumn::make('manual_completed_sessions')
+                        ->label(__('lecture_monitoring.columns.perkuliahan.manual_by_lecturer'))
+                        ->state(fn (StudyProgram $record): int => (int) $this->prodiMetrics(self::TAB_PERKULIAHAN, $record)['manual_completed_sessions'])
+                        ->alignCenter(),
+
+                    TextColumn::make('edlink_completed_sessions')
+                        ->label(__('lecture_monitoring.columns.perkuliahan.completed_via_edlink'))
+                        ->state(fn (StudyProgram $record): int => (int) $this->prodiMetrics(self::TAB_PERKULIAHAN, $record)['edlink_completed_sessions'])
+                        ->alignCenter(),
+                ])->alignCenter(),
+
+                ColumnGroup::make(__('lecture_monitoring.columns.groups.attendance'), [
+                    TextColumn::make('attendance_recorded_pct')
+                        ->label(__('lecture_monitoring.columns.perkuliahan.attendance_recorded'))
+                        ->state(fn (StudyProgram $record): string => (string) $this->prodiMetrics(self::TAB_PERKULIAHAN, $record)['attendance_recorded_label'])
+                        ->badge()
+                        ->color(fn (StudyProgram $record): string => (string) $this->prodiMetrics(self::TAB_PERKULIAHAN, $record)['attendance_recorded_color'])
+                        ->alignCenter(),
+
+                    TextColumn::make('attendance_on_time_pct')
+                        ->label(__('lecture_monitoring.columns.perkuliahan.attendance_on_time'))
+                        ->state(fn (StudyProgram $record): string => (string) $this->prodiMetrics(self::TAB_PERKULIAHAN, $record)['attendance_on_time_label'])
+                        ->badge()
+                        ->color(fn (StudyProgram $record): string => (string) $this->prodiMetrics(self::TAB_PERKULIAHAN, $record)['attendance_on_time_color'])
+                        ->alignCenter(),
+                ])->alignCenter(),
+            ])
+            ->recordActions([$this->buildDisabledDetailAction()])
+            ->recordActionsColumnLabel(__('lecture_monitoring.columns.actions'));
+    }
+
+    /**
+     * Configure Tab 2 (Penilaian): Faculty-grouped collapsible Table with ColumnGroup headers.
+     */
+    private function configurePenilaianTable(Table $table): Table
+    {
+        return $table
+            ->query(fn (): Builder => app(LectureMonitoringService::class)->buildProdiTableQuery($this->resolvedFilters()))
+            ->defaultGroup($this->buildFacultyGroup())
+            ->groupingSettingsHidden()
+            ->paginated(false)
+            ->emptyStateHeading(__('lecture_monitoring.table.empty_heading'))
+            ->emptyStateDescription(__('lecture_monitoring.table.empty_description'))
+            ->emptyStateIcon(Heroicon::OutlinedClipboardDocumentCheck)
+            ->columns([
+                TextColumn::make('name')
+                    ->label(__('lecture_monitoring.columns.unit_prodi'))
+                    ->state(static fn (StudyProgram $record): string => (string) $record->formatted_name)
+                    ->weight('semibold')
+                    ->wrap(),
+
+                TextColumn::make('grading_score')
+                    ->label(__('lecture_monitoring.columns.grading_score'))
+                    ->state(fn (StudyProgram $record): string => (string) $this->prodiMetrics(self::TAB_PENILAIAN, $record)['score_display'])
+                    ->badge()
+                    ->color(fn (StudyProgram $record): string => (string) $this->prodiMetrics(self::TAB_PENILAIAN, $record)['score_color'])
+                    ->alignCenter(),
+
+                ColumnGroup::make(__('lecture_monitoring.columns.groups.class'), [
+                    TextColumn::make('class_count')
+                        ->label(__('lecture_monitoring.columns.penilaian.class_count'))
+                        ->state(fn (StudyProgram $record): int => (int) $this->prodiMetrics(self::TAB_PENILAIAN, $record)['class_count'])
+                        ->alignCenter(),
+
+                    TextColumn::make('locked_pct')
+                        ->label(__('lecture_monitoring.columns.penilaian.locked_pct'))
+                        ->state(fn (StudyProgram $record): string => (string) $this->prodiMetrics(self::TAB_PENILAIAN, $record)['locked_pct_label'])
+                        ->badge()
+                        ->color(fn (StudyProgram $record): string => (string) $this->prodiMetrics(self::TAB_PENILAIAN, $record)['locked_pct_color'])
+                        ->alignCenter(),
+                ])->alignCenter(),
+
+                ColumnGroup::make(__('lecture_monitoring.columns.groups.krs_grades'), [
+                    TextColumn::make('total_krs')
+                        ->label(__('lecture_monitoring.columns.penilaian.krs_count'))
+                        ->state(fn (StudyProgram $record): int => (int) $this->prodiMetrics(self::TAB_PENILAIAN, $record)['total_krs'])
+                        ->alignCenter(),
+
+                    TextColumn::make('graded_krs_pct')
+                        ->label(__('lecture_monitoring.columns.penilaian.graded_pct'))
+                        ->state(fn (StudyProgram $record): string => (string) $this->prodiMetrics(self::TAB_PENILAIAN, $record)['graded_krs_pct_label'])
+                        ->badge()
+                        ->color(fn (StudyProgram $record): string => (string) $this->prodiMetrics(self::TAB_PENILAIAN, $record)['graded_krs_pct_color'])
+                        ->alignCenter(),
+
+                    TextColumn::make('ungraded_krs')
+                        ->label(__('lecture_monitoring.columns.penilaian.ungraded_count'))
+                        ->state(fn (StudyProgram $record): int => (int) $this->prodiMetrics(self::TAB_PENILAIAN, $record)['ungraded_krs'])
+                        ->color(fn (StudyProgram $record): ?string => (int) $this->prodiMetrics(self::TAB_PENILAIAN, $record)['ungraded_krs'] > 0 ? 'danger' : null)
+                        ->weight(fn (StudyProgram $record): ?string => (int) $this->prodiMetrics(self::TAB_PENILAIAN, $record)['ungraded_krs'] > 0 ? 'semibold' : null)
+                        ->alignCenter(),
+                ])->alignCenter(),
+
+                ColumnGroup::make(__('lecture_monitoring.columns.groups.process_quality'), [
+                    TextColumn::make('edited_after_lock_pct')
+                        ->label(__('lecture_monitoring.columns.penilaian.edited_after_lock_pct'))
+                        ->headerTooltip(__('lecture_monitoring.columns.penilaian.edited_after_lock_tooltip'))
+                        ->state(fn (StudyProgram $record): string => (string) $this->prodiMetrics(self::TAB_PENILAIAN, $record)['edited_after_lock_label'])
+                        ->badge()
+                        ->color(fn (StudyProgram $record): string => (string) $this->prodiMetrics(self::TAB_PENILAIAN, $record)['edited_after_lock_color'])
+                        ->alignCenter(),
+
+                    TextColumn::make('on_time_pct')
+                        ->label(__('lecture_monitoring.columns.penilaian.on_time_pct'))
+                        ->headerTooltip(__('lecture_monitoring.columns.penilaian.on_time_tooltip'))
+                        ->state(fn (StudyProgram $record): string => (string) $this->prodiMetrics(self::TAB_PENILAIAN, $record)['on_time_label'])
+                        ->badge()
+                        ->color(fn (StudyProgram $record): string => (string) $this->prodiMetrics(self::TAB_PENILAIAN, $record)['on_time_color'])
+                        ->alignCenter(),
+                ])->alignCenter(),
+            ])
+            ->recordActions([$this->buildDisabledDetailAction()])
+            ->recordActionsColumnLabel(__('lecture_monitoring.columns.actions'));
+    }
+
+    /**
+     * Configure Tab 3 (Pertemuan per Kelas): Paginated (10/page) & sortable LectureClass Table.
+     */
+    private function configurePertemuanKelasTable(Table $table): Table
+    {
+        return $table
+            ->query(fn (): Builder => app(LectureMonitoringService::class)->buildClassMeetingTableQuery($this->resolvedFilters()))
+            ->paginated([10, 25, 50])
+            ->defaultPaginationPageOption(10)
+            ->emptyStateHeading(__('lecture_monitoring.table.empty_heading'))
+            ->emptyStateDescription(__('lecture_monitoring.table.empty_description'))
+            ->emptyStateIcon(Heroicon::OutlinedCalendarDays)
+            ->columns([
+                TextColumn::make('course_sort_name')
+                    ->label(__('lecture_monitoring.columns.pertemuankelas.course'))
+                    ->state(fn (LectureClass $record): string => (string) $this->classMeetingMetrics($record)['course_name'])
+                    ->description(fn (LectureClass $record): string => (string) $this->classMeetingMetrics($record)['course_meta'])
+                    ->weight('semibold')
+                    ->wrap()
+                    ->sortable(query: static fn (Builder $query, string $direction): Builder => $query
+                        ->reorder()
+                        ->orderBy('course_sort_name', $direction)
+                        ->orderBy('lecture_classes.name', 'asc')),
+
+                TextColumn::make('prodi_sort_name')
+                    ->label(__('lecture_monitoring.columns.pertemuankelas.study_program'))
+                    ->state(fn (LectureClass $record): string => (string) $this->classMeetingMetrics($record)['study_program_name'])
+                    ->wrap()
+                    ->sortable(query: static fn (Builder $query, string $direction): Builder => $query
+                        ->reorder()
+                        ->orderBy('prodi_sort_name', $direction)
+                        ->orderBy('course_sort_name', 'asc')),
+
+                TextColumn::make('lecturers_summary')
+                    ->label(__('lecture_monitoring.columns.pertemuankelas.lecturer'))
+                    ->state(fn (LectureClass $record): string => (string) $this->classMeetingMetrics($record)['lecturers_label'])
+                    ->wrap(),
+
+                TextColumn::make('completed_sessions_sort')
+                    ->label(__('lecture_monitoring.columns.pertemuankelas.meetings'))
+                    ->state(fn (LectureClass $record): string => (string) $this->classMeetingMetrics($record)['meetings_display'])
+                    ->description(fn (LectureClass $record): string => (string) $this->classMeetingMetrics($record)['meetings_plan_sub'])
+                    ->alignCenter()
+                    ->sortable(query: static fn (Builder $query, string $direction): Builder => $query
+                        ->reorder()
+                        ->orderBy('completed_sessions_sort', $direction)
+                        ->orderBy('course_sort_name', 'asc')),
+
+                TextColumn::make('achievement_pct_sort')
+                    ->label(__('lecture_monitoring.columns.pertemuankelas.achievement_pct'))
+                    ->state(fn (LectureClass $record): string => (string) $this->classMeetingMetrics($record)['achievement_label'])
+                    ->badge()
+                    ->color(fn (LectureClass $record): string => (string) $this->classMeetingMetrics($record)['achievement_color'])
+                    ->alignCenter()
+                    ->sortable(query: static fn (Builder $query, string $direction): Builder => $query
+                        ->reorder()
+                        ->orderBy('achievement_pct_sort', $direction)
+                        ->orderBy('course_sort_name', 'asc')),
+
+                TextColumn::make('closed_by_lecturer_pct_sort')
+                    ->label(__('lecture_monitoring.columns.pertemuankelas.closed_by_lecturer_pct'))
+                    ->state(fn (LectureClass $record): string => (string) $this->classMeetingMetrics($record)['closed_by_lecturer_label'])
+                    ->badge(fn (LectureClass $record): bool => $this->classMeetingMetrics($record)['closed_by_lecturer_pct'] !== null)
+                    ->color(fn (LectureClass $record): string => (string) $this->classMeetingMetrics($record)['closed_by_lecturer_color'])
+                    ->alignCenter()
+                    ->sortable(query: static fn (Builder $query, string $direction): Builder => $query
+                        ->reorder()
+                        ->orderBy('closed_by_lecturer_pct_sort', $direction)
+                        ->orderBy('course_sort_name', 'asc')),
+
+                TextColumn::make('on_time_pct_sort')
+                    ->label(__('lecture_monitoring.columns.pertemuankelas.on_time_pct'))
+                    ->state(fn (LectureClass $record): string => (string) $this->classMeetingMetrics($record)['on_time_label'])
+                    ->badge(fn (LectureClass $record): bool => $this->classMeetingMetrics($record)['on_time_pct'] !== null)
+                    ->color(fn (LectureClass $record): string => (string) $this->classMeetingMetrics($record)['on_time_color'])
+                    ->alignCenter()
+                    ->sortable(query: static fn (Builder $query, string $direction): Builder => $query
+                        ->reorder()
+                        ->orderBy('on_time_pct_sort', $direction)
+                        ->orderBy('course_sort_name', 'asc')),
+
+                TextColumn::make('attendance_pct_sort')
+                    ->label(__('lecture_monitoring.columns.pertemuankelas.attendance_pct'))
+                    ->state(fn (LectureClass $record): string => (string) $this->classMeetingMetrics($record)['attendance_label'])
+                    ->description(fn (LectureClass $record): string => (string) $this->classMeetingMetrics($record)['participants_sub'])
+                    ->badge(fn (LectureClass $record): bool => $this->classMeetingMetrics($record)['attendance_pct'] !== null)
+                    ->color(fn (LectureClass $record): string => (string) $this->classMeetingMetrics($record)['attendance_color'])
+                    ->alignCenter()
+                    ->sortable(query: static fn (Builder $query, string $direction): Builder => $query
+                        ->reorder()
+                        ->orderBy('attendance_pct_sort', $direction)
+                        ->orderBy('course_sort_name', 'asc')),
+            ])
+            ->recordActions([]);
+    }
+
+    /**
+     * Configure Tab 4 (Keaktifan Dosen): Paginated (10/page) & sortable Employee Table.
+     */
+    private function configureKeaktifanDosenTable(Table $table): Table
+    {
+        return $table
+            ->query(fn (): Builder => app(LectureMonitoringService::class)->buildLecturerActivityTableQuery($this->resolvedFilters()))
+            ->paginated([10, 25, 50])
+            ->defaultPaginationPageOption(10)
+            ->emptyStateHeading(__('lecture_monitoring.table.empty_heading'))
+            ->emptyStateDescription(__('lecture_monitoring.table.empty_description'))
+            ->emptyStateIcon(Heroicon::OutlinedUser)
+            ->columns([
+                TextColumn::make('full_name')
+                    ->label(__('lecture_monitoring.columns.keaktifandosen.lecturer_name'))
+                    ->state(fn (Employee $record): string => (string) $this->lecturerActivityMetrics($record)['lecturer_name'])
+                    ->description(fn (Employee $record): ?string => filled($this->lecturerActivityMetrics($record)['lecturer_identifier'])
+                        ? (string) $this->lecturerActivityMetrics($record)['lecturer_identifier']
+                        : null)
+                    ->weight('semibold')
+                    ->wrap()
+                    ->sortable(query: static fn (Builder $query, string $direction): Builder => $query
+                        ->reorder()
+                        ->orderBy('academic_lecturers.full_name', $direction)),
+
+                TextColumn::make('unit_sort_name')
+                    ->label(__('lecture_monitoring.columns.keaktifandosen.unit_prodi'))
+                    ->state(fn (Employee $record): string => (string) $this->lecturerActivityMetrics($record)['unit_label'])
+                    ->wrap()
+                    ->sortable(query: static fn (Builder $query, string $direction): Builder => $query
+                        ->reorder()
+                        ->orderBy('unit_sort_name', $direction)
+                        ->orderBy('academic_lecturers.full_name', 'asc')),
+
+                TextColumn::make('taught_class_count_sort')
+                    ->label(__('lecture_monitoring.columns.keaktifandosen.class_count'))
+                    ->state(fn (Employee $record): int => (int) $this->lecturerActivityMetrics($record)['class_count'])
+                    ->alignCenter()
+                    ->sortable(query: static fn (Builder $query, string $direction): Builder => $query
+                        ->reorder()
+                        ->orderBy('taught_class_count_sort', $direction)
+                        ->orderBy('academic_lecturers.full_name', 'asc')),
+
+                TextColumn::make('completed_sessions_sort')
+                    ->label(__('lecture_monitoring.columns.keaktifandosen.sessions_done_total'))
+                    ->state(fn (Employee $record): string => (string) $this->lecturerActivityMetrics($record)['sessions_display'])
+                    ->alignCenter()
+                    ->sortable(query: static fn (Builder $query, string $direction): Builder => $query
+                        ->reorder()
+                        ->orderBy('completed_sessions_sort', $direction)
+                        ->orderBy('academic_lecturers.full_name', 'asc')),
+
+                TextColumn::make('manual_pct')
+                    ->label(__('lecture_monitoring.columns.keaktifandosen.manual_pct'))
+                    ->state(fn (Employee $record): string => (string) $this->lecturerActivityMetrics($record)['manual_pct_label'])
+                    ->badge()
+                    ->color(fn (Employee $record): string => (string) $this->lecturerActivityMetrics($record)['manual_pct_color'])
+                    ->alignCenter(),
+
+                TextColumn::make('attendance_pct')
+                    ->label(__('lecture_monitoring.columns.keaktifandosen.attendance_pct'))
+                    ->state(fn (Employee $record): string => (string) $this->lecturerActivityMetrics($record)['attendance_pct_label'])
+                    ->badge()
+                    ->color(fn (Employee $record): string => (string) $this->lecturerActivityMetrics($record)['attendance_pct_color'])
+                    ->alignCenter(),
+
+                TextColumn::make('edlink')
+                    ->label(__('lecture_monitoring.columns.keaktifandosen.edlink'))
+                    ->state(fn (Employee $record): string => (string) $this->lecturerActivityMetrics($record)['edlink_display'])
+                    ->badge(fn (Employee $record): bool => $this->lecturerActivityMetrics($record)['edlink_pct'] !== null)
+                    ->color(fn (Employee $record): string => (string) $this->lecturerActivityMetrics($record)['edlink_color'])
+                    ->alignCenter(),
+
+                TextColumn::make('activity_score')
+                    ->label(__('lecture_monitoring.columns.keaktifandosen.activity_score'))
+                    ->state(fn (Employee $record): string => (string) $this->lecturerActivityMetrics($record)['score_display'])
+                    ->badge()
+                    ->color(fn (Employee $record): string => (string) $this->lecturerActivityMetrics($record)['score_color'])
+                    ->alignCenter(),
+            ])
+            ->recordActions([$this->buildDisabledDetailAction()])
+            ->recordActionsColumnLabel(__('lecture_monitoring.columns.actions'));
+    }
+
+    /**
+     * Configure Tab 5 (Kuesioner Dosen): Paginated (10/page) native Table backed by real EDOM rows.
+     */
+    private function configureKuesionerDosenTable(Table $table): Table
+    {
+        return $table
+            ->records(fn (?string $sortColumn, ?string $sortDirection, int $page, int|string $recordsPerPage): LengthAwarePaginator => $this->paginateQuestionnaireRows(
+                $sortColumn,
+                $sortDirection,
+                $page,
+                $recordsPerPage,
+            ))
+            ->paginated([10, 25, 50])
+            ->defaultPaginationPageOption(10)
+            ->emptyStateHeading(__('lecture_monitoring.table.questionnaire_empty_heading'))
+            ->emptyStateDescription(__('lecture_monitoring.table.questionnaire_empty_description'))
+            ->emptyStateIcon(Heroicon::OutlinedChatBubbleLeftRight)
+            ->columns([
+                TextColumn::make('lecturer_name')
+                    ->label(__('lecture_monitoring.columns.kuesionerdosen.lecturer_name'))
+                    ->description(static fn (array $record): ?string => filled($record['lecturer_identifier'] ?? null)
+                        ? (string) $record['lecturer_identifier']
+                        : null)
+                    ->weight('semibold')
+                    ->wrap()
+                    ->sortable(),
+
+                TextColumn::make('unit_label')
+                    ->label(__('lecture_monitoring.columns.kuesionerdosen.unit_prodi'))
+                    ->wrap()
+                    ->sortable(),
+
+                TextColumn::make('class_count')
+                    ->label(__('lecture_monitoring.columns.kuesionerdosen.class_count'))
+                    ->alignCenter()
+                    ->sortable(),
+
+                TextColumn::make('participation_label')
+                    ->label(__('lecture_monitoring.columns.kuesionerdosen.participation_pct'))
+                    ->badge()
+                    ->color(static fn (array $record): string => (string) ($record['participation_color'] ?? 'gray'))
+                    ->alignCenter()
+                    ->sortable(),
+
+                TextColumn::make('avg_edom_display')
+                    ->label(__('lecture_monitoring.columns.kuesionerdosen.avg_edom'))
+                    ->badge()
+                    ->color(static fn (array $record): string => (string) ($record['status_color'] ?? 'gray'))
+                    ->alignCenter()
+                    ->sortable(),
+
+                TextColumn::make('avg_grade_display')
+                    ->label(__('lecture_monitoring.columns.kuesionerdosen.avg_grade'))
+                    ->alignCenter()
+                    ->sortable(),
+
+                TextColumn::make('status_label')
+                    ->label(__('lecture_monitoring.columns.kuesionerdosen.status'))
+                    ->badge()
+                    ->color(static fn (array $record): string => (string) ($record['status_color'] ?? 'gray'))
+                    ->alignCenter(),
+            ])
+            ->recordActions([$this->buildDisabledDetailAction()])
+            ->recordActionsColumnLabel(__('lecture_monitoring.columns.actions'));
+    }
+
+    /**
+     * Build the collapsible Faculty Group definition shared by Tabs 1 & 2.
+     */
+    private function buildFacultyGroup(): Group
+    {
+        return Group::make('faculty_group_name')
+            ->titlePrefixedWithLabel(false)
+            ->collapsible()
+            ->getKeyFromRecordUsing(static fn (StudyProgram $record): string => (string) ($record->getAttribute('faculty_group_name') ?: __('lecture_monitoring.table.no_faculty')))
+            ->getTitleFromRecordUsing(static fn (StudyProgram $record): string => strtoupper((string) ($record->getAttribute('faculty_group_name') ?: __('lecture_monitoring.table.no_faculty'))))
+            ->orderQueryUsing(static fn (Builder $query, string $direction): Builder => $query
+                ->reorder()
+                ->orderBy('faculty_group_name', $direction)
+                ->orderBy('ref_study_programs.name', 'asc'));
+    }
+
+    /**
+     * Build the cleanly disabled outlined Detail placeholder row action (tooltip: Belum diaktifkan).
+     */
+    private function buildDisabledDetailAction(): Action
+    {
+        return Action::make('detail')
+            ->label(__('lecture_monitoring.actions.detail'))
+            ->icon(Heroicon::OutlinedMagnifyingGlass)
+            ->button()
+            ->outlined()
+            ->color('gray')
+            ->size('sm')
+            ->disabled()
+            ->tooltip(__('lecture_monitoring.disabled_tooltip'));
+    }
+
+    /**
+     * Paginate and sort array-backed EDOM questionnaire rows for Tab 5.
+     */
+    private function paginateQuestionnaireRows(
+        ?string $sortColumn,
+        ?string $sortDirection,
+        int $page,
+        int|string $recordsPerPage,
+    ): LengthAwarePaginator {
+        $rows = collect(app(LectureMonitoringService::class)->buildQuestionnaireRows($this->resolvedFilters()));
+
+        if (filled($sortColumn)) {
+            $sortKey = match ($sortColumn) {
+                'participation_label' => 'participation_pct',
+                'avg_edom_display' => 'avg_edom',
+                'avg_grade_display' => 'avg_grade',
+                default => $sortColumn,
+            };
+
+            $rows = $rows->sortBy(
+                static fn (array $row): mixed => $row[$sortKey] ?? '',
+                SORT_REGULAR,
+                strtolower((string) $sortDirection) === 'desc',
+            )->values();
+        }
+
+        $total = $rows->count();
+        $perPage = is_numeric($recordsPerPage) && (int) $recordsPerPage > 0 ? (int) $recordsPerPage : 10;
+        $currentPage = max(1, $page);
+        $items = $rows->forPage($currentPage, $perPage)->values();
+
+        return new LengthAwarePaginator(
+            items: $items,
+            total: $total,
+            perPage: $perPage,
+            currentPage: $currentPage,
+        );
+    }
+
+    /**
+     * Fetch memoized per-prodi metrics for Tabs 1 & 2.
+     *
+     * @return array<string, mixed>
+     */
+    private function prodiMetrics(string $tab, StudyProgram $record): array
+    {
+        return app(LectureMonitoringService::class)->buildProdiMetrics($tab, $record, $this->resolvedFilters());
+    }
+
+    /**
+     * Fetch memoized per-class meeting metrics for Tab 3.
+     *
+     * @return array<string, mixed>
+     */
+    private function classMeetingMetrics(LectureClass $record): array
+    {
+        return app(LectureMonitoringService::class)->buildClassMeetingMetrics($record, $this->resolvedFilters());
+    }
+
+    /**
+     * Fetch memoized per-lecturer activity metrics for Tab 4.
+     *
+     * @return array<string, mixed>
+     */
+    private function lecturerActivityMetrics(Employee $record): array
+    {
+        return app(LectureMonitoringService::class)->buildLecturerActivityMetrics($record, $this->resolvedFilters());
+    }
+
+    /**
+     * Reset computed caches and native Filament 5 Table on any filter change.
+     */
+    private function refreshViewAndTable(): void
+    {
+        app(LectureMonitoringService::class)->clearMemoCache();
+        $this->clearComputedCache();
+        $this->resetTable();
+    }
+
+    /**
+     * Reset sort, grouping, pagination, and rebuild native Table cleanly when switching tabs.
+     */
+    private function syncTableAfterTabChange(): void
+    {
+        app(LectureMonitoringService::class)->clearMemoCache();
+        $this->clearComputedCache();
+        $this->tableSortColumn = null;
+        $this->tableSortDirection = null;
+        $this->tableGrouping = null;
+        $this->tableRecordsPerPage = 10;
+        $this->resetTable();
+        $this->tableGrouping = $this->isProdiGroupedTab() ? 'faculty_group_name:asc' : null;
+    }
+
+    /**
+     * Clear Livewire computed property caches.
+     */
+    private function clearComputedCache(): void
+    {
+        unset(
+            $this->bannerMeta,
+            $this->summaryKpis,
+            $this->institutionSummaryRow,
+            $this->isQuestionnaireTabEmpty,
+            $this->tabItems,
+        );
+    }
+
+    /**
+     * Return normalized canonical active tab key.
+     */
+    private function normalizedActiveTab(): string
+    {
+        return app(LectureMonitoringService::class)->normalizeTab($this->activeTab);
+    }
+
+    /**
+     * Whether the active tab displays Kurikulum & Sistem Kuliah filters (Tabs 1-3).
+     */
+    private function isCurriculumFilterTab(): bool
+    {
+        return in_array($this->normalizedActiveTab(), [
+            self::TAB_PERKULIAHAN,
+            self::TAB_PENILAIAN,
+            self::TAB_PERTEMUAN_KELAS,
+        ], true);
+    }
+
+    /**
+     * Whether the active tab displays the full-width Cari search input (Tabs 4-5).
+     */
+    private function isSearchFilterTab(): bool
+    {
+        return in_array($this->normalizedActiveTab(), [
+            self::TAB_KEAKTIFAN_DOSEN,
+            self::TAB_KUESIONER_DOSEN,
+        ], true);
+    }
+
+    /**
+     * Whether the active tab uses collapsible Faculty grouping (Tabs 1-2).
+     */
+    private function isProdiGroupedTab(): bool
+    {
+        return in_array($this->normalizedActiveTab(), [
+            self::TAB_PERKULIAHAN,
+            self::TAB_PENILAIAN,
+        ], true);
+    }
+
+    /**
+     * Resolve current normalized top filter state dictionary.
      *
      * @return array{
      *     period_id: ?int,
      *     unit_key: ?string,
      *     curriculum_year: ?string,
-     *     lecture_system_id: ?int
+     *     lecture_system_id: ?int,
+     *     search: string
      * }
      */
-    private function resolvedScope(): array
+    private function resolvedFilters(): array
     {
         $periodId = is_numeric($this->data['period_id'] ?? null) ? (int) $this->data['period_id'] : null;
         $unitKey = filled($this->data['unit_key'] ?? null) ? (string) $this->data['unit_key'] : null;
         $curriculumYear = filled($this->data['curriculum_year'] ?? null) ? (string) $this->data['curriculum_year'] : null;
         $lectureSystemId = is_numeric($this->data['lecture_system_id'] ?? null) ? (int) $this->data['lecture_system_id'] : null;
+        $search = trim((string) ($this->data['search'] ?? ''));
 
         return [
             'period_id' => $periodId,
             'unit_key' => $unitKey,
             'curriculum_year' => $curriculumYear,
             'lecture_system_id' => $lectureSystemId,
+            'search' => $search,
         ];
-    }
-
-    /**
-     * Clear the cached Livewire computed property when filters or snapshots change.
-     */
-    private function clearComputedCache(): void
-    {
-        unset($this->viewData);
     }
 }
