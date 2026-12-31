@@ -765,6 +765,649 @@ class CurriculumObeMonitoringService
     }
 
     /**
+     * Build the 100% view-ready institutional/filtered overview A4 landscape report payload
+     * for GET /academic/monitoring-kurikulumcetak (when ?curriculum is NOT present).
+     * Reuses latest CurriculumObeSnapshot/CurriculumObeSnapshotItem when available with live buildRowMetrics fallback.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildPrintableOverviewReportData(array $filters, ?int $userId = null, ?string $userName = null): array
+    {
+        $unitKey = $this->stringifyEnumOrScalar($filters['unit_key'] ?? null);
+        $yearFilter = $this->stringifyEnumOrScalar($filters['curriculum_year'] ?? null);
+        $educationLevelId = is_numeric($filters['education_level_id'] ?? null)
+            ? (int) $filters['education_level_id']
+            : null;
+        $statusFilter = $this->stringifyEnumOrScalar($filters['status'] ?? null);
+
+        $kop = $this->resolveKopHeader();
+        $institutionName = (string) ($kop['institution_name'] ?? config('app.name'));
+        $addressParts = array_filter([
+            trim((string) ($kop['address'] ?? '')),
+            trim((string) ($kop['contact'] ?? '')),
+        ]);
+        $institutionAddressLine = implode(' · ', $addressParts);
+        $institutionLogoUrl = filled($kop['logo_src'] ?? null) ? (string) $kop['logo_src'] : null;
+
+        $unitOptions = $this->getUnitFilterOptions();
+        $rawUnitLabel = trim((string) ($unitOptions[$unitKey] ?? ''));
+        $scopeLabel = $rawUnitLabel !== ''
+            ? ltrim($rawUnitLabel, " \t\n\r\0\x0B\xC2\xA0-—•·")
+            : $institutionName;
+
+        $filterBadges = [];
+        if ($yearFilter !== '') {
+            $filterBadges[] = __('curriculum_obe.overview_report.filter_year', ['year' => $yearFilter]);
+        }
+        if ($educationLevelId !== null) {
+            $levelOptions = $this->getEducationLevelOptions();
+            if (isset($levelOptions[$educationLevelId])) {
+                $filterBadges[] = __('curriculum_obe.overview_report.filter_level', ['level' => $levelOptions[$educationLevelId]]);
+            }
+        }
+        if ($statusFilter !== '') {
+            $statusOptions = $this->getStatusFilterOptions();
+            if (isset($statusOptions[$statusFilter])) {
+                $filterBadges[] = __('curriculum_obe.overview_report.filter_status', ['status' => $statusOptions[$statusFilter]]);
+            }
+        }
+
+        $subtitle = $filterBadges !== []
+            ? __('curriculum_obe.overview_report.subtitle_format', [
+                'scope' => $scopeLabel,
+                'filters' => implode(' · ', $filterBadges),
+            ])
+            : __('curriculum_obe.overview_report.subtitle_scope_only', ['scope' => $scopeLabel]);
+
+        $authUser = Auth::user();
+        $preparedBy = filled($userName)
+            ? (string) $userName
+            : ($authUser instanceof User
+                ? (string) $authUser->name
+                : (string) ($kop['printed_by'] ?? __('curriculum_obe.system_user')));
+        $printedAt = $this->formatIndonesianTimestamp(Carbon::now());
+
+        $latestSnapshot = $this->getLatestSnapshot();
+        $snapshotTimestamp = $latestSnapshot?->computed_at instanceof Carbon
+            ? $this->formatIndonesianTimestamp($latestSnapshot->computed_at)
+            : $printedAt;
+        $dataTimestamp = __('curriculum_obe.banner.data_as_of', ['timestamp' => $snapshotTimestamp]);
+
+        $snapshotItems = collect();
+        if ($latestSnapshot instanceof CurriculumObeSnapshot && Schema::hasTable('curriculum_obe_snapshot_items')) {
+            $snapshotItems = CurriculumObeSnapshotItem::query()
+                ->where('curriculum_obe_snapshot_id', $latestSnapshot->getKey())
+                ->get()
+                ->keyBy('study_program_curriculum_id');
+        }
+
+        $scopedPrograms = $this->resolveScopedStudyPrograms(
+            unitKey: $unitKey,
+            educationLevelId: $educationLevelId,
+        );
+        $totalProdiCount = $scopedPrograms->count();
+        $scopedProgramIds = $scopedPrograms->pluck('id')->map(static fn (mixed $id): int => (int) $id)->all();
+
+        $existingProdiWithCurriculum = ($scopedProgramIds !== [] && Schema::hasTable('study_program_curricula'))
+            ? StudyProgramCurriculum::query()
+                ->withoutUnitScope()
+                ->whereIn('study_program_id', $scopedProgramIds)
+                ->when($yearFilter !== '', static fn ($q) => $q->where('curriculum_year', $yearFilter))
+                ->distinct()
+                ->pluck('study_program_id')
+                ->map(static fn (mixed $id): int => (int) $id)
+                ->flip()
+                ->all()
+            : [];
+
+        $noFacultyLabel = __('curriculum_obe.table.no_faculty');
+
+        // Seed faculty buckets from all scoped study programs so prodi without curricula are counted accurately.
+        $facultyBuckets = [];
+        $prodiWithoutCurriculumCount = 0;
+        foreach ($scopedPrograms as $program) {
+            $pid = (int) $program->getKey();
+            $facultyName = trim((string) ($program->faculty?->name ?? ''));
+            if ($facultyName === '') {
+                $facultyName = $noFacultyLabel;
+            }
+
+            if (! isset($facultyBuckets[$facultyName])) {
+                $facultyBuckets[$facultyName] = [
+                    'faculty_name' => $facultyName,
+                    'prodi_ids' => [],
+                    'obe_curricula_count' => 0,
+                    'obe_readiness_sum' => 0.0,
+                    'ready_count' => 0,
+                    'not_ready_count' => 0,
+                    'without_curriculum_count' => 0,
+                ];
+            }
+
+            $facultyBuckets[$facultyName]['prodi_ids'][$pid] = true;
+            if (! isset($existingProdiWithCurriculum[$pid])) {
+                $facultyBuckets[$facultyName]['without_curriculum_count']++;
+                $prodiWithoutCurriculumCount++;
+            }
+        }
+
+        $candidateCurricula = (Schema::hasTable('study_program_curricula') && Schema::hasTable('ref_study_programs'))
+            ? $this->buildBaseCurriculumQuery($filters)
+                ->orderBy('faculty_group_name', 'asc')
+                ->orderBy('prodi_sort_name', 'asc')
+                ->orderBy('study_program_curricula.curriculum_year', 'desc')
+                ->get()
+            : collect();
+
+        $obeCurriculaCount = 0;
+        $obeReadyCount = 0;
+        $obeNotReadyCount = 0;
+        $nonObeCount = 0;
+        $obeReadinessSum = 0.0;
+        $obeProgramIds = [];
+        $priorityCurricula = [];
+        $appendixGroupsRaw = [];
+        $totalCurriculumRows = 0;
+
+        foreach ($candidateCurricula as $curriculum) {
+            $cid = (int) $curriculum->getKey();
+            $snapshotItem = $snapshotItems->get($cid);
+            $metrics = ($snapshotItem instanceof CurriculumObeSnapshotItem && is_array($snapshotItem->row_metrics) && $snapshotItem->row_metrics !== [])
+                ? $snapshotItem->row_metrics
+                : $this->buildRowMetrics($curriculum);
+
+            if ($statusFilter !== '' && ! $this->matchesStatusFilter($metrics, $statusFilter)) {
+                continue;
+            }
+
+            $totalCurriculumRows++;
+            $pid = (int) $curriculum->study_program_id;
+            $program = $curriculum->studyProgram;
+            $programHeadline = $this->formatProgramHeadline($program);
+            $prodiSortName = (string) ($curriculum->getAttribute('prodi_sort_name') ?: ($program?->name ?? $programHeadline));
+            $curriculumYear = (string) $curriculum->curriculum_year;
+            $facultyName = trim((string) ($curriculum->getAttribute('faculty_group_name') ?: ($program?->faculty?->name ?? '')));
+            if ($facultyName === '') {
+                $facultyName = $noFacultyLabel;
+            }
+
+            if (! isset($facultyBuckets[$facultyName])) {
+                $facultyBuckets[$facultyName] = [
+                    'faculty_name' => $facultyName,
+                    'prodi_ids' => [],
+                    'obe_curricula_count' => 0,
+                    'obe_readiness_sum' => 0.0,
+                    'ready_count' => 0,
+                    'not_ready_count' => 0,
+                    'without_curriculum_count' => 0,
+                ];
+            }
+            $facultyBuckets[$facultyName]['prodi_ids'][$pid] = true;
+
+            $isObe = (bool) ($metrics['is_obe'] ?? false);
+            $designScore = (float) ($metrics['design_score'] ?? 0.0);
+            $assessmentScore = (float) ($metrics['assessment_score'] ?? 0.0);
+            $readinessScore = (float) ($metrics['readiness_score'] ?? 0.0);
+            $stageLabel = $this->resolveOverviewStageLabel($metrics);
+            $designColor = $this->resolvePercentageColor($designScore);
+            $assessmentColor = $this->resolvePercentageColor($assessmentScore);
+            $readinessColor = $this->resolvePercentageColor($readinessScore);
+            $nextActionLabel = (string) ($metrics['next_action_primary'] ?? __('curriculum_obe.next_actions.design_obe'));
+
+            if ($isObe) {
+                $obeCurriculaCount++;
+                $obeReadinessSum += $readinessScore;
+                $obeProgramIds[$pid] = true;
+                $facultyBuckets[$facultyName]['obe_curricula_count']++;
+                $facultyBuckets[$facultyName]['obe_readiness_sum'] += $readinessScore;
+
+                if ($readinessScore >= 80.0) {
+                    $obeReadyCount++;
+                    $facultyBuckets[$facultyName]['ready_count']++;
+                } else {
+                    $obeNotReadyCount++;
+                    $facultyBuckets[$facultyName]['not_ready_count']++;
+                    $priorityCurricula[] = [
+                        'program_name' => $programHeadline,
+                        'prodi_sort_name' => $prodiSortName,
+                        'faculty_name' => $facultyName,
+                        'curriculum_year' => $curriculumYear,
+                        'stage_label' => $stageLabel,
+                        'design_pct_label' => $this->formatPercent($designScore),
+                        'design_color' => $designColor,
+                        'assessment_pct_label' => $this->formatPercent($assessmentScore),
+                        'assessment_color' => $assessmentColor,
+                        'readiness_score' => $readinessScore,
+                        'readiness_pct_label' => $this->formatPercent($readinessScore),
+                        'readiness_color' => $readinessColor,
+                        'next_action_label' => $nextActionLabel,
+                    ];
+                }
+            } else {
+                $nonObeCount++;
+            }
+
+            [$cplAchievedLabel, $studentsAchievedLabel] = $this->resolveOverviewAttainmentLabels($curriculum, $metrics);
+
+            if (! isset($appendixGroupsRaw[$facultyName])) {
+                $appendixGroupsRaw[$facultyName] = [
+                    'faculty_name' => $facultyName,
+                    'prodi_ids' => [],
+                    'rows' => [],
+                ];
+            }
+            $appendixGroupsRaw[$facultyName]['prodi_ids'][$pid] = true;
+            $appendixGroupsRaw[$facultyName]['rows'][] = [
+                'prodi_sort_name' => $prodiSortName,
+                'program_name' => $programHeadline,
+                'curriculum_year' => $curriculumYear,
+                'status_label' => $isObe ? __('curriculum_obe.statuses.obe') : __('curriculum_obe.statuses.non_obe'),
+                'is_obe' => $isObe,
+                'stage_label' => $stageLabel,
+                'pl_count' => (int) ($metrics['pl_count'] ?? 0),
+                'cpl_to_pl_label' => sprintf(
+                    '%d/%d',
+                    (int) ($metrics['cpl_to_pl_mapped'] ?? 0),
+                    (int) ($metrics['cpl_count'] ?? 0),
+                ),
+                'mandatory_mk_label' => sprintf(
+                    '%d/%d',
+                    (int) ($metrics['mandatory_mk_count'] ?? 0),
+                    (int) ($metrics['total_mk_count'] ?? 0),
+                ),
+                'design_pct_label' => $this->formatPercent($designScore),
+                'design_color' => $designColor,
+                'assessment_pct_label' => $this->formatPercent($assessmentScore),
+                'assessment_color' => $assessmentColor,
+                'readiness_pct_label' => $this->formatPercent($readinessScore),
+                'readiness_color' => $readinessColor,
+                'cpl_achieved_label' => $cplAchievedLabel,
+                'students_achieved_label' => $studentsAchievedLabel,
+                'next_action_label' => $nextActionLabel,
+            ];
+        }
+
+        // Section 1: Ringkasan Eksekutif
+        $avgReadiness = $obeCurriculaCount > 0
+            ? round($obeReadinessSum / $obeCurriculaCount, 1)
+            : 0.0;
+        $avgReadinessPct = $this->formatPercent($avgReadiness);
+        $obeProdiCount = count($obeProgramIds);
+        $obeProdiLabel = __('curriculum_obe.overview_report.kpis.obe_prodi_value', [
+            'obe' => $obeProdiCount,
+            'total' => $totalProdiCount,
+        ]);
+
+        $currentConditions = [];
+        if ($obeCurriculaCount === 0) {
+            $currentConditions[] = __('curriculum_obe.overview_report.condition_no_obe', [
+                'non_obe' => $nonObeCount,
+            ]);
+        } else {
+            $currentConditions[] = __('curriculum_obe.overview_report.condition_with_obe', [
+                'obe' => $obeCurriculaCount,
+                'ready' => $obeReadyCount,
+                'not_ready' => $obeNotReadyCount,
+                'non_obe' => $nonObeCount,
+            ]);
+        }
+        $currentConditions[] = __('curriculum_obe.overview_report.condition_prodi_obe', [
+            'obe_prodi' => $obeProdiCount,
+            'total_prodi' => $totalProdiCount,
+        ]);
+        if ($prodiWithoutCurriculumCount > 0) {
+            $currentConditions[] = __('curriculum_obe.overview_report.condition_without_curriculum', [
+                'count' => $prodiWithoutCurriculumCount,
+            ]);
+        }
+
+        $kpiBoxes = [
+            [
+                'label' => __('curriculum_obe.overview_report.kpis.avg_readiness'),
+                'value' => $avgReadinessPct,
+                'sub' => __('curriculum_obe.overview_report.kpis.avg_readiness_sub'),
+                'accent' => '#0E4D82',
+            ],
+            [
+                'label' => __('curriculum_obe.overview_report.kpis.obe_prodi'),
+                'value' => $obeProdiLabel,
+                'sub' => __('curriculum_obe.overview_report.kpis.obe_prodi_sub'),
+                'accent' => '#0284C7',
+            ],
+            [
+                'label' => __('curriculum_obe.overview_report.kpis.obe_ready'),
+                'value' => (string) $obeReadyCount,
+                'sub' => __('curriculum_obe.overview_report.kpis.obe_ready_sub'),
+                'accent' => '#15803D',
+            ],
+            [
+                'label' => __('curriculum_obe.overview_report.kpis.obe_not_ready'),
+                'value' => (string) $obeNotReadyCount,
+                'sub' => __('curriculum_obe.overview_report.kpis.obe_not_ready_sub'),
+                'accent' => '#B45309',
+            ],
+            [
+                'label' => __('curriculum_obe.overview_report.kpis.non_obe'),
+                'value' => (string) $nonObeCount,
+                'sub' => __('curriculum_obe.overview_report.kpis.non_obe_sub'),
+                'accent' => '#475569',
+            ],
+            [
+                'label' => __('curriculum_obe.overview_report.kpis.without_curriculum'),
+                'value' => (string) $prodiWithoutCurriculumCount,
+                'sub' => __('curriculum_obe.overview_report.kpis.without_curriculum_sub'),
+                'accent' => $prodiWithoutCurriculumCount > 0 ? '#DC2626' : '#64748B',
+            ],
+        ];
+
+        // Section 2: Rekap per Fakultas (sorted alphabetically by faculty_name ASC)
+        ksort($facultyBuckets, SORT_NATURAL | SORT_FLAG_CASE);
+        $facultyRows = [];
+        $totalFacultyProdi = 0;
+        foreach ($facultyBuckets as $bucket) {
+            $fProdiCount = count($bucket['prodi_ids']);
+            $totalFacultyProdi += $fProdiCount;
+            $fObeCount = (int) $bucket['obe_curricula_count'];
+            $fAvgLabel = $fObeCount > 0
+                ? $this->formatPercent(round($bucket['obe_readiness_sum'] / $fObeCount, 1))
+                : '-';
+
+            $facultyRows[] = [
+                'faculty_name' => $bucket['faculty_name'],
+                'prodi_count' => $fProdiCount,
+                'obe_curricula_count' => $fObeCount,
+                'avg_readiness_label' => $fAvgLabel,
+                'ready_count' => (int) $bucket['ready_count'],
+                'not_ready_count' => (int) $bucket['not_ready_count'],
+                'without_curriculum_count' => (int) $bucket['without_curriculum_count'],
+            ];
+        }
+
+        $facultyTotals = [
+            'label' => __('curriculum_obe.overview_report.faculty_total_label'),
+            'prodi_count' => $totalFacultyProdi,
+            'obe_curricula_count' => $obeCurriculaCount,
+            'avg_readiness_label' => $obeCurriculaCount > 0 ? $avgReadinessPct : '-',
+            'ready_count' => $obeReadyCount,
+            'not_ready_count' => $obeNotReadyCount,
+            'without_curriculum_count' => $prodiWithoutCurriculumCount,
+        ];
+
+        // Section 3: Kurikulum OBE yang Perlu Didahulukan (ascending by readiness_score)
+        usort($priorityCurricula, static function (array $a, array $b): int {
+            $scoreCmp = $a['readiness_score'] <=> $b['readiness_score'];
+            if ($scoreCmp !== 0) {
+                return $scoreCmp;
+            }
+
+            $facCmp = strcasecmp($a['faculty_name'], $b['faculty_name']);
+            if ($facCmp !== 0) {
+                return $facCmp;
+            }
+
+            $progCmp = strcasecmp($a['prodi_sort_name'], $b['prodi_sort_name']);
+            if ($progCmp !== 0) {
+                return $progCmp;
+            }
+
+            return strcmp($b['curriculum_year'], $a['curriculum_year']);
+        });
+
+        $priorityEmptyMessage = $obeCurriculaCount === 0
+            ? __('curriculum_obe.overview_report.priority_empty_no_obe')
+            : __('curriculum_obe.overview_report.priority_empty_all_ready');
+
+        // Lampiran A: Grouped by faculty (faculty_name ASC, prodi_name ASC, year DESC)
+        ksort($appendixGroupsRaw, SORT_NATURAL | SORT_FLAG_CASE);
+        $appendixAGroups = [];
+        foreach ($appendixGroupsRaw as $group) {
+            $rows = $group['rows'];
+            usort($rows, static function (array $a, array $b): int {
+                $nameCmp = strcasecmp($a['prodi_sort_name'], $b['prodi_sort_name']);
+                if ($nameCmp !== 0) {
+                    return $nameCmp;
+                }
+
+                return strcmp($b['curriculum_year'], $a['curriculum_year']);
+            });
+
+            $cleanRows = array_map(static function (array $r): array {
+                unset($r['prodi_sort_name']);
+
+                return $r;
+            }, $rows);
+
+            $fProdiCount = count($group['prodi_ids']);
+            $appendixAGroups[] = [
+                'faculty_name' => $group['faculty_name'],
+                'prodi_count' => $fProdiCount,
+                'banner_label' => __('curriculum_obe.overview_report.appendix_a_faculty_banner', [
+                    'faculty' => $group['faculty_name'],
+                    'count' => $fProdiCount,
+                ]),
+                'rows' => $cleanRows,
+            ];
+        }
+
+        // Lampiran B: Exact 3 bullets + 5-row Tahap OBE / Syarat table
+        $appendixBBullets = [
+            __('curriculum_obe.overview_report.appendix_b_bullets.0'),
+            __('curriculum_obe.overview_report.appendix_b_bullets.1'),
+            __('curriculum_obe.overview_report.appendix_b_bullets.2'),
+        ];
+
+        $stageCriteria = [
+            [
+                'stage' => __('curriculum_obe.overview_report.stages.not_started'),
+                'criteria' => __('curriculum_obe.overview_report.appendix_b_criteria.not_started'),
+            ],
+            [
+                'stage' => __('curriculum_obe.overview_report.stages.design'),
+                'criteria' => __('curriculum_obe.overview_report.appendix_b_criteria.design'),
+            ],
+            [
+                'stage' => __('curriculum_obe.overview_report.stages.mapping'),
+                'criteria' => __('curriculum_obe.overview_report.appendix_b_criteria.mapping'),
+            ],
+            [
+                'stage' => __('curriculum_obe.overview_report.stages.implementation'),
+                'criteria' => __('curriculum_obe.overview_report.appendix_b_criteria.implementation'),
+            ],
+            [
+                'stage' => __('curriculum_obe.overview_report.stages.evaluation'),
+                'criteria' => __('curriculum_obe.overview_report.appendix_b_criteria.evaluation'),
+            ],
+        ];
+
+        $queryParams = array_filter([
+            'unit_key' => $unitKey !== '' ? $unitKey : null,
+            'curriculum_year' => $yearFilter !== '' ? $yearFilter : null,
+            'education_level_id' => $educationLevelId,
+            'status' => $statusFilter !== '' ? $statusFilter : null,
+        ], static fn (mixed $v): bool => filled($v));
+
+        return [
+            'title' => __('curriculum_obe.overview_report.document_title'),
+            'subtitle' => $subtitle,
+            'back_url' => CurriculumObeMonitoringPage::getUrl($queryParams, panel: 'academic'),
+            'kop' => $kop,
+            'institution_name' => $institutionName,
+            'institution_address_line' => $institutionAddressLine,
+            'institution_logo_url' => $institutionLogoUrl,
+            'scope_label' => $scopeLabel,
+            'prodi_count' => $totalProdiCount,
+            'prodi_count_label' => __('curriculum_obe.overview_report.meta.prodi_count_value', ['count' => $totalProdiCount]),
+            'data_timestamp' => $dataTimestamp,
+            'printed_at' => $printedAt,
+            'prepared_by' => $preparedBy,
+
+            'executive_summary' => [
+                'avg_readiness_pct' => $avgReadinessPct,
+                'obe_prodi_label' => $obeProdiLabel,
+                'obe_ready_count' => $obeReadyCount,
+                'obe_not_ready_count' => $obeNotReadyCount,
+                'non_obe_count' => $nonObeCount,
+                'prodi_without_curriculum_count' => $prodiWithoutCurriculumCount,
+                'kpi_boxes' => $kpiBoxes,
+                'current_conditions' => $currentConditions,
+            ],
+
+            'faculty_rows' => $facultyRows,
+            'faculty_totals' => $facultyTotals,
+
+            'priority_curricula' => $priorityCurricula,
+            'priority_empty_message' => $priorityEmptyMessage,
+
+            'total_curriculum_rows' => $totalCurriculumRows,
+            'supporting_bullets' => [
+                __('curriculum_obe.overview_report.supporting_bullet_a', ['count' => $totalCurriculumRows]),
+                __('curriculum_obe.overview_report.supporting_bullet_b'),
+            ],
+
+            'appendix_a_groups' => $appendixAGroups,
+            'appendix_b_bullets' => $appendixBBullets,
+            'stage_criteria' => $stageCriteria,
+
+            'footer_prepared_line' => __('curriculum_obe.report.footer_prepared', [
+                'user' => $preparedBy,
+                'time' => $printedAt,
+            ]),
+            'footer_source_line' => __('curriculum_obe.report.footer_source', [
+                'institution' => $institutionName,
+            ]),
+        ];
+    }
+
+    /**
+     * Resolve the 5-stage OBE label for Lampiran A matching Lampiran B criteria verbatim.
+     *
+     * @param  array<string, mixed>  $metrics
+     */
+    public function resolveOverviewStageLabel(array $metrics): string
+    {
+        $cplCount = (int) ($metrics['cpl_count'] ?? 0);
+        if ($cplCount === 0) {
+            return __('curriculum_obe.overview_report.stages.not_started');
+        }
+
+        $cplToMandatoryMk = (int) ($metrics['cpl_to_mandatory_mk_mapped'] ?? 0);
+        if ($cplToMandatoryMk === 0) {
+            return __('curriculum_obe.overview_report.stages.design');
+        }
+
+        $designScore = (float) ($metrics['design_score'] ?? 0.0);
+        $hasCplScore = ($metrics['cpl_attainment_score'] ?? null) !== null;
+        if ($designScore < 80.0 || ! $hasCplScore) {
+            return __('curriculum_obe.overview_report.stages.mapping');
+        }
+
+        $assessmentScore = (float) ($metrics['assessment_score'] ?? 0.0);
+        $cplTargeted = (int) ($metrics['cpl_targeted'] ?? 0);
+        if ($assessmentScore >= 80.0 && $cplTargeted >= $cplCount) {
+            return __('curriculum_obe.overview_report.stages.evaluation');
+        }
+
+        return __('curriculum_obe.overview_report.stages.implementation');
+    }
+
+    /**
+     * Compute formatted CPL Tercapai and Mhs Tercapai labels for Lampiran A rows without N+1 when unmeasured.
+     *
+     * @param  array<string, mixed>  $metrics
+     * @return array{0: string, 1: string}
+     */
+    public function resolveOverviewAttainmentLabels(StudyProgramCurriculum $curriculum, array $metrics): array
+    {
+        if (($metrics['cpl_attainment_score'] ?? null) === null || ! Schema::hasTable('student_cpl_scores') || ! Schema::hasTable('study_program_cpls')) {
+            return ['-', '-'];
+        }
+
+        $cpls = StudyProgramCpl::query()
+            ->where('study_program_id', (int) $curriculum->study_program_id)
+            ->where('curriculum_year', trim((string) $curriculum->curriculum_year))
+            ->get();
+
+        if ($cpls->isEmpty()) {
+            return ['-', '-'];
+        }
+
+        $cplIds = $cpls->pluck('id')->map(static fn (mixed $id): int => (int) $id)->all();
+        $hasDirectTarget = Schema::hasColumn('study_program_cpls', 'target_score');
+        $universityTargets = [];
+        if (Schema::hasTable('university_cpls') && Schema::hasColumn('university_cpls', 'target_score')) {
+            $univIds = $cpls->pluck('university_cpl_id')->filter()->unique()->all();
+            if ($univIds !== []) {
+                $universityTargets = DB::table('university_cpls')
+                    ->whereIn('id', $univIds)
+                    ->where('target_score', '>', 0)
+                    ->pluck('target_score', 'id')
+                    ->all();
+            }
+        }
+
+        $cplTargets = [];
+        foreach ($cpls as $cpl) {
+            $cid = (int) $cpl->getKey();
+            $directVal = $hasDirectTarget ? (float) ($cpl->getAttribute('target_score') ?? 0) : 0.0;
+            $target = $directVal > 0
+                ? $directVal
+                : (float) ($cpl->university_cpl_id !== null ? ($universityTargets[$cpl->university_cpl_id] ?? 0.0) : 0.0);
+            if ($target > 0) {
+                $cplTargets[$cid] = $target;
+            }
+        }
+
+        if ($cplTargets === []) {
+            return ['-', '-'];
+        }
+
+        $scores = DB::table('student_cpl_scores')
+            ->whereIn('study_program_cpl_id', $cplIds)
+            ->get(['student_id', 'study_program_cpl_id', 'score']);
+
+        if ($scores->isEmpty()) {
+            return ['-', '-'];
+        }
+
+        $scoresByCpl = $scores->groupBy('study_program_cpl_id');
+        $achievedCount = 0;
+        foreach ($cplTargets as $cid => $target) {
+            $group = $scoresByCpl->get($cid, collect());
+            if ($group->isNotEmpty() && round((float) $group->avg('score'), 1) >= $target) {
+                $achievedCount++;
+            }
+        }
+
+        $scoresByStudent = $scores->groupBy('student_id');
+        $passedAllCount = 0;
+        $totalStudents = $scoresByStudent->count();
+        foreach ($scoresByStudent as $studentRows) {
+            $scoreMap = [];
+            foreach ($studentRows as $r) {
+                $scoreMap[(int) $r->study_program_cpl_id] = (float) ($r->score ?? 0);
+            }
+            $allMet = true;
+            foreach ($cplTargets as $cid => $target) {
+                if (! isset($scoreMap[$cid]) || $scoreMap[$cid] < $target) {
+                    $allMet = false;
+                    break;
+                }
+            }
+            if ($allMet) {
+                $passedAllCount++;
+            }
+        }
+
+        $cplAchievedLabel = sprintf('%d/%d', $achievedCount, count($cplTargets));
+        $studentsAchievedLabel = $totalStudents > 0
+            ? $this->formatPercent(round(($passedAllCount / $totalStudents) * 100.0, 1))
+            : '-';
+
+        return [$cplAchievedLabel, $studentsAchievedLabel];
+    }
+
+    /**
      * Build pure-SVG vertical bar chart geometry for Section 3 (Kesiapan OBE per Semester with 80% dashed line).
      *
      * @param  array<string, mixed>  $perSemester

@@ -15,7 +15,8 @@ use Illuminate\Support\Facades\Auth;
 /**
  * Authenticated print controller for SIM Akademik Monitoring > Kurikulum OBE:
  * - GET /academic/monitoring-kurikulum/cetak-ringkasan (A4 portrait executive summary)
- * - GET /academic/monitoring-kurikulumcetak (A4 landscape 15-section report + Appendices A-E)
+ * - GET /academic/monitoring-kurikulumcetak?curriculum={id} (A4 landscape 15-section per-curriculum report + Appendices A-E)
+ * - GET /academic/monitoring-kurikulumcetak (without ?curriculum: A4 landscape institutional/filtered overview report + Appendices A & B)
  */
 class CurriculumObeMonitoringController extends Controller
 {
@@ -39,31 +40,46 @@ class CurriculumObeMonitoringController extends Controller
     }
 
     /**
-     * Render formal A4 landscape Laporan Kesiapan Kurikulum OBE (Sections 1..15 + Appendices A..E).
+     * Dual-mode A4 landscape report dispatcher:
+     * - With ?curriculum={id}: existing 15-section per-curriculum report + Appendices A..E.
+     * - Without ?curriculum: institutional/filtered overview report (Sections 1..4 + Appendices A & B).
      */
     public function printReport(Request $request): Response
     {
         $user = $this->authorizeAcademic($request);
 
-        $curriculumId = is_numeric($request->query('curriculum'))
-            ? (int) $request->query('curriculum')
-            : 0;
+        if ($request->filled('curriculum')) {
+            $curriculumId = is_numeric($request->query('curriculum'))
+                ? (int) $request->query('curriculum')
+                : 0;
 
-        if ($curriculumId <= 0) {
-            abort(404);
+            if ($curriculumId <= 0) {
+                abort(404);
+            }
+
+            $report = $this->monitoringService->buildPrintableReportData(
+                curriculumId: $curriculumId,
+                userId: (int) $user->getKey(),
+                userName: (string) $user->name,
+            );
+
+            if (! (bool) ($report['found'] ?? false)) {
+                abort(404);
+            }
+
+            return response()->view('academic.monitoring.curriculum_obe_print_report', [
+                'report' => $report,
+            ]);
         }
 
-        $report = $this->monitoringService->buildPrintableReportData(
-            curriculumId: $curriculumId,
+        $filters = $this->resolveSummaryFilters($request);
+        $report = $this->monitoringService->buildPrintableOverviewReportData(
+            filters: $filters,
             userId: (int) $user->getKey(),
             userName: (string) $user->name,
         );
 
-        if (! (bool) ($report['found'] ?? false)) {
-            abort(404);
-        }
-
-        return response()->view('academic.monitoring.curriculum_obe_print_report', [
+        return response()->view('academic.monitoring.curriculum_obe_print_overview_report', [
             'report' => $report,
         ]);
     }

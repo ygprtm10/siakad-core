@@ -462,4 +462,78 @@ class MonitoringKurikulumObeSmokeTest extends TestCase
         $this->assertStringContainsString('stroke-dasharray="5,4"', $html);
         $this->assertStringContainsString('x-show="includeAppendicesAB"', $html);
     }
+
+    public function test_outer_banner_cetak_laporan_and_institutional_overview_report_render_cleanly(): void
+    {
+        // 1. Outer-banner Cetak Laporan link on /academic/monitoring-kurikulum is enabled and targets monitoring-kurikulumcetak without ?curriculum=
+        $pageResponse = $this->get('/academic/monitoring-kurikulum')->assertOk();
+        $pageHtml = (string) $pageResponse->getContent();
+
+        $this->assertMatchesRegularExpression(
+            '/<a[^>]+href="[^"]*\/academic\/monitoring-kurikulumcetak(?:\?(?!curriculum=)[^"]*)?"[^>]*target="_blank"[^>]*>/s',
+            $pageHtml,
+        );
+        $this->assertStringNotContainsString('/academic/monitoring-kurikulumcetak?curriculum=', $pageHtml);
+
+        // 2. GET /academic/monitoring-kurikulumcetak (without curriculum) renders institutional A4 landscape overview report
+        $response = $this->get('/academic/monitoring-kurikulumcetak')
+            ->assertOk()
+            ->assertSee('Laporan Kesiapan Kurikulum OBE')
+            ->assertSee('MONITORING KURIKULUM OBE')
+            ->assertSee('Kembali ke Monitoring')
+            ->assertSee('/academic/monitoring-kurikulum')
+            ->assertSee('Cetak atau Simpan PDF')
+            ->assertSee('Sertakan lampiran pendukung (A dan B)')
+            ->assertSee('includeAppendices', false)
+            ->assertSee('A4 landscape', false)
+            ->assertSee('1. Ringkasan Eksekutif')
+            ->assertSee('2. Rekap per Fakultas')
+            ->assertSee('Seluruh program studi')
+            ->assertSee('3. Kurikulum OBE yang Perlu Didahulukan')
+            ->assertSee('4. Lampiran Pendukung')
+            ->assertSee('Lampiran A. Rekap per Program Studi')
+            ->assertSee('Program Studi')
+            ->assertSee('Kurikulum')
+            ->assertSee('Status')
+            ->assertSee('Tahap')
+            ->assertSee('PL')
+            ->assertSee('CPL ke PL')
+            ->assertSee('MK Wajib')
+            ->assertSee('Desain')
+            ->assertSee('Asesmen')
+            ->assertSee('Kesiapan')
+            ->assertSee('CPL Tercapai')
+            ->assertSee('Mhs Tercapai')
+            ->assertSee('Tindakan Berikutnya')
+            ->assertSee('Lampiran B. Cara Membaca Laporan')
+            ->assertSee('Tahap OBE')
+            ->assertSee('Syarat')
+            ->assertSee('Belum mulai')
+            ->assertSee('Perancangan')
+            ->assertSee('Pemetaan')
+            ->assertSee('Implementasi')
+            ->assertSee('Evaluasi')
+            ->assertSee('Belum ada CPL')
+            ->assertSee('Sudah ada CPL, belum ada CPL yang disangga MK wajib')
+            ->assertSee('Skor Desain belum 80% atau belum ada CPL yang memiliki nilai')
+            ->assertSee('Skor Desain minimal 80% dan penilaian berjalan, tetapi Skor Asesmen belum 80%, ada CPL tanpa nilai, atau ada CPL tanpa target realistis')
+            ->assertSee('Skor Desain dan Skor Asesmen minimal 80%, seluruh CPL bertarget realistis dan sudah memiliki nilai mahasiswa')
+            ->assertSee($this->admin->name);
+
+        $html = (string) $response->getContent();
+        $this->assertStringContainsString('x-show="includeAppendices"', $html);
+        $this->assertStringContainsString('x-model="includeAppendices"', $html);
+
+        // 3. Filtered overview route & existing ?curriculum={id} per-curriculum 15-section report remain intact
+        $this->get('/academic/monitoring-kurikulumcetak?status=non_obe')
+            ->assertOk()
+            ->assertSee('1. Ringkasan Eksekutif')
+            ->assertSee('Lampiran A. Rekap per Program Studi');
+
+        $curriculum = StudyProgramCurriculum::query()->withoutUnitScope()->orderBy('id')->firstOrFail();
+        $this->get('/academic/monitoring-kurikulumcetak?curriculum='.$curriculum->getKey())
+            ->assertOk()
+            ->assertSee('1. Ringkasan')
+            ->assertSee('15. Lampiran Pendukung');
+    }
 }

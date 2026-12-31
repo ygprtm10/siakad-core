@@ -611,11 +611,30 @@ class CurriculumObeMonitoringPage extends Page implements HasForms, HasTable
     }
 
     /**
+     * Outer-banner Cetak Laporan URL preserving active Unit Kerja, Tahun Kurikulum, Jenjang, and Status filters.
+     */
+    #[Computed]
+    public function overviewPrintReportUrl(): string
+    {
+        $filters = $this->resolvedFilters();
+        $queryParams = array_filter([
+            'unit_key' => filled($filters['unit_key'] ?? null) ? (string) $filters['unit_key'] : null,
+            'curriculum_year' => filled($filters['curriculum_year'] ?? null) ? (string) $filters['curriculum_year'] : null,
+            'education_level_id' => is_numeric($filters['education_level_id'] ?? null)
+                ? (int) $filters['education_level_id']
+                : null,
+            'status' => filled($filters['status'] ?? null) ? (string) $filters['status'] : null,
+        ], static fn (mixed $v): bool => filled($v));
+
+        return route('academic.monitoring.curriculum.print-report', $queryParams);
+    }
+
+    /**
      * Clear cached summary stats and reset the native Filament Table when any filter changes.
      */
     private function refreshTableAndStats(): void
     {
-        unset($this->summaryStats, $this->summaryModalData);
+        unset($this->summaryStats, $this->summaryModalData, $this->overviewPrintReportUrl);
         $this->resetTable();
     }
 

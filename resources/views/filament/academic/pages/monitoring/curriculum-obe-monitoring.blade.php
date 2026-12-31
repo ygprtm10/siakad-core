@@ -249,7 +249,7 @@
                             </div>
                         </div>
 
-                        <!-- Outer Banner Action Buttons: Ringkasan (active), Cetak Laporan (disabled placeholder), Perbarui Data (active) -->
+                        <!-- Outer Banner Action Buttons: Ringkasan (active), Cetak Laporan (active overview report), Perbarui Data (active) -->
                         <div class="shrink-0" style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; flex-shrink: 0;">
                             <x-filament::button
                                 type="button"
@@ -262,12 +262,13 @@
                             </x-filament::button>
 
                             <x-filament::button
-                                type="button"
+                                tag="a"
+                                :href="$this->overviewPrintReportUrl"
+                                target="_blank"
+                                rel="noopener"
                                 size="sm"
                                 color="info"
                                 icon="heroicon-o-printer"
-                                disabled
-                                :tooltip="__('curriculum_obe.disabled_tooltip')"
                             >
                                 {{ __('curriculum_obe.actions.print_report') }}
                             </x-filament::button>
