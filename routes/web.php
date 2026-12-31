@@ -10,6 +10,7 @@ use App\Http\Controllers\Academic\CourseRpsPrintController;
 use App\Http\Controllers\Academic\CourseRpsTemplateController;
 use App\Http\Controllers\Academic\CurriculumCplExcelController;
 use App\Http\Controllers\Academic\CurriculumObeMonitoringController;
+use App\Http\Controllers\Academic\KrsPreparationMonitoringController;
 use App\Http\Controllers\Academic\EmployeeBiodataPrintController;
 use App\Http\Controllers\Academic\EmployeeSchedulePrintController;
 use App\Http\Controllers\Academic\FinalThesisFinalGradePrintController;
@@ -248,6 +249,12 @@ Route::middleware(['auth'])->get('/academic/monitoring-kurikulum/cetak-ringkasan
     ->name('academic.monitoring.curriculum.print-summary');
 Route::middleware(['auth'])->get('/academic/monitoring-kurikulumcetak', [CurriculumObeMonitoringController::class, 'printReport'])
     ->name('academic.monitoring.curriculum.print-report');
+
+// Authenticated SIM Akademik Monitoring > Persiapan KRS A4 print views (portrait summary & landscape report).
+Route::middleware(['auth'])->get('/academic/monitoring-krs/cetak-ringkasan', [KrsPreparationMonitoringController::class, 'printSummary'])
+    ->name('academic.monitoring.krs.print-summary');
+Route::middleware(['auth'])->get('/academic/monitoring-krscetak', [KrsPreparationMonitoringController::class, 'printReport'])
+    ->name('academic.monitoring.krs.print-report');
 
 // Authenticated SIM Akademik Pembimbing Akademik 3-sheet Excel template download.
 Route::middleware(['auth'])->get('/academic/list-mhspa/template-import', [AcademicAdvisorReportController::class, 'templateDownload'])

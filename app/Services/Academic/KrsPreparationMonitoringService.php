@@ -6,6 +6,7 @@ use App\Enums\SemesterType;
 use App\Enums\StudentStatus;
 use App\Enums\StudentStatusCode;
 use App\Enums\StudyPlanStatus;
+use App\Filament\Academic\Pages\Monitoring\KrsPreparationMonitoringPage;
 use App\Filament\Academic\Pages\SemesterStatusPage;
 use App\Filament\Academic\Pages\StudyProgramSettings\ListStudyProgramSettings;
 use App\Filament\Academic\Pages\StudyProgramSettings\ViewStudyProgramSetting;
@@ -13,6 +14,8 @@ use App\Filament\Academic\Resources\AcademicAdvisors\AcademicAdvisorResource;
 use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
 use App\Filament\Academic\Resources\StudyProgramCurricula\StudyProgramCurriculumResource;
 use App\Models\Academic\AcademicUnitSetting;
+use App\Models\Academic\KrsMonitoringSnapshot;
+use App\Models\Academic\KrsMonitoringSnapshotItem;
 use App\Models\Academic\LectureClass;
 use App\Models\Academic\LectureClassEnrollment;
 use App\Models\Academic\LectureClassLecturer;
@@ -25,11 +28,15 @@ use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\RefEducationLevel;
 use App\Models\Reference\RefLearningSystem;
 use App\Models\Reference\StudyProgram;
+use App\Models\User;
+use App\Settings\CampusSettings;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Throwable;
 
@@ -65,6 +72,229 @@ class KrsPreparationMonitoringService
     public function __construct(
         public readonly StudyProgramSettingService $unitSettingService,
     ) {}
+
+    /**
+     * Exact 2 sequential refresh step labels for the Perbarui Data modal.
+     *
+     * @return list<string>
+     */
+    public static function refreshSteps(): array
+    {
+        return [
+            __('krs_preparation.refresh_modal.steps.0'),
+            __('krs_preparation.refresh_modal.steps.1'),
+        ];
+    }
+
+    /**
+     * Retrieve the latest persisted KRS preparation snapshot for a given academic period, if present.
+     */
+    public function getLatestSnapshot(int $academicPeriodId): ?KrsMonitoringSnapshot
+    {
+        if ($academicPeriodId <= 0 || ! Schema::hasTable('krs_monitoring_snapshots')) {
+            return null;
+        }
+
+        return KrsMonitoringSnapshot::query()
+            ->where('ref_academic_period_id', $academicPeriodId)
+            ->orderByDesc('computed_at')
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    /**
+     * Execute one step (0 or 1) of the 2-step Livewire refresh workflow, returning updated lightweight context.
+     *
+     * @param  array<string, mixed>  $context
+     * @return array<string, mixed>
+     */
+    public function computeStep(int $academicPeriodId, int $stepIndex, array $context = []): array
+    {
+        $stepStartMs = (int) round(microtime(true) * 1000);
+        $stepTimings = is_array($context['step_timings_ms'] ?? null) ? $context['step_timings_ms'] : [];
+
+        if ($stepIndex === 0) {
+            $this->rowMetricsCache = [];
+            $this->periodDatasetCache = [];
+
+            $prevPeriodId = $academicPeriodId > 0
+                ? $this->resolvePreviousComparablePeriodId($academicPeriodId)
+                : null;
+
+            $programs = Schema::hasTable('ref_study_programs')
+                ? StudyProgram::query()
+                    ->withoutUnitScope()
+                    ->with('faculty')
+                    ->where('is_active', true)
+                    ->orderBy('faculty_id')
+                    ->orderBy('name')
+                    ->get()
+                : collect();
+
+            foreach ($programs as $prodi) {
+                $this->buildRowMetrics($prodi, $academicPeriodId, $prevPeriodId);
+            }
+
+            $context['prodi_count'] = $programs->count();
+        } elseif ($stepIndex === 1) {
+            $stepElapsed = max(1, (int) round(microtime(true) * 1000) - $stepStartMs);
+            $stepTimings[$stepIndex] = $stepElapsed;
+
+            $userId = is_numeric($context['computed_by'] ?? null) ? (int) $context['computed_by'] : null;
+            $userName = filled($context['computed_by_name'] ?? null) ? (string) $context['computed_by_name'] : null;
+
+            $snapshot = $this->computeAndStoreSnapshot($academicPeriodId, $userId, $userName, $stepTimings);
+
+            $context['snapshot_id'] = (int) $snapshot->getKey();
+            $context['duration_ms'] = (int) $snapshot->duration_ms;
+            $context['step_timings_ms'] = $stepTimings;
+            $context['last_step_duration_ms'] = $stepElapsed;
+
+            return $context;
+        }
+
+        $stepElapsed = max(1, (int) round(microtime(true) * 1000) - $stepStartMs);
+        $stepTimings[$stepIndex] = $stepElapsed;
+        $context['step_timings_ms'] = $stepTimings;
+        $context['last_step_duration_ms'] = $stepElapsed;
+
+        return $context;
+    }
+
+    /**
+     * Compute live metrics & 4-tab detail payloads for all active study programs and persist them
+     * atomically into krs_monitoring_snapshots and krs_monitoring_snapshot_items.
+     *
+     * @param  array<int, int>  $stepTimingsMs
+     */
+    public function computeAndStoreSnapshot(
+        int $academicPeriodId,
+        ?int $userId = null,
+        ?string $userName = null,
+        array $stepTimingsMs = [],
+    ): KrsMonitoringSnapshot {
+        $startedAtMs = (int) round(microtime(true) * 1000);
+        $this->rowMetricsCache = [];
+        $this->periodDatasetCache = [];
+
+        $prevPeriodId = $academicPeriodId > 0
+            ? $this->resolvePreviousComparablePeriodId($academicPeriodId)
+            : null;
+
+        $programs = Schema::hasTable('ref_study_programs')
+            ? StudyProgram::query()
+                ->withoutUnitScope()
+                ->with('faculty')
+                ->where('is_active', true)
+                ->orderBy('faculty_id')
+                ->orderBy('name')
+                ->get()
+            : collect();
+
+        $computedRows = [];
+        $sumScore = 0.0;
+        $readyCount = 0;
+        $lessReadyCount = 0;
+        $notReadyCount = 0;
+
+        foreach ($programs as $prodi) {
+            $pid = (int) $prodi->getKey();
+            $rowMetrics = $this->buildRowMetrics($prodi, $academicPeriodId, $prevPeriodId);
+            $detailPayload = $this->buildDetailPayload($pid, $academicPeriodId, $prevPeriodId);
+
+            $sumScore += (float) $rowMetrics['readiness_score'];
+            $conclusionKey = (string) $rowMetrics['conclusion_key'];
+
+            if ($conclusionKey === self::CONCLUSION_READY) {
+                $readyCount++;
+            } elseif ($conclusionKey === self::CONCLUSION_WARNING) {
+                $lessReadyCount++;
+            } else {
+                $notReadyCount++;
+            }
+
+            $computedRows[$pid] = [
+                'row_metrics' => $rowMetrics,
+                'detail_payload' => $detailPayload,
+            ];
+        }
+
+        $totalProdi = count($computedRows);
+        $avgReadiness = $totalProdi > 0 ? round($sumScore / $totalProdi, 2) : 0.0;
+
+        $now = now();
+        $summaryPreview = $this->assembleSummaryNarrative(
+            academicPeriodId: $academicPeriodId,
+            rows: array_map(static fn (array $item): array => $item['row_metrics'], $computedRows),
+            timestampLabel: $now->copy()->locale(app()->getLocale())->translatedFormat('j M Y, H:i'),
+        );
+
+        $computedDuration = $stepTimingsMs !== []
+            ? max(1, (int) array_sum($stepTimingsMs))
+            : max(1, (int) round(microtime(true) * 1000) - $startedAtMs);
+
+        if ($userId === null && Auth::user() instanceof User) {
+            $userId = (int) Auth::user()->getKey();
+        }
+        if (blank($userName) && Auth::user() instanceof User) {
+            $userName = (string) Auth::user()->name;
+        }
+
+        /** @var KrsMonitoringSnapshot $snapshot */
+        $snapshot = DB::transaction(static function () use (
+            $academicPeriodId,
+            $now,
+            $userId,
+            $userName,
+            $computedDuration,
+            $totalProdi,
+            $readyCount,
+            $lessReadyCount,
+            $notReadyCount,
+            $avgReadiness,
+            $summaryPreview,
+            $computedRows,
+        ): KrsMonitoringSnapshot {
+            $snap = KrsMonitoringSnapshot::query()->updateOrCreate(
+                ['ref_academic_period_id' => $academicPeriodId],
+                [
+                    'computed_at' => $now,
+                    'computed_by' => $userId,
+                    'computed_by_name' => $userName ?: __('krs_preparation.system_user'),
+                    'duration_ms' => $computedDuration,
+                    'total_prodi_count' => $totalProdi,
+                    'ready_count' => $readyCount,
+                    'less_ready_count' => $lessReadyCount,
+                    'not_ready_count' => $notReadyCount,
+                    'avg_readiness_score' => $avgReadiness,
+                    'summary_payload' => [
+                        'conditions' => $summaryPreview['conditions'],
+                        'attention_items' => $summaryPreview['attention_items'],
+                        'recommendations' => $summaryPreview['recommendations'],
+                        'copy_text' => $summaryPreview['copy_text'],
+                    ],
+                ],
+            );
+
+            KrsMonitoringSnapshotItem::query()
+                ->where('krs_monitoring_snapshot_id', $snap->getKey())
+                ->delete();
+
+            foreach ($computedRows as $prodiId => $payload) {
+                KrsMonitoringSnapshotItem::query()->create([
+                    'krs_monitoring_snapshot_id' => (int) $snap->getKey(),
+                    'study_program_id' => (int) $prodiId,
+                    'row_metrics' => $payload['row_metrics'],
+                    'detail_payload' => $payload['detail_payload'],
+                    'computed_at' => $now,
+                ]);
+            }
+
+            return $snap;
+        });
+
+        return $snapshot;
+    }
 
     /**
      * Build selectable academic period options ordered descending by code.
@@ -310,11 +540,14 @@ class KrsPreparationMonitoringService
         }
 
         $avgReadiness = $totalCount > 0 ? round($sumScore / $totalCount, 1) : 0.0;
+        $snapshot = $this->getLatestSnapshot($academicPeriodId);
+        $dataAt = $snapshot?->computed_at ?? now();
 
         return [
             'period_code' => $period?->code ?: '-',
             'period_name' => $period?->name ?: '-',
-            'data_timestamp' => now()->locale(app()->getLocale())->translatedFormat('j M Y, H:i'),
+            'data_timestamp' => $dataAt->copy()->locale(app()->getLocale())->translatedFormat('j M Y, H:i'),
+            'has_snapshot' => $snapshot instanceof KrsMonitoringSnapshot,
             'progress_pct' => $this->formatPercent($avgReadiness),
             'progress_value' => $avgReadiness,
             'total_prodi_count' => $totalCount,
@@ -1951,6 +2184,793 @@ class KrsPreparationMonitoringService
         }
 
         return null;
+    }
+
+    /**
+     * Build Ringkasan Persiapan KRS modal & A4 portrait summary print payload respecting active filters.
+     *
+     * @return array<string, mixed>
+     */
+    public function buildSummaryModalData(
+        int $academicPeriodId,
+        ?int $educationLevelId = null,
+        ?string $conclusionFilter = null,
+    ): array {
+        $period = $academicPeriodId > 0 && Schema::hasTable('ref_academic_periods')
+            ? AcademicPeriod::query()->find($academicPeriodId)
+            : null;
+        $prevPeriodId = $academicPeriodId > 0
+            ? $this->resolvePreviousComparablePeriodId($academicPeriodId)
+            : null;
+
+        $snapshot = $this->getLatestSnapshot($academicPeriodId);
+        $dataAt = $snapshot?->computed_at ?? now();
+        $timestampLabel = $dataAt->copy()->locale(app()->getLocale())->translatedFormat('j M Y, H:i');
+
+        $programs = $this->getScopedPrograms($educationLevelId);
+        $rows = [];
+        foreach ($programs as $prodi) {
+            $metrics = $this->buildRowMetrics($prodi, $academicPeriodId, $prevPeriodId);
+            if (filled($conclusionFilter) && (string) $metrics['conclusion_key'] !== $conclusionFilter) {
+                continue;
+            }
+            $rows[] = $metrics;
+        }
+
+        $narrative = $this->assembleSummaryNarrative($academicPeriodId, $rows, $timestampLabel);
+        $periodCode = $period?->code ?: '-';
+        $scopeLabel = $this->formatFilterScopeLabel($educationLevelId, $conclusionFilter);
+        $kop = $this->resolveInstitutionHeader();
+        $user = Auth::user();
+        $preparedBy = $user instanceof User ? (string) $user->name : __('krs_preparation.system_user');
+        $printedAt = now()->locale(app()->getLocale())->translatedFormat('j M Y, H:i');
+
+        $queryParams = array_filter([
+            'period_id' => $academicPeriodId > 0 ? $academicPeriodId : null,
+            'education_level_id' => $educationLevelId,
+            'conclusion' => filled($conclusionFilter) ? $conclusionFilter : null,
+        ], static fn (mixed $v): bool => filled($v));
+
+        return [
+            'title' => __('krs_preparation.summary_modal.title'),
+            'subtitle' => __('krs_preparation.summary_modal.subtitle', [
+                'period' => $periodCode,
+                'timestamp' => $timestampLabel,
+            ]),
+            'period_code' => $periodCode,
+            'scope_label' => $scopeLabel,
+            'data_timestamp' => $timestampLabel,
+            'printed_at' => $printedAt,
+            'prepared_by' => $preparedBy,
+            'kop' => $kop,
+            'kpis' => $narrative['kpis'],
+            'conditions' => $narrative['conditions'],
+            'attention_count' => $narrative['attention_count'],
+            'total_prodi_count' => $narrative['total_prodi_count'],
+            'attention_heading' => __('krs_preparation.summary_modal.attention_heading', [
+                'count' => $narrative['attention_count'],
+                'total' => $narrative['total_prodi_count'],
+            ]),
+            'attention_items' => $narrative['attention_items'],
+            'attention_empty' => __('krs_preparation.summary_modal.attention_empty'),
+            'recommendations' => $narrative['recommendations'],
+            'recommendations_empty' => __('krs_preparation.summary_modal.recommendations_empty'),
+            'copy_text' => $narrative['copy_text'],
+            'back_url' => $this->resolveSafeAcademicUrl(
+                static fn (): string => KrsPreparationMonitoringPage::getUrl($queryParams, panel: 'academic'),
+            ) ?? '/academic/monitoring-krs',
+            'print_summary_url' => route('academic.monitoring.krs.print-summary', $queryParams),
+            'footer_prepared_line' => __('krs_preparation.report.footer_prepared', [
+                'user' => $preparedBy,
+                'printed_at' => $printedAt,
+            ]),
+            'footer_source_line' => __('krs_preparation.report.footer_source', [
+                'institution' => $kop['institution_name'],
+                'period' => $periodCode,
+            ]),
+        ];
+    }
+
+    /**
+     * Assemble dynamic Kondisi umum, Perlu perhatian, Saran utama, KPIs, and clipboard copy text from metrics rows.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return array<string, mixed>
+     */
+    public function assembleSummaryNarrative(int $academicPeriodId, array $rows, string $timestampLabel): array
+    {
+        $period = $academicPeriodId > 0 && Schema::hasTable('ref_academic_periods')
+            ? AcademicPeriod::query()->find($academicPeriodId)
+            : null;
+        $periodCode = $period?->code ?: '-';
+
+        $totalProdi = count($rows);
+        $sumScore = 0.0;
+        $readyCount = 0;
+        $lessReadyCount = 0;
+        $notReadyCount = 0;
+        $closedKrsCount = 0;
+        $akmSum = 0;
+        $paymentCompliantSum = 0;
+        $paymentTotalSum = 0;
+        $advisorAssignedSum = 0;
+        $advisorTotalSum = 0;
+        $activeWithoutAkmSum = 0;
+
+        $prodiClosedKrs = 0;
+        $prodiClassDrop = 0;
+        $prodiNoClasses = 0;
+        $prodiPaymentIssue = 0;
+        $prodiAdvisorIssue = 0;
+        $prodiMissingAkm = 0;
+        $prodiCurriculumMismatch = 0;
+
+        $nonReadyRows = [];
+
+        foreach ($rows as $row) {
+            $score = (float) ($row['readiness_score'] ?? 0);
+            $sumScore += $score;
+            $key = (string) ($row['conclusion_key'] ?? self::CONCLUSION_NOT_READY);
+
+            if ($key === self::CONCLUSION_READY) {
+                $readyCount++;
+            } elseif ($key === self::CONCLUSION_WARNING) {
+                $lessReadyCount++;
+                $nonReadyRows[] = $row;
+            } else {
+                $notReadyCount++;
+                $nonReadyRows[] = $row;
+            }
+
+            if (! (bool) ($row['krs_is_open'] ?? false)) {
+                $closedKrsCount++;
+                $prodiClosedKrs++;
+            }
+
+            $currClasses = (int) ($row['current_classes'] ?? 0);
+            $prevClasses = (int) ($row['prev_classes'] ?? 0);
+            if ($currClasses === 0) {
+                $prodiNoClasses++;
+            } elseif ($prevClasses > 0 && $currClasses < $prevClasses) {
+                $prodiClassDrop++;
+            }
+
+            $akmSum += (int) ($row['akm_total'] ?? 0);
+            $pComp = (int) ($row['payment_compliant'] ?? 0);
+            $pTot = (int) ($row['payment_total'] ?? 0);
+            $paymentCompliantSum += $pComp;
+            $paymentTotalSum += $pTot;
+            if ($pTot > 0 && $pComp < $pTot) {
+                $prodiPaymentIssue++;
+            }
+
+            $aAss = (int) ($row['advisor_assigned'] ?? 0);
+            $aTot = (int) ($row['advisor_total'] ?? 0);
+            $advisorAssignedSum += $aAss;
+            $advisorTotalSum += $aTot;
+            if ($aTot > 0 && $aAss < $aTot) {
+                $prodiAdvisorIssue++;
+            }
+
+            $noAkm = (int) ($row['active_without_akm'] ?? 0);
+            $activeWithoutAkmSum += $noAkm;
+            if ($noAkm > 0) {
+                $prodiMissingAkm++;
+            }
+
+            if (
+                ! empty($row['unmatched_student_curricula_list'])
+                || ! empty($row['unmatched_class_curricula_list'])
+            ) {
+                $prodiCurriculumMismatch++;
+            }
+        }
+
+        $avgScore = $totalProdi > 0 ? round($sumScore / $totalProdi, 1) : 0.0;
+        $paymentOverallPct = $paymentTotalSum > 0 ? round(($paymentCompliantSum / $paymentTotalSum) * 100.0, 1) : 0.0;
+        $advisorOverallPct = $advisorTotalSum > 0 ? round(($advisorAssignedSum / $advisorTotalSum) * 100.0, 1) : 0.0;
+
+        $conditions = [
+            __('krs_preparation.summary_modal.cond_1', [
+                'total' => $totalProdi,
+                'ready' => $readyCount,
+                'less_ready' => $lessReadyCount,
+                'not_ready' => $notReadyCount,
+                'avg' => $this->formatPercent($avgScore),
+            ]),
+            __('krs_preparation.summary_modal.cond_2', [
+                'closed' => $closedKrsCount,
+            ]),
+            __('krs_preparation.summary_modal.cond_3', [
+                'akm' => number_format($akmSum, 0, ',', '.'),
+                'payment_pct' => $this->formatPercent($paymentOverallPct),
+                'advisor_pct' => $this->formatPercent($advisorOverallPct),
+                'no_akm' => number_format($activeWithoutAkmSum, 0, ',', '.'),
+            ]),
+        ];
+
+        usort(
+            $nonReadyRows,
+            static fn (array $a, array $b): int => ((float) ($a['readiness_score'] ?? 0) <=> (float) ($b['readiness_score'] ?? 0))
+                ?: strcmp((string) ($a['prodi_label'] ?? ''), (string) ($b['prodi_label'] ?? '')),
+        );
+
+        $attentionItems = [];
+        foreach ($nonReadyRows as $nr) {
+            $todos = (array) ($nr['todo_items'] ?? []);
+            if ($todos !== []) {
+                $attentionItems[] = __('krs_preparation.summary_modal.attention_line', [
+                    'prodi' => (string) ($nr['prodi_label'] ?? '-'),
+                    'score' => $this->formatPercent((float) ($nr['readiness_score'] ?? 0)),
+                    'conclusion' => (string) ($nr['conclusion_label'] ?? '-'),
+                    'todos' => implode('; ', $todos),
+                ]);
+            } else {
+                $attentionItems[] = __('krs_preparation.summary_modal.attention_line_no_todo', [
+                    'prodi' => (string) ($nr['prodi_label'] ?? '-'),
+                    'score' => $this->formatPercent((float) ($nr['readiness_score'] ?? 0)),
+                    'conclusion' => (string) ($nr['conclusion_label'] ?? '-'),
+                ]);
+            }
+        }
+
+        $recommendations = [];
+        if ($prodiClosedKrs > 0) {
+            $recommendations[] = __('krs_preparation.summary_modal.rec_open_krs', ['count' => $prodiClosedKrs]);
+        }
+        if ($prodiClassDrop > 0) {
+            $recommendations[] = __('krs_preparation.summary_modal.rec_check_classes', ['count' => $prodiClassDrop]);
+        }
+        if ($prodiNoClasses > 0) {
+            $recommendations[] = __('krs_preparation.summary_modal.rec_create_classes', ['count' => $prodiNoClasses]);
+        }
+        if ($prodiCurriculumMismatch > 0) {
+            $recommendations[] = __('krs_preparation.summary_modal.rec_curriculum', ['count' => $prodiCurriculumMismatch]);
+        }
+        if ($prodiPaymentIssue > 0) {
+            $recommendations[] = __('krs_preparation.summary_modal.rec_finance', ['count' => $prodiPaymentIssue]);
+        }
+        if ($prodiAdvisorIssue > 0) {
+            $recommendations[] = __('krs_preparation.summary_modal.rec_advisor', ['count' => $prodiAdvisorIssue]);
+        }
+        if ($prodiMissingAkm > 0) {
+            $recommendations[] = __('krs_preparation.summary_modal.rec_akm', ['count' => $prodiMissingAkm]);
+        }
+
+        $lines = [
+            __('krs_preparation.summary_modal.title'),
+            __('krs_preparation.summary_modal.subtitle', ['period' => $periodCode, 'timestamp' => $timestampLabel]),
+            '',
+            __('krs_preparation.summary_modal.conditions_heading').':',
+        ];
+        foreach ($conditions as $c) {
+            $lines[] = '- '.$c;
+        }
+
+        $lines[] = '';
+        $lines[] = __('krs_preparation.summary_modal.attention_heading', [
+            'count' => count($attentionItems),
+            'total' => $totalProdi,
+        ]).':';
+        if ($attentionItems !== []) {
+            foreach ($attentionItems as $item) {
+                $lines[] = '- '.$item;
+            }
+        } else {
+            $lines[] = '- '.__('krs_preparation.summary_modal.attention_empty');
+        }
+
+        $lines[] = '';
+        $lines[] = __('krs_preparation.summary_modal.recommendations_heading').':';
+        if ($recommendations !== []) {
+            foreach ($recommendations as $rec) {
+                $lines[] = '- '.$rec;
+            }
+        } else {
+            $lines[] = '- '.__('krs_preparation.summary_modal.recommendations_empty');
+        }
+
+        return [
+            'kpis' => [
+                'progress_pct' => $this->formatPercent($avgScore),
+                'total_prodi' => $totalProdi,
+                'ready' => $readyCount,
+                'less_ready' => $lessReadyCount,
+                'not_ready' => $notReadyCount,
+            ],
+            'conditions' => $conditions,
+            'attention_count' => count($attentionItems),
+            'total_prodi_count' => $totalProdi,
+            'attention_items' => $attentionItems,
+            'recommendations' => $recommendations,
+            'copy_text' => implode("\n", $lines),
+        ];
+    }
+
+    /**
+     * Build 100% view-ready A4 landscape Laporan Kesiapan Persiapan KRS payload (Sections 1-4, A1-A5, Lampiran B).
+     *
+     * @return array<string, mixed>
+     */
+    public function buildPrintableReportData(
+        int $academicPeriodId,
+        ?int $educationLevelId = null,
+        ?string $conclusionFilter = null,
+        ?int $userId = null,
+        ?string $userName = null,
+    ): array {
+        $period = $academicPeriodId > 0 && Schema::hasTable('ref_academic_periods')
+            ? AcademicPeriod::query()->find($academicPeriodId)
+            : null;
+        $prevPeriodId = $academicPeriodId > 0
+            ? $this->resolvePreviousComparablePeriodId($academicPeriodId)
+            : null;
+
+        $summary = $this->buildSummaryModalData($academicPeriodId, $educationLevelId, $conclusionFilter);
+        $kop = $this->resolveInstitutionHeader();
+
+        $user = Auth::user();
+        $preparedBy = filled($userName)
+            ? (string) $userName
+            : ($user instanceof User ? (string) $user->name : __('krs_preparation.system_user'));
+        $printedAt = now()->locale(app()->getLocale())->translatedFormat('j M Y, H:i');
+
+        $snapshot = $this->getLatestSnapshot($academicPeriodId);
+        $snapshotItemsByProdi = ($snapshot instanceof KrsMonitoringSnapshot && Schema::hasTable('krs_monitoring_snapshot_items'))
+            ? KrsMonitoringSnapshotItem::query()
+                ->where('krs_monitoring_snapshot_id', $snapshot->getKey())
+                ->get()
+                ->keyBy('study_program_id')
+            : collect();
+
+        $programs = $this->getScopedPrograms($educationLevelId);
+
+        // Group scoped programs by faculty name sorted alphabetically
+        $grouped = [];
+        foreach ($programs as $prodi) {
+            $pid = (int) $prodi->getKey();
+            /** @var KrsMonitoringSnapshotItem|null $snapItem */
+            $snapItem = $snapshotItemsByProdi->get($pid);
+
+            $rowMetrics = ($snapItem instanceof KrsMonitoringSnapshotItem && is_array($snapItem->row_metrics))
+                ? $snapItem->row_metrics
+                : $this->buildRowMetrics($prodi, $academicPeriodId, $prevPeriodId);
+
+            if (filled($conclusionFilter) && (string) ($rowMetrics['conclusion_key'] ?? '') !== $conclusionFilter) {
+                continue;
+            }
+
+            $detailPayload = ($snapItem instanceof KrsMonitoringSnapshotItem && is_array($snapItem->detail_payload))
+                ? $snapItem->detail_payload
+                : $this->buildDetailPayload($pid, $academicPeriodId, $prevPeriodId);
+
+            $facultyName = filled($prodi->faculty?->name)
+                ? (string) $prodi->faculty->name
+                : __('krs_preparation.table.no_faculty');
+
+            $grouped[$facultyName][] = [
+                'prodi' => $prodi,
+                'metrics' => $rowMetrics,
+                'detail' => $detailPayload,
+            ];
+        }
+
+        ksort($grouped);
+
+        $section2Groups = [];
+        $section3Groups = [];
+        $a1Groups = [];
+        $a2Groups = [];
+        $a3Groups = [];
+        $a4Groups = [];
+        $a5Groups = [];
+
+        foreach ($grouped as $facultyName => $entries) {
+            usort(
+                $entries,
+                static fn (array $a, array $b): int => strcmp((string) ($a['metrics']['prodi_label'] ?? ''), (string) ($b['metrics']['prodi_label'] ?? '')),
+            );
+
+            $s2Rows = [];
+            $s3Rows = [];
+            $a1Rows = [];
+            $a2Rows = [];
+            $a3Rows = [];
+            $a4Rows = [];
+            $a5Rows = [];
+
+            foreach ($entries as $entry) {
+                $m = $entry['metrics'];
+                $d = $entry['detail'];
+
+                $prodiLabel = (string) ($m['prodi_label'] ?? '-');
+                $readinessScore = (float) ($m['readiness_score'] ?? 0);
+                $paymentPct = (float) ($m['payment_pct'] ?? 0);
+                $advisorPct = (float) ($m['advisor_pct'] ?? 0);
+
+                // Section 2 (14 leaf cols)
+                $s2Rows[] = [
+                    'prodi_label' => $prodiLabel,
+                    'curr_classes' => (int) ($m['current_classes'] ?? 0),
+                    'prev_classes' => (int) ($m['prev_classes'] ?? 0),
+                    'krs_status_label' => (bool) ($m['krs_is_open'] ?? false)
+                        ? __('krs_preparation.table.labels.krs_open')
+                        : __('krs_preparation.table.labels.krs_closed'),
+                    'krs_status_tone' => (bool) ($m['krs_is_open'] ?? false) ? 'success' : 'danger',
+                    'krs_start_date' => filled($m['krs_start_date'] ?? null) ? (string) $m['krs_start_date'] : '-',
+                    'krs_end_date' => filled($m['krs_end_date'] ?? null) ? (string) $m['krs_end_date'] : '-',
+                    'akm_total' => (int) ($m['akm_total'] ?? 0),
+                    'payment_pct_label' => $this->formatPercent($paymentPct),
+                    'payment_tone' => $this->resolveReportPercentTone($paymentPct),
+                    'advisor_pct_label' => $this->formatPercent($advisorPct),
+                    'advisor_tone' => $this->resolveReportPercentTone($advisorPct),
+                    'krs_filled' => (int) ($m['krs_filled'] ?? 0),
+                    'krs_submitted' => (int) ($m['krs_submitted'] ?? 0),
+                    'krs_approved' => (int) ($m['krs_approved'] ?? 0),
+                    'readiness_label' => $this->formatPercent($readinessScore),
+                    'readiness_tone' => $this->resolveReportPercentTone($readinessScore),
+                    'conclusion_label' => (string) ($m['conclusion_label'] ?? '-'),
+                    'conclusion_color' => (string) ($m['conclusion_color'] ?? 'danger'),
+                ];
+
+                // Section 3 (3 cols)
+                $todos = (array) ($m['todo_items'] ?? []);
+                $s3Rows[] = [
+                    'prodi_label' => $prodiLabel,
+                    'conclusion_label' => (string) ($m['conclusion_label'] ?? '-'),
+                    'conclusion_color' => (string) ($m['conclusion_color'] ?? 'danger'),
+                    'todo_summary' => $todos !== []
+                        ? implode('; ', $todos)
+                        : __('krs_preparation.table.labels.all_ready'),
+                    'has_todos' => $todos !== [],
+                ];
+
+                // A1. Indikator Kesiapan (14 leaf cols)
+                $kesGroups = (array) ($d['kesiapan']['groups'] ?? []);
+                $prepGroup = $kesGroups[0] ?? [];
+                $advGroup = $kesGroups[1] ?? [];
+                $execGroup = $kesGroups[2] ?? [];
+
+                $prepRows = (array) ($prepGroup['rows'] ?? []);
+                $advRows = (array) ($advGroup['rows'] ?? []);
+                $execRows = (array) ($execGroup['rows'] ?? []);
+
+                $a1Cells = [
+                    $this->extractIndicatorCell($prepRows[0] ?? []),
+                    $this->extractIndicatorCell($prepRows[1] ?? []),
+                    $this->extractIndicatorCell($prepRows[2] ?? []),
+                    $this->extractIndicatorCell($prepRows[3] ?? []),
+                    $this->extractScoreCell((string) ($prepGroup['score_label'] ?? '0,0%')),
+                    $this->extractIndicatorCell($advRows[0] ?? []),
+                    $this->extractIndicatorCell($advRows[1] ?? []),
+                    $this->extractIndicatorCell($advRows[2] ?? []),
+                    $this->extractScoreCell((string) ($advGroup['score_label'] ?? '0,0%')),
+                    $this->extractIndicatorCell($execRows[0] ?? []),
+                    $this->extractIndicatorCell($execRows[1] ?? []),
+                    $this->extractIndicatorCell($execRows[2] ?? []),
+                    $this->extractScoreCell((string) ($execGroup['score_label'] ?? '0,0%')),
+                ];
+
+                $a1Rows[] = [
+                    'prodi_label' => $prodiLabel,
+                    'cells' => $a1Cells,
+                ];
+
+                // A2. Alur Mahasiswa Menuju KRS Disetujui (7 cols)
+                $funnel = (array) ($d['mahasiswa']['funnel_steps'] ?? []);
+                $funnelCells = [];
+                for ($i = 0; $i < 6; $i++) {
+                    $st = $funnel[$i] ?? [];
+                    $cnt = (int) ($st['count'] ?? 0);
+                    $pctLbl = (string) ($st['pct_label'] ?? '0,0%');
+                    $funnelCells[] = [
+                        'display' => sprintf('%d (%s)', $cnt, $pctLbl),
+                        'tone' => $this->resolveReportPercentTone($this->parsePercentLabel($pctLbl)),
+                    ];
+                }
+                $a2Rows[] = [
+                    'prodi_label' => $prodiLabel,
+                    'steps' => $funnelCells,
+                ];
+
+                // A3. Mahasiswa, Dosen PA, dan Cekal (13 leaf cols)
+                $akmSt = (array) ($d['mahasiswa']['akm_status'] ?? []);
+                $advBlk = (array) ($d['mahasiswa']['advisor_and_blocks'] ?? []);
+                $prevComp = (array) ($d['mahasiswa']['prev_comparison'] ?? []);
+                $akmComp = $prevComp[0] ?? [];
+                $unpaidComp = $prevComp[1] ?? [];
+
+                $akmStatusCompact = sprintf(
+                    'A:%d / N:%d%s',
+                    (int) ($akmSt['active'] ?? 0),
+                    (int) ($akmSt['inactive'] ?? 0),
+                    ((int) ($akmSt['leave'] ?? 0) > 0 ? sprintf(' / C:%d', (int) $akmSt['leave']) : ''),
+                );
+
+                $akmRatioLabel = (string) ($akmComp['ratio_label'] ?? '-');
+                $a3Rows[] = [
+                    'prodi_label' => $prodiLabel,
+                    'akm_status_compact' => $akmStatusCompact,
+                    'active_without_akm' => (int) ($akmSt['active_without_akm'] ?? 0),
+                    'advisor_count' => (int) ($advBlk['advisor_count'] ?? 0),
+                    'advisor_avg' => (string) ($advBlk['avg_students_per_advisor'] ?? '-'),
+                    'advisor_max' => (int) ($advBlk['max_advisor_load'] ?? 0),
+                    'blocked_finance' => (int) ($advBlk['blocked_finance'] ?? 0),
+                    'blocked_academic' => (int) ($advBlk['blocked_academic'] ?? 0),
+                    'prev_akm' => (string) ($akmComp['prev'] ?? '-'),
+                    'curr_akm' => (string) ($akmComp['curr'] ?? '0'),
+                    'akm_ratio_label' => $akmRatioLabel,
+                    'akm_ratio_tone' => $akmRatioLabel === '-'
+                        ? 'gray'
+                        : $this->resolveReportPercentTone($this->parsePercentLabel($akmRatioLabel)),
+                    'prev_unpaid' => (string) ($unpaidComp['prev'] ?? '-'),
+                    'curr_unpaid' => (string) ($unpaidComp['curr'] ?? '0'),
+                    'unpaid_increased' => (bool) ($unpaidComp['increased'] ?? false),
+                ];
+
+                // A4. Kelas dan Kurikulum (11 leaf cols)
+                $kkKelas = (array) ($d['kelas_kurikulum']['kelas'] ?? []);
+                $kkKur = (array) ($d['kelas_kurikulum']['kurikulum'] ?? []);
+
+                $a4Rows[] = [
+                    'prodi_label' => $prodiLabel,
+                    'classes_prev_curr' => sprintf('%d / %d', (int) ($m['prev_classes'] ?? 0), (int) ($m['current_classes'] ?? 0)),
+                    'without_lecturer' => (int) ($kkKelas['classes_without_lecturer'] ?? 0),
+                    'capacity' => number_format((int) ($m['total_class_capacity'] ?? 0), 0, ',', '.'),
+                    'akm' => number_format((int) ($m['akm_total'] ?? 0), 0, ',', '.'),
+                    'full_classes' => (int) ($kkKelas['full_classes'] ?? 0),
+                    'class_curricula' => (string) ($kkKur['class_curricula'] ?? '-'),
+                    'advised_curricula' => (string) ($kkKur['advised_student_curricula'] ?? '-'),
+                    'unmatched_curricula' => (string) ($kkKur['unmatched_student_curricula'] ?? '-'),
+                    'has_unmatched_curricula' => (bool) ($kkKur['has_unmatched_student_curricula'] ?? false),
+                    'class_systems' => (string) ($kkKur['class_study_systems'] ?? '-'),
+                    'unmatched_systems' => (string) ($kkKur['unmatched_student_study_systems'] ?? '-'),
+                    'has_unmatched_systems' => (bool) ($kkKur['has_unmatched_student_study_systems'] ?? false),
+                ];
+
+                // A5. Tindakan yang Dibutuhkan (4 cols, flattened with show_prodi_name on first row, omit 0-action prodi)
+                $actions = (array) ($d['tindakan'] ?? []);
+                foreach ($actions as $idx => $act) {
+                    $a5Rows[] = [
+                        'prodi_label' => $prodiLabel,
+                        'show_prodi_name' => $idx === 0,
+                        'number' => (int) ($act['number'] ?? ($idx + 1)),
+                        'title' => (string) ($act['title'] ?? ''),
+                        'description' => (string) ($act['description'] ?? ''),
+                    ];
+                }
+            }
+
+            $facultyUpper = strtoupper($facultyName);
+            $section2Groups[] = ['faculty' => $facultyUpper, 'rows' => $s2Rows];
+            $section3Groups[] = ['faculty' => $facultyUpper, 'rows' => $s3Rows];
+            $a1Groups[] = ['faculty' => $facultyUpper, 'rows' => $a1Rows];
+            $a2Groups[] = ['faculty' => $facultyUpper, 'rows' => $a2Rows];
+            $a3Groups[] = ['faculty' => $facultyUpper, 'rows' => $a3Rows];
+            $a4Groups[] = ['faculty' => $facultyUpper, 'rows' => $a4Rows];
+            if ($a5Rows !== []) {
+                $a5Groups[] = ['faculty' => $facultyUpper, 'rows' => $a5Rows];
+            }
+        }
+
+        $periodCode = $period?->code ?: '-';
+        $queryParams = array_filter([
+            'period_id' => $academicPeriodId > 0 ? $academicPeriodId : null,
+            'education_level_id' => $educationLevelId,
+            'conclusion' => filled($conclusionFilter) ? $conclusionFilter : null,
+        ], static fn (mixed $v): bool => filled($v));
+
+        $kpiBoxes = [
+            [
+                'label' => __('krs_preparation.report.kpi.progress'),
+                'value' => $summary['kpis']['progress_pct'],
+                'accent' => '#0E4D82',
+            ],
+            [
+                'label' => __('krs_preparation.report.kpi.total_prodi'),
+                'value' => (string) $summary['kpis']['total_prodi'],
+                'accent' => '#334155',
+            ],
+            [
+                'label' => __('krs_preparation.report.kpi.ready'),
+                'value' => (string) $summary['kpis']['ready'],
+                'accent' => '#15803D',
+            ],
+            [
+                'label' => __('krs_preparation.report.kpi.less_ready'),
+                'value' => (string) $summary['kpis']['less_ready'],
+                'accent' => '#B45309',
+            ],
+            [
+                'label' => __('krs_preparation.report.kpi.not_ready'),
+                'value' => (string) $summary['kpis']['not_ready'],
+                'accent' => '#DC2626',
+            ],
+        ];
+
+        return [
+            'title' => __('krs_preparation.report.title'),
+            'subtitle' => __('krs_preparation.report.subtitle', [
+                'period' => $periodCode,
+                'scope' => $summary['scope_label'],
+            ]),
+            'back_url' => $this->resolveSafeAcademicUrl(
+                static fn (): string => KrsPreparationMonitoringPage::getUrl($queryParams, panel: 'academic'),
+            ) ?? '/academic/monitoring-krs',
+            'institution_name' => $kop['institution_name'],
+            'institution_address_line' => $kop['institution_address_line'],
+            'institution_logo_url' => $kop['institution_logo_url'],
+            'period_code' => $periodCode,
+            'scope_label' => $summary['scope_label'],
+            'prodi_count' => $summary['total_prodi_count'],
+            'prodi_count_label' => __('krs_preparation.report.meta.prodi_count_value', ['count' => $summary['total_prodi_count']]),
+            'data_timestamp' => $summary['data_timestamp'],
+            'printed_at' => $printedAt,
+            'prepared_by' => $preparedBy,
+
+            'kpi_boxes' => $kpiBoxes,
+            'conditions' => $summary['conditions'],
+            'attention_heading' => $summary['attention_heading'],
+            'attention_items' => $summary['attention_items'],
+            'attention_empty' => $summary['attention_empty'],
+            'recommendations' => $summary['recommendations'],
+            'recommendations_empty' => $summary['recommendations_empty'],
+
+            'section2_groups' => $section2Groups,
+            'section3_groups' => $section3Groups,
+            'a1_groups' => $a1Groups,
+            'a2_groups' => $a2Groups,
+            'a3_groups' => $a3Groups,
+            'a4_groups' => $a4Groups,
+            'a5_groups' => $a5Groups,
+
+            'appendix_b_bullets' => [
+                __('krs_preparation.report.appendix_b_bullets.b1'),
+                __('krs_preparation.report.appendix_b_bullets.b2'),
+                __('krs_preparation.report.appendix_b_bullets.b3'),
+                __('krs_preparation.report.appendix_b_bullets.b4'),
+            ],
+            'footer_prepared_line' => __('krs_preparation.report.footer_prepared', [
+                'user' => $preparedBy,
+                'printed_at' => $printedAt,
+            ]),
+            'footer_source_line' => __('krs_preparation.report.footer_source', [
+                'institution' => $kop['institution_name'],
+                'period' => $periodCode,
+            ]),
+        ];
+    }
+
+    /**
+     * Resolve printed report percentage color tone per Lampiran B rule (>= 90 green, < 60 red, else amber).
+     */
+    public function resolveReportPercentTone(float $pct): string
+    {
+        if ($pct >= 90.0) {
+            return 'success';
+        }
+
+        if ($pct < 60.0) {
+            return 'danger';
+        }
+
+        return 'warning';
+    }
+
+    /**
+     * Extract formatted percentage + Lampiran B semantic tone from an indicator row payload.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array{label: string, tone: string, bold: bool}
+     */
+    public function extractIndicatorCell(array $row): array
+    {
+        $label = (string) ($row['pct_label'] ?? '0,0%');
+
+        return [
+            'label' => $label,
+            'tone' => $this->resolveReportPercentTone($this->parsePercentLabel($label)),
+            'bold' => false,
+        ];
+    }
+
+    /**
+     * Extract formatted bold group score + Lampiran B semantic tone from a percentage label.
+     *
+     * @return array{label: string, tone: string, bold: bool}
+     */
+    public function extractScoreCell(string $label): array
+    {
+        return [
+            'label' => $label,
+            'tone' => $this->resolveReportPercentTone($this->parsePercentLabel($label)),
+            'bold' => true,
+        ];
+    }
+
+    /**
+     * Parse localized percentage string (e.g. "79,1%" or "79.1%") into float.
+     */
+    public function parsePercentLabel(string $label): float
+    {
+        $cleaned = str_replace(['%', ' '], '', $label);
+        if (str_contains($cleaned, ',') && str_contains($cleaned, '.')) {
+            $cleaned = str_replace('.', '', $cleaned);
+            $cleaned = str_replace(',', '.', $cleaned);
+        } else {
+            $cleaned = str_replace(',', '.', $cleaned);
+        }
+
+        return is_numeric($cleaned) ? (float) $cleaned : 0.0;
+    }
+
+    /**
+     * Format human-readable filter scope label for modal & report headers.
+     */
+    public function formatFilterScopeLabel(?int $educationLevelId, ?string $conclusionFilter): string
+    {
+        $parts = [];
+        if ($educationLevelId !== null && $educationLevelId > 0) {
+            $levels = $this->getEducationLevelOptions();
+            if (isset($levels[$educationLevelId])) {
+                $parts[] = $levels[$educationLevelId];
+            }
+        }
+        if (filled($conclusionFilter)) {
+            $conclusions = $this->getConclusionFilterOptions();
+            if (isset($conclusions[$conclusionFilter])) {
+                $parts[] = $conclusions[$conclusionFilter];
+            }
+        }
+
+        return $parts !== []
+            ? implode(' · ', $parts)
+            : __('krs_preparation.summary_modal.scope_all');
+    }
+
+    /**
+     * Resolve institution letterhead metadata safely from CampusSettings with config fallback.
+     *
+     * @return array{institution_name: string, institution_address_line: ?string, institution_logo_url: ?string}
+     */
+    public function resolveInstitutionHeader(): array
+    {
+        $name = (string) config('app.name', 'SIAKAD');
+        $addressLine = null;
+        $logoUrl = null;
+
+        try {
+            if (Schema::hasTable('settings')) {
+                $settings = app(CampusSettings::class);
+                if (filled($settings->institution_name)) {
+                    $name = (string) $settings->institution_name;
+                }
+
+                $addrParts = array_filter([
+                    filled($settings->address) ? trim((string) $settings->address) : null,
+                    filled($settings->phone) ? 'Telp. '.trim((string) $settings->phone) : null,
+                    filled($settings->website) ? trim((string) $settings->website) : null,
+                ]);
+                if ($addrParts !== []) {
+                    $addressLine = implode(' · ', $addrParts);
+                }
+
+                if (filled($settings->logo_path)) {
+                    $normalized = ltrim(str_replace('\\', '/', (string) $settings->logo_path), '/');
+                    if (Storage::disk('public')->exists($normalized)) {
+                        $logoUrl = asset('storage/'.$normalized);
+                    }
+                }
+            }
+        } catch (Throwable) {
+            // Safe fallback when CampusSettings are not seeded yet.
+        }
+
+        return [
+            'institution_name' => $name,
+            'institution_address_line' => $addressLine,
+            'institution_logo_url' => $logoUrl,
+        ];
     }
 
     /**

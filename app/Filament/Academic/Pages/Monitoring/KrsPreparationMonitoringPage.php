@@ -11,6 +11,7 @@ use BackedEnum;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -73,6 +74,36 @@ class KrsPreparationMonitoringPage extends Page implements HasForms, HasTable
      */
     public string $activeModalTab = self::MODAL_TAB_KESIAPAN;
 
+    // 2-step Perbarui Data modal reactive state
+    public bool $isRefreshing = false;
+
+    public bool $refreshCompleted = false;
+
+    public int $refreshCurrentStep = 0;
+
+    public int $refreshProgress = 0;
+
+    public int $refreshTotalSeconds = 0;
+
+    public string $refreshInitiatorName = '';
+
+    /**
+     * @var array<int, string>
+     */
+    public array $refreshStepStatuses = [];
+
+    /**
+     * @var array<int, string>
+     */
+    public array $refreshStepDurations = [];
+
+    /**
+     * Transient lightweight context passed across the 2 refresh steps.
+     *
+     * @var array<string, mixed>
+     */
+    public array $refreshContext = [];
+
     public static function getNavigationGroup(): ?string
     {
         return __('academic.nav_groups.monitoring');
@@ -131,6 +162,8 @@ class KrsPreparationMonitoringPage extends Page implements HasForms, HasTable
             'education_level_id' => $levelId,
             'conclusion' => $conclusion,
         ]);
+
+        $this->initializeRefreshState();
     }
 
     /**
@@ -386,6 +419,117 @@ class KrsPreparationMonitoringPage extends Page implements HasForms, HasTable
     }
 
     /**
+     * Open the Ringkasan Persiapan KRS modal respecting active filters.
+     */
+    public function openSummaryModal(): void
+    {
+        unset($this->summaryModalData);
+        $this->dispatch('open-modal', id: 'krs-preparation-summary-modal');
+    }
+
+    /**
+     * Close the Ringkasan Persiapan KRS modal cleanly.
+     */
+    public function closeSummaryModal(): void
+    {
+        $this->dispatch('close-modal', id: 'krs-preparation-summary-modal');
+    }
+
+    /**
+     * Trigger Filament success toast after Alpine copies summary plain text to clipboard.
+     */
+    public function notifySummaryCopied(): void
+    {
+        Notification::make()
+            ->success()
+            ->title(__('krs_preparation.notifications.summary_copied'))
+            ->send();
+    }
+
+    /**
+     * Start the 2-step sequential refresh workflow inside the Perbarui Data modal.
+     */
+    public function startRefresh(): void
+    {
+        $user = Auth::user();
+        $initiator = $user instanceof User ? (string) $user->name : __('krs_preparation.system_user');
+
+        $this->initializeRefreshState();
+        $this->refreshStepStatuses[0] = 'running';
+        $this->isRefreshing = true;
+        $this->refreshCompleted = false;
+        $this->refreshCurrentStep = 0;
+        $this->refreshProgress = 0;
+        $this->refreshTotalSeconds = 0;
+        $this->refreshInitiatorName = $initiator;
+        $this->refreshContext = [
+            'started_at_ms' => (int) round(microtime(true) * 1000),
+            'computed_by' => $user instanceof User ? (int) $user->getKey() : null,
+            'computed_by_name' => $initiator,
+            'step_timings_ms' => [],
+        ];
+
+        $this->dispatch('open-modal', id: 'krs-preparation-refresh-modal');
+        $this->js('setTimeout(() => $wire.runNextRefreshStep(), 80)');
+    }
+
+    /**
+     * Execute the active refresh step (0 -> 50%, 1 -> 100%), persist snapshot, and refresh table & KPIs.
+     */
+    public function runNextRefreshStep(): void
+    {
+        if (! $this->isRefreshing || $this->refreshCurrentStep < 0 || $this->refreshCurrentStep > 1) {
+            return;
+        }
+
+        $step = $this->refreshCurrentStep;
+        $service = app(KrsPreparationMonitoringService::class);
+        $this->refreshContext = $service->computeStep(
+            academicPeriodId: $this->resolvedAcademicPeriodId(),
+            stepIndex: $step,
+            context: $this->refreshContext,
+        );
+
+        $stepMs = (int) ($this->refreshContext['last_step_duration_ms'] ?? 0);
+        $this->refreshStepStatuses[$step] = 'done';
+        $this->refreshStepDurations[$step] = $stepMs < 1000
+            ? __('krs_preparation.refresh_modal.duration_under_one')
+            : __('krs_preparation.refresh_modal.duration_seconds', ['seconds' => (int) max(1, round($stepMs / 1000))]);
+
+        $this->refreshProgress = (int) round((($step + 1) / 2) * 100);
+
+        $startedMs = (int) ($this->refreshContext['started_at_ms'] ?? round(microtime(true) * 1000));
+        $elapsedMs = max(1, (int) round(microtime(true) * 1000) - $startedMs);
+        $this->refreshTotalSeconds = (int) max(1, round($elapsedMs / 1000));
+
+        if ($step < 1) {
+            $this->refreshCurrentStep = $step + 1;
+            $this->refreshStepStatuses[$this->refreshCurrentStep] = 'running';
+            $this->js('setTimeout(() => $wire.runNextRefreshStep(), 60)');
+
+            return;
+        }
+
+        $this->isRefreshing = false;
+        $this->refreshCompleted = true;
+        $this->refreshContext = [];
+        $this->refreshTableAndStats();
+
+        Notification::make()
+            ->success()
+            ->title(__('krs_preparation.notifications.refreshed'))
+            ->send();
+    }
+
+    /**
+     * Close the Perbarui Data modal cleanly.
+     */
+    public function closeRefreshModal(): void
+    {
+        $this->dispatch('close-modal', id: 'krs-preparation-refresh-modal');
+    }
+
+    /**
      * Summary KPI banner stats computed live from current filters (zero @php in Blade).
      *
      * @return array<string, mixed>
@@ -398,6 +542,65 @@ class KrsPreparationMonitoringPage extends Page implements HasForms, HasTable
             educationLevelId: $this->resolvedEducationLevelId(),
             conclusionFilter: $this->resolvedConclusionFilter(),
         );
+    }
+
+    /**
+     * Ringkasan Persiapan KRS modal payload computed from active filters.
+     *
+     * @return array<string, mixed>
+     */
+    #[Computed]
+    public function summaryModalData(): array
+    {
+        return app(KrsPreparationMonitoringService::class)->buildSummaryModalData(
+            academicPeriodId: $this->resolvedAcademicPeriodId(),
+            educationLevelId: $this->resolvedEducationLevelId(),
+            conclusionFilter: $this->resolvedConclusionFilter(),
+        );
+    }
+
+    /**
+     * View-ready list of the 2 refresh steps with status and per-step duration label.
+     *
+     * @return list<array{index: int, number: int, label: string, status: string, duration_label: string}>
+     */
+    #[Computed]
+    public function refreshStepsView(): array
+    {
+        $items = [];
+        foreach (KrsPreparationMonitoringService::refreshSteps() as $idx => $label) {
+            $status = $this->refreshStepStatuses[$idx] ?? 'pending';
+            $durationLabel = match ($status) {
+                'done' => (string) ($this->refreshStepDurations[$idx] ?? __('krs_preparation.refresh_modal.duration_under_one')),
+                'running' => __('krs_preparation.refresh_modal.step_running'),
+                default => __('krs_preparation.refresh_modal.step_pending'),
+            };
+
+            $items[] = [
+                'index' => $idx,
+                'number' => $idx + 1,
+                'label' => $label,
+                'status' => $status,
+                'duration_label' => $durationLabel,
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * Outer-banner Cetak Laporan URL preserving active period_id, education_level_id, and conclusion filters.
+     */
+    #[Computed]
+    public function printReportUrl(): string
+    {
+        $queryParams = array_filter([
+            'period_id' => $this->resolvedAcademicPeriodId() > 0 ? $this->resolvedAcademicPeriodId() : null,
+            'education_level_id' => $this->resolvedEducationLevelId(),
+            'conclusion' => $this->resolvedConclusionFilter(),
+        ], static fn (mixed $v): bool => filled($v));
+
+        return route('academic.monitoring.krs.print-report', $queryParams);
     }
 
     /**
@@ -436,8 +639,20 @@ class KrsPreparationMonitoringPage extends Page implements HasForms, HasTable
      */
     private function refreshTableAndStats(): void
     {
-        unset($this->summaryStats, $this->selectedProgramDetail);
+        unset($this->summaryStats, $this->summaryModalData, $this->selectedProgramDetail, $this->printReportUrl);
         $this->resetTable();
+    }
+
+    /**
+     * Initialize both refresh steps to pending state.
+     */
+    private function initializeRefreshState(): void
+    {
+        $this->refreshStepStatuses = [
+            0 => 'pending',
+            1 => 'pending',
+        ];
+        $this->refreshStepDurations = [];
     }
 
     /**

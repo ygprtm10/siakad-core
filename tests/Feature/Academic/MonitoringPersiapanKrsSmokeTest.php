@@ -8,6 +8,8 @@ use App\Filament\Academic\Pages\Monitoring\KrsPreparationMonitoringPage;
 use App\Models\Academic\AcademicUnitSetting;
 use App\Models\Academic\Course;
 use App\Models\Academic\Curriculum;
+use App\Models\Academic\KrsMonitoringSnapshot;
+use App\Models\Academic\KrsMonitoringSnapshotItem;
 use App\Models\Academic\LectureClass;
 use App\Models\Academic\LectureClassLecturer;
 use App\Models\Academic\Lecturer;
@@ -499,5 +501,110 @@ class MonitoringPersiapanKrsSmokeTest extends TestCase
             ->assertSee('Aktifkan setting KRS')
             ->assertSee('Koordinasi aturan bayar dengan keuangan')
             ->assertOk();
+    }
+
+    public function test_two_step_refresh_persists_snapshots_and_updates_data_timestamp(): void
+    {
+        $this->assertSame(0, KrsMonitoringSnapshot::query()->count());
+        $this->assertSame(0, KrsMonitoringSnapshotItem::query()->count());
+
+        Livewire::test(KrsPreparationMonitoringPage::class)
+            ->call('startRefresh')
+            ->assertDispatched('open-modal', id: 'krs-preparation-refresh-modal')
+            ->assertSet('isRefreshing', true)
+            ->assertSet('refreshProgress', 0)
+            ->assertSee('Perbarui Data Monitoring Persiapan KRS')
+            ->assertSee('Hitung kesiapan KRS per program studi')
+            ->assertSee('Simpan data')
+            // Step 0 -> 50%
+            ->call('runNextRefreshStep')
+            ->assertSet('refreshProgress', 50)
+            ->assertSet('refreshCurrentStep', 1)
+            // Step 1 -> 100% + persisted snapshot
+            ->call('runNextRefreshStep')
+            ->assertSet('refreshProgress', 100)
+            ->assertSet('isRefreshing', false)
+            ->assertSet('refreshCompleted', true)
+            ->assertSee('Selesai dalam')
+            ->assertSee('Muat ulang data')
+            ->assertSee('Data per')
+            ->assertOk();
+
+        $snapshot = KrsMonitoringSnapshot::query()
+            ->where('ref_academic_period_id', $this->activePeriod->getKey())
+            ->first();
+
+        $this->assertInstanceOf(KrsMonitoringSnapshot::class, $snapshot);
+        $this->assertSame(2, (int) $snapshot->total_prodi_count);
+        $this->assertSame(1, (int) $snapshot->ready_count);
+        $this->assertSame(0, (int) $snapshot->less_ready_count);
+        $this->assertSame(1, (int) $snapshot->not_ready_count);
+        $this->assertSame((int) $this->admin->getKey(), (int) $snapshot->computed_by);
+        $this->assertSame(
+            2,
+            KrsMonitoringSnapshotItem::query()
+                ->where('krs_monitoring_snapshot_id', $snapshot->getKey())
+                ->count(),
+        );
+    }
+
+    public function test_summary_modal_and_both_print_routes_render_cleanly_while_deferred_controls_stay_disabled(): void
+    {
+        // Confirm Ringkasan modal opens cleanly & Proyeksi Kelas + Lihat aturan skoring remain disabled
+        $component = Livewire::test(KrsPreparationMonitoringPage::class)
+            ->call('openSummaryModal')
+            ->assertDispatched('open-modal', id: 'krs-preparation-summary-modal')
+            ->assertSee('Ringkasan Persiapan KRS')
+            ->assertSee('Kondisi umum')
+            ->assertSee('Perlu perhatian (1 dari 2 program studi)')
+            ->assertSee('Saran utama')
+            ->assertSee('Salin')
+            ->assertSee('Cetak')
+            ->assertSee('/academic/monitoring-krs/cetak-ringkasan')
+            ->assertSee('/academic/monitoring-krscetak')
+            ->assertSee('Proyeksi Kelas')
+            ->assertSee('Lihat aturan skoring')
+            ->assertSee('Belum diaktifkan')
+            ->assertOk();
+
+        $pageHtml = $component->html();
+        $this->assertMatchesRegularExpression('/disabled[^>]*>[\s\S]*?Lihat aturan skoring/i', $pageHtml);
+        $this->assertMatchesRegularExpression('/disabled[^>]*>[\s\S]*?Proyeksi Kelas/i', $pageHtml);
+
+        // 1. A4 Portrait Summary Print Route
+        $this->get(route('academic.monitoring.krs.print-summary', [
+            'period_id' => $this->activePeriod->getKey(),
+        ]))
+            ->assertOk()
+            ->assertSee('Ringkasan Persiapan KRS')
+            ->assertSee('Kondisi umum')
+            ->assertSee('Perlu perhatian (1 dari 2 program studi)')
+            ->assertSee('Saran utama')
+            ->assertSee('Kembali ke Monitoring')
+            ->assertSee('/academic/monitoring-krs')
+            ->assertSee('KRS Prep Monitoring Tester');
+
+        // 2. A4 Landscape Full Report Print Route (Sections 1-4, Appendices A1-A5 & B)
+        $this->get(route('academic.monitoring.krs.print-report', [
+            'period_id' => $this->activePeriod->getKey(),
+        ]))
+            ->assertOk()
+            ->assertSee('Laporan Kesiapan Persiapan KRS')
+            ->assertSee('Sertakan lampiran detail per program studi (A dan B)')
+            ->assertSee('1. Ringkasan Eksekutif')
+            ->assertSee('2. Rekap Kesiapan KRS per Program Studi')
+            ->assertSee('3. Hal yang Perlu Dikerjakan')
+            ->assertSee('4. Lampiran Pendukung')
+            ->assertSee('Lampiran A. Detail Persiapan KRS')
+            ->assertSee('A1. Indikator Kesiapan')
+            ->assertSee('A2. Alur Mahasiswa Menuju KRS Disetujui')
+            ->assertSee('A3. Mahasiswa, Dosen PA, dan Cekal')
+            ->assertSee('A4. Kelas dan Kurikulum')
+            ->assertSee('A5. Tindakan yang Dibutuhkan')
+            ->assertSee('Program studi yang tidak tercantum tidak memiliki tindakan: seluruh indikator persiapan dan perwalian sudah terpenuhi.')
+            ->assertSee('Lampiran B. Cara Membaca Laporan')
+            ->assertSee('Kembali ke Monitoring')
+            ->assertSee('/academic/monitoring-krs')
+            ->assertSee('KRS Prep Monitoring Tester');
     }
 }

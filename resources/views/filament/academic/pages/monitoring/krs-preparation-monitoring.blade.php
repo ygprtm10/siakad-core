@@ -228,15 +228,14 @@
                             </div>
                         </div>
 
-                        <!-- 4 Outer Banner Placeholder Buttons (Explicitly Disabled per Scope Boundary) -->
+                        <!-- Banner Action Buttons: Ringkasan, Cetak Laporan, Perbarui Data active; Proyeksi Kelas disabled -->
                         <div class="shrink-0" style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; flex-shrink: 0;">
                             <x-filament::button
                                 type="button"
                                 size="sm"
                                 color="gray"
                                 icon="heroicon-o-document-text"
-                                disabled
-                                :tooltip="__('krs_preparation.disabled_tooltip')"
+                                wire:click="openSummaryModal"
                             >
                                 {{ __('krs_preparation.actions.summary') }}
                             </x-filament::button>
@@ -253,12 +252,13 @@
                             </x-filament::button>
 
                             <x-filament::button
-                                type="button"
+                                tag="a"
+                                :href="$this->printReportUrl"
+                                target="_blank"
+                                rel="noopener"
                                 size="sm"
-                                color="gray"
+                                color="info"
                                 icon="heroicon-o-printer"
-                                disabled
-                                :tooltip="__('krs_preparation.disabled_tooltip')"
                             >
                                 {{ __('krs_preparation.actions.print_report') }}
                             </x-filament::button>
@@ -266,10 +266,9 @@
                             <x-filament::button
                                 type="button"
                                 size="sm"
-                                color="gray"
+                                color="primary"
                                 icon="heroicon-o-arrow-path"
-                                disabled
-                                :tooltip="__('krs_preparation.disabled_tooltip')"
+                                wire:click="startRefresh"
                             >
                                 {{ __('krs_preparation.actions.refresh_data') }}
                             </x-filament::button>
@@ -833,6 +832,216 @@
                 wire:click="closeDetailModal"
             >
                 {{ __('krs_preparation.actions.close') }}
+            </x-filament::button>
+        </x-slot>
+    </x-filament::modal>
+
+    <!-- MODAL 2: RINGKASAN PERSIAPAN KRS -->
+    <x-filament::modal id="krs-preparation-summary-modal" width="2xl">
+        <x-slot name="heading">
+            {{ $this->summaryModalData['title'] }}
+        </x-slot>
+
+        <x-slot name="description">
+            {{ $this->summaryModalData['subtitle'] }}
+        </x-slot>
+
+        <div style="display: grid; gap: 1rem;">
+            <x-filament::section compact :heading="__('krs_preparation.summary_modal.conditions_heading')">
+                <ul style="margin: 0; padding-left: 1.25rem; display: grid; gap: 0.35rem; font-size: 0.875rem; line-height: 1.55;">
+                    @foreach ($this->summaryModalData['conditions'] as $condition)
+                        <li wire:key="krs-summary-cond-{{ $loop->index }}">{{ $condition }}</li>
+                    @endforeach
+                </ul>
+            </x-filament::section>
+
+            <x-filament::section compact :heading="$this->summaryModalData['attention_heading']">
+                @if (! empty($this->summaryModalData['attention_items']))
+                    <ul style="margin: 0; padding-left: 1.25rem; display: grid; gap: 0.35rem; font-size: 0.875rem; line-height: 1.55;">
+                        @foreach ($this->summaryModalData['attention_items'] as $item)
+                            <li wire:key="krs-summary-attn-{{ $loop->index }}">{{ $item }}</li>
+                        @endforeach
+                    </ul>
+                @else
+                    <p style="margin: 0; font-size: 0.875rem; opacity: 0.78;">
+                        {{ $this->summaryModalData['attention_empty'] }}
+                    </p>
+                @endif
+            </x-filament::section>
+
+            <x-filament::section compact :heading="__('krs_preparation.summary_modal.recommendations_heading')">
+                @if (! empty($this->summaryModalData['recommendations']))
+                    <ul style="margin: 0; padding-left: 1.25rem; display: grid; gap: 0.35rem; font-size: 0.875rem; line-height: 1.55;">
+                        @foreach ($this->summaryModalData['recommendations'] as $recommendation)
+                            <li wire:key="krs-summary-rec-{{ $loop->index }}">{{ $recommendation }}</li>
+                        @endforeach
+                    </ul>
+                @else
+                    <p style="margin: 0; font-size: 0.875rem; opacity: 0.78;">
+                        {{ $this->summaryModalData['recommendations_empty'] }}
+                    </p>
+                @endif
+            </x-filament::section>
+        </div>
+
+        <x-slot name="footerActions">
+            <div
+                x-data="{
+                    copyText: @js($this->summaryModalData['copy_text'] ?? ''),
+                    copyToClipboard() {
+                        if (navigator.clipboard && navigator.clipboard.writeText) {
+                            navigator.clipboard.writeText(this.copyText)
+                                .then(() => $wire.notifySummaryCopied())
+                                .catch(() => this.fallbackCopy());
+                        } else {
+                            this.fallbackCopy();
+                        }
+                    },
+                    fallbackCopy() {
+                        const ta = document.createElement('textarea');
+                        ta.value = this.copyText;
+                        ta.style.position = 'fixed';
+                        ta.style.opacity = '0';
+                        document.body.appendChild(ta);
+                        ta.select();
+                        try { document.execCommand('copy'); } catch (e) {}
+                        document.body.removeChild(ta);
+                        $wire.notifySummaryCopied();
+                    }
+                }"
+                style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;"
+            >
+                <x-filament::button
+                    type="button"
+                    color="primary"
+                    icon="heroicon-o-clipboard-document"
+                    x-on:click="copyToClipboard()"
+                >
+                    {{ __('krs_preparation.actions.copy') }}
+                </x-filament::button>
+
+                <x-filament::button
+                    tag="a"
+                    :href="$this->summaryModalData['print_summary_url']"
+                    target="_blank"
+                    rel="noopener"
+                    color="info"
+                    icon="heroicon-o-printer"
+                >
+                    {{ __('krs_preparation.actions.print') }}
+                </x-filament::button>
+
+                <x-filament::button
+                    type="button"
+                    color="gray"
+                    wire:click="closeSummaryModal"
+                >
+                    {{ __('krs_preparation.actions.close') }}
+                </x-filament::button>
+            </div>
+        </x-slot>
+    </x-filament::modal>
+
+    <!-- MODAL 3: PERBARUI DATA MONITORING PERSIAPAN KRS (2 SEQUENTIAL STEPS) -->
+    <x-filament::modal id="krs-preparation-refresh-modal" width="lg" :close-by-clicking-away="false">
+        <x-slot name="heading">
+            {{ __('krs_preparation.refresh_modal.heading') }}
+        </x-slot>
+
+        <x-slot name="description">
+            {{ __('krs_preparation.refresh_modal.description') }}
+        </x-slot>
+
+        <div style="display: grid; gap: 1rem;">
+            <!-- Live Progress Bar (0% -> 50% -> 100%, green when completed) -->
+            <div style="display: grid; gap: 0.35rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8125rem; font-weight: 600;">
+                    <span>{{ __('krs_preparation.refresh_modal.progress_label') }}</span>
+                    <span style="font-variant-numeric: tabular-nums;">{{ $this->refreshProgress }}%</span>
+                </div>
+                <div style="width: 100%; height: 0.625rem; border-radius: 9999px; background: rgba(148, 163, 184, 0.25); overflow: hidden;">
+                    <div style="width: {{ $this->refreshProgress }}%; height: 100%; background: {{ $this->refreshCompleted ? '#16A34A' : 'var(--primary-600)' }}; transition: width 180ms ease;"></div>
+                </div>
+            </div>
+
+            <!-- 2 Steps Checklist with Spinning Active Icon & Green Check + Duration -->
+            <div style="display: grid; gap: 0.5rem;">
+                @foreach ($this->refreshStepsView as $step)
+                    <div
+                        wire:key="krs-refresh-step-{{ $step['index'] }}"
+                        style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.55rem 0.75rem; border-radius: 0.5rem; border: 1px solid rgba(128, 128, 128, 0.2);"
+                    >
+                        <div style="display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0;">
+                            @if ($step['status'] === 'done')
+                                <x-filament::icon
+                                    icon="heroicon-o-check-circle"
+                                    class="h-4 w-4 shrink-0"
+                                    style="color: #16A34A;"
+                                />
+                            @elseif ($step['status'] === 'running')
+                                <x-filament::icon
+                                    icon="heroicon-o-arrow-path"
+                                    class="h-4 w-4 shrink-0 animate-spin"
+                                    style="color: var(--primary-600);"
+                                />
+                            @else
+                                <x-filament::icon
+                                    icon="heroicon-o-clock"
+                                    class="h-4 w-4 shrink-0"
+                                    style="opacity: 0.5;"
+                                />
+                            @endif
+
+                            <span style="font-size: 0.8125rem; font-weight: {{ $step['status'] === 'running' ? '700' : '500' }};">
+                                {{ $step['number'] }}. {{ $step['label'] }}
+                            </span>
+                        </div>
+
+                        <span style="font-size: 0.75rem; font-variant-numeric: tabular-nums; white-space: nowrap; opacity: {{ $step['status'] === 'pending' ? '0.6' : '0.85' }};">
+                            {{ $step['duration_label'] }}
+                        </span>
+                    </div>
+                @endforeach
+            </div>
+
+            <!-- Completion / Running Meta Summary -->
+            @if ($this->refreshCompleted)
+                <x-filament::callout
+                    color="success"
+                    icon="heroicon-o-check-circle"
+                    :heading="__('krs_preparation.refresh_modal.completed_summary', ['seconds' => $this->refreshTotalSeconds])"
+                    :description="__('krs_preparation.refresh_modal.total_time_initiator', [
+                        'seconds' => $this->refreshTotalSeconds,
+                        'user' => $this->refreshInitiatorName ?: __('krs_preparation.system_user'),
+                    ])"
+                />
+            @elseif ($this->isRefreshing)
+                <div style="font-size: 0.78rem; opacity: 0.75;">
+                    {{ __('krs_preparation.refresh_modal.running_footer_hint', [
+                        'user' => $this->refreshInitiatorName ?: __('krs_preparation.system_user'),
+                    ]) }}
+                </div>
+            @endif
+        </div>
+
+        <x-slot name="footerActions">
+            <x-filament::button
+                type="button"
+                color="gray"
+                :disabled="$this->isRefreshing"
+                wire:click="closeRefreshModal"
+            >
+                {{ __('krs_preparation.actions.close') }}
+            </x-filament::button>
+
+            <x-filament::button
+                type="button"
+                color="primary"
+                icon="heroicon-o-arrow-path"
+                :disabled="$this->isRefreshing"
+                wire:click="startRefresh"
+            >
+                {{ __('krs_preparation.actions.reload_data') }}
             </x-filament::button>
         </x-slot>
     </x-filament::modal>
