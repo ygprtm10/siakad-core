@@ -228,7 +228,7 @@
                             </div>
                         </div>
 
-                        <!-- Banner Action Buttons: Ringkasan, Cetak Laporan, Perbarui Data active; Proyeksi Kelas disabled -->
+                        <!-- Banner Action Buttons: Ringkasan, Proyeksi Kelas, Cetak Laporan, Perbarui Data active -->
                         <div class="shrink-0" style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; flex-shrink: 0;">
                             <x-filament::button
                                 type="button"
@@ -241,12 +241,13 @@
                             </x-filament::button>
 
                             <x-filament::button
-                                type="button"
+                                tag="a"
+                                :href="$this->classProjectionUrl"
+                                target="_blank"
+                                rel="noopener"
                                 size="sm"
                                 color="gray"
                                 icon="heroicon-o-presentation-chart-bar"
-                                disabled
-                                :tooltip="__('krs_preparation.disabled_tooltip')"
                             >
                                 {{ __('krs_preparation.actions.class_projection') }}
                             </x-filament::button>

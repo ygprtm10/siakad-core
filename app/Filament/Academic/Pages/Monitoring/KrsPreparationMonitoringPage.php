@@ -589,6 +589,18 @@ class KrsPreparationMonitoringPage extends Page implements HasForms, HasTable
     }
 
     /**
+     * Outer-banner Proyeksi Kelas URL forwarding active period_id via explicit panel: 'academic'.
+     */
+    #[Computed]
+    public function classProjectionUrl(): string
+    {
+        $periodId = $this->resolvedAcademicPeriodId();
+        $params = $periodId > 0 ? ['period_id' => $periodId] : [];
+
+        return ClassProjectionPage::getUrl($params, panel: 'academic');
+    }
+
+    /**
      * Outer-banner Cetak Laporan URL preserving active period_id, education_level_id, and conclusion filters.
      */
     #[Computed]
@@ -639,7 +651,7 @@ class KrsPreparationMonitoringPage extends Page implements HasForms, HasTable
      */
     private function refreshTableAndStats(): void
     {
-        unset($this->summaryStats, $this->summaryModalData, $this->selectedProgramDetail, $this->printReportUrl);
+        unset($this->summaryStats, $this->summaryModalData, $this->selectedProgramDetail, $this->printReportUrl, $this->classProjectionUrl);
         $this->resetTable();
     }
 
