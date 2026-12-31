@@ -3,8 +3,7 @@
 namespace App\Filament\Academic\Pages\Reports;
 
 use App\Filament\Academic\Pages\Reports\Concerns\InteractsWithClassReportPage;
-use App\Services\Academic\AcademicClassReportService;
-use App\Services\Academic\SemesterStatusService;
+use App\Services\Academic\AcademicReportService;
 use App\Services\Academic\TransferStudentService;
 use BackedEnum;
 use Filament\Forms\Components\Checkbox;
@@ -19,9 +18,6 @@ use Illuminate\Contracts\Support\Htmlable;
  * Report filter page for Laporan > Mahasiswa > Mahasiswa Transfer
  * (slug: repp-daftarmhstransfer, heading: Laporan Daftar Mahasiswa Pindahan).
  *
- * Uses the locked $navigationParentItem ('academic.laporan.mahasiswa') pattern
- * sorted right after Daftar Hadir (navigationSort = 2).
- *
  * @property-read Schema $form
  */
 class TransferStudentsReportPage extends Page implements HasForms
@@ -30,11 +26,11 @@ class TransferStudentsReportPage extends Page implements HasForms
 
     protected static ?string $slug = 'repp-daftarmhstransfer';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 7;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowsRightLeft;
 
-    protected string $view = 'filament.academic.pages.reports.class-report-filter';
+    protected string $view = 'filament.academic.pages.reports.academic-report-filter';
 
     public static function getNavigationParentItem(): ?string
     {
@@ -43,38 +39,32 @@ class TransferStudentsReportPage extends Page implements HasForms
 
     public static function getNavigationLabel(): string
     {
-        return __('academic.reports.transfer_students.nav_label');
+        return __('academic_reports.transfer_students.nav_label');
     }
 
     public function getTitle(): string|Htmlable
     {
-        return __('academic.reports.transfer_students.title');
+        return __('academic_reports.transfer_students.title');
     }
 
     public function mount(): void
     {
-        $semesterService = app(SemesterStatusService::class);
-        $unitOptions = $semesterService->getUnitFilterOptions();
-        $entryYearOptions = $semesterService->getEntryYearOptions();
+        $service = app(AcademicReportService::class);
+        $unitOptions = $service->getHierarchicalUnitOptions();
         $regOptions = TransferStudentService::registrationTypeOptions();
 
         $queryUnit = request()->query('unit');
         $unitKey = is_string($queryUnit) && array_key_exists($queryUnit, $unitOptions)
             ? $queryUnit
-            : $semesterService->resolveDefaultUnitKey();
+            : $service->resolveDefaultUnitKey();
 
         $queryEntryYear = request()->query('entry_year');
-        $defaultEntryYear = array_key_exists('2026', $entryYearOptions)
-            ? '2026'
-            : (array_key_first($entryYearOptions) !== null ? (string) array_key_first($entryYearOptions) : '2026');
-        $entryYear = is_string($queryEntryYear) && filled($queryEntryYear)
-            ? $queryEntryYear
-            : $defaultEntryYear;
+        $entryYear = is_string($queryEntryYear) && filled($queryEntryYear) ? $queryEntryYear : null;
 
         $queryRegType = request()->query('registration_type');
         $registrationType = is_string($queryRegType) && array_key_exists($queryRegType, $regOptions)
             ? $queryRegType
-            : 'new';
+            : null;
 
         $this->form->fill([
             'unit' => $unitKey,
@@ -93,36 +83,36 @@ class TransferStudentsReportPage extends Page implements HasForms
             ->columns(1)
             ->components([
                 Select::make('unit')
-                    ->label(__('academic.reports.transfer_students.fields.unit'))
-                    ->options(static fn (): array => app(SemesterStatusService::class)->getUnitFilterOptions())
+                    ->label(__('academic_reports.transfer_students.fields.unit'))
+                    ->options(static fn (): array => app(AcademicReportService::class)->getHierarchicalUnitOptions())
                     ->searchable()
                     ->native(false)
                     ->required(),
 
                 Select::make('entry_year')
-                    ->label(__('academic.reports.transfer_students.fields.entry_year'))
-                    ->options(static fn (): array => app(SemesterStatusService::class)->getEntryYearOptions())
-                    ->placeholder(__('academic.reports.common.placeholders.all'))
+                    ->label(__('academic_reports.transfer_students.fields.entry_year'))
+                    ->options(static fn (): array => app(AcademicReportService::class)->getCohortYearOptions())
+                    ->placeholder(__('academic_reports.transfer_students.placeholders.entry_year'))
                     ->searchable()
                     ->native(false)
                     ->nullable(),
 
                 Select::make('registration_type')
-                    ->label(__('academic.reports.transfer_students.fields.registration_type'))
+                    ->label(__('academic_reports.transfer_students.fields.registration_type'))
                     ->options(static fn (): array => TransferStudentService::registrationTypeOptions())
-                    ->placeholder(__('academic.reports.common.placeholders.all'))
+                    ->placeholder(__('academic_reports.transfer_students.placeholders.registration_type'))
                     ->native(false)
                     ->nullable(),
 
                 Select::make('format')
-                    ->label(__('academic.reports.common.fields.format'))
-                    ->options(static fn (): array => AcademicClassReportService::formatOptions())
+                    ->label(__('academic_reports.transfer_students.fields.format'))
+                    ->options(static fn (): array => AcademicReportService::formatOptions())
                     ->default('html')
                     ->native(false)
                     ->required(),
 
                 Checkbox::make('use_kop')
-                    ->label(__('academic.reports.common.fields.use_kop'))
+                    ->label(__('academic_reports.common.fields.use_kop_checkbox'))
                     ->default(true),
             ]);
     }

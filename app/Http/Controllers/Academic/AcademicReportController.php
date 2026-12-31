@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Academic\AcademicClassReportService;
 use App\Services\Academic\AcademicReportService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Facades\Filament;
@@ -13,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Authenticated printable report controller serving HTML and DomPDF A4 outputs
@@ -27,6 +29,7 @@ class AcademicReportController extends Controller
 {
     public function __construct(
         private readonly AcademicReportService $reportService,
+        private readonly AcademicClassReportService $classReportService,
     ) {}
 
     /**
@@ -157,6 +160,136 @@ class AcademicReportController extends Controller
         $report = $this->reportService->buildStudentListReportData(array_merge($request->query(), $validated));
 
         return $this->respond($request, 'academic.reports.rep_daftarmhs', $report);
+    }
+
+    /**
+     * Render Laporan > Mahasiswa > Mahasiswa Terancam DO (rep-terancamdo).
+     */
+    public function dropoutRisk(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'unit' => ['nullable', 'string', 'max:100'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'period_id' => ['nullable', 'integer'],
+            'academic_period_id' => ['nullable', 'integer'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'check_leave' => ['nullable'],
+            'check_study_duration' => ['nullable'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildDropoutRiskReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_terancamdo', $report);
+    }
+
+    /**
+     * Render Laporan > Mahasiswa > Transkrip Mahasiswa (rep-transkrip, single & multi-student).
+     */
+    public function transcript(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'unit' => ['nullable', 'string', 'max:100'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'yudisium_period_id' => ['nullable', 'integer'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'status' => ['nullable', 'string', 'max:30'],
+            'student_status' => ['nullable', 'string', 'max:30'],
+            'student_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildAcademicTranscriptData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_transkrip', $report);
+    }
+
+    /**
+     * Render Laporan > Mahasiswa > Mahasiswa Transfer (rep-daftarmhstransfer).
+     */
+    public function transferStudents(Request $request): Response|StreamedResponse
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'unit' => ['nullable', 'string', 'max:100'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'registration_type' => ['nullable', 'string', 'max:60'],
+            'format' => ['nullable', 'in:html,pdf,xlsx'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildTransferStudentsReportData(array_merge($request->query(), $validated));
+
+        if (strtolower((string) $request->query('format', 'html')) === 'xlsx') {
+            return $this->classReportService->streamExcelExport(
+                (string) $report['title'],
+                (array) ($report['excel_headers'] ?? []),
+                (array) ($report['excel_rows'] ?? []),
+                ((string) ($report['filename_slug'] ?? 'daftar-mahasiswa-pindahan')).'.xlsx',
+            );
+        }
+
+        return $this->respond($request, 'academic.reports.rep_daftarmhstransfer', $report);
+    }
+
+    /**
+     * Render Laporan > Mahasiswa > Daftar Cekal (rep-cekalmhs).
+     */
+    public function studentBlocks(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'period_id' => ['nullable', 'integer'],
+            'academic_period_id' => ['nullable', 'integer'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'study_program_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildStudentBlocksReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_cekalmhs', $report);
+    }
+
+    /**
+     * Render Laporan > Mahasiswa > Transkrip Sementara (rep-transkripsmt, single & multi-student).
+     */
+    public function temporaryTranscript(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'unit' => ['nullable', 'string', 'max:100'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'student_status' => ['nullable', 'string', 'max:30'],
+            'status' => ['nullable', 'string', 'max:30'],
+            'student_id' => ['nullable', 'integer'],
+            'failed_courses_mode' => ['nullable', 'in:hide,show'],
+            'use_signature' => ['nullable'],
+            'show_signature' => ['nullable'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildTemporaryTranscriptData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_transkripsmt', $report);
     }
 
     /**

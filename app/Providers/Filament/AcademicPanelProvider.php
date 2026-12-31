@@ -9,6 +9,7 @@ use App\Filament\Academic\Pages\Reports\AdvisorDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\AdvisorStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceSheetReportPage;
 use App\Filament\Academic\Pages\Reports\ClassJournalReportPage;
+use App\Filament\Academic\Pages\Reports\DropoutRiskReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisExamGradesReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisExamScheduleReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisListReportPage;
@@ -28,6 +29,7 @@ use App\Filament\Academic\Pages\Reports\SkkmReportPage;
 use App\Filament\Academic\Pages\Reports\SkpiListReportPage;
 use App\Filament\Academic\Pages\Reports\StudentAcademicStatusReportPage;
 use App\Filament\Academic\Pages\Reports\StudentAchievementRecapReportPage;
+use App\Filament\Academic\Pages\Reports\StudentBlocksReportPage;
 use App\Filament\Academic\Pages\Reports\StudentDiplomaReportPage;
 use App\Filament\Academic\Pages\Reports\StudentGradesReportPage;
 use App\Filament\Academic\Pages\Reports\StudentListReportPage;
@@ -35,6 +37,7 @@ use App\Filament\Academic\Pages\Reports\StudentProgramRecapReportPage;
 use App\Filament\Academic\Pages\Reports\StudentSemesterStatusReportPage;
 use App\Filament\Academic\Pages\Reports\StudentTranscriptReportPage;
 use App\Filament\Academic\Pages\Reports\SupportingActivityReportPage;
+use App\Filament\Academic\Pages\Reports\TemporaryTranscriptReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisProposalListReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisProposalMinutesReportPage;
 use App\Filament\Academic\Pages\Reports\TransferStudentsReportPage;
@@ -383,8 +386,11 @@ class AcademicPanelProvider extends PanelProvider
                         || KhsReportPage::canAccess()
                         || KrsReportPage::canAccess()
                         || StudentListReportPage::canAccess()
+                        || DropoutRiskReportPage::canAccess()
                         || TransferStudentsReportPage::canAccess()
                         || StudentTranscriptReportPage::canAccess()
+                        || StudentBlocksReportPage::canAccess()
+                        || TemporaryTranscriptReportPage::canAccess()
                         || StudentDiplomaReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.reports.parents.nilai'))
                     ->key('academic.laporan.nilai')
