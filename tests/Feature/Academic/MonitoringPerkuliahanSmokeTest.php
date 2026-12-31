@@ -344,15 +344,35 @@ class MonitoringPerkuliahanSmokeTest extends TestCase
 
     public function test_refresh_summary_and_all_three_detail_modals_work_cleanly(): void
     {
+        $this->assertSame(0, LectureMonitoringSnapshot::query()->count());
+
+        // 0. Clicking Perbarui Data opens confirmation modal; Batal performs ZERO computation or DB writes
         $component = Livewire::test(MonitoringPerkuliahanPage::class)
-            // 1. 1-step Perbarui Data refresh persists snapshot + prodi items + lecturer items
-            ->call('startRefresh')
+            ->call('openRefreshConfirmModal')
+            ->assertDispatched('open-modal', id: 'lecture-monitoring-refresh-confirm-modal')
+            ->assertSet('isRefreshing', false)
+            ->assertSee('Konfirmasi Perbarui Data')
+            ->assertSee('Proses memperbarui data Perkuliahan dapat memakan waktu beberapa detik. Lanjutkan?')
+            ->assertSee('Batal')
+            ->assertSee('Lanjutkan')
+            ->call('closeRefreshConfirmModal')
+            ->assertDispatched('close-modal', id: 'lecture-monitoring-refresh-confirm-modal')
+            ->assertSet('isRefreshing', false);
+
+        $this->assertSame(0, LectureMonitoringSnapshot::query()->count());
+
+        // 1. Confirming Lanjutkan runs 1-step Perbarui Data refresh persisting snapshot + prodi items + lecturer items
+        $component
+            ->call('confirmAndStartRefresh')
+            ->assertDispatched('close-modal', id: 'lecture-monitoring-refresh-confirm-modal')
+            ->assertDispatched('open-modal', id: 'lecture-monitoring-refresh-modal')
             ->assertSet('isRefreshing', true)
             ->call('runRefreshStep')
             ->assertSet('isRefreshing', false)
             ->assertSet('refreshCompleted', true)
             ->assertSet('refreshProgress', 100)
             ->assertSee('Sesi perkuliahan dan presensi')
+            ->assertSee('Muat ulang data')
             ->assertSee('Data per ')
             // 2. Ringkasan Perkuliahan modal
             ->call('openSummaryModal')
@@ -408,6 +428,30 @@ class MonitoringPerkuliahanSmokeTest extends TestCase
         $this->assertSame('Lecture Monitoring Tester', $snapshot->computed_by_name);
         $this->assertGreaterThanOrEqual(2, LectureMonitoringProdiItem::query()->where('lecture_monitoring_snapshot_id', $snapshot->getKey())->count());
         $this->assertGreaterThanOrEqual(2, LectureMonitoringLecturerItem::query()->where('lecture_monitoring_snapshot_id', $snapshot->getKey())->count());
+
+        // 6. Clicking Muat ulang data reloads page preserving active filters & tab with ZERO recomputation
+        $frozenTimestamp = now()->subMinutes(10)->startOfSecond();
+        $snapshot->forceFill(['computed_at' => $frozenTimestamp])->save();
+
+        $unitKey = (string) ($component->get('data.unit_key') ?? '');
+        Livewire::test(MonitoringPerkuliahanPage::class)
+            ->call('switchTab', MonitoringPerkuliahanPage::TAB_PENILAIAN)
+            ->call('reloadMonitoringPage')
+            ->assertRedirect(MonitoringPerkuliahanPage::getUrl(array_filter([
+                'period_id' => (int) $this->activePeriod->getKey(),
+                'unit_key' => $unitKey,
+                'tab' => MonitoringPerkuliahanPage::TAB_PENILAIAN,
+            ], static fn (mixed $v): bool => filled($v)), panel: 'academic'))
+            ->assertSet('isRefreshing', false);
+
+        $snapshot->refresh();
+        $this->assertSame(1, LectureMonitoringSnapshot::query()->where('is_period_snapshot', true)->count());
+        $this->assertSame($frozenTimestamp->toDateTimeString(), $snapshot->computed_at?->toDateTimeString());
+
+        $bladeSource = file_get_contents(resource_path('views/filament/academic/pages/monitoring-perkuliahan.blade.php'));
+        $this->assertIsString($bladeSource);
+        $this->assertStringNotContainsString('wire:click="startRefresh"', $bladeSource);
+        $this->assertStringContainsString('wire:click="reloadMonitoringPage"', $bladeSource);
     }
 
     public function test_a4_portrait_summary_and_a4_landscape_report_routes_return_200(): void

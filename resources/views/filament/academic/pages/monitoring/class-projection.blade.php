@@ -181,7 +181,7 @@
                             size="sm"
                             color="primary"
                             icon="heroicon-o-arrow-path"
-                            wire:click="startRefresh"
+                            wire:click="openRefreshConfirmModal"
                         >
                             {{ __('class_projection.actions.refresh_data') }}
                         </x-filament::button>
@@ -544,6 +544,46 @@
         </x-slot>
     </x-filament::modal>
 
+    <!-- MODAL 2A: KONFIRMASI PERBARUI DATA PROYEKSI KELAS -->
+    <x-filament::modal
+        id="class-projection-refresh-confirm-modal"
+        width="md"
+        alignment="center"
+        icon="heroicon-o-arrow-path"
+        icon-color="primary"
+    >
+        <x-slot name="heading">
+            {{ __('class_projection.refresh_confirm_modal.heading') }}
+        </x-slot>
+
+        <x-slot name="description">
+            {{ __('class_projection.refresh_confirm_modal.description') }}
+        </x-slot>
+
+        <x-slot name="footerActions">
+            <x-filament::button
+                type="button"
+                color="gray"
+                wire:click="closeRefreshConfirmModal"
+                wire:loading.attr="disabled"
+                wire:target="confirmAndStartRefresh"
+            >
+                {{ __('class_projection.actions.cancel') }}
+            </x-filament::button>
+
+            <x-filament::button
+                type="button"
+                color="primary"
+                icon="heroicon-o-arrow-path"
+                wire:click="confirmAndStartRefresh"
+                wire:loading.attr="disabled"
+                wire:target="confirmAndStartRefresh"
+            >
+                {{ __('class_projection.actions.continue') }}
+            </x-filament::button>
+        </x-slot>
+    </x-filament::modal>
+
     <!-- MODAL 2: PERBARUI DATA PROYEKSI KELAS (1 STEP) -->
     <x-filament::modal id="class-projection-refresh-modal" width="lg" :close-by-clicking-away="false">
         <x-slot name="heading">
@@ -640,7 +680,7 @@
                 color="primary"
                 icon="heroicon-o-arrow-path"
                 :disabled="$this->isRefreshing"
-                wire:click="startRefresh"
+                wire:click="reloadMonitoringPage"
             >
                 {{ __('class_projection.actions.reload_data') }}
             </x-filament::button>

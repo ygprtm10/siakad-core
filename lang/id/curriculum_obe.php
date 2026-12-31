@@ -40,6 +40,8 @@ return [
         'summary' => 'Ringkasan',
         'print_report' => 'Cetak Laporan',
         'refresh_data' => 'Perbarui Data',
+        'cancel' => 'Batal',
+        'continue' => 'Lanjutkan',
         'close' => 'Tutup',
         'copy' => 'Salin',
         'print' => 'Cetak',
@@ -49,6 +51,11 @@ return [
     'notifications' => [
         'summary_copied' => 'Ringkasan disalin',
         'refreshed' => 'Data monitoring Kurikulum OBE berhasil diperbarui',
+    ],
+
+    'refresh_confirm_modal' => [
+        'heading' => 'Konfirmasi Perbarui Data',
+        'description' => 'Proses memperbarui data Kurikulum OBE dapat memakan waktu beberapa detik. Lanjutkan?',
     ],
 
     'refresh_modal' => [

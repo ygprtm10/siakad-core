@@ -352,8 +352,26 @@ class ProyeksiKelasSmokeTest extends TestCase
         $this->assertSame(0, ClassProjectionSnapshot::query()->count());
         $this->assertSame(0, ClassProjectionItem::query()->count());
 
+        // 1. Clicking Perbarui Data opens confirmation modal; Batal performs ZERO computation or DB writes
         $component = Livewire::test(ClassProjectionPage::class)
-            ->call('startRefresh')
+            ->call('openRefreshConfirmModal')
+            ->assertDispatched('open-modal', id: 'class-projection-refresh-confirm-modal')
+            ->assertSet('isRefreshing', false)
+            ->assertSee('Konfirmasi Perbarui Data')
+            ->assertSee('Proses memperbarui data Proyeksi Kelas dapat memakan waktu beberapa detik. Lanjutkan?')
+            ->assertSee('Batal')
+            ->assertSee('Lanjutkan')
+            ->call('closeRefreshConfirmModal')
+            ->assertDispatched('close-modal', id: 'class-projection-refresh-confirm-modal')
+            ->assertSet('isRefreshing', false);
+
+        $this->assertSame(0, ClassProjectionSnapshot::query()->count());
+        $this->assertSame(0, ClassProjectionItem::query()->count());
+
+        // 2. Clicking Lanjutkan closes confirm modal, opens 1-step progress modal, and persists snapshot
+        $component
+            ->call('confirmAndStartRefresh')
+            ->assertDispatched('close-modal', id: 'class-projection-refresh-confirm-modal')
             ->assertDispatched('open-modal', id: 'class-projection-refresh-modal')
             ->assertSet('isRefreshing', true)
             ->assertSet('refreshProgress', 0)
@@ -385,7 +403,31 @@ class ProyeksiKelasSmokeTest extends TestCase
             ->first();
 
         $this->assertInstanceOf(ClassProjectionSnapshot::class, $snapshot);
+        $this->assertSame(1, ClassProjectionSnapshot::query()->count());
         $this->assertSame(2, ClassProjectionItem::query()->where('class_projection_snapshot_id', $snapshot->getKey())->count());
+
+        // 3. Clicking Muat ulang data reloads page preserving active filters with ZERO recomputation
+        $frozenTimestamp = now()->subMinutes(10)->startOfSecond();
+        $snapshot->forceFill(['computed_at' => $frozenTimestamp])->save();
+
+        $component
+            ->set('data.status', ClassProjectionItem::STATUS_SHORTAGE)
+            ->call('reloadMonitoringPage')
+            ->assertRedirect(ClassProjectionPage::getUrl([
+                'period_id' => (int) $this->activePeriod->getKey(),
+                'curriculum_year' => '2026',
+                'status' => ClassProjectionItem::STATUS_SHORTAGE,
+            ], panel: 'academic'))
+            ->assertSet('isRefreshing', false);
+
+        $snapshot->refresh();
+        $this->assertSame(1, ClassProjectionSnapshot::query()->count());
+        $this->assertSame($frozenTimestamp->toDateTimeString(), $snapshot->computed_at?->toDateTimeString());
+
+        $bladeSource = file_get_contents(resource_path('views/filament/academic/pages/monitoring/class-projection.blade.php'));
+        $this->assertIsString($bladeSource);
+        $this->assertStringNotContainsString('wire:click="startRefresh"', $bladeSource);
+        $this->assertStringContainsString('wire:click="reloadMonitoringPage"', $bladeSource);
     }
 
     public function test_both_proyeksi_kelas_print_routes_render_cleanly(): void

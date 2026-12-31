@@ -157,6 +157,18 @@ class AcademicCycleMonitoringPage extends Page implements HasForms, HasTable
             'education_level_id' => $levelId,
         ]);
 
+        $queryTab = request()->query('tab');
+        $allowedTabs = [
+            self::TAB_AGENDA,
+            self::TAB_CURRICULUM,
+            self::TAB_KRS,
+            self::TAB_LECTURE,
+            self::TAB_GRADING,
+        ];
+        if (is_string($queryTab) && in_array($queryTab, $allowedTabs, true)) {
+            $this->activeTab = $queryTab;
+        }
+
         $this->initializeRefreshStepStatuses();
     }
 
@@ -186,7 +198,14 @@ class AcademicCycleMonitoringPage extends Page implements HasForms, HasTable
                 ->label(__('academic_cycle.actions.refresh_data'))
                 ->color('primary')
                 ->icon(Heroicon::OutlinedArrowPath)
-                ->action('startRefresh'),
+                ->requiresConfirmation()
+                ->modalIcon(Heroicon::OutlinedArrowPath)
+                ->modalIconColor('primary')
+                ->modalHeading(__('academic_cycle.refresh_confirm_modal.heading'))
+                ->modalDescription(__('academic_cycle.refresh_confirm_modal.description'))
+                ->modalCancelActionLabel(__('academic_cycle.actions.cancel'))
+                ->modalSubmitActionLabel(__('academic_cycle.actions.continue'))
+                ->action(fn () => $this->startRefresh()),
         ];
     }
 
@@ -538,6 +557,10 @@ class AcademicCycleMonitoringPage extends Page implements HasForms, HasTable
      */
     public function startRefresh(): void
     {
+        if ($this->isRefreshing) {
+            return;
+        }
+
         $scope = $this->resolvedScope();
 
         if ($scope['period_id'] === null) {
@@ -626,6 +649,26 @@ class AcademicCycleMonitoringPage extends Page implements HasForms, HasTable
     public function closeRefreshModal(): void
     {
         $this->dispatch('close-modal', id: 'cycle-refresh-modal');
+    }
+
+    /**
+     * Perform a full page reload preserving active filters and tab without recomputing snapshots.
+     */
+    public function reloadMonitoringPage(): void
+    {
+        if ($this->isRefreshing) {
+            return;
+        }
+
+        $scope = $this->resolvedScope();
+        $params = array_filter([
+            'period_id' => $scope['period_id'],
+            'unit_key' => $scope['unit_key'],
+            'education_level_id' => $scope['education_level_id'],
+            'tab' => $this->activeTab !== self::TAB_AGENDA ? $this->activeTab : null,
+        ], static fn (mixed $v): bool => filled($v));
+
+        $this->redirect(static::getUrl($params, panel: 'academic'), navigate: false);
     }
 
     /**

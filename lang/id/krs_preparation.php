@@ -43,6 +43,8 @@ return [
         'class_projection' => 'Proyeksi Kelas',
         'print_report' => 'Cetak Laporan',
         'refresh_data' => 'Perbarui Data',
+        'cancel' => 'Batal',
+        'continue' => 'Lanjutkan',
         'copy' => 'Salin',
         'print' => 'Cetak',
         'reload_data' => 'Muat ulang data',
@@ -237,6 +239,11 @@ return [
         'rec_advisor' => 'Lengkapi plotting dosen PA (:count program studi)',
         'rec_akm' => 'Bentuk AKM mahasiswa aktif (:count program studi)',
         'rec_curriculum' => 'Sesuaikan kurikulum kelas dengan kurikulum mahasiswa aktif (:count program studi)',
+    ],
+
+    'refresh_confirm_modal' => [
+        'heading' => 'Konfirmasi Perbarui Data',
+        'description' => 'Proses memperbarui data Persiapan KRS dapat memakan waktu beberapa detik. Lanjutkan?',
     ],
 
     'refresh_modal' => [

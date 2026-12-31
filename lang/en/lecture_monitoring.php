@@ -30,6 +30,8 @@ return [
         'summary' => 'Summary',
         'print_report' => 'Print Report',
         'refresh_data' => 'Refresh Data',
+        'cancel' => 'Cancel',
+        'continue' => 'Continue',
         'detail' => 'Detail',
         'detail_tooltip' => 'Inspect indicator details',
         'copy' => 'Copy',
@@ -189,6 +191,11 @@ return [
         'questionnaire_empty_heading' => 'No data yet, please Refresh Data',
         'questionnaire_empty_description' => 'No lecturer EDOM questionnaire responses exist for the selected period and work unit.',
         'questionnaire_inferred_caption' => 'Lecturer Questionnaire columns display active EDOM summary data; populated column layout will be aligned once live questionnaire data is confirmed.',
+    ],
+
+    'refresh_confirm_modal' => [
+        'heading' => 'Confirm Data Refresh',
+        'description' => 'Refreshing Lecture Monitoring data may take a few seconds. Continue?',
     ],
 
     'refresh_modal' => [

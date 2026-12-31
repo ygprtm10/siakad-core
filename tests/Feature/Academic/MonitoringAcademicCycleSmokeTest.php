@@ -117,34 +117,68 @@ class MonitoringAcademicCycleSmokeTest extends TestCase
 
         $this->assertGreaterThan(0, $expectedProdiCount);
 
-        // Verify direct service computation
-        $service = app(AcademicCycleMonitoringService::class);
-        $snapshot = $service->computeAndStoreSnapshot(
-            (int) $activePeriod->getKey(),
-            (int) $this->admin->getKey(),
-            (string) $this->admin->name,
-        );
+        // Verify Filament Action confirmation modal before running 8-step refresh
+        $this->assertSame(0, AcademicCycleSnapshot::query()->count());
 
-        $this->assertInstanceOf(AcademicCycleSnapshot::class, $snapshot);
-        $this->assertSame($expectedProdiCount, $snapshot->prodiResults()->count());
+        $confirmComponent = Livewire::test(AcademicCycleMonitoringPage::class)
+            ->mountAction('perbarui_data')
+            ->assertMountedActionModalSee('Konfirmasi Perbarui Data')
+            ->assertMountedActionModalSee('Proses memperbarui data Siklus Akademik dapat memakan waktu beberapa detik. Lanjutkan?')
+            ->assertMountedActionModalSee('Batal')
+            ->assertMountedActionModalSee('Lanjutkan')
+            ->assertSet('isRefreshing', false);
 
-        // Verify Livewire 8-step sequential refresh workflow
-        $component = Livewire::test(AcademicCycleMonitoringPage::class)
-            ->call('startRefresh')
+        // Canceling / not confirming causes ZERO DB snapshot writes
+        $this->assertSame(0, AcademicCycleSnapshot::query()->count());
+
+        // Confirming Lanjutkan opens the 8-step refresh modal and executes all 8 steps
+        $confirmComponent
+            ->callMountedAction()
+            ->assertDispatched('open-modal', id: 'cycle-refresh-modal')
             ->assertSet('isRefreshing', true)
             ->assertSet('refreshCurrentStep', 1);
 
         for ($step = 1; $step <= 8; $step++) {
-            $component->call('runNextRefreshStep');
+            $confirmComponent->call('runNextRefreshStep');
         }
 
-        $component
+        $confirmComponent
             ->assertSet('isRefreshing', false)
             ->assertSet('refreshCompleted', true)
-            ->assertSet('refreshProgress', 100);
+            ->assertSet('refreshProgress', 100)
+            ->assertSee('Muat ulang data');
 
         $this->assertSame(1, AcademicCycleSnapshot::query()->where('ref_academic_period_id', $activePeriod->getKey())->count());
         $this->assertSame($expectedProdiCount, AcademicCycleProdiResult::query()->count());
+
+        $snapshot = AcademicCycleSnapshot::query()->where('ref_academic_period_id', $activePeriod->getKey())->firstOrFail();
+
+        // Backdate computed_at and confirm Muat ulang data reloads the page with ZERO recomputation
+        $frozenTimestamp = now()->subMinutes(10)->startOfSecond();
+        $snapshot->forceFill(['computed_at' => $frozenTimestamp])->save();
+
+        $service = app(AcademicCycleMonitoringService::class);
+        $defaultUnitKey = $service->resolveDefaultUnitKey();
+
+        Livewire::test(AcademicCycleMonitoringPage::class)
+            ->call('switchTab', 'perkuliahan')
+            ->call('reloadMonitoringPage')
+            ->assertRedirect(AcademicCycleMonitoringPage::getUrl([
+                'period_id' => (int) $activePeriod->getKey(),
+                'unit_key' => $defaultUnitKey,
+                'tab' => 'perkuliahan',
+            ], panel: 'academic'))
+            ->assertSet('isRefreshing', false);
+
+        $snapshot->refresh();
+        $this->assertSame(1, AcademicCycleSnapshot::query()->where('ref_academic_period_id', $activePeriod->getKey())->count());
+        $this->assertSame($frozenTimestamp->toDateTimeString(), $snapshot->computed_at?->toDateTimeString());
+
+        // Verify Blade template has zero direct wire:click="startRefresh" and wires reloadMonitoringPage
+        $bladeSourceCheck = file_get_contents(resource_path('views/filament/academic/pages/monitoring/academic-cycle-monitoring.blade.php'));
+        $this->assertIsString($bladeSourceCheck);
+        $this->assertStringNotContainsString('wire:click="startRefresh"', $bladeSourceCheck);
+        $this->assertStringContainsString('wire:click="reloadMonitoringPage"', $bladeSourceCheck);
 
         // Verify Ringkasan Agenda payload & exact copy text structure
         $viewData = $service->buildMonitoringViewData(

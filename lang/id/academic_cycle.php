@@ -16,6 +16,9 @@ return [
         'summary' => 'Ringkasan',
         'print_report' => 'Cetak Laporan',
         'refresh_data' => 'Perbarui Data',
+        'reload_data' => 'Muat ulang data',
+        'cancel' => 'Batal',
+        'continue' => 'Lanjutkan',
         'copy' => 'Salin',
         'print' => 'Cetak',
         'close' => 'Tutup',
@@ -41,6 +44,11 @@ return [
         6 => 'Checkpoint siklus akademik',
         7 => 'Rekap pelaporan PDDikti',
         8 => 'Simpan data',
+    ],
+
+    'refresh_confirm_modal' => [
+        'heading' => 'Konfirmasi Perbarui Data',
+        'description' => 'Proses memperbarui data Siklus Akademik dapat memakan waktu beberapa detik. Lanjutkan?',
     ],
 
     'refresh_modal' => [

@@ -43,6 +43,8 @@ return [
         'class_projection' => 'Class Projection',
         'print_report' => 'Print Report',
         'refresh_data' => 'Refresh Data',
+        'cancel' => 'Cancel',
+        'continue' => 'Continue',
         'copy' => 'Copy',
         'print' => 'Print',
         'reload_data' => 'Reload data',
@@ -237,6 +239,11 @@ return [
         'rec_advisor' => 'Complete academic advisor plotting (:count study programs)',
         'rec_akm' => 'Generate AKM for active students (:count study programs)',
         'rec_curriculum' => 'Align class curricula with active student curricula (:count study programs)',
+    ],
+
+    'refresh_confirm_modal' => [
+        'heading' => 'Confirm Data Refresh',
+        'description' => 'Refreshing KRS Preparation data may take a few seconds. Continue?',
     ],
 
     'refresh_modal' => [

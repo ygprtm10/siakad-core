@@ -462,10 +462,47 @@ class CurriculumObeMonitoringPage extends Page implements HasForms, HasTable
     }
 
     /**
+     * Open the confirmation modal before starting the 5-step data refresh.
+     */
+    public function openRefreshConfirmModal(): void
+    {
+        if ($this->isRefreshing) {
+            return;
+        }
+
+        $this->dispatch('open-modal', id: 'curriculum-obe-refresh-confirm-modal');
+    }
+
+    /**
+     * Close the refresh confirmation modal with zero computation or database writes.
+     */
+    public function closeRefreshConfirmModal(): void
+    {
+        $this->dispatch('close-modal', id: 'curriculum-obe-refresh-confirm-modal');
+    }
+
+    /**
+     * Confirm data refresh, close confirmation modal, and immediately start the 5-step sequence.
+     */
+    public function confirmAndStartRefresh(): void
+    {
+        if ($this->isRefreshing) {
+            return;
+        }
+
+        $this->dispatch('close-modal', id: 'curriculum-obe-refresh-confirm-modal');
+        $this->startRefresh();
+    }
+
+    /**
      * Start the 5-step sequential refresh workflow inside the Perbarui Data modal.
      */
     public function startRefresh(): void
     {
+        if ($this->isRefreshing) {
+            return;
+        }
+
         $user = Auth::user();
         $initiator = $user instanceof User ? (string) $user->name : __('curriculum_obe.system_user');
 
@@ -539,6 +576,26 @@ class CurriculumObeMonitoringPage extends Page implements HasForms, HasTable
     public function closeRefreshModal(): void
     {
         $this->dispatch('close-modal', id: 'curriculum-obe-refresh-modal');
+    }
+
+    /**
+     * Perform a full page reload preserving active filters without recomputing snapshots.
+     */
+    public function reloadMonitoringPage(): void
+    {
+        if ($this->isRefreshing) {
+            return;
+        }
+
+        $filters = $this->resolvedFilters();
+        $params = array_filter([
+            'unit_key' => $filters['unit_key'] ?? null,
+            'curriculum_year' => $filters['curriculum_year'] ?? null,
+            'education_level_id' => $filters['education_level_id'] ?? null,
+            'status' => $filters['status'] ?? null,
+        ], static fn (mixed $v): bool => filled($v));
+
+        $this->redirect(static::getUrl($params, panel: 'academic'), navigate: false);
     }
 
     /**

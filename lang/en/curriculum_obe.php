@@ -40,6 +40,8 @@ return [
         'summary' => 'Summary',
         'print_report' => 'Print Report',
         'refresh_data' => 'Refresh Data',
+        'cancel' => 'Cancel',
+        'continue' => 'Continue',
         'close' => 'Close',
         'copy' => 'Copy',
         'print' => 'Print',
@@ -49,6 +51,11 @@ return [
     'notifications' => [
         'summary_copied' => 'Summary copied',
         'refreshed' => 'OBE Curriculum monitoring data refreshed successfully',
+    ],
+
+    'refresh_confirm_modal' => [
+        'heading' => 'Confirm Data Refresh',
+        'description' => 'Refreshing OBE Curriculum data may take a few seconds. Continue?',
     ],
 
     'refresh_modal' => [

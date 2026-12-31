@@ -30,6 +30,8 @@ return [
         'summary' => 'Ringkasan',
         'print_report' => 'Cetak Laporan',
         'refresh_data' => 'Perbarui Data',
+        'cancel' => 'Batal',
+        'continue' => 'Lanjutkan',
         'detail' => 'Detail',
         'detail_tooltip' => 'Lihat detail indikator',
         'copy' => 'Salin',
@@ -189,6 +191,11 @@ return [
         'questionnaire_empty_heading' => 'Tidak ada data, Silakan Perbarui Data',
         'questionnaire_empty_description' => 'Belum ada respons kuesioner EDOM dosen pada periode dan unit kerja yang dipilih.',
         'questionnaire_inferred_caption' => 'Kolom tabel Kuesioner Dosen menampilkan ringkasan data EDOM aktif; struktur kolom terisi akan diselaraskan penuh setelah data kuesioner terisi.',
+    ],
+
+    'refresh_confirm_modal' => [
+        'heading' => 'Konfirmasi Perbarui Data',
+        'description' => 'Proses memperbarui data Perkuliahan dapat memakan waktu beberapa detik. Lanjutkan?',
     ],
 
     'refresh_modal' => [

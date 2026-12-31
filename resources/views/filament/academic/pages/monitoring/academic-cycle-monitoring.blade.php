@@ -123,7 +123,7 @@
                             type="button"
                             color="primary"
                             icon="heroicon-o-arrow-path"
-                            wire:click="startRefresh"
+                            wire:click="mountAction('perbarui_data')"
                         >
                             {{ __('academic_cycle.actions.refresh_data') }}
                         </x-filament::button>
@@ -566,6 +566,16 @@
                 wire:click="closeRefreshModal"
             >
                 {{ __('academic_cycle.actions.close') }}
+            </x-filament::button>
+
+            <x-filament::button
+                type="button"
+                color="primary"
+                icon="heroicon-o-arrow-path"
+                :disabled="$this->isRefreshing"
+                wire:click="reloadMonitoringPage"
+            >
+                {{ __('academic_cycle.actions.reload_data') }}
             </x-filament::button>
         </x-slot>
     </x-filament::modal>

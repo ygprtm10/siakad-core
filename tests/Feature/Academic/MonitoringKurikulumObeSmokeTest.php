@@ -349,8 +349,25 @@ class MonitoringKurikulumObeSmokeTest extends TestCase
         $this->assertGreaterThan(0, $expectedCurriculaCount);
         $this->assertSame(0, CurriculumObeSnapshot::query()->count());
 
+        // 1. Clicking Perbarui Data opens confirmation modal; Batal performs ZERO computation or DB writes
         $component = Livewire::test(CurriculumObeMonitoringPage::class)
-            ->call('startRefresh')
+            ->call('openRefreshConfirmModal')
+            ->assertDispatched('open-modal', id: 'curriculum-obe-refresh-confirm-modal')
+            ->assertSet('isRefreshing', false)
+            ->assertSee('Konfirmasi Perbarui Data')
+            ->assertSee('Proses memperbarui data Kurikulum OBE dapat memakan waktu beberapa detik. Lanjutkan?')
+            ->assertSee('Batal')
+            ->assertSee('Lanjutkan')
+            ->call('closeRefreshConfirmModal')
+            ->assertDispatched('close-modal', id: 'curriculum-obe-refresh-confirm-modal')
+            ->assertSet('isRefreshing', false);
+
+        $this->assertSame(0, CurriculumObeSnapshot::query()->count());
+
+        // 2. Clicking Lanjutkan closes confirm modal, opens 5-step progress modal, and runs all 5 steps
+        $component
+            ->call('confirmAndStartRefresh')
+            ->assertDispatched('close-modal', id: 'curriculum-obe-refresh-confirm-modal')
             ->assertDispatched('open-modal', id: 'curriculum-obe-refresh-modal')
             ->assertSet('isRefreshing', true)
             ->assertSet('refreshCurrentStep', 0)
@@ -381,6 +398,7 @@ class MonitoringKurikulumObeSmokeTest extends TestCase
 
         $snapshot = CurriculumObeSnapshot::query()->latest('id')->first();
         $this->assertNotNull($snapshot);
+        $this->assertSame(1, CurriculumObeSnapshot::query()->count());
         $this->assertSame($expectedCurriculaCount, (int) $snapshot->total_curricula);
         $this->assertSame($this->admin->name, (string) $snapshot->computed_by_name);
         $this->assertSame($expectedCurriculaCount, CurriculumObeSnapshotItem::query()
@@ -389,6 +407,29 @@ class MonitoringKurikulumObeSmokeTest extends TestCase
         $this->assertIsArray($snapshot->summary_payload);
         $this->assertArrayHasKey('conditions', $snapshot->summary_payload);
         $this->assertArrayHasKey('copy_text', $snapshot->summary_payload);
+
+        // 3. Clicking Muat ulang data reloads page preserving active filters with ZERO recomputation
+        $frozenTimestamp = now()->subMinutes(10)->startOfSecond();
+        $snapshot->forceFill(['computed_at' => $frozenTimestamp])->save();
+
+        $unitKey = (string) ($component->get('data.unit_key') ?? '');
+        $component
+            ->set('data.status', 'non_obe')
+            ->call('reloadMonitoringPage')
+            ->assertRedirect(CurriculumObeMonitoringPage::getUrl(array_filter([
+                'unit_key' => $unitKey,
+                'status' => 'non_obe',
+            ], static fn (mixed $v): bool => filled($v)), panel: 'academic'))
+            ->assertSet('isRefreshing', false);
+
+        $snapshot->refresh();
+        $this->assertSame(1, CurriculumObeSnapshot::query()->count());
+        $this->assertSame($frozenTimestamp->toDateTimeString(), $snapshot->computed_at?->toDateTimeString());
+
+        $bladeSource = file_get_contents(resource_path('views/filament/academic/pages/monitoring/curriculum-obe-monitoring.blade.php'));
+        $this->assertIsString($bladeSource);
+        $this->assertStringNotContainsString('wire:click="startRefresh"', $bladeSource);
+        $this->assertStringContainsString('wire:click="reloadMonitoringPage"', $bladeSource);
     }
 
     public function test_ringkasan_modal_and_a4_portrait_summary_print_route_render_cleanly(): void

@@ -326,10 +326,47 @@ class MonitoringPerkuliahanPage extends Page implements HasForms, HasTable
     }
 
     /**
+     * Open the confirmation modal before starting the 1-step lecture monitoring refresh.
+     */
+    public function openRefreshConfirmModal(): void
+    {
+        if ($this->isRefreshing) {
+            return;
+        }
+
+        $this->dispatch('open-modal', id: 'lecture-monitoring-refresh-confirm-modal');
+    }
+
+    /**
+     * Close the refresh confirmation modal with zero computation or database writes.
+     */
+    public function closeRefreshConfirmModal(): void
+    {
+        $this->dispatch('close-modal', id: 'lecture-monitoring-refresh-confirm-modal');
+    }
+
+    /**
+     * Confirm data refresh, close confirmation modal, and immediately start the 1-step sequence.
+     */
+    public function confirmAndStartRefresh(): void
+    {
+        if ($this->isRefreshing) {
+            return;
+        }
+
+        $this->dispatch('close-modal', id: 'lecture-monitoring-refresh-confirm-modal');
+        $this->startRefresh();
+    }
+
+    /**
      * Start the 1-step Perbarui Data Perkuliahan snapshot refresh workflow.
      */
     public function startRefresh(): void
     {
+        if ($this->isRefreshing) {
+            return;
+        }
+
         $user = Auth::user();
         $initiator = $user instanceof User ? (string) $user->name : __('lecture_monitoring.system_user');
 
@@ -396,6 +433,28 @@ class MonitoringPerkuliahanPage extends Page implements HasForms, HasTable
     public function closeRefreshModal(): void
     {
         $this->dispatch('close-modal', id: 'lecture-monitoring-refresh-modal');
+    }
+
+    /**
+     * Perform a full page reload preserving active filters and tab without recomputing snapshots.
+     */
+    public function reloadMonitoringPage(): void
+    {
+        if ($this->isRefreshing) {
+            return;
+        }
+
+        $filters = $this->resolvedFilters();
+        $params = array_filter([
+            'period_id' => $filters['period_id'],
+            'unit_key' => $filters['unit_key'],
+            'curriculum_year' => $filters['curriculum_year'],
+            'lecture_system_id' => $filters['lecture_system_id'],
+            'search' => $filters['search'] !== '' ? $filters['search'] : null,
+            'tab' => $this->normalizedActiveTab(),
+        ], static fn (mixed $v): bool => filled($v));
+
+        $this->redirect(static::getUrl($params, panel: 'academic'), navigate: false);
     }
 
     /**

@@ -16,6 +16,9 @@ return [
         'summary' => 'Summary',
         'print_report' => 'Print Report',
         'refresh_data' => 'Refresh Data',
+        'reload_data' => 'Reload data',
+        'cancel' => 'Cancel',
+        'continue' => 'Continue',
         'copy' => 'Copy',
         'print' => 'Print',
         'close' => 'Close',
@@ -41,6 +44,11 @@ return [
         6 => 'Academic cycle checkpoints',
         7 => 'PDDikti reporting recap',
         8 => 'Save data',
+    ],
+
+    'refresh_confirm_modal' => [
+        'heading' => 'Confirm Data Refresh',
+        'description' => 'Refreshing Academic Cycle data may take a few seconds. Continue?',
     ],
 
     'refresh_modal' => [

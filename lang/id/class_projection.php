@@ -40,6 +40,8 @@ return [
         'summary' => 'Ringkasan',
         'print_report' => 'Cetak Laporan',
         'refresh_data' => 'Perbarui Data',
+        'cancel' => 'Batal',
+        'continue' => 'Lanjutkan',
         'study_program_setting' => 'Setting Program Studi',
         'advisor_setting' => 'Setting Dosen PA',
         'lecture_classes' => 'Kelas Kuliah',
@@ -125,6 +127,11 @@ return [
         'rec_open_krs' => 'Aktifkan setting buka KRS dan lengkapi tanggal KRS di Setting Program Studi (:count program studi)',
         'rec_assign_advisor' => 'Lengkapi plotting dosen PA untuk :count mahasiswa yang belum memiliki dosen PA',
         'rec_generate_akm' => 'Bentuk AKM periode berjalan untuk :count mahasiswa aktif yang belum memiliki AKM',
+    ],
+
+    'refresh_confirm_modal' => [
+        'heading' => 'Konfirmasi Perbarui Data',
+        'description' => 'Proses memperbarui data Proyeksi Kelas dapat memakan waktu beberapa detik. Lanjutkan?',
     ],
 
     'refresh_modal' => [

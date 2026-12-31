@@ -420,10 +420,47 @@ class ClassProjectionPage extends Page implements HasForms, HasTable
     }
 
     /**
+     * Open the confirmation modal before starting the 1-step class projection refresh.
+     */
+    public function openRefreshConfirmModal(): void
+    {
+        if ($this->isRefreshing) {
+            return;
+        }
+
+        $this->dispatch('open-modal', id: 'class-projection-refresh-confirm-modal');
+    }
+
+    /**
+     * Close the refresh confirmation modal with zero computation or database writes.
+     */
+    public function closeRefreshConfirmModal(): void
+    {
+        $this->dispatch('close-modal', id: 'class-projection-refresh-confirm-modal');
+    }
+
+    /**
+     * Confirm data refresh, close confirmation modal, and immediately start the 1-step sequence.
+     */
+    public function confirmAndStartRefresh(): void
+    {
+        if ($this->isRefreshing) {
+            return;
+        }
+
+        $this->dispatch('close-modal', id: 'class-projection-refresh-confirm-modal');
+        $this->startRefresh();
+    }
+
+    /**
      * Start the 1-step refresh workflow inside the Perbarui Data Proyeksi Kelas modal.
      */
     public function startRefresh(): void
     {
+        if ($this->isRefreshing) {
+            return;
+        }
+
         $user = Auth::user();
         $initiator = $user instanceof User ? (string) $user->name : __('class_projection.system_user');
 
@@ -500,6 +537,29 @@ class ClassProjectionPage extends Page implements HasForms, HasTable
     public function closeRefreshModal(): void
     {
         $this->dispatch('close-modal', id: 'class-projection-refresh-modal');
+    }
+
+    /**
+     * Perform a full page reload preserving active filters without recomputing snapshots.
+     */
+    public function reloadMonitoringPage(): void
+    {
+        if ($this->isRefreshing) {
+            return;
+        }
+
+        $filters = $this->resolvedFilters();
+        $periodId = (int) ($filters['academic_period_id'] ?? 0);
+        $params = array_filter([
+            'period_id' => $periodId > 0 ? $periodId : null,
+            'study_program_id' => $filters['study_program_id'] ?? null,
+            'curriculum_year' => $filters['curriculum_year'] ?? null,
+            'cohort_year' => $filters['cohort_year'] ?? null,
+            'learning_system_id' => $filters['learning_system_id'] ?? null,
+            'status' => $filters['status'] ?? null,
+        ], static fn (mixed $v): bool => filled($v));
+
+        $this->redirect(static::getUrl($params, panel: 'academic'), navigate: false);
     }
 
     /**

@@ -40,6 +40,8 @@ return [
         'summary' => 'Summary',
         'print_report' => 'Print Report',
         'refresh_data' => 'Refresh Data',
+        'cancel' => 'Cancel',
+        'continue' => 'Continue',
         'study_program_setting' => 'Study Program Setting',
         'advisor_setting' => 'Advisor Setting',
         'lecture_classes' => 'Lecture Classes',
@@ -125,6 +127,11 @@ return [
         'rec_open_krs' => 'Enable KRS settings and set KRS dates in Study Program Settings (:count study programs)',
         'rec_assign_advisor' => 'Assign academic advisors for :count students currently without an advisor',
         'rec_generate_akm' => 'Generate current-period AKM for :count active students without AKM',
+    ],
+
+    'refresh_confirm_modal' => [
+        'heading' => 'Confirm Data Refresh',
+        'description' => 'Refreshing Class Projection data may take a few seconds. Continue?',
     ],
 
     'refresh_modal' => [

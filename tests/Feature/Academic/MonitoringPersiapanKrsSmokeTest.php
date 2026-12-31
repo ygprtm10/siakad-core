@@ -508,8 +508,26 @@ class MonitoringPersiapanKrsSmokeTest extends TestCase
         $this->assertSame(0, KrsMonitoringSnapshot::query()->count());
         $this->assertSame(0, KrsMonitoringSnapshotItem::query()->count());
 
-        Livewire::test(KrsPreparationMonitoringPage::class)
-            ->call('startRefresh')
+        // 1. Clicking Perbarui Data opens confirmation modal; Batal writes ZERO snapshots
+        $component = Livewire::test(KrsPreparationMonitoringPage::class)
+            ->call('openRefreshConfirmModal')
+            ->assertDispatched('open-modal', id: 'krs-preparation-refresh-confirm-modal')
+            ->assertSet('isRefreshing', false)
+            ->assertSee('Konfirmasi Perbarui Data')
+            ->assertSee('Proses memperbarui data Persiapan KRS dapat memakan waktu beberapa detik. Lanjutkan?')
+            ->assertSee('Batal')
+            ->assertSee('Lanjutkan')
+            ->call('closeRefreshConfirmModal')
+            ->assertDispatched('close-modal', id: 'krs-preparation-refresh-confirm-modal')
+            ->assertSet('isRefreshing', false);
+
+        $this->assertSame(0, KrsMonitoringSnapshot::query()->count());
+        $this->assertSame(0, KrsMonitoringSnapshotItem::query()->count());
+
+        // 2. Clicking Lanjutkan closes confirm modal, opens 2-step progress modal, and persists snapshot
+        $component
+            ->call('confirmAndStartRefresh')
+            ->assertDispatched('close-modal', id: 'krs-preparation-refresh-confirm-modal')
             ->assertDispatched('open-modal', id: 'krs-preparation-refresh-modal')
             ->assertSet('isRefreshing', true)
             ->assertSet('refreshProgress', 0)
@@ -535,6 +553,7 @@ class MonitoringPersiapanKrsSmokeTest extends TestCase
             ->first();
 
         $this->assertInstanceOf(KrsMonitoringSnapshot::class, $snapshot);
+        $this->assertSame(1, KrsMonitoringSnapshot::query()->count());
         $this->assertSame(2, (int) $snapshot->total_prodi_count);
         $this->assertSame(1, (int) $snapshot->ready_count);
         $this->assertSame(0, (int) $snapshot->less_ready_count);
@@ -546,6 +565,28 @@ class MonitoringPersiapanKrsSmokeTest extends TestCase
                 ->where('krs_monitoring_snapshot_id', $snapshot->getKey())
                 ->count(),
         );
+
+        // 3. Clicking Muat ulang data reloads page preserving filters with ZERO recomputation
+        $frozenTimestamp = now()->subMinutes(10)->startOfSecond();
+        $snapshot->forceFill(['computed_at' => $frozenTimestamp])->save();
+
+        $component
+            ->set('data.conclusion', KrsPreparationMonitoringService::CONCLUSION_READY)
+            ->call('reloadMonitoringPage')
+            ->assertRedirect(KrsPreparationMonitoringPage::getUrl([
+                'period_id' => (int) $this->activePeriod->getKey(),
+                'conclusion' => KrsPreparationMonitoringService::CONCLUSION_READY,
+            ], panel: 'academic'))
+            ->assertSet('isRefreshing', false);
+
+        $snapshot->refresh();
+        $this->assertSame(1, KrsMonitoringSnapshot::query()->count());
+        $this->assertSame($frozenTimestamp->toDateTimeString(), $snapshot->computed_at?->toDateTimeString());
+
+        $bladeSource = file_get_contents(resource_path('views/filament/academic/pages/monitoring/krs-preparation-monitoring.blade.php'));
+        $this->assertIsString($bladeSource);
+        $this->assertStringNotContainsString('wire:click="startRefresh"', $bladeSource);
+        $this->assertStringContainsString('wire:click="reloadMonitoringPage"', $bladeSource);
     }
 
     public function test_summary_modal_and_both_print_routes_render_cleanly_while_deferred_controls_stay_disabled(): void

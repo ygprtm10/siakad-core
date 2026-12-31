@@ -269,7 +269,7 @@
                                 size="sm"
                                 color="primary"
                                 icon="heroicon-o-arrow-path"
-                                wire:click="startRefresh"
+                                wire:click="openRefreshConfirmModal"
                             >
                                 {{ __('krs_preparation.actions.refresh_data') }}
                             </x-filament::button>
@@ -943,6 +943,46 @@
         </x-slot>
     </x-filament::modal>
 
+    <!-- MODAL 3A: KONFIRMASI PERBARUI DATA PERSIAPAN KRS -->
+    <x-filament::modal
+        id="krs-preparation-refresh-confirm-modal"
+        width="md"
+        alignment="center"
+        icon="heroicon-o-arrow-path"
+        icon-color="primary"
+    >
+        <x-slot name="heading">
+            {{ __('krs_preparation.refresh_confirm_modal.heading') }}
+        </x-slot>
+
+        <x-slot name="description">
+            {{ __('krs_preparation.refresh_confirm_modal.description') }}
+        </x-slot>
+
+        <x-slot name="footerActions">
+            <x-filament::button
+                type="button"
+                color="gray"
+                wire:click="closeRefreshConfirmModal"
+                wire:loading.attr="disabled"
+                wire:target="confirmAndStartRefresh"
+            >
+                {{ __('krs_preparation.actions.cancel') }}
+            </x-filament::button>
+
+            <x-filament::button
+                type="button"
+                color="primary"
+                icon="heroicon-o-arrow-path"
+                wire:click="confirmAndStartRefresh"
+                wire:loading.attr="disabled"
+                wire:target="confirmAndStartRefresh"
+            >
+                {{ __('krs_preparation.actions.continue') }}
+            </x-filament::button>
+        </x-slot>
+    </x-filament::modal>
+
     <!-- MODAL 3: PERBARUI DATA MONITORING PERSIAPAN KRS (2 SEQUENTIAL STEPS) -->
     <x-filament::modal id="krs-preparation-refresh-modal" width="lg" :close-by-clicking-away="false">
         <x-slot name="heading">
@@ -1040,7 +1080,7 @@
                 color="primary"
                 icon="heroicon-o-arrow-path"
                 :disabled="$this->isRefreshing"
-                wire:click="startRefresh"
+                wire:click="reloadMonitoringPage"
             >
                 {{ __('krs_preparation.actions.reload_data') }}
             </x-filament::button>

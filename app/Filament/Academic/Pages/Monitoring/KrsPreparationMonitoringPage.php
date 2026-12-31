@@ -447,10 +447,47 @@ class KrsPreparationMonitoringPage extends Page implements HasForms, HasTable
     }
 
     /**
+     * Open the confirmation modal before starting the 2-step data refresh.
+     */
+    public function openRefreshConfirmModal(): void
+    {
+        if ($this->isRefreshing) {
+            return;
+        }
+
+        $this->dispatch('open-modal', id: 'krs-preparation-refresh-confirm-modal');
+    }
+
+    /**
+     * Close the refresh confirmation modal with zero computation or database writes.
+     */
+    public function closeRefreshConfirmModal(): void
+    {
+        $this->dispatch('close-modal', id: 'krs-preparation-refresh-confirm-modal');
+    }
+
+    /**
+     * Confirm data refresh, close confirmation modal, and immediately start the 2-step sequence.
+     */
+    public function confirmAndStartRefresh(): void
+    {
+        if ($this->isRefreshing) {
+            return;
+        }
+
+        $this->dispatch('close-modal', id: 'krs-preparation-refresh-confirm-modal');
+        $this->startRefresh();
+    }
+
+    /**
      * Start the 2-step sequential refresh workflow inside the Perbarui Data modal.
      */
     public function startRefresh(): void
     {
+        if ($this->isRefreshing) {
+            return;
+        }
+
         $user = Auth::user();
         $initiator = $user instanceof User ? (string) $user->name : __('krs_preparation.system_user');
 
@@ -527,6 +564,25 @@ class KrsPreparationMonitoringPage extends Page implements HasForms, HasTable
     public function closeRefreshModal(): void
     {
         $this->dispatch('close-modal', id: 'krs-preparation-refresh-modal');
+    }
+
+    /**
+     * Perform a full page reload preserving active filters without recomputing snapshots.
+     */
+    public function reloadMonitoringPage(): void
+    {
+        if ($this->isRefreshing) {
+            return;
+        }
+
+        $periodId = $this->resolvedAcademicPeriodId();
+        $params = array_filter([
+            'period_id' => $periodId > 0 ? $periodId : null,
+            'education_level_id' => $this->resolvedEducationLevelId(),
+            'conclusion' => $this->resolvedConclusionFilter(),
+        ], static fn (mixed $v): bool => filled($v));
+
+        $this->redirect(static::getUrl($params, panel: 'academic'), navigate: false);
     }
 
     /**
