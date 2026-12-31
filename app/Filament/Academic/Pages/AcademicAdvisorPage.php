@@ -7,14 +7,20 @@ use App\Filament\Academic\Resources\LectureClasses\LectureClassResource;
 use App\Models\Academic\AcademicUnitSetting;
 use App\Models\Academic\Lecturer;
 use App\Models\Academic\StudentSemesterStatus;
+use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\StudyProgram;
 use App\Models\User;
+use App\Services\Academic\AcademicAdvisorService;
 use App\Services\Academic\StudyProgramSettingService;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Group as SchemaGroup;
 use Filament\Schemas\Components\Section;
@@ -26,6 +32,7 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema as DbSchema;
 
@@ -156,7 +163,8 @@ class AcademicAdvisorPage extends Page implements HasForms, HasTable
     }
 
     /**
-     * Read-only native Filament 5 Table listing advised students with disabled placeholder actions.
+     * Native Filament 5 Table listing advised students with active + Tambah Mahasiswa, Pindah DPA,
+     * BulkActionGroup Hapus Mahasiswa (unassign-only), and compact row ActionGroup toolbox.
      */
     public function table(Table $table): Table
     {
@@ -168,22 +176,165 @@ class AcademicAdvisorPage extends Page implements HasForms, HasTable
                     ->label(__('class_projection.advisor_page.actions.add_student'))
                     ->icon(Heroicon::OutlinedPlus)
                     ->color('primary')
-                    ->disabled()
-                    ->tooltip(__('class_projection.disabled_tooltip')),
+                    ->disabled(fn (): bool => $this->resolvedLecturerId() === null)
+                    ->modalHeading(__('class_projection.advisor_page.add_modal.heading'))
+                    ->modalDescription(fn (): string => __('class_projection.advisor_page.add_modal.subtitle', [
+                        'lecturer' => $this->resolvedLecturerName(),
+                        'period' => $this->resolvedPeriodName(),
+                    ]))
+                    ->modalWidth('2xl')
+                    ->modalSubmitActionLabel(__('class_projection.advisor_page.add_modal.submit'))
+                    ->modalCancelActionLabel(__('class_projection.advisor_page.add_modal.cancel'))
+                    ->schema([
+                        Select::make('student_ids')
+                            ->label(__('class_projection.advisor_page.add_modal.students_label'))
+                            ->placeholder(__('class_projection.advisor_page.add_modal.students_placeholder'))
+                            ->helperText(__('class_projection.advisor_page.add_modal.students_helper'))
+                            ->multiple()
+                            ->searchable()
+                            ->required()
+                            ->options(fn (): array => app(AcademicAdvisorService::class)->buildAssignableStudentOptions(
+                                academicPeriodId: $this->resolvedPeriodId(),
+                                currentAdvisorId: $this->resolvedLecturerId(),
+                                scopedProdiIds: $this->resolveScopedProdiIds($this->resolvedUnitKey()),
+                            ))
+                            ->getSearchResultsUsing(fn (string $search): array => app(AcademicAdvisorService::class)->buildAssignableStudentOptions(
+                                academicPeriodId: $this->resolvedPeriodId(),
+                                currentAdvisorId: $this->resolvedLecturerId(),
+                                scopedProdiIds: $this->resolveScopedProdiIds($this->resolvedUnitKey()),
+                                search: $search,
+                            )),
+                    ])
+                    ->action(function (array $data): void {
+                        $periodId = $this->resolvedPeriodId();
+                        $lecturerId = $this->resolvedLecturerId();
+                        $ids = (array) ($data['student_ids'] ?? []);
+
+                        if ($periodId <= 0 || $lecturerId === null || $ids === []) {
+                            Notification::make()
+                                ->warning()
+                                ->title(__('class_projection.advisor_page.add_modal.empty_warning'))
+                                ->send();
+
+                            return;
+                        }
+
+                        $count = app(AcademicAdvisorService::class)->assignStudents($periodId, $lecturerId, $ids);
+                        $this->resetTable();
+
+                        Notification::make()
+                            ->success()
+                            ->title(__('class_projection.advisor_page.add_modal.success', ['count' => $count]))
+                            ->send();
+                    }),
 
                 Action::make('transfer_advisor')
                     ->label(__('class_projection.advisor_page.actions.transfer_advisor'))
-                    ->icon(Heroicon::OutlinedArrowsRightLeft)
+                    ->icon(Heroicon::OutlinedPencilSquare)
                     ->color('warning')
-                    ->disabled()
-                    ->tooltip(__('class_projection.disabled_tooltip')),
+                    ->disabled(fn (): bool => $this->resolvedLecturerId() === null)
+                    ->modalHeading(__('class_projection.advisor_page.transfer_modal.heading'))
+                    ->modalDescription(fn (): string => $this->buildTransferScopeDescription())
+                    ->modalWidth('md')
+                    ->modalSubmitAction(static fn (Action $action): Action => $action
+                        ->label(__('class_projection.advisor_page.transfer_modal.submit'))
+                        ->color('warning')
+                        ->icon(Heroicon::OutlinedPencilSquare))
+                    ->modalCancelAction(static fn (Action $action): Action => $action
+                        ->label(__('class_projection.advisor_page.transfer_modal.cancel'))
+                        ->color('gray')
+                        ->icon(Heroicon::OutlinedXMark))
+                    ->schema([
+                        Select::make('target_advisor_id')
+                            ->label(__('class_projection.advisor_page.transfer_modal.target_label'))
+                            ->placeholder(__('class_projection.advisor_page.transfer_modal.target_placeholder'))
+                            ->options(fn (): array => $this->buildTargetLecturerOptions())
+                            ->searchable()
+                            ->native(false)
+                            ->required(),
+                    ])
+                    ->action(function (array $data): void {
+                        $periodId = $this->resolvedPeriodId();
+                        $sourceId = $this->resolvedLecturerId();
+                        $targetId = is_numeric($data['target_advisor_id'] ?? null) ? (int) $data['target_advisor_id'] : 0;
 
-                Action::make('delete_students')
-                    ->label(__('class_projection.advisor_page.actions.delete_students'))
-                    ->icon(Heroicon::OutlinedTrash)
-                    ->color('danger')
-                    ->disabled()
-                    ->tooltip(__('class_projection.disabled_tooltip')),
+                        if ($periodId <= 0 || $sourceId === null || $targetId <= 0) {
+                            return;
+                        }
+
+                        if ($sourceId === $targetId) {
+                            Notification::make()
+                                ->danger()
+                                ->title(__('class_projection.advisor_page.transfer_modal.same_advisor_error'))
+                                ->send();
+
+                            return;
+                        }
+
+                        $selectedIds = array_values(array_filter(
+                            array_map(static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0, (array) $this->selectedTableRecords),
+                            static fn (int $id): bool => $id > 0,
+                        ));
+
+                        $count = app(AcademicAdvisorService::class)->transferStudents(
+                            academicPeriodId: $periodId,
+                            sourceAdvisorId: $sourceId,
+                            targetAdvisorId: $targetId,
+                            recordIds: $selectedIds,
+                            scopedProdiIds: $this->resolveScopedProdiIds($this->resolvedUnitKey()),
+                        );
+
+                        if ($count === 0) {
+                            Notification::make()
+                                ->warning()
+                                ->title(__('class_projection.advisor_page.transfer_modal.empty_warning'))
+                                ->send();
+
+                            return;
+                        }
+
+                        $targetLecturer = Lecturer::query()->withoutUnitScope()->find($targetId);
+                        $targetName = $targetLecturer instanceof Lecturer
+                            ? $targetLecturer->full_name_with_titles
+                            : '#'.$targetId;
+
+                        $this->deselectAllTableRecords();
+                        $this->resetTable();
+
+                        Notification::make()
+                            ->success()
+                            ->title(__('class_projection.advisor_page.transfer_modal.success', [
+                                'count' => $count,
+                                'target' => $targetName,
+                            ]))
+                            ->send();
+                    }),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    BulkAction::make('unassign_students')
+                        ->label(__('class_projection.advisor_page.actions.delete_students'))
+                        ->icon(Heroicon::OutlinedTrash)
+                        ->color('danger')
+                        ->requiresConfirmation()
+                        ->modalIcon(Heroicon::OutlinedExclamationTriangle)
+                        ->modalIconColor('danger')
+                        ->modalHeading(__('class_projection.advisor_page.unassign_modal.bulk_heading'))
+                        ->modalDescription(__('class_projection.advisor_page.unassign_modal.bulk_description'))
+                        ->modalSubmitActionLabel(__('class_projection.advisor_page.unassign_modal.submit'))
+                        ->modalCancelActionLabel(__('class_projection.advisor_page.unassign_modal.cancel'))
+                        ->deselectRecordsAfterCompletion()
+                        ->action(function (Collection $records): void {
+                            $ids = $records->modelKeys();
+                            $count = app(AcademicAdvisorService::class)->unassignStudents($this->resolvedPeriodId(), $ids);
+                            $this->resetTable();
+
+                            Notification::make()
+                                ->success()
+                                ->title(__('class_projection.advisor_page.unassign_modal.success', ['count' => $count]))
+                                ->send();
+                        }),
+                ]),
             ])
             ->columns([
                 TextColumn::make('student.nim')
@@ -265,20 +416,130 @@ class AcademicAdvisorPage extends Page implements HasForms, HasTable
                     })
                     ->wrap(),
             ])
-            ->recordActionsColumnLabel(__('class_projection.advisor_page.cols.delete'))
+            ->recordActionsColumnLabel(__('class_projection.advisor_page.cols.actions'))
             ->recordActions([
-                Action::make('delete')
+                ActionGroup::make([
+                    Action::make('unassign')
+                        ->label(__('class_projection.advisor_page.actions.unassign_row'))
+                        ->color('danger')
+                        ->icon(Heroicon::OutlinedTrash)
+                        ->requiresConfirmation()
+                        ->modalIcon(Heroicon::OutlinedExclamationTriangle)
+                        ->modalIconColor('danger')
+                        ->modalHeading(__('class_projection.advisor_page.unassign_modal.row_heading'))
+                        ->modalDescription(__('class_projection.advisor_page.unassign_modal.row_description'))
+                        ->modalSubmitActionLabel(__('class_projection.advisor_page.unassign_modal.submit'))
+                        ->modalCancelActionLabel(__('class_projection.advisor_page.unassign_modal.cancel'))
+                        ->action(function (StudentSemesterStatus $record): void {
+                            $count = app(AcademicAdvisorService::class)->unassignStudents(
+                                $this->resolvedPeriodId(),
+                                [(int) $record->getKey()],
+                            );
+                            $this->resetTable();
+
+                            Notification::make()
+                                ->success()
+                                ->title(__('class_projection.advisor_page.unassign_modal.success', ['count' => $count]))
+                                ->send();
+                        }),
+                ])
                     ->button()
                     ->hiddenLabel()
                     ->size('sm')
-                    ->color('danger')
-                    ->icon(Heroicon::OutlinedTrash)
-                    ->disabled()
-                    ->tooltip(__('class_projection.disabled_tooltip')),
+                    ->color('gray')
+                    ->icon(Heroicon::OutlinedEllipsisVertical)
+                    ->tooltip(__('class_projection.advisor_page.cols.actions')),
             ])
             ->emptyStateHeading(__('class_projection.advisor_page.empty_heading'))
             ->emptyStateDescription(__('class_projection.advisor_page.empty_description'))
             ->emptyStateIcon(Heroicon::OutlinedUserGroup);
+    }
+
+    /**
+     * Build target lecturer dropdown options excluding the currently selected source lecturer.
+     *
+     * @return array<int, string>
+     */
+    public function buildTargetLecturerOptions(): array
+    {
+        $options = $this->buildLecturerOptions();
+        $sourceId = $this->resolvedLecturerId();
+
+        if ($sourceId !== null) {
+            unset($options[$sourceId]);
+        }
+
+        return $options;
+    }
+
+    /**
+     * Build context description for Pemindahan DPA modal showing selected vs all advised students.
+     */
+    private function buildTransferScopeDescription(): string
+    {
+        $selectedCount = count(array_filter(
+            (array) $this->selectedTableRecords,
+            static fn (mixed $id): bool => is_numeric($id) && (int) $id > 0,
+        ));
+        $lecturerName = $this->resolvedLecturerName();
+
+        if ($selectedCount > 0) {
+            return __('class_projection.advisor_page.transfer_modal.scope_selected', [
+                'count' => $selectedCount,
+                'lecturer' => $lecturerName,
+            ]);
+        }
+
+        $totalMatching = $this->buildAdvisedStudentsQuery()->count();
+        if ($totalMatching === 0) {
+            return __('class_projection.advisor_page.transfer_modal.scope_empty');
+        }
+
+        return __('class_projection.advisor_page.transfer_modal.scope_all', [
+            'count' => $totalMatching,
+            'lecturer' => $lecturerName,
+        ]);
+    }
+
+    private function resolvedPeriodId(): int
+    {
+        return is_numeric($this->data['period_id'] ?? null) ? (int) $this->data['period_id'] : 0;
+    }
+
+    private function resolvedLecturerId(): ?int
+    {
+        return is_numeric($this->data['lecturer_id'] ?? null) && (int) $this->data['lecturer_id'] > 0
+            ? (int) $this->data['lecturer_id']
+            : null;
+    }
+
+    private function resolvedUnitKey(): string
+    {
+        return filled($this->data['unit_key'] ?? null) ? (string) $this->data['unit_key'] : '';
+    }
+
+    private function resolvedLecturerName(): string
+    {
+        $id = $this->resolvedLecturerId();
+        if ($id === null) {
+            return '-';
+        }
+
+        $lecturer = Lecturer::query()->withoutUnitScope()->find($id);
+
+        return $lecturer instanceof Lecturer ? $lecturer->full_name_with_titles : ('#'.$id);
+    }
+
+    private function resolvedPeriodName(): string
+    {
+        $id = $this->resolvedPeriodId();
+        if ($id <= 0 || ! DbSchema::hasTable('ref_academic_periods')) {
+            return '-';
+        }
+
+        $period = AcademicPeriod::query()->find($id);
+
+        return $period instanceof AcademicPeriod ? (string) $period->name : ('#'.$id);
     }
 
     /**

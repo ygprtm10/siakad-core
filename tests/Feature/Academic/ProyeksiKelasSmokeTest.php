@@ -4,6 +4,7 @@ namespace Tests\Feature\Academic;
 
 use App\Enums\SemesterType;
 use App\Enums\UserRole;
+use App\Filament\Academic\Pages\AcademicAdvisorPage;
 use App\Filament\Academic\Pages\Monitoring\ClassProjectionPage;
 use App\Models\Academic\AcademicUnitSetting;
 use App\Models\Academic\ClassProjectionItem;
@@ -23,10 +24,13 @@ use App\Models\Reference\RefEducationLevel;
 use App\Models\Reference\RefLearningSystem;
 use App\Models\Reference\StudyProgram;
 use App\Models\User;
+use App\Services\Academic\AcademicAdvisorService;
 use App\Services\Academic\ClassProjectionService;
 use Database\Seeders\RoleAndPermissionSeeder;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use InvalidArgumentException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -475,10 +479,12 @@ class ProyeksiKelasSmokeTest extends TestCase
         $this->assertStringContainsString('display: table;', $html);
     }
 
-    public function test_pembimbing_akademik_set_dpa_page_renders_filters_columns_disabled_actions_and_empty_state(): void
+    public function test_pembimbing_akademik_set_dpa_actions_toolbox_and_unassign_data_safety(): void
     {
-        // Create a second lecturer with zero advised students to verify empty state
-        $emptyLecturer = Lecturer::query()->create([
+        $sourceLecturer = Lecturer::query()->withoutUnitScope()->orderBy('id')->firstOrFail();
+
+        // Create a second lecturer with zero advised students (also serves as target DPA & empty-state test)
+        $targetLecturer = Lecturer::query()->create([
             'homebase_program_id' => $this->prodi->getKey(),
             'nip' => '198905052015011009',
             'nidn' => '0405058909',
@@ -486,7 +492,8 @@ class ProyeksiKelasSmokeTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response = $this->get('/academic/set-dpa?period_id='.$this->activePeriod->getKey())
+        // 1. Page renders cleanly without standalone header Hapus Mahasiswa button, with empty state on empty lecturer
+        $this->get('/academic/set-dpa?period_id='.$this->activePeriod->getKey().'&lecturer_id='.$targetLecturer->getKey())
             ->assertOk()
             ->assertSee('Pembimbing Akademik')
             ->assertSee('Daftar Mahasiswa Anak Bimbing')
@@ -496,7 +503,6 @@ class ProyeksiKelasSmokeTest extends TestCase
             ->assertSee('Cari Pembimbing Akademik')
             ->assertSee('Tambah Mahasiswa')
             ->assertSee('Pindah DPA')
-            ->assertSee('Hapus Mahasiswa')
             ->assertSee('NIM')
             ->assertSee('Nama')
             ->assertSee('Prodi')
@@ -504,17 +510,109 @@ class ProyeksiKelasSmokeTest extends TestCase
             ->assertSee('Smt')
             ->assertSee('Status')
             ->assertSee('DPA')
-            ->assertSee('Hapus');
-
-        $html = (string) $response->getContent();
-        $this->assertStringNotContainsString('#0E4D82', $html);
-        $this->assertMatchesRegularExpression('/disabled[^>]*>[\s\S]*?Tambah Mahasiswa/i', $html);
-        $this->assertMatchesRegularExpression('/disabled[^>]*>[\s\S]*?Pindah DPA/i', $html);
-        $this->assertMatchesRegularExpression('/disabled[^>]*>[\s\S]*?Hapus Mahasiswa/i', $html);
-
-        // Verify empty state when lecturer has no advised students
-        $this->get('/academic/set-dpa?period_id='.$this->activePeriod->getKey().'&lecturer_id='.$emptyLecturer->getKey())
-            ->assertOk()
             ->assertSee('Dosen tidak memiliki mahasiswa anak bimbing');
+
+        // Locate unassigned student AKM (Dewi Lestari) and assigned student AKM (Agus Pratama)
+        $unassignedAkm = StudentSemesterStatus::query()
+            ->where('ref_academic_period_id', $this->activePeriod->getKey())
+            ->whereNull('advisor_employee_id')
+            ->firstOrFail();
+        $unassignedStudentId = (int) $unassignedAkm->student_id;
+
+        $assignedAkm = StudentSemesterStatus::query()
+            ->where('ref_academic_period_id', $this->activePeriod->getKey())
+            ->where('advisor_employee_id', $sourceLecturer->getKey())
+            ->firstOrFail();
+        $assignedStudentId = (int) $assignedAkm->student_id;
+
+        // 2. Verify standalone header delete_students is GONE, bulk unassign_students & row unassign exist in toolbox,
+        //    and + Tambah Mahasiswa assigns unassigned student to sourceLecturer
+        $component = Livewire::test(AcademicAdvisorPage::class)
+            ->set('data.period_id', $this->activePeriod->getKey())
+            ->set('data.lecturer_id', $sourceLecturer->getKey())
+            ->assertActionDoesNotExist(TestAction::make('delete_students')->table())
+            ->assertActionExists(TestAction::make('add_student')->table())
+            ->assertActionExists(TestAction::make('transfer_advisor')->table())
+            ->assertActionExists(TestAction::make('unassign_students')->table()->bulk())
+            ->assertActionExists(TestAction::make('unassign')->table($assignedAkm))
+            ->assertCountTableRecords(1)
+            ->callAction(TestAction::make('add_student')->table(), data: [
+                'student_ids' => [$unassignedAkm->getKey()],
+            ])
+            ->assertHasNoActionErrors()
+            ->assertCountTableRecords(2);
+
+        $this->assertDatabaseHas('student_semester_statuses', [
+            'id' => $unassignedAkm->getKey(),
+            'advisor_employee_id' => $sourceLecturer->getKey(),
+        ]);
+
+        // 3. Reject identical source & target advisor in service
+        try {
+            app(AcademicAdvisorService::class)->transferStudents(
+                academicPeriodId: (int) $this->activePeriod->getKey(),
+                sourceAdvisorId: (int) $sourceLecturer->getKey(),
+                targetAdvisorId: (int) $sourceLecturer->getKey(),
+            );
+            $this->fail('Expected InvalidArgumentException when source and target advisor are identical.');
+        } catch (InvalidArgumentException) {
+            $this->addToAssertionCount(1);
+        }
+
+        // 4. Transfer all advised students from sourceLecturer -> targetLecturer via Pindah DPA modal
+        $component
+            ->mountAction(TestAction::make('transfer_advisor')->table())
+            ->assertMountedActionModalSee('Pemindahan DPA')
+            ->assertMountedActionModalSee('DPA Tujuan')
+            ->assertMountedActionModalSee('Pindahkan')
+            ->assertMountedActionModalSee('Batal')
+            ->setActionData([
+                'target_advisor_id' => $targetLecturer->getKey(),
+            ])
+            ->callMountedAction()
+            ->assertHasNoActionErrors()
+            ->assertCountTableRecords(0);
+
+        $this->assertDatabaseHas('student_semester_statuses', [
+            'id' => $assignedAkm->getKey(),
+            'advisor_employee_id' => $targetLecturer->getKey(),
+        ]);
+        $this->assertDatabaseHas('student_semester_statuses', [
+            'id' => $unassignedAkm->getKey(),
+            'advisor_employee_id' => $targetLecturer->getKey(),
+        ]);
+
+        // 5. Switch to targetLecturer, unassign 1 via row ActionGroup toolbox and 1 via BulkActionGroup Hapus Mahasiswa
+        //    and CONFIRM underlying student & AKM rows STILL EXIST in DB (NEVER deleted!)
+        $component
+            ->set('data.lecturer_id', $targetLecturer->getKey())
+            ->assertCountTableRecords(2)
+            ->callAction(TestAction::make('unassign')->table($assignedAkm))
+            ->assertHasNoActionErrors()
+            ->assertCountTableRecords(1)
+            ->selectTableRecords([$unassignedAkm->getKey()])
+            ->callAction(TestAction::make('unassign_students')->table()->bulk())
+            ->assertHasNoActionErrors()
+            ->assertCountTableRecords(0);
+
+        // CRITICAL DATA SAFETY: Advisor FK is NULL, and both Student & AKM records still exist!
+        $this->assertDatabaseHas('student_semester_statuses', [
+            'id' => $assignedAkm->getKey(),
+            'student_id' => $assignedStudentId,
+            'advisor_employee_id' => null,
+        ]);
+        $this->assertDatabaseHas('student_semester_statuses', [
+            'id' => $unassignedAkm->getKey(),
+            'student_id' => $unassignedStudentId,
+            'advisor_employee_id' => null,
+        ]);
+        $this->assertDatabaseHas('academic_students', [
+            'id' => $assignedStudentId,
+            'advisor_lecturer_id' => null,
+        ]);
+        $this->assertDatabaseHas('academic_students', [
+            'id' => $unassignedStudentId,
+            'advisor_lecturer_id' => null,
+        ]);
     }
 }

@@ -549,6 +549,276 @@ class AcademicAdvisorService
     }
 
     /**
+     * Assign selected StudentSemesterStatus records in an academic period to a target advisor (set-dpa).
+     *
+     * @param  list<int|string>  $recordIds
+     */
+    public function assignStudents(int $academicPeriodId, int $advisorId, array $recordIds): int
+    {
+        $cleanIds = $this->normalizeIds($recordIds);
+
+        if ($academicPeriodId <= 0 || $advisorId <= 0 || $cleanIds === []) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($academicPeriodId, $advisorId, $cleanIds): int {
+            $employee = Employee::query()->withoutUnitScope()->findOrFail($advisorId);
+
+            $rows = StudentSemesterStatus::query()
+                ->where('ref_academic_period_id', $academicPeriodId)
+                ->whereIn('id', $cleanIds)
+                ->get();
+
+            $studentIds = [];
+            $updated = 0;
+
+            foreach ($rows as $row) {
+                $row->advisor_employee_id = (int) $employee->getKey();
+                $row->academic_advisor_id = $employee->user_id;
+                $row->notes = $employee->full_name_with_titles;
+                $row->save();
+
+                if ($row->student_id !== null) {
+                    $studentIds[] = (int) $row->student_id;
+                }
+                $updated++;
+            }
+
+            $this->syncStudentMasterAdvisor($academicPeriodId, $studentIds, (int) $employee->getKey());
+
+            return $updated;
+        });
+    }
+
+    /**
+     * Transfer advised StudentSemesterStatus records from sourceAdvisorId to targetAdvisorId (set-dpa).
+     * Rejects identical source & target advisor IDs.
+     *
+     * @param  list<int|string>  $recordIds
+     * @param  list<int>|null  $scopedProdiIds
+     */
+    public function transferStudents(
+        int $academicPeriodId,
+        int $sourceAdvisorId,
+        int $targetAdvisorId,
+        array $recordIds = [],
+        ?array $scopedProdiIds = null,
+    ): int {
+        if ($academicPeriodId <= 0 || $sourceAdvisorId <= 0 || $targetAdvisorId <= 0) {
+            return 0;
+        }
+
+        if ($sourceAdvisorId === $targetAdvisorId) {
+            throw new \InvalidArgumentException(__('class_projection.advisor_page.transfer_modal.same_advisor_error'));
+        }
+
+        $cleanIds = $this->normalizeIds($recordIds);
+
+        return DB::transaction(function () use (
+            $academicPeriodId,
+            $sourceAdvisorId,
+            $targetAdvisorId,
+            $cleanIds,
+            $scopedProdiIds,
+        ): int {
+            $target = Employee::query()->withoutUnitScope()->findOrFail($targetAdvisorId);
+
+            $query = StudentSemesterStatus::query()
+                ->where('ref_academic_period_id', $academicPeriodId)
+                ->where(static function (Builder $advisorFilter) use ($sourceAdvisorId): void {
+                    $advisorFilter->where('advisor_employee_id', $sourceAdvisorId)
+                        ->orWhereHas('student', static function (Builder $sq) use ($sourceAdvisorId): void {
+                            $sq->where('advisor_lecturer_id', $sourceAdvisorId);
+                            if (Schema::hasColumn('academic_students', 'academic_advisor_id')) {
+                                $sq->orWhere('academic_advisor_id', $sourceAdvisorId);
+                            }
+                        });
+                });
+
+            if ($cleanIds !== []) {
+                $query->whereIn('id', $cleanIds);
+            } elseif ($scopedProdiIds !== null) {
+                if ($scopedProdiIds === []) {
+                    return 0;
+                }
+                $query->whereHas('student', static fn (Builder $sq) => $sq->whereIn('study_program_id', $scopedProdiIds));
+            }
+
+            $rows = $query->get();
+            $studentIds = [];
+            $updated = 0;
+
+            foreach ($rows as $row) {
+                $row->advisor_employee_id = (int) $target->getKey();
+                $row->academic_advisor_id = $target->user_id;
+                $row->notes = $target->full_name_with_titles;
+                $row->save();
+
+                if ($row->student_id !== null) {
+                    $studentIds[] = (int) $row->student_id;
+                }
+                $updated++;
+            }
+
+            $this->syncStudentMasterAdvisor($academicPeriodId, $studentIds, (int) $target->getKey());
+
+            return $updated;
+        });
+    }
+
+    /**
+     * Unassign academic advisor from selected StudentSemesterStatus records (UNASSIGN ONLY — NEVER deletes Student or AKM).
+     *
+     * @param  list<int|string>  $recordIds
+     */
+    public function unassignStudents(int $academicPeriodId, array $recordIds): int
+    {
+        $cleanIds = $this->normalizeIds($recordIds);
+
+        if ($academicPeriodId <= 0 || $cleanIds === []) {
+            return 0;
+        }
+
+        return DB::transaction(function () use ($academicPeriodId, $cleanIds): int {
+            $rows = StudentSemesterStatus::query()
+                ->where('ref_academic_period_id', $academicPeriodId)
+                ->whereIn('id', $cleanIds)
+                ->get();
+
+            $studentIds = [];
+            $updated = 0;
+
+            foreach ($rows as $row) {
+                $row->advisor_employee_id = null;
+                $row->academic_advisor_id = null;
+                $row->notes = null;
+                $row->save();
+
+                if ($row->student_id !== null) {
+                    $studentIds[] = (int) $row->student_id;
+                }
+                $updated++;
+            }
+
+            $this->syncStudentMasterAdvisor($academicPeriodId, $studentIds, null);
+
+            return $updated;
+        });
+    }
+
+    /**
+     * Build searchable student AKM options for Tambah Mahasiswa Bimbingan modal,
+     * prioritizing students without a DPA and tagging current DPA status clearly.
+     *
+     * @param  list<int>|null  $scopedProdiIds
+     * @return array<int, string>
+     */
+    public function buildAssignableStudentOptions(
+        int $academicPeriodId,
+        ?int $currentAdvisorId,
+        ?array $scopedProdiIds = null,
+        ?string $search = null,
+    ): array {
+        if (
+            $academicPeriodId <= 0
+            || ! Schema::hasTable('student_semester_statuses')
+            || ! Schema::hasTable('academic_students')
+        ) {
+            return [];
+        }
+
+        $query = StudentSemesterStatus::query()
+            ->with(['student', 'advisorEmployee'])
+            ->where('student_semester_statuses.ref_academic_period_id', $academicPeriodId)
+            ->whereHas('student', static function (Builder $sq) use ($scopedProdiIds, $search): void {
+                if ($scopedProdiIds !== null) {
+                    if ($scopedProdiIds === []) {
+                        $sq->whereRaw('1 = 0');
+                    } else {
+                        $sq->whereIn('study_program_id', $scopedProdiIds);
+                    }
+                }
+
+                if (filled($search)) {
+                    $like = '%'.trim((string) $search).'%';
+                    $sq->where(static function (Builder $sub) use ($like): void {
+                        $sub->where('nim', 'like', $like)
+                            ->orWhere('full_name', 'like', $like);
+                    });
+                }
+            });
+
+        if ($currentAdvisorId !== null && $currentAdvisorId > 0) {
+            $query->where(static function (Builder $sub) use ($currentAdvisorId): void {
+                $sub->whereNull('student_semester_statuses.advisor_employee_id')
+                    ->orWhere('student_semester_statuses.advisor_employee_id', '!=', $currentAdvisorId);
+            });
+        }
+
+        $rows = $query
+            ->orderByRaw('CASE WHEN student_semester_statuses.advisor_employee_id IS NULL THEN 0 ELSE 1 END ASC')
+            ->orderBy('student_semester_statuses.id')
+            ->limit(100)
+            ->get();
+
+        $options = [];
+        foreach ($rows as $row) {
+            $student = $row->student;
+            if (! $student instanceof Student) {
+                continue;
+            }
+
+            $advisor = $row->advisorEmployee;
+            $tag = $advisor instanceof Employee
+                ? __('class_projection.advisor_page.add_modal.current_advisor_tag', ['name' => $advisor->full_name_with_titles])
+                : __('class_projection.advisor_page.add_modal.no_advisor_tag');
+
+            $options[(int) $row->getKey()] = sprintf('%s - %s (%s)', $student->nim, $student->full_name, $tag);
+        }
+
+        return $options;
+    }
+
+    /**
+     * Mirror advisor assignment/unassignment onto academic_students when period is active or columns exist.
+     *
+     * @param  list<int>  $studentIds
+     */
+    public function syncStudentMasterAdvisor(int $academicPeriodId, array $studentIds, ?int $advisorEmployeeId): void
+    {
+        $uniqueStudentIds = array_values(array_unique(array_filter($studentIds, static fn (int $id): bool => $id > 0)));
+        if ($uniqueStudentIds === [] || ! Schema::hasTable('academic_students')) {
+            return;
+        }
+
+        $isActivePeriod = AcademicPeriod::query()
+            ->whereKey($academicPeriodId)
+            ->where('is_active', true)
+            ->exists();
+
+        // Sync master student advisor column when editing the active period (or when no active period is flagged)
+        $hasAnyActivePeriod = AcademicPeriod::query()->where('is_active', true)->exists();
+        if (! $isActivePeriod && $hasAnyActivePeriod) {
+            return;
+        }
+
+        $update = [];
+        if (Schema::hasColumn('academic_students', 'advisor_lecturer_id')) {
+            $update['advisor_lecturer_id'] = $advisorEmployeeId;
+        }
+        if (Schema::hasColumn('academic_students', 'academic_advisor_id')) {
+            $update['academic_advisor_id'] = $advisorEmployeeId;
+        }
+
+        if ($update !== []) {
+            Student::query()
+                ->withoutUnitScope()
+                ->whereIn('id', $uniqueStudentIds)
+                ->update($update);
+        }
+    }
+
+    /**
      * Update matching lecture_class_enrollments.krs_status for a student in a period.
      */
     public function syncEnrollmentKrsStatus(int $studentId, int $academicPeriodId, string $krsStatus): void
