@@ -7,6 +7,7 @@ use App\Filament\Academic\Pages\CourseReportPage;
 use App\Filament\Academic\Pages\GradeAssignments;
 use App\Filament\Academic\Pages\Reports\AdvisorDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\AdvisorStudentsReportPage;
+use App\Filament\Academic\Pages\Reports\AttendanceMonitoringReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceRecapReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceSheetReportPage;
 use App\Filament\Academic\Pages\Reports\ClassJournalReportPage;
@@ -19,6 +20,7 @@ use App\Filament\Academic\Pages\Reports\FinalThesisMinutesReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisStudentRecapReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisSupervisionReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisTotalStudentsReportPage;
+use App\Filament\Academic\Pages\Reports\GradeConversionReportPage;
 use App\Filament\Academic\Pages\Reports\GradeDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\KhsReportPage;
 use App\Filament\Academic\Pages\Reports\KmGradesByClassReportPage;
@@ -34,12 +36,15 @@ use App\Filament\Academic\Pages\Reports\StudentAcademicStatusReportPage;
 use App\Filament\Academic\Pages\Reports\StudentAchievementRecapReportPage;
 use App\Filament\Academic\Pages\Reports\StudentBlocksReportPage;
 use App\Filament\Academic\Pages\Reports\StudentCardReportPage;
+use App\Filament\Academic\Pages\Reports\StudentCertificateReportPage;
+use App\Filament\Academic\Pages\Reports\StudentCurriculumReportPage;
 use App\Filament\Academic\Pages\Reports\StudentDiplomaReportPage;
 use App\Filament\Academic\Pages\Reports\StudentGradesReportPage;
 use App\Filament\Academic\Pages\Reports\StudentListReportPage;
 use App\Filament\Academic\Pages\Reports\StudentProgramRecapReportPage;
 use App\Filament\Academic\Pages\Reports\StudentSemesterStatusReportPage;
 use App\Filament\Academic\Pages\Reports\StudentTranscriptReportPage;
+use App\Filament\Academic\Pages\Reports\StudyDurationReportPage;
 use App\Filament\Academic\Pages\Reports\SupportingActivityReportPage;
 use App\Filament\Academic\Pages\Reports\TemporaryTranscriptReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisProposalListReportPage;
@@ -399,7 +404,12 @@ class AcademicPanelProvider extends PanelProvider
                         || KrsStatusReportPage::canAccess()
                         || StudentCardReportPage::canAccess()
                         || AttendanceRecapReportPage::canAccess()
-                        || CollectiveKhsReportPage::canAccess()),
+                        || CollectiveKhsReportPage::canAccess()
+                        || AttendanceMonitoringReportPage::canAccess()
+                        || StudyDurationReportPage::canAccess()
+                        || GradeConversionReportPage::canAccess()
+                        || StudentCurriculumReportPage::canAccess()
+                        || StudentCertificateReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.reports.parents.nilai'))
                     ->key('academic.laporan.nilai')
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))

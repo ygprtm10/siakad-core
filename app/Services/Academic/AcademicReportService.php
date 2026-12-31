@@ -3,19 +3,24 @@
 namespace App\Services\Academic;
 
 use App\Enums\StudentStatusCode;
+use App\Filament\Academic\Pages\Reports\AttendanceMonitoringReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceRecapReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceSheetReportPage;
 use App\Filament\Academic\Pages\Reports\CollectiveKhsReportPage;
 use App\Filament\Academic\Pages\Reports\DropoutRiskReportPage;
+use App\Filament\Academic\Pages\Reports\GradeConversionReportPage;
 use App\Filament\Academic\Pages\Reports\KhsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsStatusReportPage;
 use App\Filament\Academic\Pages\Reports\ManualReportPage;
 use App\Filament\Academic\Pages\Reports\StudentBlocksReportPage;
 use App\Filament\Academic\Pages\Reports\StudentCardReportPage;
+use App\Filament\Academic\Pages\Reports\StudentCertificateReportPage;
+use App\Filament\Academic\Pages\Reports\StudentCurriculumReportPage;
 use App\Filament\Academic\Pages\Reports\StudentDiplomaReportPage;
 use App\Filament\Academic\Pages\Reports\StudentListReportPage;
 use App\Filament\Academic\Pages\Reports\StudentTranscriptReportPage;
+use App\Filament\Academic\Pages\Reports\StudyDurationReportPage;
 use App\Filament\Academic\Pages\Reports\TemporaryTranscriptReportPage;
 use App\Filament\Academic\Pages\Reports\TransferStudentsReportPage;
 use App\Models\Academic\AcademicAppSetting;
@@ -3655,6 +3660,925 @@ class AcademicReportService
             'back_url' => CollectiveKhsReportPage::getUrl([], panel: 'academic'),
             'filename_slug' => 'khs-mahasiswa-kolektif',
         ];
+    }
+
+    /**
+     * Meeting count options (1..16) for Monitoring Absensi Mahasiswa.
+     *
+     * @return array<string, string>
+     */
+    public static function meetingNumberOptions(): array
+    {
+        $options = [];
+        for ($i = 1; $i <= 16; $i++) {
+            $options[(string) $i] = (string) $i;
+        }
+
+        return $options;
+    }
+
+    /**
+     * Extensible student certificate type options for Surat Keterangan Mahasiswa.
+     *
+     * @return array<string, string>
+     */
+    public static function studentCertificateTypeOptions(): array
+    {
+        return [
+            'active' => __('academic_reports.student_certificate.types.active'),
+        ];
+    }
+
+    /**
+     * Build payload for Laporan > Mahasiswa > Monitoring Absensi Mahasiswa (GET /academic/rep-absensimhs).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildAttendanceMonitoringReportData(array $filters): array
+    {
+        $periodId = is_numeric($filters['period_id'] ?? null)
+            ? (int) $filters['period_id']
+            : (is_numeric($filters['academic_period_id'] ?? null) ? (int) $filters['academic_period_id'] : $this->resolveDefaultAcademicPeriodId());
+        $unitKey = filled($filters['unit'] ?? null)
+            ? (string) $filters['unit']
+            : (filled($filters['unit_key'] ?? null) ? (string) $filters['unit_key'] : null);
+        $lectureClassId = is_numeric($filters['lecture_class_id'] ?? null) ? (int) $filters['lecture_class_id'] : null;
+        $lecturerId = is_numeric($filters['lecturer_id'] ?? null) ? (int) $filters['lecturer_id'] : null;
+        $upToMeeting = max(1, min(16, (int) ($filters['up_to_meeting'] ?? 1)));
+        $absentCount = is_numeric($filters['absent_count'] ?? null) && (int) $filters['absent_count'] > 0
+            ? (int) $filters['absent_count']
+            : null;
+        $useKop = $this->resolveBooleanFilter($filters, 'use_kop', 'show_kop', true);
+
+        $kop = $this->buildInstitutionKop();
+        $rows = [];
+
+        if (Schema::hasTable('lecture_classes')) {
+            $classQuery = LectureClass::query()
+                ->withoutUnitScope()
+                ->with(['sessions', 'enrollments.student.semesterStatuses']);
+
+            if ($periodId !== null) {
+                $classQuery->where('ref_academic_period_id', $periodId);
+            }
+
+            if (filled($unitKey)) {
+                $programIds = $this->resolveStudyProgramIdsForUnit($unitKey);
+                if ($programIds === []) {
+                    $classQuery->whereRaw('1 = 0');
+                } else {
+                    $classQuery->whereIn('study_program_id', $programIds);
+                }
+            }
+
+            if ($lectureClassId !== null) {
+                $classQuery->whereKey($lectureClassId);
+            }
+
+            if ($lecturerId !== null) {
+                $classQuery->whereHas('lecturers', static fn (Builder $q): Builder => $q->where('employee_id', $lecturerId));
+            }
+
+            $classes = $classQuery->get();
+
+            $eligibleSessionIds = $classes
+                ->flatMap(static fn (LectureClass $class) => $class->sessions
+                    ->filter(static fn (LectureClassSession $s): bool => (int) $s->session_number <= $upToMeeting)
+                    ->pluck('id'))
+                ->unique()
+                ->values()
+                ->all();
+
+            $studentBuckets = [];
+            foreach ($classes as $class) {
+                foreach ($class->enrollments as $enrollment) {
+                    $student = $enrollment->student;
+                    $key = $enrollment->student_id !== null
+                        ? 'id:'.(int) $enrollment->student_id
+                        : 'nim:'.trim((string) $enrollment->student_nim);
+
+                    if (! isset($studentBuckets[$key])) {
+                        $akm = $student !== null && $periodId !== null
+                            ? $student->semesterStatuses->firstWhere('ref_academic_period_id', $periodId)
+                            : null;
+
+                        $studentBuckets[$key] = [
+                            'nim' => (string) ($student?->nim ?: $enrollment->student_nim ?: '-'),
+                            'name' => (string) ($student?->full_name ?: $enrollment->student_name ?: '-'),
+                            'email' => (string) ($student?->campus_email ?: $student?->personal_email ?: $student?->email ?: '-'),
+                            'phone' => (string) ($student?->mobile_phone ?: $student?->phone ?: '-'),
+                            'semester' => (int) ($akm?->semester_number ?: $student?->current_semester ?: 1),
+                            'alfa_num' => 0,
+                            'hadir_num' => 0,
+                            'ijin_num' => 0,
+                            'sakit_num' => 0,
+                        ];
+                    }
+                }
+            }
+
+            if ($eligibleSessionIds !== [] && Schema::hasTable('lecture_class_session_student_attendances')) {
+                $attendances = LectureClassSessionStudentAttendance::query()
+                    ->whereIn('lecture_class_session_id', $eligibleSessionIds)
+                    ->get();
+
+                foreach ($attendances as $att) {
+                    $keyById = $att->student_id !== null ? 'id:'.(int) $att->student_id : null;
+                    $keyByNim = 'nim:'.trim((string) $att->student_nim);
+                    $targetKey = ($keyById !== null && isset($studentBuckets[$keyById]))
+                        ? $keyById
+                        : (isset($studentBuckets[$keyByNim]) ? $keyByNim : null);
+
+                    if ($targetKey === null) {
+                        continue;
+                    }
+
+                    $code = match (strtolower(trim((string) $att->status))) {
+                        'present', 'h', 'hadir' => 'hadir_num',
+                        'excused', 'i', 'izin' => 'ijin_num',
+                        'sick', 's', 'sakit' => 'sakit_num',
+                        default => 'alfa_num',
+                    };
+
+                    $studentBuckets[$targetKey][$code]++;
+                }
+            }
+
+            uasort($studentBuckets, static fn (array $a, array $b): int => strcmp($a['nim'], $b['nim']));
+
+            $rowNo = 1;
+            foreach ($studentBuckets as $bucket) {
+                $totalAbsent = $bucket['alfa_num'] + $bucket['ijin_num'] + $bucket['sakit_num'];
+                if ($absentCount !== null && $totalAbsent < $absentCount) {
+                    continue;
+                }
+
+                $rows[] = [
+                    'no' => $rowNo++,
+                    'nim' => $bucket['nim'],
+                    'name' => $bucket['name'],
+                    'email' => $bucket['email'],
+                    'phone' => $bucket['phone'],
+                    'semester' => $bucket['semester'],
+                    'alfa' => $bucket['alfa_num'] > 0 ? (string) $bucket['alfa_num'] : '',
+                    'hadir' => $bucket['hadir_num'] > 0 ? (string) $bucket['hadir_num'] : '',
+                    'ijin' => $bucket['ijin_num'] > 0 ? (string) $bucket['ijin_num'] : '',
+                    'sakit' => $bucket['sakit_num'] > 0 ? (string) $bucket['sakit_num'] : '',
+                ];
+            }
+        }
+
+        return [
+            'title' => __('academic_reports.attendance_monitoring.toolbar_title'),
+            'heading' => __('academic_reports.attendance_monitoring.report_title'),
+            'orientation' => 'landscape',
+            'use_kop' => $useKop,
+            'show_kop' => $useKop,
+            'kop' => $kop,
+            'meta' => [
+                'period' => $this->resolvePeriodName($periodId),
+                'unit' => $this->resolveUnitDisplayLabel($unitKey),
+                'up_to_meeting' => (string) $upToMeeting,
+            ],
+            'rows' => $rows,
+            'back_url' => AttendanceMonitoringReportPage::getUrl([], panel: 'academic'),
+            'filename_slug' => 'monitoring-absensi-mahasiswa',
+        ];
+    }
+
+    /**
+     * Build payload for Laporan > Mahasiswa > Masa Studi (GET /academic/rep-masastudi).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildStudyDurationReportData(array $filters): array
+    {
+        $periodId = is_numeric($filters['period_id'] ?? null)
+            ? (int) $filters['period_id']
+            : (is_numeric($filters['academic_period_id'] ?? null) ? (int) $filters['academic_period_id'] : $this->resolveDefaultAcademicPeriodId());
+        $unitKey = filled($filters['unit'] ?? null)
+            ? (string) $filters['unit']
+            : (filled($filters['unit_key'] ?? null) ? (string) $filters['unit_key'] : null);
+        $entryYear = filled($filters['entry_year'] ?? null) ? trim((string) $filters['entry_year']) : null;
+        $studentStatus = filled($filters['student_status'] ?? null) ? trim((string) $filters['student_status']) : null;
+        $semesterStatus = filled($filters['semester_status'] ?? null) ? trim((string) $filters['semester_status']) : null;
+        $useKop = $this->resolveBooleanFilter($filters, 'use_kop', 'show_kop', true);
+
+        $kop = $this->buildInstitutionKop();
+        $rows = [];
+        $locale = app()->getLocale();
+
+        if (Schema::hasTable('academic_students')) {
+            $relations = ['studyProgram', 'entryPeriod', 'semesterStatuses.academicPeriod'];
+            if (Schema::hasTable('student_exits')) {
+                $relations[] = 'exitRecord';
+            }
+
+            $query = Student::query()
+                ->withoutUnitScope()
+                ->with($relations);
+
+            if (filled($unitKey)) {
+                $programIds = $this->resolveStudyProgramIdsForUnit($unitKey);
+                if ($programIds === []) {
+                    $query->whereRaw('1 = 0');
+                } else {
+                    $query->whereIn('study_program_id', $programIds);
+                }
+            }
+
+            if ($entryYear !== null) {
+                $this->applyCohortYearFilter($query, $entryYear);
+            }
+
+            if ($studentStatus !== null) {
+                $legacy = StudentStatusCode::tryFrom($studentStatus)?->toLegacyStudentStatus()->value;
+                $hasStatusCode = Schema::hasColumn('academic_students', 'status_code');
+                $query->where(static function (Builder $builder) use ($studentStatus, $legacy, $hasStatusCode): void {
+                    if ($hasStatusCode) {
+                        $builder->where('status_code', $studentStatus);
+                        if ($legacy !== null) {
+                            $builder->orWhere('status', $legacy);
+                        }
+                    } else {
+                        $builder->where('status', $legacy ?? $studentStatus);
+                    }
+                });
+            }
+
+            if ($semesterStatus !== null && Schema::hasTable('student_semester_statuses')) {
+                $query->whereHas('semesterStatuses', static function (Builder $builder) use ($periodId, $semesterStatus): void {
+                    if ($periodId !== null) {
+                        $builder->where('ref_academic_period_id', $periodId);
+                    }
+                    $slug = StudentSemesterStatus::statusCodeToSlug($semesterStatus);
+                    $builder->where(static function (Builder $q) use ($semesterStatus, $slug): void {
+                        $q->where('status_code', $semesterStatus)
+                            ->orWhere('status', $slug);
+                    });
+                });
+            }
+
+            $students = $query->orderBy('nim')->get();
+
+            $yudisiumGradDates = [];
+            if ($students->isNotEmpty() && Schema::hasTable('yudisium_applications') && Schema::hasColumn('yudisium_applications', 'graduation_date')) {
+                $yudisiumGradDates = YudisiumApplication::query()
+                    ->whereIn('student_id', $students->pluck('id')->all())
+                    ->whereNotNull('graduation_date')
+                    ->orderByDesc('id')
+                    ->pluck('graduation_date', 'student_id')
+                    ->all();
+            }
+
+            $rowNo = 1;
+            foreach ($students as $student) {
+                $statuses = $student->semesterStatuses;
+                $latestAkm = $statuses->sortByDesc(static fn (StudentSemesterStatus $s): string => sprintf(
+                    '%s-%05d',
+                    (string) ($s->academicPeriod?->code ?? '00000'),
+                    (int) $s->getKey(),
+                ))->first();
+                $periodAkm = $periodId !== null
+                    ? ($statuses->firstWhere('ref_academic_period_id', $periodId) ?? $latestAkm)
+                    : $latestAkm;
+
+                $studentCodeRaw = $this->stringifyEnumOrScalar($student->status_code);
+                $studentStatusEnum = StudentStatusCode::tryFrom($studentCodeRaw);
+                $studentStatusLabel = $studentStatusEnum instanceof StudentStatusCode
+                    ? $studentStatusEnum->getLabel()
+                    : ucfirst($this->stringifyEnumOrScalar($student->status, '-'));
+
+                $semStatusLabel = '-';
+                if ($periodAkm instanceof StudentSemesterStatus) {
+                    $semCodeRaw = $this->stringifyEnumOrScalar($periodAkm->status_code);
+                    $semEnum = StudentStatusCode::tryFrom($semCodeRaw);
+                    $semStatusLabel = $semEnum instanceof StudentStatusCode
+                        ? $semEnum->getLabel()
+                        : ucfirst((string) $periodAkm->status);
+                }
+
+                $entryDate = $student->entry_date
+                    ?? $student->entryPeriod?->start_date
+                    ?? (filled($student->cohort_year) ? Carbon::create((int) $student->cohort_year, 9, 1) : null);
+
+                $exitDateRaw = (Schema::hasTable('student_exits') ? $student->exitRecord?->exit_date : null)
+                    ?? ($yudisiumGradDates[$student->getKey()] ?? null);
+                $exitDate = $exitDateRaw !== null ? Carbon::parse($exitDateRaw) : null;
+
+                $durationLabel = '-';
+                if ($entryDate !== null) {
+                    $endDate = $exitDate ?? now();
+                    $startCarbon = Carbon::parse($entryDate);
+                    $diff = $startCarbon->lessThanOrEqualTo($endDate)
+                        ? $startCarbon->diff($endDate)
+                        : $endDate->diff($endDate);
+
+                    $durationLabel = __('academic_reports.study_duration.duration_format', [
+                        'years' => (int) $diff->y,
+                        'months' => (int) $diff->m,
+                        'days' => (int) $diff->d,
+                    ]);
+                }
+
+                $ipkValue = (float) ($latestAkm?->ipk ?: $latestAkm?->total_ipk ?: $student->gpa ?: 0.00);
+                $semesterNum = (int) ($periodAkm?->semester_number ?: $student->current_semester ?: 1);
+
+                $rows[] = [
+                    'no' => $rowNo++,
+                    'nim' => (string) ($student->nim ?: '-'),
+                    'name' => (string) ($student->full_name ?: '-'),
+                    'student_status_label' => $studentStatusLabel,
+                    'semester_status_label' => $semStatusLabel,
+                    'entry_period_label' => (string) ($student->entryPeriod?->name ?: $student->entry_period_code ?: '-'),
+                    'latest_period_label' => (string) ($latestAkm?->academicPeriod?->name ?: '-'),
+                    'entry_date_label' => $entryDate !== null ? Carbon::parse($entryDate)->locale($locale)->translatedFormat('d M Y') : '-',
+                    'exit_date_label' => $exitDate !== null ? $exitDate->locale($locale)->translatedFormat('d M Y') : '',
+                    'semester' => $semesterNum,
+                    'ipk' => number_format($ipkValue, 2, ',', '.'),
+                    'study_duration_label' => $durationLabel,
+                ];
+            }
+        }
+
+        $studentStatusOptions = $this->getStudentStatusOptions();
+        $semesterStatusOptions = $this->getSemesterStatusOptions();
+
+        return [
+            'title' => __('academic_reports.study_duration.toolbar_title'),
+            'heading' => __('academic_reports.study_duration.report_title'),
+            'orientation' => 'landscape',
+            'use_kop' => $useKop,
+            'show_kop' => $useKop,
+            'kop' => $kop,
+            'meta' => [
+                'period' => $this->resolvePeriodName($periodId),
+                'unit' => $this->resolveUnitDisplayLabel($unitKey),
+                'entry_year' => $entryYear ?? __('academic_reports.common.all_label'),
+                'student_status' => $studentStatus !== null ? ($studentStatusOptions[$studentStatus] ?? $studentStatus) : __('academic_reports.common.all_label'),
+                'semester_status' => $semesterStatus !== null ? ($semesterStatusOptions[$semesterStatus] ?? $semesterStatus) : __('academic_reports.common.all_label'),
+            ],
+            'rows' => $rows,
+            'back_url' => StudyDurationReportPage::getUrl([], panel: 'academic'),
+            'filename_slug' => 'masa-studi-mahasiswa',
+        ];
+    }
+
+    /**
+     * Build payload for Laporan > Mahasiswa > Nilai Konversi (GET /academic/rep-nilaikonversi).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildGradeConversionReportData(array $filters): array
+    {
+        $unitKey = filled($filters['unit'] ?? null)
+            ? (string) $filters['unit']
+            : (filled($filters['unit_key'] ?? null) ? (string) $filters['unit_key'] : null);
+        $entryYear = filled($filters['entry_year'] ?? null) ? trim((string) $filters['entry_year']) : null;
+        $studentId = is_numeric($filters['student_id'] ?? null) ? (int) $filters['student_id'] : null;
+        $useSignature = $this->resolveBooleanFilter($filters, 'use_signature', 'show_signature', false);
+        $useKop = $this->resolveBooleanFilter($filters, 'use_kop', 'show_kop', true);
+
+        $kop = $this->buildInstitutionKop();
+        $dateLabel = now()->locale(app()->getLocale())->translatedFormat('j F Y');
+        $cityDateLabel = $kop['city'] !== '' ? $kop['city'].', '.$dateLabel : $dateLabel;
+        $formattedStudents = [];
+
+        if (Schema::hasTable('student_grade_conversions') && Schema::hasTable('academic_students')) {
+            $conversionQuery = StudentGradeConversion::query()
+                ->with(['student.studyProgram', 'course']);
+
+            if ($studentId !== null) {
+                $conversionQuery->where('student_id', $studentId);
+            } else {
+                $conversionQuery->whereHas('student', function (Builder $builder) use ($unitKey, $entryYear): void {
+                    $builder->withoutUnitScope();
+                    if (filled($unitKey)) {
+                        $programIds = $this->resolveStudyProgramIdsForUnit($unitKey);
+                        if ($programIds === []) {
+                            $builder->whereRaw('1 = 0');
+                        } else {
+                            $builder->whereIn('study_program_id', $programIds);
+                        }
+                    }
+                    if ($entryYear !== null) {
+                        $this->applyCohortYearFilter($builder, $entryYear);
+                    }
+                });
+            }
+
+            $grouped = $conversionQuery->orderBy('student_id')->orderBy('id')->get()->groupBy('student_id');
+
+            foreach ($grouped as $items) {
+                /** @var Student|null $student */
+                $student = $items->first()?->student;
+                if (! $student instanceof Student) {
+                    continue;
+                }
+
+                $rows = [];
+                $totalOriginSks = 0;
+                $totalTargetSks = 0;
+                $totalMutu = 0.0;
+                $no = 1;
+
+                foreach ($items as $conv) {
+                    $originSks = (int) ($conv->origin_credits ?? 0);
+                    $targetSks = (int) ($conv->target_credits ?? 0);
+                    $am = (float) ($conv->grade_point ?? 0.0);
+                    $mutu = round($targetSks * $am, 2);
+
+                    $totalOriginSks += $originSks;
+                    $totalTargetSks += $targetSks;
+                    $totalMutu += $mutu;
+
+                    $rows[] = [
+                        'no' => $no++,
+                        'origin_code' => (string) ($conv->origin_course_code ?: '-'),
+                        'origin_name' => (string) ($conv->origin_course_name ?: '-'),
+                        'origin_sks' => $originSks,
+                        'origin_grade' => (string) ($conv->origin_grade ?: '-'),
+                        'target_code' => (string) ($conv->target_course_code ?: $conv->course?->code ?: '-'),
+                        'target_name' => (string) ($conv->target_course_name ?: $conv->course?->name ?: '-'),
+                        'target_sks' => $targetSks,
+                        'target_hm' => (string) ($conv->grade_letter ?: '-'),
+                        'target_am' => number_format($am, 2, '.', ''),
+                        'target_mutu' => $this->formatCleanNumber($mutu),
+                    ];
+                }
+
+                $kaprodiName = trim((string) ($student->studyProgram?->head_of_program_name ?: ''));
+                $kaprodi = $this->resolveSignerDetails($kaprodiName, $useSignature);
+
+                $formattedStudents[] = [
+                    'nim' => (string) ($student->nim ?: '-'),
+                    'name' => (string) ($student->full_name ?: '-'),
+                    'study_program' => (string) ($student->studyProgram?->formatted_name ?: $student->studyProgram?->name ?: '-'),
+                    'entry_year' => filled($student->cohort_year) ? (string) $student->cohort_year : '-',
+                    'origin_university' => (string) ($student->origin_university ?: '-'),
+                    'origin_study_program' => (string) ($student->origin_study_program ?: '-'),
+                    'rows' => $rows,
+                    'total_origin_sks' => $totalOriginSks,
+                    'total_target_sks' => $totalTargetSks,
+                    'total_mutu' => $this->formatCleanNumber($totalMutu),
+                    'city_date_label' => $cityDateLabel,
+                    'head_title' => __('academic_reports.khs.kaprodi_title', [
+                        'program' => (string) ($student->studyProgram?->name ?: '-'),
+                    ]),
+                    'head_name' => $kaprodi['name'],
+                    'head_id_full' => $kaprodi['id_label'],
+                    'signature_data_uri' => $kaprodi['signature_url'],
+                ];
+            }
+        }
+
+        return [
+            'title' => __('academic_reports.grade_conversion.toolbar_title'),
+            'heading' => __('academic_reports.grade_conversion.report_title'),
+            'orientation' => 'landscape',
+            'use_kop' => $useKop,
+            'show_kop' => $useKop,
+            'use_signature' => $useSignature,
+            'kop' => $kop,
+            'meta' => [
+                'unit' => $this->resolveUnitDisplayLabel($unitKey),
+                'entry_year' => $entryYear ?? __('academic_reports.common.all_label'),
+            ],
+            'students' => $formattedStudents,
+            'back_url' => GradeConversionReportPage::getUrl([], panel: 'academic'),
+            'filename_slug' => 'nilai-konversi-mahasiswa',
+        ];
+    }
+
+    /**
+     * Build multi-student payload for Laporan > Mahasiswa > Kurikulum Mahasiswa (GET /academic/rep-kurikulummhs).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildStudentCurriculumReportData(array $filters): array
+    {
+        $unitKey = filled($filters['unit'] ?? null)
+            ? (string) $filters['unit']
+            : (is_numeric($filters['study_program_id'] ?? null) ? (string) $filters['study_program_id'] : null);
+        $entryYear = filled($filters['entry_year'] ?? null) ? trim((string) $filters['entry_year']) : null;
+        $studentId = is_numeric($filters['student_id'] ?? null) ? (int) $filters['student_id'] : null;
+        $useKop = $this->resolveBooleanFilter($filters, 'use_kop', 'show_kop', true);
+
+        $kop = $this->buildInstitutionKop();
+        $students = $this->queryTranscriptStudents($unitKey, $entryYear, null, $studentId, null);
+        $printDateLabel = now()->locale(app()->getLocale())->translatedFormat('j F Y');
+        $cityDateLabel = $kop['city'] !== '' ? $kop['city'].', '.$printDateLabel : $printDateLabel;
+
+        $formattedStudents = [];
+        foreach ($students as $student) {
+            $student->loadMissing(['studyProgram', 'curriculum', 'academicAdvisor', 'advisorLecturer']);
+            $advisor = $this->resolveAdvisorForStudent($student, $student->resolveLatestSemesterStatus());
+
+            $curriculumYear = trim((string) ($student->curriculum_year ?: '2026'));
+            $curriculumItemsByCourse = [];
+
+            if (
+                Schema::hasTable('study_program_curricula')
+                && Schema::hasTable('study_program_curriculum_courses')
+                && $student->study_program_id !== null
+            ) {
+                $currQuery = StudyProgramCurriculum::query()
+                    ->withoutUnitScope()
+                    ->where('study_program_id', (int) $student->study_program_id);
+                $spCurr = (clone $currQuery)->where('curriculum_year', $curriculumYear)->first()
+                    ?? $currQuery->orderByDesc('curriculum_year')->first();
+
+                if ($spCurr instanceof StudyProgramCurriculum) {
+                    $curriculumYear = (string) $spCurr->curriculum_year;
+                    $currCourses = StudyProgramCurriculumCourse::query()
+                        ->where('study_program_curriculum_id', $spCurr->getKey())
+                        ->with('course')
+                        ->orderBy('semester')
+                        ->orderBy('id')
+                        ->get();
+
+                    foreach ($currCourses as $cc) {
+                        if ($cc->course === null) {
+                            continue;
+                        }
+                        $cid = (int) $cc->course_id;
+                        $curriculumItemsByCourse[$cid] = [
+                            'course_id' => $cid,
+                            'code' => (string) ($cc->course->code ?: '-'),
+                            'name' => (string) ($cc->course->name ?: '-'),
+                            'semester' => max(1, (int) ($cc->semester ?: 1)),
+                            'is_mandatory' => (bool) $cc->is_mandatory,
+                            'sks' => max(1, (int) round((float) ($cc->course->credits ?: $cc->course->total_credits ?: 2))),
+                        ];
+                    }
+                }
+            }
+
+            $historyByCourse = [];
+            if (Schema::hasTable('lecture_class_enrollments')) {
+                $enrollments = $this->progressService->queryStudentEnrollments($student)
+                    ->with(['lectureClass.course'])
+                    ->get();
+
+                foreach ($enrollments as $enrollment) {
+                    $course = $enrollment->lectureClass?->course;
+                    $cid = $course?->getKey();
+                    $key = $cid !== null ? 'course:'.$cid : 'enr:'.$enrollment->getKey();
+                    $sks = $this->progressService->resolveEnrollmentCredits($enrollment);
+                    $isPassed = filled($enrollment->grade_letter) && $this->transcriptAndKhsService->isEnrollmentPassed($enrollment);
+                    $semester = $cid !== null && isset($curriculumItemsByCourse[$cid])
+                        ? $curriculumItemsByCourse[$cid]['semester']
+                        : max(1, (int) ($course?->default_semester ?: 1));
+
+                    $historyByCourse[$key] = [
+                        'course_id' => $cid,
+                        'curriculum_year' => (string) ($enrollment->lectureClass?->curriculum_year ?: $curriculumYear),
+                        'course_code_name' => sprintf('%s - %s', (string) ($course?->code ?: '-'), (string) ($course?->name ?: '-')),
+                        'is_locked' => (bool) $enrollment->effective_grade_locked,
+                        'semester' => $semester,
+                        'sks' => $sks,
+                        'grade_letter' => (string) ($enrollment->grade_letter ?: '-'),
+                        'grade_source' => __('academic_reports.student_curriculum.source_krs'),
+                        'is_passed' => $isPassed,
+                    ];
+                }
+            }
+
+            if (Schema::hasTable('student_grade_conversions')) {
+                $conversions = StudentGradeConversion::query()
+                    ->where('student_id', $student->getKey())
+                    ->with('course')
+                    ->get();
+
+                foreach ($conversions as $conv) {
+                    $cid = $conv->course_id;
+                    $key = $cid !== null ? 'course:'.$cid : 'conv:'.$conv->getKey();
+                    $code = (string) ($conv->target_course_code ?: $conv->course?->code ?: '-');
+                    $name = (string) ($conv->target_course_name ?: $conv->course?->name ?: '-');
+                    $semester = $cid !== null && isset($curriculumItemsByCourse[$cid])
+                        ? $curriculumItemsByCourse[$cid]['semester']
+                        : max(1, (int) ($conv->course?->default_semester ?: 1));
+
+                    $historyByCourse[$key] = [
+                        'course_id' => $cid,
+                        'curriculum_year' => $curriculumYear,
+                        'course_code_name' => sprintf('%s - %s', $code, $name),
+                        'is_locked' => true,
+                        'semester' => $semester,
+                        'sks' => max(1, (int) ($conv->target_credits ?: 2)),
+                        'grade_letter' => (string) ($conv->grade_letter ?: '-'),
+                        'grade_source' => __('academic_reports.student_curriculum.source_conversion'),
+                        'is_passed' => (bool) ($conv->is_passed ?? true),
+                    ];
+                }
+            }
+
+            $allSemesterNumbers = collect(array_column($curriculumItemsByCourse, 'semester'))
+                ->merge(array_column($historyByCourse, 'semester'))
+                ->unique()
+                ->sort()
+                ->values()
+                ->all();
+
+            $semestersPayload = [];
+            $totalCurriculumSks = 0;
+            $passedSks = 0;
+            $rowNo = 1;
+
+            foreach ($allSemesterNumbers as $semNum) {
+                $semRows = [];
+                $handledCourseIds = [];
+
+                foreach ($curriculumItemsByCourse as $cid => $currItem) {
+                    if ($currItem['semester'] !== $semNum) {
+                        continue;
+                    }
+                    $handledCourseIds[$cid] = true;
+                    $totalCurriculumSks += $currItem['sks'];
+                    $hist = $historyByCourse['course:'.$cid] ?? null;
+
+                    if ($hist !== null && $hist['is_passed']) {
+                        $passedSks += $hist['sks'];
+                    }
+
+                    $semRows[] = [
+                        'no' => $rowNo++,
+                        'left_curriculum' => $hist !== null ? $hist['curriculum_year'] : '',
+                        'left_course' => $hist !== null ? $hist['course_code_name'] : '',
+                        'left_unlocked' => $hist !== null && ! $hist['is_locked'],
+                        'left_semester' => $hist !== null ? (string) $hist['semester'] : '',
+                        'left_sks' => $hist !== null ? (string) $hist['sks'] : '',
+                        'left_grade' => $hist !== null ? $hist['grade_letter'] : '',
+                        'left_source' => $hist !== null ? $hist['grade_source'] : '',
+                        'right_course' => sprintf('%s - %s', $currItem['code'], $currItem['name']),
+                        'right_is_mandatory' => $currItem['is_mandatory'],
+                        'right_type_label' => $currItem['is_mandatory']
+                            ? __('academic_reports.student_curriculum.mandatory_badge')
+                            : __('academic_reports.student_curriculum.elective_badge'),
+                        'right_sks' => (string) $currItem['sks'],
+                        'right_passed_label' => ($hist !== null && $hist['is_passed'])
+                            ? __('academic_reports.student_curriculum.passed_label')
+                            : '',
+                    ];
+                }
+
+                // Append history courses in this semester not explicitly in curriculum table
+                foreach ($historyByCourse as $hist) {
+                    if ($hist['semester'] !== $semNum) {
+                        continue;
+                    }
+                    if ($hist['course_id'] !== null && isset($handledCourseIds[$hist['course_id']])) {
+                        continue;
+                    }
+
+                    if ($hist['is_passed']) {
+                        $passedSks += $hist['sks'];
+                    }
+
+                    $semRows[] = [
+                        'no' => $rowNo++,
+                        'left_curriculum' => $hist['curriculum_year'],
+                        'left_course' => $hist['course_code_name'],
+                        'left_unlocked' => ! $hist['is_locked'],
+                        'left_semester' => (string) $hist['semester'],
+                        'left_sks' => (string) $hist['sks'],
+                        'left_grade' => $hist['grade_letter'],
+                        'left_source' => $hist['grade_source'],
+                        'right_course' => '',
+                        'right_is_mandatory' => false,
+                        'right_type_label' => '',
+                        'right_sks' => '',
+                        'right_passed_label' => $hist['is_passed'] ? __('academic_reports.student_curriculum.passed_label') : '',
+                    ];
+                }
+
+                if ($semRows !== []) {
+                    $semestersPayload[] = [
+                        'semester_label' => __('academic_reports.student_curriculum.semester_divider', ['semester' => $semNum]),
+                        'rows' => $semRows,
+                    ];
+                }
+            }
+
+            $minRequiredSks = (int) (
+                $student->studyProgram?->min_graduation_credits
+                ?: $student->curriculum?->total_credits_required
+                ?: 144
+            );
+            $remainingSks = max(0, $minRequiredSks - $passedSks);
+
+            $kaprodiName = trim((string) ($student->studyProgram?->head_of_program_name ?: ''));
+            $kaprodiEmployee = null;
+            if ($kaprodiName !== '' && Schema::hasTable('academic_lecturers')) {
+                $kaprodiEmployee = Employee::query()->withoutUnitScope()->where('full_name', $kaprodiName)->first()
+                    ?? Employee::query()->withoutUnitScope()->where('full_name', 'like', '%'.Str::limit($kaprodiName, 40, '').'%')->first();
+            }
+            $idFull = '';
+            if ($kaprodiEmployee instanceof Employee) {
+                if (filled($kaprodiEmployee->nidn)) {
+                    $idFull = 'NIDN. '.$kaprodiEmployee->nidn;
+                } elseif (filled($kaprodiEmployee->nip)) {
+                    $idFull = 'NIP. '.$kaprodiEmployee->nip;
+                }
+            }
+
+            $formattedStudents[] = [
+                'nim' => (string) ($student->nim ?: '-'),
+                'full_name' => (string) ($student->full_name ?: '-'),
+                'study_program_name' => (string) ($student->studyProgram?->formatted_name ?: $student->studyProgram?->name ?: '-'),
+                'advisor_name' => $advisor['name'],
+                'curriculum_year' => $curriculumYear,
+                'right_heading' => __('academic_reports.student_curriculum.right_heading', ['year' => $curriculumYear]),
+                'summary_heading' => __('academic_reports.student_curriculum.summary_heading', ['year' => $curriculumYear]),
+                'semesters' => $semestersPayload,
+                'total_curriculum_sks' => $totalCurriculumSks,
+                'min_required_sks' => $minRequiredSks,
+                'passed_sks' => $passedSks,
+                'remaining_sks' => $remainingSks,
+                'city_date_label' => $cityDateLabel,
+                'study_program_head_title' => __('academic_reports.khs.kaprodi_title', [
+                    'program' => (string) ($student->studyProgram?->name ?: '-'),
+                ]),
+                'study_program_head_name' => $kaprodiName !== '' ? $kaprodiName : '........................................',
+                'study_program_head_id_full' => $idFull,
+            ];
+        }
+
+        return [
+            'title' => __('academic_reports.student_curriculum.toolbar_title'),
+            'heading' => __('academic_reports.student_curriculum.report_title'),
+            'orientation' => 'landscape',
+            'use_kop' => $useKop,
+            'show_kop' => $useKop,
+            'kop' => $kop,
+            'students' => $formattedStudents,
+            'back_url' => StudentCurriculumReportPage::getUrl([], panel: 'academic'),
+            'filename_slug' => 'kurikulum-mahasiswa',
+        ];
+    }
+
+    /**
+     * Build payload for Laporan > Mahasiswa > Surat Keterangan Mahasiswa (GET /academic/rep-surataktif).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildStudentCertificateData(array $filters): array
+    {
+        $certificateType = trim((string) ($filters['certificate_type'] ?? 'active')) ?: 'active';
+        $unitKey = filled($filters['unit'] ?? null)
+            ? (string) $filters['unit']
+            : (filled($filters['unit_key'] ?? null) ? (string) $filters['unit_key'] : null);
+        $periodId = is_numeric($filters['period_id'] ?? null)
+            ? (int) $filters['period_id']
+            : (is_numeric($filters['academic_period_id'] ?? null) ? (int) $filters['academic_period_id'] : $this->resolveDefaultAcademicPeriodId());
+        $studentId = is_numeric($filters['student_id'] ?? null) ? (int) $filters['student_id'] : null;
+        $useSignature = $this->resolveBooleanFilter($filters, 'use_signature', 'show_signature', true);
+        $useKop = $this->resolveBooleanFilter($filters, 'use_kop', 'show_kop', true);
+
+        $kop = $this->buildInstitutionKop();
+        $period = $periodId !== null && Schema::hasTable('ref_academic_periods')
+            ? AcademicPeriod::query()->find($periodId)
+            : null;
+        $academicYearLabel = $this->formatAcademicYearLabel($period);
+        $locale = app()->getLocale();
+        $printDateLabel = now()->locale($locale)->translatedFormat('j F Y');
+        $cityDateLabel = $kop['city'] !== '' ? $kop['city'].', '.$printDateLabel : $printDateLabel;
+
+        $students = $this->queryPeriodStudents($periodId, $unitKey, null, $studentId);
+        if ($students->isEmpty() && $studentId === null) {
+            $students = $this->queryTranscriptStudents($unitKey, null, null, null, null);
+        }
+
+        $signatoryName = trim((string) ($kop['signatory']['name'] ?? ''));
+        $signatoryNip = trim((string) ($kop['signatory']['id_number'] ?? ''));
+        $signatorySigUri = ($useSignature && $signatoryName !== '')
+            ? $this->lookupEmployeeSignatureDataUri($signatoryName)
+            : null;
+
+        $formattedStudents = [];
+        foreach ($students as $student) {
+            $student->loadMissing(['studyProgram', 'fatherOccupation', 'motherOccupation', 'semesterStatuses']);
+            $akm = $periodId !== null
+                ? $student->semesterStatuses->firstWhere('ref_academic_period_id', $periodId)
+                : $student->resolveLatestSemesterStatus();
+
+            $semesterNum = max(1, (int) ($akm?->semester_number ?: $student->current_semester ?: 1));
+
+            $birthPlace = trim((string) ($student->birth_place ?: ''));
+            $birthDate = $student->birth_date !== null
+                ? $student->birth_date->locale($locale)->translatedFormat('j F Y')
+                : '';
+            $birthPlaceDate = implode(', ', array_filter([$birthPlace, $birthDate])) ?: '-';
+
+            $address = (string) ($student->address ?: $student->domicile_address ?: $student->ktp_address ?: $student->street_address ?: '-');
+
+            $formattedStudents[] = [
+                'name' => (string) ($student->full_name ?: '-'),
+                'nim' => (string) ($student->nim ?: '-'),
+                'address' => $address,
+                'birth_place_date' => $birthPlaceDate,
+                'institution_name' => $kop['institution_name'],
+                'study_program_name' => (string) ($student->studyProgram?->formatted_name ?: $student->studyProgram?->name ?: '-'),
+                'semester_roman_words' => $this->formatSemesterRomanWords($semesterNum),
+                'semester_year_label' => $academicYearLabel,
+                'father_name' => (string) ($student->father_name ?: '-'),
+                'father_occupation' => (string) ($student->fatherOccupation?->name ?: '-'),
+                'father_address' => (string) ($student->father_address ?: '-'),
+                'mother_name' => (string) ($student->mother_name ?: '-'),
+                'mother_occupation' => (string) ($student->motherOccupation?->name ?: '-'),
+                'mother_address' => (string) ($student->mother_address ?: '-'),
+            ];
+        }
+
+        return [
+            'certificate_type' => $certificateType,
+            'title' => __('academic_reports.student_certificate.toolbar_title'),
+            'heading' => __('academic_reports.student_certificate.heading_active'),
+            'orientation' => 'portrait',
+            'use_kop' => $useKop,
+            'show_kop' => $useKop,
+            'use_signature' => $useSignature,
+            'kop' => $kop,
+            'students' => $formattedStudents,
+            'signatory' => [
+                'city_date_label' => $cityDateLabel,
+                'title' => __('academic_reports.student_certificate.baak_title'),
+                'name' => $signatoryName,
+                'nip_label' => __('academic_reports.student_certificate.nip_prefix', [
+                    'nip' => $signatoryNip !== '' ? $signatoryNip : '................................',
+                ]),
+                'signature_data_uri' => $signatorySigUri,
+            ],
+            'back_url' => StudentCertificateReportPage::getUrl([], panel: 'academic'),
+            'filename_slug' => 'surat-keterangan-aktif',
+        ];
+    }
+
+    /**
+     * Format a semester integer into Roman numeral + Indonesian words (e.g., 3 => "III (Tiga)").
+     */
+    public function formatSemesterRomanWords(int $semester): string
+    {
+        $map = [
+            1 => 'I (Satu)',
+            2 => 'II (Dua)',
+            3 => 'III (Tiga)',
+            4 => 'IV (Empat)',
+            5 => 'V (Lima)',
+            6 => 'VI (Enam)',
+            7 => 'VII (Tujuh)',
+            8 => 'VIII (Delapan)',
+            9 => 'IX (Sembilan)',
+            10 => 'X (Sepuluh)',
+            11 => 'XI (Sebelas)',
+            12 => 'XII (Dua Belas)',
+            13 => 'XIII (Tiga Belas)',
+            14 => 'XIV (Empat Belas)',
+        ];
+
+        if (isset($map[$semester])) {
+            return $map[$semester];
+        }
+
+        return sprintf('%d (%d)', $semester, $semester);
+    }
+
+    /**
+     * Format an AcademicPeriod model into "Ganjil 2026/2027" / "Genap 2025/2026" style label.
+     */
+    public function formatAcademicYearLabel(?AcademicPeriod $period): string
+    {
+        if (! $period instanceof AcademicPeriod) {
+            return '-';
+        }
+
+        $typeVal = $period->semester_type instanceof BackedEnum
+            ? (int) $period->semester_type->value
+            : (int) $period->semester_type;
+
+        $typeLabel = match ($typeVal) {
+            1 => __('academic_reports.student_certificate.semester_types.odd'),
+            2 => __('academic_reports.student_certificate.semester_types.even'),
+            3 => __('academic_reports.student_certificate.semester_types.short'),
+            default => '',
+        };
+
+        $academicYear = trim((string) ($period->academic_year ?: ''));
+        if ($academicYear === '' && preg_match('/^(\d{4})/', (string) $period->code, $m) === 1) {
+            $yr = (int) $m[1];
+            $academicYear = sprintf('%d/%d', $yr, $yr + 1);
+        }
+
+        if ($typeLabel !== '' && $academicYear !== '') {
+            return $typeLabel.' '.$academicYear;
+        }
+
+        return (string) ($period->name ?: $period->code ?: '-');
     }
 
     /**

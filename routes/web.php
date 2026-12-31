@@ -291,6 +291,11 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->grou
     Route::get('rep-ktm', [AcademicReportController::class, 'studentCard'])->name('student-card');
     Route::get('rep-rekapabsenmhs', [AcademicReportController::class, 'attendanceRecap'])->name('attendance-recap');
     Route::get('rep-khsmhskolektif', [AcademicReportController::class, 'collectiveKhs'])->name('collective-khs');
+    Route::get('rep-absensimhs', [AcademicReportController::class, 'attendanceMonitoring'])->name('attendance-monitoring');
+    Route::get('rep-masastudi', [AcademicReportController::class, 'studyDuration'])->name('study-duration');
+    Route::get('rep-nilaikonversi', [AcademicReportController::class, 'gradeConversion'])->name('grade-conversion');
+    Route::get('rep-kurikulummhs', [AcademicReportController::class, 'studentCurriculum'])->name('student-curriculum');
+    Route::get('rep-surataktif', [AcademicReportController::class, 'studentCertificate'])->name('student-certificate');
     Route::get('rep-nilaikuliah', [AcademicClassReportController::class, 'lectureGrades'])->name('lecture-grades');
     Route::get('rep-nilaimhs', [AcademicClassReportController::class, 'studentGrades'])->name('student-grades');
     Route::get('rep-distribusinilai', [AcademicClassReportController::class, 'gradeDistribution'])->name('grade-distribution');

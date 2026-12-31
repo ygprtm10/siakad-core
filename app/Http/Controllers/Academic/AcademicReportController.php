@@ -410,6 +410,129 @@ class AcademicReportController extends Controller
     }
 
     /**
+     * Render Laporan > Mahasiswa > Monitoring Absensi Mahasiswa (rep-absensimhs).
+     */
+    public function attendanceMonitoring(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'period_id' => ['nullable', 'integer'],
+            'academic_period_id' => ['nullable', 'integer'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'lecture_class_id' => ['nullable', 'integer'],
+            'lecturer_id' => ['nullable', 'integer'],
+            'up_to_meeting' => ['nullable', 'integer', 'min:1', 'max:16'],
+            'absent_count' => ['nullable', 'integer', 'min:1', 'max:16'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildAttendanceMonitoringReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_absensimhs', $report);
+    }
+
+    /**
+     * Render Laporan > Mahasiswa > Masa Studi (rep-masastudi).
+     */
+    public function studyDuration(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'period_id' => ['nullable', 'integer'],
+            'academic_period_id' => ['nullable', 'integer'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'student_status' => ['nullable', 'string', 'max:30'],
+            'semester_status' => ['nullable', 'string', 'max:30'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildStudyDurationReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_masastudi', $report);
+    }
+
+    /**
+     * Render Laporan > Mahasiswa > Nilai Konversi (rep-nilaikonversi).
+     */
+    public function gradeConversion(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'unit' => ['nullable', 'string', 'max:100'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'student_id' => ['nullable', 'integer'],
+            'use_signature' => ['nullable'],
+            'show_signature' => ['nullable'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildGradeConversionReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_nilaikonversi', $report);
+    }
+
+    /**
+     * Render Laporan > Mahasiswa > Kurikulum Mahasiswa (rep-kurikulummhs).
+     */
+    public function studentCurriculum(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'unit' => ['nullable', 'string', 'max:100'],
+            'study_program_id' => ['nullable', 'integer'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'student_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildStudentCurriculumReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_kurikulummhs', $report);
+    }
+
+    /**
+     * Render Laporan > Mahasiswa > Surat Keterangan Mahasiswa (rep-surataktif).
+     */
+    public function studentCertificate(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'certificate_type' => ['nullable', 'string', 'max:40'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'period_id' => ['nullable', 'integer'],
+            'academic_period_id' => ['nullable', 'integer'],
+            'student_id' => ['nullable', 'integer'],
+            'use_signature' => ['nullable'],
+            'show_signature' => ['nullable'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildStudentCertificateData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_surataktif', $report);
+    }
+
+    /**
      * Stream DomPDF A4 PDF when format=pdf and DomPDF is installed, or render HTML print view.
      *
      * @param  array<string, mixed>  $report
