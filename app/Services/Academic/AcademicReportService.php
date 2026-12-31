@@ -3,6 +3,7 @@
 namespace App\Services\Academic;
 
 use App\Enums\StudentStatusCode;
+use App\Filament\Academic\Pages\CourseReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceFillReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceMonitoringReportPage;
 use App\Filament\Academic\Pages\Reports\AttendancePercentageReportPage;
@@ -12,10 +13,13 @@ use App\Filament\Academic\Pages\Reports\ClassJournalReportPage;
 use App\Filament\Academic\Pages\Reports\CollectiveKhsReportPage;
 use App\Filament\Academic\Pages\Reports\CourseSyllabusReportPage;
 use App\Filament\Academic\Pages\Reports\DropoutRiskReportPage;
+use App\Filament\Academic\Pages\Reports\EdomRecapReportPage;
+use App\Filament\Academic\Pages\Reports\ExamBlockedStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\ExamCardReportPage;
 use App\Filament\Academic\Pages\Reports\ExamMinutesReportPage;
 use App\Filament\Academic\Pages\Reports\GradeConversionReportPage;
 use App\Filament\Academic\Pages\Reports\KhsReportPage;
+use App\Filament\Academic\Pages\Reports\KrsDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\KrsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsStatusReportPage;
 use App\Filament\Academic\Pages\Reports\ManualReportPage;
@@ -68,6 +72,8 @@ use App\Models\Reference\Faculty;
 use App\Models\Reference\RefAdmissionTrack;
 use App\Models\Reference\RefAdmissionWave;
 use App\Models\Reference\RefClassSection;
+use App\Models\Reference\RefCourseGroup;
+use App\Models\Reference\RefCourseType;
 use App\Models\Reference\RefCurriculumYear;
 use App\Models\Reference\RefLearningSystem;
 use App\Models\Reference\RefStudyConcentration;
@@ -5865,6 +5871,212 @@ class AcademicReportService
     }
 
     /**
+     * Shared repeating-course enrollment detector used by both MK Mengulang (rep-mkmengulang)
+     * and its student detail report (rep-mhsmkmengulang) so counts always match identically.
+     *
+     * @param  list<int>  $programIds
+     * @return list<array{
+     *     prodi_id: int,
+     *     study_program_upper: string,
+     *     course_id: int,
+     *     course_code: string,
+     *     course_name: string,
+     *     curriculum_year: string,
+     *     student_key: string,
+     *     nim: string,
+     *     name: string,
+     *     repeating_period_label: string
+     * }>
+     */
+    public function collectRepeatingCourseEnrollments(
+        ?int $periodId,
+        array $programIds = [],
+        ?int $courseId = null,
+        ?string $courseCode = null,
+        ?string $curriculumYear = null,
+    ): array {
+        if (
+            ! Schema::hasTable('lecture_classes')
+            || ! Schema::hasTable('lecture_class_enrollments')
+            || ! Schema::hasTable('academic_courses')
+        ) {
+            return [];
+        }
+
+        $period = $periodId !== null ? AcademicPeriod::query()->find($periodId) : null;
+        $periodLabel = (string) ($period?->name ?: $this->resolvePeriodName($periodId));
+
+        $classQuery = LectureClass::query()
+            ->withoutUnitScope()
+            ->with(['studyProgram', 'course', 'enrollments.student']);
+
+        if ($periodId !== null) {
+            $classQuery->where('ref_academic_period_id', $periodId);
+        }
+
+        if ($programIds !== []) {
+            $classQuery->whereIn('study_program_id', $programIds);
+        }
+
+        if ($courseId !== null) {
+            $classQuery->where('course_id', $courseId);
+        } elseif (filled($courseCode)) {
+            $codeTarget = trim((string) $courseCode);
+            $classQuery->whereHas('course', static fn (Builder $q): Builder => $q->where('code', $codeTarget));
+        }
+
+        if (filled($curriculumYear)) {
+            $yearTarget = trim((string) $curriculumYear);
+            $classQuery->where(static function (Builder $q) use ($yearTarget): void {
+                $q->where('curriculum_year', $yearTarget)
+                    ->orWhereHas('course', static fn (Builder $c): Builder => $c->where('curriculum_year', $yearTarget));
+            });
+        }
+
+        $currentClasses = $classQuery->get();
+        if ($currentClasses->isEmpty()) {
+            return [];
+        }
+
+        $hasIsRetakeCol = Schema::hasColumn('lecture_class_enrollments', 'is_retake');
+        $hasIsRepeatCol = Schema::hasColumn('lecture_class_enrollments', 'is_repeat');
+
+        $priorPeriodIds = [];
+        if ($period instanceof AcademicPeriod && Schema::hasTable('ref_academic_periods')) {
+            $priorPeriodIds = AcademicPeriod::query()
+                ->where('code', '<', (string) $period->code)
+                ->pluck('id')
+                ->all();
+        }
+
+        $currentStudentIds = $currentClasses
+            ->flatMap(static fn (LectureClass $c) => $c->enrollments->pluck('student_id'))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $currentStudentNims = $currentClasses
+            ->flatMap(static fn (LectureClass $c) => $c->enrollments->map(static fn (LectureClassEnrollment $e): string => trim((string) ($e->student?->nim ?: $e->student_nim ?: ''))))
+            ->filter(static fn (string $nim): bool => $nim !== '')
+            ->unique()
+            ->values()
+            ->all();
+
+        $priorByStudentId = [];
+        $priorByStudentNim = [];
+
+        if ($priorPeriodIds !== [] && ($currentStudentIds !== [] || $currentStudentNims !== [])) {
+            $priorClassRows = LectureClass::query()
+                ->withoutUnitScope()
+                ->whereIn('ref_academic_period_id', $priorPeriodIds)
+                ->with('course:id,code')
+                ->get(['id', 'course_id'])
+                ->keyBy('id');
+
+            if ($priorClassRows->isNotEmpty()) {
+                $priorEnrollments = LectureClassEnrollment::query()
+                    ->whereIn('lecture_class_id', $priorClassRows->keys()->all())
+                    ->where(static function (Builder $q) use ($currentStudentIds, $currentStudentNims): void {
+                        if ($currentStudentIds !== []) {
+                            $q->whereIn('student_id', $currentStudentIds);
+                        }
+                        if ($currentStudentNims !== []) {
+                            if ($currentStudentIds !== []) {
+                                $q->orWhereIn('student_nim', $currentStudentNims);
+                            } else {
+                                $q->whereIn('student_nim', $currentStudentNims);
+                            }
+                        }
+                    })
+                    ->get(['lecture_class_id', 'student_id', 'student_nim']);
+
+                foreach ($priorEnrollments as $prior) {
+                    $priorClass = $priorClassRows->get($prior->lecture_class_id);
+                    if (! $priorClass instanceof LectureClass) {
+                        continue;
+                    }
+
+                    $courseIdKey = 'id:'.(int) $priorClass->course_id;
+                    $priorCode = strtoupper(trim((string) ($priorClass->course?->code ?? '')));
+                    $courseCodeKey = $priorCode !== '' ? 'code:'.$priorCode : null;
+
+                    if ($prior->student_id !== null) {
+                        $sid = (int) $prior->student_id;
+                        $priorByStudentId[$sid][$courseIdKey] = true;
+                        if ($courseCodeKey !== null) {
+                            $priorByStudentId[$sid][$courseCodeKey] = true;
+                        }
+                    }
+
+                    $nim = trim((string) ($prior->student_nim ?? ''));
+                    if ($nim !== '') {
+                        $priorByStudentNim[$nim][$courseIdKey] = true;
+                        if ($courseCodeKey !== null) {
+                            $priorByStudentNim[$nim][$courseCodeKey] = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        $matches = [];
+
+        foreach ($currentClasses as $class) {
+            $course = $class->course;
+            if ($course === null) {
+                continue;
+            }
+
+            $prodiId = (int) $class->study_program_id;
+            $cId = (int) $course->getKey();
+            $cCode = trim((string) ($course->code ?: '-'));
+            $cCodeUpper = strtoupper($cCode);
+            $currYear = trim((string) ($class->curriculum_year ?: $course->curriculum_year ?: '-'));
+            $prodiUpper = mb_strtoupper((string) ($class->studyProgram?->formatted_name ?: $class->studyProgram?->name ?: '-'));
+
+            foreach ($class->enrollments as $enrollment) {
+                $isRetakeFlag = ($hasIsRetakeCol && (bool) $enrollment->is_retake)
+                    || ($hasIsRepeatCol && (bool) $enrollment->getAttribute('is_repeat'));
+
+                $sid = $enrollment->student_id !== null ? (int) $enrollment->student_id : null;
+                $nim = trim((string) ($enrollment->student?->nim ?: $enrollment->student_nim ?: ''));
+                $name = trim((string) ($enrollment->student?->full_name ?: $enrollment->student_name ?: ''));
+
+                $hadPriorById = $sid !== null && (
+                    isset($priorByStudentId[$sid]['id:'.$cId])
+                    || ($cCodeUpper !== '-' && isset($priorByStudentId[$sid]['code:'.$cCodeUpper]))
+                );
+                $hadPriorByNim = $nim !== '' && (
+                    isset($priorByStudentNim[$nim]['id:'.$cId])
+                    || ($cCodeUpper !== '-' && isset($priorByStudentNim[$nim]['code:'.$cCodeUpper]))
+                );
+
+                if (! $isRetakeFlag && ! $hadPriorById && ! $hadPriorByNim) {
+                    continue;
+                }
+
+                $studentUniqueKey = $sid !== null ? 'id:'.$sid : 'nim:'.$nim.'|enr:'.$enrollment->getKey();
+
+                $matches[] = [
+                    'prodi_id' => $prodiId,
+                    'study_program_upper' => $prodiUpper,
+                    'course_id' => $cId,
+                    'course_code' => $cCode,
+                    'course_name' => (string) ($course->name ?: '-'),
+                    'curriculum_year' => $currYear,
+                    'student_key' => $studentUniqueKey,
+                    'nim' => $nim !== '' ? $nim : '-',
+                    'name' => $name !== '' ? $name : '-',
+                    'repeating_period_label' => $periodLabel,
+                ];
+            }
+        }
+
+        return $matches;
+    }
+
+    /**
      * Build payload for Laporan > Perkuliahan > MK Mengulang (rep-mkmengulang).
      * Detects repeating course enrollments via is_retake / is_repeat flag OR prior-period
      * enrollment in the same course_id / course code.
@@ -5889,204 +6101,76 @@ class AcademicReportService
         $periodUpper = mb_strtoupper((string) ($period?->name ?: $this->resolvePeriodName($periodId)));
         $programIds = filled($unitKey) ? $this->resolveStudyProgramIdsForUnit($unitKey) : [];
 
-        $sections = [];
+        $matches = $this->collectRepeatingCourseEnrollments($periodId, $programIds);
+        $grouped = [];
 
-        if (
-            Schema::hasTable('lecture_classes')
-            && Schema::hasTable('lecture_class_enrollments')
-            && Schema::hasTable('academic_courses')
-        ) {
-            $classQuery = LectureClass::query()
-                ->withoutUnitScope()
-                ->with(['studyProgram', 'course', 'enrollments.student']);
+        foreach ($matches as $match) {
+            $prodiId = $match['prodi_id'];
+            $courseBucketKey = $match['curriculum_year'].'|'.$match['course_id'];
 
-            if ($periodId !== null) {
-                $classQuery->where('ref_academic_period_id', $periodId);
-            }
-
-            if ($programIds !== []) {
-                $classQuery->whereIn('study_program_id', $programIds);
-            }
-
-            $currentClasses = $classQuery->get();
-
-            $hasIsRetakeCol = Schema::hasColumn('lecture_class_enrollments', 'is_retake');
-            $hasIsRepeatCol = Schema::hasColumn('lecture_class_enrollments', 'is_repeat');
-
-            // Build lookup of earlier academic periods for cross-period repeating course detection.
-            $priorPeriodIds = [];
-            if ($period instanceof AcademicPeriod && Schema::hasTable('ref_academic_periods')) {
-                $priorPeriodIds = AcademicPeriod::query()
-                    ->where('code', '<', (string) $period->code)
-                    ->pluck('id')
-                    ->all();
-            }
-
-            $currentStudentIds = $currentClasses
-                ->flatMap(static fn (LectureClass $c) => $c->enrollments->pluck('student_id'))
-                ->filter()
-                ->unique()
-                ->values()
-                ->all();
-
-            $currentStudentNims = $currentClasses
-                ->flatMap(static fn (LectureClass $c) => $c->enrollments->map(static fn (LectureClassEnrollment $e): string => trim((string) ($e->student?->nim ?: $e->student_nim ?: ''))))
-                ->filter(static fn (string $nim): bool => $nim !== '')
-                ->unique()
-                ->values()
-                ->all();
-
-            // Prior enrollments indexed as:
-            // $priorByStudentId[$studentId]['id:'.$courseId] = true and ['code:'.$courseCode] = true
-            $priorByStudentId = [];
-            $priorByStudentNim = [];
-
-            if ($priorPeriodIds !== [] && ($currentStudentIds !== [] || $currentStudentNims !== [])) {
-                $priorClassRows = LectureClass::query()
-                    ->withoutUnitScope()
-                    ->whereIn('ref_academic_period_id', $priorPeriodIds)
-                    ->with('course:id,code')
-                    ->get(['id', 'course_id'])
-                    ->keyBy('id');
-
-                if ($priorClassRows->isNotEmpty()) {
-                    $priorEnrollments = LectureClassEnrollment::query()
-                        ->whereIn('lecture_class_id', $priorClassRows->keys()->all())
-                        ->where(static function (Builder $q) use ($currentStudentIds, $currentStudentNims): void {
-                            if ($currentStudentIds !== []) {
-                                $q->whereIn('student_id', $currentStudentIds);
-                            }
-                            if ($currentStudentNims !== []) {
-                                if ($currentStudentIds !== []) {
-                                    $q->orWhereIn('student_nim', $currentStudentNims);
-                                } else {
-                                    $q->whereIn('student_nim', $currentStudentNims);
-                                }
-                            }
-                        })
-                        ->get(['lecture_class_id', 'student_id', 'student_nim']);
-
-                    foreach ($priorEnrollments as $prior) {
-                        $priorClass = $priorClassRows->get($prior->lecture_class_id);
-                        if (! $priorClass instanceof LectureClass) {
-                            continue;
-                        }
-
-                        $courseIdKey = 'id:'.(int) $priorClass->course_id;
-                        $courseCode = strtoupper(trim((string) ($priorClass->course?->code ?? '')));
-                        $courseCodeKey = $courseCode !== '' ? 'code:'.$courseCode : null;
-
-                        if ($prior->student_id !== null) {
-                            $sid = (int) $prior->student_id;
-                            $priorByStudentId[$sid][$courseIdKey] = true;
-                            if ($courseCodeKey !== null) {
-                                $priorByStudentId[$sid][$courseCodeKey] = true;
-                            }
-                        }
-
-                        $nim = trim((string) ($prior->student_nim ?? ''));
-                        if ($nim !== '') {
-                            $priorByStudentNim[$nim][$courseIdKey] = true;
-                            if ($courseCodeKey !== null) {
-                                $priorByStudentNim[$nim][$courseCodeKey] = true;
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Aggregate unique repeating students per study program + course.
-            // Structure: $grouped[$prodiId] = ['program' => StudyProgram, 'courses' => [$courseKey => [...]]]
-            $grouped = [];
-
-            foreach ($currentClasses as $class) {
-                $course = $class->course;
-                if ($course === null) {
-                    continue;
-                }
-
-                $prodiId = (int) $class->study_program_id;
-                $courseId = (int) $course->getKey();
-                $courseCode = trim((string) ($course->code ?: '-'));
-                $courseCodeUpper = strtoupper($courseCode);
-                $curriculumYear = trim((string) ($class->curriculum_year ?: $course->curriculum_year ?: '-'));
-                $courseBucketKey = $curriculumYear.'|'.$courseId;
-
-                foreach ($class->enrollments as $enrollment) {
-                    $isRetakeFlag = ($hasIsRetakeCol && (bool) $enrollment->is_retake)
-                        || ($hasIsRepeatCol && (bool) $enrollment->getAttribute('is_repeat'));
-
-                    $sid = $enrollment->student_id !== null ? (int) $enrollment->student_id : null;
-                    $nim = trim((string) ($enrollment->student?->nim ?: $enrollment->student_nim ?: ''));
-
-                    $hadPriorById = $sid !== null && (
-                        isset($priorByStudentId[$sid]['id:'.$courseId])
-                        || ($courseCodeUpper !== '-' && isset($priorByStudentId[$sid]['code:'.$courseCodeUpper]))
-                    );
-                    $hadPriorByNim = $nim !== '' && (
-                        isset($priorByStudentNim[$nim]['id:'.$courseId])
-                        || ($courseCodeUpper !== '-' && isset($priorByStudentNim[$nim]['code:'.$courseCodeUpper]))
-                    );
-
-                    if (! $isRetakeFlag && ! $hadPriorById && ! $hadPriorByNim) {
-                        continue;
-                    }
-
-                    $studentUniqueKey = $sid !== null ? 'id:'.$sid : 'nim:'.$nim.'|enr:'.$enrollment->getKey();
-
-                    if (! isset($grouped[$prodiId])) {
-                        $grouped[$prodiId] = [
-                            'study_program_upper' => mb_strtoupper((string) ($class->studyProgram?->formatted_name ?: $class->studyProgram?->name ?: '-')),
-                            'courses' => [],
-                        ];
-                    }
-
-                    if (! isset($grouped[$prodiId]['courses'][$courseBucketKey])) {
-                        $grouped[$prodiId]['courses'][$courseBucketKey] = [
-                            'curriculum_year' => $curriculumYear,
-                            'course_code' => $courseCode,
-                            'course_name' => (string) ($course->name ?: '-'),
-                            'students' => [],
-                        ];
-                    }
-
-                    $grouped[$prodiId]['courses'][$courseBucketKey]['students'][$studentUniqueKey] = true;
-                }
-            }
-
-            ksort($grouped);
-
-            foreach ($grouped as $prodiData) {
-                $courseRows = [];
-                foreach ($prodiData['courses'] as $courseData) {
-                    $courseRows[] = [
-                        'curriculum_year' => $courseData['curriculum_year'],
-                        'course_code' => $courseData['course_code'],
-                        'course_name' => $courseData['course_name'],
-                        'student_count' => count($courseData['students']),
-                    ];
-                }
-
-                usort($courseRows, static function (array $a, array $b): int {
-                    $countCmp = $b['student_count'] <=> $a['student_count'];
-                    if ($countCmp !== 0) {
-                        return $countCmp;
-                    }
-
-                    return strcmp($a['course_code'], $b['course_code']);
-                });
-
-                $numberedRows = [];
-                foreach ($courseRows as $idx => $row) {
-                    $numberedRows[] = array_merge(['no' => $idx + 1], $row);
-                }
-
-                $sections[] = [
-                    'study_program_upper' => $prodiData['study_program_upper'],
-                    'period_upper' => $periodUpper,
-                    'rows' => $numberedRows,
+            if (! isset($grouped[$prodiId])) {
+                $grouped[$prodiId] = [
+                    'prodi_id' => $prodiId,
+                    'study_program_upper' => $match['study_program_upper'],
+                    'courses' => [],
                 ];
             }
+
+            if (! isset($grouped[$prodiId]['courses'][$courseBucketKey])) {
+                $grouped[$prodiId]['courses'][$courseBucketKey] = [
+                    'course_id' => $match['course_id'],
+                    'curriculum_year' => $match['curriculum_year'],
+                    'course_code' => $match['course_code'],
+                    'course_name' => $match['course_name'],
+                    'students' => [],
+                ];
+            }
+
+            $grouped[$prodiId]['courses'][$courseBucketKey]['students'][$match['student_key']] = true;
+        }
+
+        ksort($grouped);
+        $sections = [];
+
+        foreach ($grouped as $prodiData) {
+            $courseRows = [];
+            foreach ($prodiData['courses'] as $courseData) {
+                $detailParams = array_filter([
+                    'academic_period_id' => $periodId,
+                    'study_program_id' => $prodiData['prodi_id'],
+                    'course_id' => $courseData['course_id'],
+                    'curriculum_year' => $courseData['curriculum_year'] !== '-' ? $courseData['curriculum_year'] : null,
+                    'use_kop' => $useKop ? '1' : '0',
+                ], static fn (mixed $v): bool => $v !== null && $v !== '');
+
+                $courseRows[] = [
+                    'curriculum_year' => $courseData['curriculum_year'],
+                    'course_code' => $courseData['course_code'],
+                    'course_name' => $courseData['course_name'],
+                    'student_count' => count($courseData['students']),
+                    'detail_url' => route('academic.reports.repeating-course-students', $detailParams),
+                ];
+            }
+
+            usort($courseRows, static function (array $a, array $b): int {
+                $countCmp = $b['student_count'] <=> $a['student_count'];
+                if ($countCmp !== 0) {
+                    return $countCmp;
+                }
+
+                return strcmp($a['course_code'], $b['course_code']);
+            });
+
+            $numberedRows = [];
+            foreach ($courseRows as $idx => $row) {
+                $numberedRows[] = array_merge(['no' => $idx + 1], $row);
+            }
+
+            $sections[] = [
+                'study_program_upper' => $prodiData['study_program_upper'],
+                'period_upper' => $periodUpper,
+                'rows' => $numberedRows,
+            ];
         }
 
         if ($sections === []) {
@@ -7395,6 +7479,878 @@ class AcademicReportService
             'courses' => $coursesPayload,
             'back_url' => CourseSyllabusReportPage::getUrl([], panel: 'academic'),
             'filename_slug' => 'silabus-mata-kuliah-rps',
+        ];
+    }
+
+    /**
+     * Course type select options from ref_course_types for Daftar Matakuliah.
+     *
+     * @return array<int, string>
+     */
+    public function getCourseTypeOptions(): array
+    {
+        if (! Schema::hasTable('ref_course_types')) {
+            return [];
+        }
+
+        return RefCourseType::query()
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->mapWithKeys(static fn (mixed $name, mixed $id): array => [(int) $id => (string) $name])
+            ->all();
+    }
+
+    /**
+     * Course group select options from ref_course_groups for Daftar Matakuliah.
+     *
+     * @return array<int, string>
+     */
+    public function getCourseGroupOptions(): array
+    {
+        if (! Schema::hasTable('ref_course_groups')) {
+            return [];
+        }
+
+        return RefCourseGroup::query()
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->mapWithKeys(static fn (mixed $name, mixed $id): array => [(int) $id => (string) $name])
+            ->all();
+    }
+
+    /**
+     * Course coordinator employee options for Daftar Matakuliah.
+     *
+     * @return array<int, string>
+     */
+    public function getCourseCoordinatorOptions(): array
+    {
+        if (! Schema::hasTable('academic_lecturers')) {
+            return [];
+        }
+
+        $query = Employee::query()->withoutUnitScope()->orderBy('full_name');
+        if (Schema::hasTable('academic_courses') && Schema::hasColumn('academic_courses', 'coordinator_id')) {
+            $coordIds = Course::query()->withoutUnitScope()->whereNotNull('coordinator_id')->distinct()->pluck('coordinator_id')->all();
+            if ($coordIds !== []) {
+                $query->whereIn('id', $coordIds);
+            }
+        }
+
+        return $query
+            ->limit(250)
+            ->get()
+            ->mapWithKeys(static fn (Employee $emp): array => [
+                (int) $emp->getKey() => (string) ($emp->full_name_with_titles ?: $emp->full_name),
+            ])
+            ->all();
+    }
+
+    /**
+     * Questionnaire status options for Rekap Edom Mahasiswa.
+     *
+     * @return array<string, string>
+     */
+    public static function edomStatusOptions(): array
+    {
+        return [
+            'all' => __('academic_reports.edom_recap.statuses.all'),
+            'filled' => __('academic_reports.edom_recap.statuses.filled'),
+            'unfilled' => __('academic_reports.edom_recap.statuses.unfilled'),
+            'valid' => __('academic_reports.edom_recap.statuses.valid'),
+            'invalid' => __('academic_reports.edom_recap.statuses.invalid'),
+        ];
+    }
+
+    /**
+     * Build payload for Detail of MK Mengulang: Mahasiswa Mengulang Mata Kuliah (rep-mhsmkmengulang).
+     * Reuses collectRepeatingCourseEnrollments() so student counts match rep-mkmengulang identically.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildRepeatingCourseStudentsReportData(array $filters): array
+    {
+        $periodId = is_numeric($filters['academic_period_id'] ?? null)
+            ? (int) $filters['academic_period_id']
+            : (is_numeric($filters['period_id'] ?? null) ? (int) $filters['period_id'] : $this->resolveDefaultAcademicPeriodId());
+
+        $prodiInput = filled($filters['study_program_id'] ?? null)
+            ? (string) $filters['study_program_id']
+            : (filled($filters['unit_key'] ?? null) ? (string) $filters['unit_key'] : (filled($filters['unit'] ?? null) ? (string) $filters['unit'] : null));
+        $programIds = filled($prodiInput) ? $this->resolveStudyProgramIdsForUnit($prodiInput) : [];
+
+        $courseId = is_numeric($filters['course_id'] ?? null) ? (int) $filters['course_id'] : null;
+        $courseCodeParam = filled($filters['course_code'] ?? null) ? trim((string) $filters['course_code']) : null;
+        $curriculumYearParam = filled($filters['curriculum_year'] ?? null) ? trim((string) $filters['curriculum_year']) : null;
+        $useKop = $this->resolveBooleanFilter($filters, 'use_kop', 'show_kop', true);
+
+        $kop = $this->buildInstitutionKop();
+        $periodLabel = $this->resolvePeriodName($periodId);
+
+        $course = null;
+        if (Schema::hasTable('academic_courses')) {
+            if ($courseId !== null) {
+                $course = Course::query()->withoutUnitScope()->find($courseId);
+            } elseif ($courseCodeParam !== null) {
+                $course = Course::query()->withoutUnitScope()->where('code', $courseCodeParam)->first();
+            }
+        }
+
+        $matches = $this->collectRepeatingCourseEnrollments(
+            $periodId,
+            $programIds,
+            $courseId,
+            $courseCodeParam,
+            $curriculumYearParam,
+        );
+
+        $uniqueByStudent = [];
+        foreach ($matches as $match) {
+            $key = $match['student_key'];
+            if (! isset($uniqueByStudent[$key])) {
+                $uniqueByStudent[$key] = [
+                    'nim' => $match['nim'],
+                    'student_label' => sprintf('%s - %s', $match['nim'], $match['name']),
+                    'repeating_period_label' => $match['repeating_period_label'],
+                ];
+            }
+        }
+
+        $sorted = array_values($uniqueByStudent);
+        usort($sorted, static fn (array $a, array $b): int => strcmp($a['nim'], $b['nim']));
+
+        $rows = [];
+        foreach ($sorted as $idx => $item) {
+            $rows[] = [
+                'no' => $idx + 1,
+                'student_label' => $item['student_label'],
+                'repeating_period_label' => $item['repeating_period_label'],
+            ];
+        }
+
+        $courseCode = (string) ($course?->code ?: ($matches[0]['course_code'] ?? $courseCodeParam ?: '-'));
+        $courseName = (string) ($course?->name ?: ($matches[0]['course_name'] ?? '-'));
+        $curriculumYear = (string) ($curriculumYearParam ?: ($course?->curriculum_year ?: ($matches[0]['curriculum_year'] ?? '-')));
+
+        return [
+            'title' => __('academic_reports.repeating_course_students.toolbar_title'),
+            'heading' => __('academic_reports.repeating_course_students.report_title'),
+            'course_code' => $courseCode,
+            'course_name' => $courseName,
+            'curriculum_year' => $curriculumYear,
+            'course_subtitle' => mb_strtoupper(sprintf('%s - %s (TAHUN KURIKULUM %s)', $courseCode, $courseName, $curriculumYear)),
+            'period_label' => $periodLabel,
+            'orientation' => 'portrait',
+            'use_kop' => $useKop,
+            'show_kop' => $useKop,
+            'kop' => $kop,
+            'rows' => $rows,
+            'back_url' => RepeatingCoursesReportPage::getUrl([], panel: 'academic'),
+            'filename_slug' => 'mahasiswa-mengulang-mk-'.strtolower($courseCode),
+        ];
+    }
+
+    /**
+     * Build payload for Laporan > Perkuliahan > Distribusi KRS Mahasiswa (rep-distribusikrsmhs).
+     * Dynamically resolves study system columns from ref_learning_systems and DB values.
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildKrsDistributionReportData(array $filters): array
+    {
+        $periodId = is_numeric($filters['academic_period_id'] ?? null)
+            ? (int) $filters['academic_period_id']
+            : (is_numeric($filters['period_id'] ?? null) ? (int) $filters['period_id'] : $this->resolveDefaultAcademicPeriodId());
+
+        $prodiInput = filled($filters['study_program_id'] ?? null)
+            ? (string) $filters['study_program_id']
+            : (filled($filters['unit'] ?? null) ? (string) $filters['unit'] : null);
+        $programIds = filled($prodiInput) ? $this->resolveStudyProgramIdsForUnit($prodiInput) : [];
+
+        $entryYear = filled($filters['entry_year'] ?? null)
+            ? trim((string) $filters['entry_year'])
+            : (filled($filters['cohort_year'] ?? null) ? trim((string) $filters['cohort_year']) : null);
+        $useKop = $this->resolveBooleanFilter($filters, 'use_kop', 'show_kop', true);
+
+        $kop = $this->buildInstitutionKop();
+        $periodLabel = $this->resolvePeriodName($periodId);
+
+        // Dynamically build study system column list with canonical ordering first
+        $rawSystems = [];
+        if (Schema::hasTable('ref_learning_systems')) {
+            foreach (RefLearningSystem::query()->orderBy('id')->pluck('name') as $sysName) {
+                $trimmed = trim((string) $sysName);
+                if ($trimmed !== '') {
+                    $rawSystems[$trimmed] = $trimmed;
+                }
+            }
+        }
+        if ($rawSystems === []) {
+            $rawSystems['Reguler'] = 'Reguler';
+        }
+
+        $canonicalOrder = ['Reguler', 'Pondok Pesantren', 'Kelas Kerjasama', 'Kelas Paralel', 'RPL'];
+        $studySystemColumns = [];
+        foreach ($canonicalOrder as $canon) {
+            foreach ($rawSystems as $key => $val) {
+                if (strcasecmp($val, $canon) === 0) {
+                    $studySystemColumns[] = $val;
+                    unset($rawSystems[$key]);
+                }
+            }
+        }
+        asort($rawSystems, SORT_NATURAL | SORT_FLAG_CASE);
+        foreach ($rawSystems as $val) {
+            $studySystemColumns[] = $val;
+        }
+        $defaultSystemName = $studySystemColumns[0] ?? 'Reguler';
+
+        $sections = [];
+
+        if (
+            Schema::hasTable('lecture_classes')
+            && Schema::hasTable('lecture_class_enrollments')
+            && Schema::hasTable('academic_students')
+        ) {
+            $enrollmentQuery = LectureClassEnrollment::query()
+                ->with([
+                    'student.studyProgram',
+                    'student.lectureSystem',
+                    'lectureClass.course',
+                    'lectureClass.lectureSystem',
+                ])
+                ->whereNotNull('student_id')
+                ->whereHas('lectureClass', static function (Builder $q) use ($periodId): void {
+                    if ($periodId !== null) {
+                        $q->where('ref_academic_period_id', $periodId);
+                    }
+                });
+
+            if ($programIds !== []) {
+                $enrollmentQuery->whereHas('student', static fn (Builder $q): Builder => $q->withoutUnitScope()->whereIn('study_program_id', $programIds));
+            }
+
+            if ($entryYear !== null) {
+                $enrollmentQuery->whereHas('student', function (Builder $q) use ($entryYear): void {
+                    $q->withoutUnitScope();
+                    $this->applyCohortYearFilter($q, $entryYear);
+                });
+            }
+
+            $enrollments = $enrollmentQuery->get();
+
+            // Group enrollments by student's study_program_id -> student_id
+            $byProdi = [];
+            foreach ($enrollments as $enrollment) {
+                $student = $enrollment->student;
+                $class = $enrollment->lectureClass;
+                if (! $student instanceof Student || ! $class instanceof LectureClass) {
+                    continue;
+                }
+
+                $prodiId = (int) $student->study_program_id;
+                $sid = (int) $student->getKey();
+
+                if (! isset($byProdi[$prodiId])) {
+                    $byProdi[$prodiId] = [
+                        'study_program_name' => (string) ($student->studyProgram?->formatted_name ?: $student->studyProgram?->name ?: '-'),
+                        'students' => [],
+                    ];
+                }
+
+                if (! isset($byProdi[$prodiId]['students'][$sid])) {
+                    $initCounts = array_fill(0, count($studySystemColumns), 0.0);
+                    $byProdi[$prodiId]['students'][$sid] = [
+                        'nim' => (string) ($student->nim ?: '-'),
+                        'name' => (string) ($student->full_name ?: '-'),
+                        'entry_year' => filled($student->cohort_year) ? (string) $student->cohort_year : '-',
+                        'counts' => $initCounts,
+                        'total' => 0.0,
+                    ];
+                }
+
+                $sks = (float) ($class->effective_credits ?? $class->course?->total_credits ?? 0);
+                $sysName = trim((string) ($class->lectureSystem?->name ?: $student->lectureSystem?->name ?: $defaultSystemName));
+                $colIdx = array_search($sysName, $studySystemColumns, true);
+                if ($colIdx === false) {
+                    $colIdx = 0;
+                }
+
+                $byProdi[$prodiId]['students'][$sid]['counts'][$colIdx] += $sks;
+                $byProdi[$prodiId]['students'][$sid]['total'] += $sks;
+            }
+
+            ksort($byProdi);
+
+            foreach ($byProdi as $prodiData) {
+                $studentRows = array_values($prodiData['students']);
+                usort($studentRows, static fn (array $a, array $b): int => strcmp($a['nim'], $b['nim']));
+
+                $formattedRows = [];
+                foreach ($studentRows as $idx => $sRow) {
+                    $formattedCounts = array_map(
+                        fn (float $val): string => $this->formatCleanNumber($val),
+                        $sRow['counts'],
+                    );
+
+                    $formattedRows[] = [
+                        'no' => $idx + 1,
+                        'nim' => $sRow['nim'],
+                        'name' => $sRow['name'],
+                        'entry_year' => $sRow['entry_year'],
+                        'system_counts' => $formattedCounts,
+                        'total_sks' => $this->formatCleanNumber($sRow['total']),
+                    ];
+                }
+
+                $sections[] = [
+                    'study_program_name' => $prodiData['study_program_name'],
+                    'entry_year_label' => $entryYear !== null ? $entryYear : __('academic_reports.krs_distribution.all_cohorts'),
+                    'rows' => $formattedRows,
+                ];
+            }
+        }
+
+        if ($sections === []) {
+            $sections[] = [
+                'study_program_name' => filled($prodiInput) ? $this->resolveUnitDisplayLabel($prodiInput) : __('academic_reports.krs_distribution.all_programs'),
+                'entry_year_label' => $entryYear !== null ? $entryYear : __('academic_reports.krs_distribution.all_cohorts'),
+                'rows' => [],
+            ];
+        }
+
+        $orientation = count($studySystemColumns) > 6 ? 'landscape' : 'portrait';
+
+        return [
+            'title' => __('academic_reports.krs_distribution.toolbar_title'),
+            'heading' => __('academic_reports.krs_distribution.report_title'),
+            'period_label' => $periodLabel,
+            'orientation' => $orientation,
+            'study_system_columns' => $studySystemColumns,
+            'col_count' => 5 + count($studySystemColumns),
+            'use_kop' => $useKop,
+            'show_kop' => $useKop,
+            'kop' => $kop,
+            'sections' => $sections,
+            'back_url' => KrsDistributionReportPage::getUrl([], panel: 'academic'),
+            'filename_slug' => 'distribusi-krs-mahasiswa',
+        ];
+    }
+
+    /**
+     * Build payload for Laporan > Perkuliahan > Daftar Matakuliah (rep-matakuliah, 15 columns).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildCourseListReportData(array $filters): array
+    {
+        $curriculumYear = filled($filters['curriculum_year'] ?? null)
+            ? trim((string) $filters['curriculum_year'])
+            : $this->resolveDefaultCurriculumYear();
+        $unitKey = filled($filters['unit_key'] ?? null)
+            ? (string) $filters['unit_key']
+            : (filled($filters['unit'] ?? null) ? (string) $filters['unit'] : $this->resolveDefaultUnitKey());
+        $courseTypeId = is_numeric($filters['course_type'] ?? null)
+            ? (int) $filters['course_type']
+            : (is_numeric($filters['course_type_id'] ?? null) ? (int) $filters['course_type_id'] : null);
+        $courseGroupId = is_numeric($filters['course_group'] ?? null)
+            ? (int) $filters['course_group']
+            : (is_numeric($filters['course_group_id'] ?? null) ? (int) $filters['course_group_id'] : null);
+        $coordinatorId = is_numeric($filters['coordinator_id'] ?? null) ? (int) $filters['coordinator_id'] : null;
+        $useKop = $this->resolveBooleanFilter($filters, 'use_kop', 'show_kop', true);
+
+        $kop = $this->buildInstitutionKop();
+        $rows = [];
+        $excelRows = [];
+
+        if (Schema::hasTable('academic_courses')) {
+            $query = Course::query()
+                ->withoutUnitScope()
+                ->with(['studyProgram', 'courseType', 'courseGroup', 'coordinator']);
+
+            if (filled($curriculumYear) && Schema::hasColumn('academic_courses', 'curriculum_year')) {
+                $query->where('curriculum_year', (string) $curriculumYear);
+            }
+
+            if (filled($unitKey)) {
+                $programIds = $this->resolveStudyProgramIdsForUnit($unitKey);
+                if ($programIds === []) {
+                    $query->whereRaw('1 = 0');
+                } else {
+                    $query->whereIn('study_program_id', $programIds);
+                }
+            }
+
+            if ($courseTypeId !== null && Schema::hasColumn('academic_courses', 'course_type_id')) {
+                $query->where('course_type_id', $courseTypeId);
+            }
+
+            if ($courseGroupId !== null && Schema::hasColumn('academic_courses', 'course_group_id')) {
+                $query->where('course_group_id', $courseGroupId);
+            }
+
+            if ($coordinatorId !== null && Schema::hasColumn('academic_courses', 'coordinator_id')) {
+                $query->where('coordinator_id', $coordinatorId);
+            }
+
+            $hasFaceToFace = Schema::hasColumn('academic_courses', 'sks_face_to_face');
+            $hasPracticum = Schema::hasColumn('academic_courses', 'sks_practicum');
+            $hasFieldPractice = Schema::hasColumn('academic_courses', 'sks_field_practice');
+            $hasSimulation = Schema::hasColumn('academic_courses', 'sks_simulation');
+            $hasMku = Schema::hasColumn('academic_courses', 'is_mku');
+            $hasSap = Schema::hasColumn('academic_courses', 'has_sap');
+            $hasSyllabus = Schema::hasColumn('academic_courses', 'has_syllabus');
+            $hasMaterial = Schema::hasColumn('academic_courses', 'has_teaching_material');
+            $hasTextbook = Schema::hasColumn('academic_courses', 'has_textbook');
+            $hasDiktat = Schema::hasColumn('academic_courses', 'has_diktat');
+
+            $courses = $query->orderBy('study_program_id')->orderBy('code')->orderBy('id')->get();
+            $yesLabel = __('academic_reports.common.yes');
+
+            foreach ($courses as $idx => $course) {
+                $totalSks = $this->formatCleanNumber((float) ($course->credits ?? $course->total_credits ?? 0));
+                $sksLecture = $this->formatCleanNumber((float) ($hasFaceToFace ? ($course->sks_face_to_face ?? $course->theory_credits ?? 0) : ($course->theory_credits ?? 0)));
+                $sksPracticum = $this->formatCleanNumber((float) ($hasPracticum ? ($course->sks_practicum ?? $course->practice_credits ?? 0) : ($course->practice_credits ?? 0)));
+                $sksField = $this->formatCleanNumber((float) ($hasFieldPractice ? ($course->sks_field_practice ?? 0) : 0));
+                $sksSimulation = $this->formatCleanNumber((float) ($hasSimulation ? ($course->sks_simulation ?? 0) : 0));
+
+                $isMkuLabel = ($hasMku && (bool) $course->is_mku) ? $yesLabel : '-';
+                $hasSapLabel = ($hasSap && (bool) $course->has_sap) ? $yesLabel : '-';
+                $hasSyllabusLabel = ($hasSyllabus && (bool) $course->has_syllabus) ? $yesLabel : '-';
+                $hasMaterialLabel = ($hasMaterial && (bool) $course->has_teaching_material) ? $yesLabel : '-';
+                $diktatFlag = ($hasTextbook && (bool) $course->has_textbook) || ($hasDiktat && (bool) $course->getAttribute('has_diktat'));
+                $hasDiktatLabel = $diktatFlag ? $yesLabel : '-';
+
+                $unitName = (string) ($course->studyProgram?->formatted_name ?: $course->studyProgram?->name ?: '-');
+                $coordName = (string) ($course->coordinator?->full_name_with_titles ?: '-');
+
+                $rows[] = [
+                    'no' => $idx + 1,
+                    'code' => (string) ($course->code ?: '-'),
+                    'name' => (string) ($course->name ?: '-'),
+                    'total_sks' => $totalSks,
+                    'sks_lecture' => $sksLecture,
+                    'sks_practicum' => $sksPracticum,
+                    'sks_field_practice' => $sksField,
+                    'sks_simulation' => $sksSimulation,
+                    'unit_name' => $unitName,
+                    'coordinator_name' => $coordName,
+                    'is_mku_label' => $isMkuLabel,
+                    'has_sap_label' => $hasSapLabel,
+                    'has_syllabus_label' => $hasSyllabusLabel,
+                    'has_material_label' => $hasMaterialLabel,
+                    'has_diktat_label' => $hasDiktatLabel,
+                ];
+
+                $excelRows[] = [
+                    $idx + 1,
+                    (string) ($course->code ?: '-'),
+                    (string) ($course->name ?: '-'),
+                    $totalSks,
+                    $sksLecture,
+                    $sksPracticum,
+                    $sksField,
+                    $sksSimulation,
+                    $unitName,
+                    $coordName,
+                    $isMkuLabel,
+                    $hasSapLabel,
+                    $hasSyllabusLabel,
+                    $hasMaterialLabel,
+                    $hasDiktatLabel,
+                ];
+            }
+        }
+
+        $courseTypeLabel = $courseTypeId !== null
+            ? (string) (RefCourseType::query()->whereKey($courseTypeId)->value('name') ?: '-')
+            : __('academic_reports.course_list.all_types_label');
+
+        $courseGroupLabel = $courseGroupId !== null
+            ? (string) (RefCourseGroup::query()->whereKey($courseGroupId)->value('name') ?: '-')
+            : __('academic_reports.course_list.all_groups_label');
+
+        return [
+            'title' => __('academic_reports.course_list.toolbar_title'),
+            'heading' => __('academic_reports.course_list.report_title'),
+            'orientation' => 'landscape',
+            'use_kop' => $useKop,
+            'show_kop' => $useKop,
+            'kop' => $kop,
+            'meta' => [
+                'curriculum_year' => (string) ($curriculumYear ?: '-'),
+                'unit_label' => $this->resolveUnitDisplayLabel($unitKey),
+                'course_type_label' => $courseTypeLabel,
+                'course_group_label' => $courseGroupLabel,
+            ],
+            'is_empty' => count($rows) === 0,
+            'rows' => $rows,
+            'excel_headers' => [
+                'No.', 'Kode', 'Nama Matakuliah', 'Jumlah SKS', 'SKS Tatap Muka',
+                'SKS Praktikum', 'SKS Praktek Lapangan', 'SKS Simulasi',
+                'Unit/Prodi Pengampu', 'Koordinator Matakuliah',
+                'MKU', 'SAP', 'Silabus', 'Bahan Ajar', 'Diktat',
+            ],
+            'excel_rows' => $excelRows,
+            'back_url' => CourseReportPage::getUrl([], panel: 'academic'),
+            'filename_slug' => 'daftar-matakuliah-'.($curriculumYear ?: 'all'),
+        ];
+    }
+
+    /**
+     * Build payload for Laporan > Perkuliahan > Mahasiswa Tercekal Ujian (rep-cekalujian).
+     * Reuses attendance threshold & finance debt logic from buildExamMinutesReportData().
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildExamBlockedStudentsReportData(array $filters): array
+    {
+        $periodId = is_numeric($filters['academic_period_id'] ?? null)
+            ? (int) $filters['academic_period_id']
+            : (is_numeric($filters['period_id'] ?? null) ? (int) $filters['period_id'] : $this->resolveDefaultAcademicPeriodId());
+
+        $unitKey = filled($filters['unit_key'] ?? null)
+            ? (string) $filters['unit_key']
+            : (filled($filters['unit'] ?? null) ? (string) $filters['unit'] : $this->resolveDefaultUnitKey());
+
+        $curriculumYear = filled($filters['curriculum_year'] ?? null) ? trim((string) $filters['curriculum_year']) : null;
+        $lectureClassId = is_numeric($filters['lecture_class_id'] ?? null) ? (int) $filters['lecture_class_id'] : null;
+        $useKop = $this->resolveBooleanFilter($filters, 'use_kop', 'show_kop', true);
+
+        $kop = $this->buildInstitutionKop();
+        $periodLabel = $this->resolvePeriodName($periodId);
+        $unitLabel = $this->resolveUnitDisplayLabel($unitKey);
+        $classesPayload = [];
+
+        if (Schema::hasTable('lecture_classes') && Schema::hasTable('lecture_class_enrollments')) {
+            $query = LectureClass::query()
+                ->withoutUnitScope()
+                ->with(['studyProgram', 'course', 'sessions', 'enrollments.student.studyProgram']);
+
+            if ($periodId !== null) {
+                $query->where('ref_academic_period_id', $periodId);
+            }
+
+            if (filled($unitKey)) {
+                $programIds = $this->resolveStudyProgramIdsForUnit($unitKey);
+                if ($programIds === []) {
+                    $query->whereRaw('1 = 0');
+                } else {
+                    $query->whereIn('study_program_id', $programIds);
+                }
+            }
+
+            if ($curriculumYear !== null) {
+                $query->where('curriculum_year', $curriculumYear);
+            }
+
+            if ($lectureClassId !== null) {
+                $query->whereKey($lectureClassId);
+            }
+
+            $classes = $query->orderBy('study_program_id')->orderBy('course_id')->orderBy('name')->get();
+
+            $allStudentIds = $classes
+                ->flatMap(static fn (LectureClass $c) => $c->enrollments->pluck('student_id'))
+                ->filter()
+                ->map(static fn (mixed $id): int => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            $utsFinanceDebtMap = $this->resolveStudentsWithFinanceDebt($allStudentIds, $periodId, 'UTS');
+            $uasFinanceDebtMap = $this->resolveStudentsWithFinanceDebt($allStudentIds, $periodId, 'UAS');
+
+            $hasAttendanceTable = Schema::hasTable('lecture_class_session_student_attendances');
+            $hasValidCol = $hasAttendanceTable && Schema::hasColumn('lecture_class_session_student_attendances', 'is_valid');
+            $allSessionIds = $classes->flatMap(static fn (LectureClass $c) => $c->sessions->pluck('id'))->unique()->values()->all();
+            $attendancesBySession = collect();
+
+            if ($hasAttendanceTable && $allSessionIds !== []) {
+                $attendancesBySession = LectureClassSessionStudentAttendance::query()
+                    ->whereIn('lecture_class_session_id', $allSessionIds)
+                    ->get()
+                    ->groupBy('lecture_class_session_id');
+            }
+
+            $lowAttendanceReason = __('academic_reports.exam_blocked.reasons.low_attendance');
+            $financeReason = __('academic_reports.exam_blocked.reasons.finance_debt');
+
+            foreach ($classes as $class) {
+                $sessionCount = $class->sessions->count();
+                $utsMinPct = $this->resolveMinAttendanceThreshold($periodId, (int) $class->study_program_id, 'UTS');
+                $uasMinPct = $this->resolveMinAttendanceThreshold($periodId, (int) $class->study_program_id, 'UAS');
+
+                $presentByKey = [];
+                foreach ($class->sessions as $session) {
+                    foreach ($attendancesBySession->get($session->getKey(), collect()) as $att) {
+                        if ($hasValidCol && $att->is_valid === false) {
+                            continue;
+                        }
+                        $statusStr = strtolower(trim($this->stringifyEnumOrScalar($att->status, '')));
+                        if (! in_array($statusStr, ['present', 'h', 'hadir'], true)) {
+                            continue;
+                        }
+                        if ($att->student_id !== null) {
+                            $k = 'id:'.(int) $att->student_id;
+                            $presentByKey[$k] = ($presentByKey[$k] ?? 0) + 1;
+                        }
+                        if (filled($att->student_nim)) {
+                            $kn = 'nim:'.trim((string) $att->student_nim);
+                            $presentByKey[$kn] = ($presentByKey[$kn] ?? 0) + 1;
+                        }
+                    }
+                }
+
+                $enrollments = $class->enrollments
+                    ->sortBy(static fn (LectureClassEnrollment $e): string => (string) ($e->student?->nim ?: $e->student_nim ?: ''))
+                    ->values();
+
+                $blockedRows = [];
+                $rowNo = 1;
+
+                foreach ($enrollments as $enrollment) {
+                    $student = $enrollment->student;
+                    $sid = $enrollment->student_id !== null ? (int) $enrollment->student_id : null;
+                    $nim = (string) ($student?->nim ?: $enrollment->student_nim ?: '-');
+
+                    $present = 0;
+                    if ($sid !== null && isset($presentByKey['id:'.$sid])) {
+                        $present = $presentByKey['id:'.$sid];
+                    } elseif (isset($presentByKey['nim:'.trim($nim)])) {
+                        $present = $presentByKey['nim:'.trim($nim)];
+                    }
+
+                    $pct = $sessionCount > 0 ? round(($present / $sessionCount) * 100, 2) : 100.0;
+
+                    $utsReasons = [];
+                    if ($sessionCount > 0 && $pct < $utsMinPct) {
+                        $utsReasons[] = $lowAttendanceReason;
+                    }
+                    if ($sid !== null && isset($utsFinanceDebtMap[$sid])) {
+                        $utsReasons[] = $financeReason;
+                    }
+
+                    $uasReasons = [];
+                    if ($sessionCount > 0 && $pct < $uasMinPct) {
+                        $uasReasons[] = $lowAttendanceReason;
+                    }
+                    if ($sid !== null && isset($uasFinanceDebtMap[$sid])) {
+                        $uasReasons[] = $financeReason;
+                    }
+
+                    if ($utsReasons === [] && $uasReasons === []) {
+                        continue;
+                    }
+
+                    $entryYear = filled($student?->cohort_year)
+                        ? (string) $student->cohort_year
+                        : (filled($enrollment->entry_year) ? (string) $enrollment->entry_year : '-');
+
+                    $blockedRows[] = [
+                        'no' => $rowNo++,
+                        'nim' => $nim,
+                        'name' => (string) ($student?->full_name ?: $enrollment->student_name ?: '-'),
+                        'study_program_name' => (string) ($student?->studyProgram?->formatted_name ?: $class->studyProgram?->formatted_name ?: '-'),
+                        'entry_year' => $entryYear,
+                        'uts_reason' => $utsReasons !== [] ? implode(', ', $utsReasons) : '-',
+                        'uas_reason' => $uasReasons !== [] ? implode(', ', $uasReasons) : '-',
+                    ];
+                }
+
+                if ($blockedRows === []) {
+                    continue;
+                }
+
+                $classesPayload[] = [
+                    'study_program_name' => (string) ($class->studyProgram?->formatted_name ?: $class->studyProgram?->name ?: '-'),
+                    'course_label' => sprintf('%s - %s', (string) ($class->course?->code ?: '-'), (string) ($class->course?->name ?: '-')),
+                    'curriculum_year' => (string) ($class->curriculum_year ?: $class->course?->curriculum_year ?: '-'),
+                    'class_name' => (string) $class->name,
+                    'rows' => $blockedRows,
+                ];
+            }
+        }
+
+        return [
+            'title' => __('academic_reports.exam_blocked.toolbar_title'),
+            'heading' => __('academic_reports.exam_blocked.report_title'),
+            'period_label' => $periodLabel,
+            'unit_label' => $unitLabel,
+            'orientation' => 'portrait',
+            'use_kop' => $useKop,
+            'show_kop' => $useKop,
+            'kop' => $kop,
+            'classes' => $classesPayload,
+            'back_url' => ExamBlockedStudentsReportPage::getUrl([], panel: 'academic'),
+            'filename_slug' => 'mahasiswa-tercekal-ujian',
+        ];
+    }
+
+    /**
+     * Build payload for Laporan > Perkuliahan > Rekap Edom Mahasiswa (rep-rekapedommhs).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildEdomRecapReportData(array $filters): array
+    {
+        $periodId = is_numeric($filters['academic_period_id'] ?? null)
+            ? (int) $filters['academic_period_id']
+            : (is_numeric($filters['period_id'] ?? null) ? (int) $filters['period_id'] : $this->resolveDefaultAcademicPeriodId());
+
+        $prodiInput = filled($filters['study_program_id'] ?? null)
+            ? (string) $filters['study_program_id']
+            : (filled($filters['unit'] ?? null) ? (string) $filters['unit'] : null);
+        $programIds = filled($prodiInput) ? $this->resolveStudyProgramIdsForUnit($prodiInput) : [];
+
+        $lectureClassId = is_numeric($filters['lecture_class_id'] ?? null) ? (int) $filters['lecture_class_id'] : null;
+        $lecturerId = is_numeric($filters['lecturer_id'] ?? null) ? (int) $filters['lecturer_id'] : null;
+        $studentId = is_numeric($filters['student_id'] ?? null) ? (int) $filters['student_id'] : null;
+        $statusFilter = strtolower(trim((string) ($filters['questionnaire_status'] ?? 'all')));
+        if (! in_array($statusFilter, ['all', 'filled', 'unfilled', 'valid', 'invalid'], true)) {
+            $statusFilter = 'all';
+        }
+        $useKop = $this->resolveBooleanFilter($filters, 'use_kop', 'show_kop', true);
+
+        $kop = $this->buildInstitutionKop();
+        $periodLabel = $this->resolvePeriodName($periodId);
+        $unitLabel = filled($prodiInput) ? $this->resolveUnitDisplayLabel($prodiInput) : __('academic_reports.common.all_label');
+        $statusOptions = self::edomStatusOptions();
+        $statusLabel = $statusOptions[$statusFilter] ?? $statusOptions['all'];
+
+        $rawRows = [];
+
+        if (Schema::hasTable('lecture_classes') && Schema::hasTable('lecture_class_enrollments')) {
+            $classQuery = LectureClass::query()
+                ->withoutUnitScope()
+                ->with(['studyProgram', 'course', 'lecturers', 'enrollments.student.studyProgram']);
+
+            if ($periodId !== null) {
+                $classQuery->where('ref_academic_period_id', $periodId);
+            }
+
+            if ($programIds !== []) {
+                $classQuery->whereIn('study_program_id', $programIds);
+            }
+
+            if ($lectureClassId !== null) {
+                $classQuery->whereKey($lectureClassId);
+            }
+
+            if ($lecturerId !== null) {
+                $classQuery->whereHas('lecturers', static fn (Builder $q): Builder => $q->where('employee_id', $lecturerId));
+            }
+
+            $classes = $classQuery->get();
+            $classIds = $classes->pluck('id')->all();
+
+            $hasResponsesTable = Schema::hasTable('lecture_class_questionnaire_answers');
+            $hasValidCol = $hasResponsesTable && Schema::hasColumn('lecture_class_questionnaire_answers', 'is_valid');
+
+            // Group answers by [lecture_class_id][enrollment_id][employee_id] => ['valid' => bool]
+            $answersIndex = [];
+            if ($hasResponsesTable && $classIds !== []) {
+                $respQuery = LectureClassQuestionnaireAnswer::query()->whereIn('lecture_class_id', $classIds);
+                if ($lecturerId !== null) {
+                    $respQuery->where('employee_id', $lecturerId);
+                }
+                foreach ($respQuery->get() as $ans) {
+                    $cid = (int) $ans->lecture_class_id;
+                    $eid = (int) $ans->lecture_class_enrollment_id;
+                    $empId = (int) $ans->employee_id;
+                    $isValid = $hasValidCol ? (bool) $ans->getAttribute('is_valid') : true;
+
+                    if (! isset($answersIndex[$cid][$eid][$empId])) {
+                        $answersIndex[$cid][$eid][$empId] = $isValid;
+                    } else {
+                        $answersIndex[$cid][$eid][$empId] = $answersIndex[$cid][$eid][$empId] && $isValid;
+                    }
+                }
+            }
+
+            foreach ($classes as $class) {
+                $cid = (int) $class->getKey();
+                $lecturerCount = $lecturerId !== null ? 1 : max(0, $class->lecturers->count());
+                $classLabel = sprintf('%s - %s', (string) $class->name, (string) ($class->course?->name ?: '-'));
+
+                foreach ($class->enrollments as $enrollment) {
+                    if ($studentId !== null && (int) $enrollment->student_id !== $studentId) {
+                        continue;
+                    }
+
+                    $eid = (int) $enrollment->getKey();
+                    $lecturerResponses = $answersIndex[$cid][$eid] ?? [];
+                    $filledCount = count($lecturerResponses);
+                    $validCount = 0;
+                    $invalidCount = 0;
+
+                    foreach ($lecturerResponses as $isValid) {
+                        if ($isValid) {
+                            $validCount++;
+                        } else {
+                            $invalidCount++;
+                        }
+                    }
+
+                    $matchesStatus = match ($statusFilter) {
+                        'filled' => $filledCount > 0,
+                        'unfilled' => $filledCount === 0,
+                        'valid' => $validCount > 0,
+                        'invalid' => $invalidCount > 0,
+                        default => true,
+                    };
+
+                    if (! $matchesStatus) {
+                        continue;
+                    }
+
+                    $student = $enrollment->student;
+                    $rawRows[] = [
+                        'nim' => (string) ($student?->nim ?: $enrollment->student_nim ?: '-'),
+                        'name' => (string) ($student?->full_name ?: $enrollment->student_name ?: '-'),
+                        'study_program_name' => (string) ($student?->studyProgram?->formatted_name ?: $class->studyProgram?->formatted_name ?: '-'),
+                        'class_label' => $classLabel,
+                        'lecturer_count' => $lecturerCount,
+                        'filled_count' => $filledCount,
+                        'valid_count' => $validCount,
+                        'invalid_count' => $invalidCount,
+                    ];
+                }
+            }
+        }
+
+        usort($rawRows, static function (array $a, array $b): int {
+            $nimCmp = strcmp($a['nim'], $b['nim']);
+            if ($nimCmp !== 0) {
+                return $nimCmp;
+            }
+
+            return strcmp($a['class_label'], $b['class_label']);
+        });
+
+        $rows = [];
+        foreach ($rawRows as $idx => $item) {
+            $rows[] = array_merge(['no' => $idx + 1], $item);
+        }
+
+        return [
+            'title' => __('academic_reports.edom_recap.toolbar_title'),
+            'heading' => __('academic_reports.edom_recap.report_title'),
+            'period_label' => $periodLabel,
+            'unit_label' => $unitLabel,
+            'status_label' => $statusLabel,
+            'orientation' => 'portrait',
+            'use_kop' => $useKop,
+            'show_kop' => $useKop,
+            'kop' => $kop,
+            'rows' => $rows,
+            'back_url' => EdomRecapReportPage::getUrl([], panel: 'academic'),
+            'filename_slug' => 'rekap-edom-mahasiswa',
         ];
     }
 }

@@ -27,16 +27,28 @@
             margin: 1px 0;
         }
 
-        .btn-detail-disabled {
-            display: inline-block;
-            padding: 2px 8px;
+        .btn-detail-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 9px;
             font-size: 8.5px;
             font-weight: 600;
-            color: #71717A;
-            background: #F4F4F5;
-            border: 1px solid #D4D4D8;
+            color: #FFFFFF;
+            background: #0284C7;
+            border: 1px solid #0369A1;
             border-radius: 3px;
-            cursor: not-allowed;
+            text-decoration: none;
+        }
+
+        .btn-detail-link:hover {
+            background: #0369A1;
+        }
+
+        @media print {
+            .btn-detail-link {
+                display: none !important;
+            }
         }
     </style>
 @endpush
@@ -73,14 +85,19 @@
                             <td class="text-left">{{ $row['course_name'] }}</td>
                             <td class="text-center" style="font-weight: 700;">{{ $row['student_count'] }}</td>
                             <td class="text-center">
-                                <button
-                                    type="button"
-                                    class="btn-detail-disabled"
-                                    disabled
-                                    title="{{ __('academic_reports.repeating_courses.detail_disabled_title') }}"
+                                <a
+                                    href="{{ $row['detail_url'] }}"
+                                    target="_blank"
+                                    rel="noopener"
+                                    class="btn-detail-link"
                                 >
-                                    {{ __('academic_reports.repeating_courses.detail_button') }}
-                                </button>
+                                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                                        <polyline points="15 3 21 3 21 9"></polyline>
+                                        <line x1="10" y1="14" x2="21" y2="3"></line>
+                                    </svg>
+                                    <span>{{ __('academic_reports.repeating_courses.detail_button') }}</span>
+                                </a>
                             </td>
                         </tr>
                     @empty

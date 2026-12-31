@@ -799,6 +799,141 @@ class AcademicReportController extends Controller
     }
 
     /**
+     * Render Detail of MK Mengulang: Mahasiswa Mengulang Mata Kuliah (rep-mhsmkmengulang).
+     */
+    public function repeatingCourseStudents(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'study_program_id' => ['nullable', 'string', 'max:100'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'course_id' => ['nullable', 'integer'],
+            'course_code' => ['nullable', 'string', 'max:40'],
+            'curriculum_year' => ['nullable', 'string', 'max:20'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildRepeatingCourseStudentsReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_mhsmkmengulang', $report);
+    }
+
+    /**
+     * Render Laporan > Perkuliahan > Distribusi KRS Mahasiswa (rep-distribusikrsmhs).
+     */
+    public function krsDistribution(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'study_program_id' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'cohort_year' => ['nullable', 'string', 'max:10'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildKrsDistributionReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_distribusikrsmhs', $report);
+    }
+
+    /**
+     * Render Laporan > Perkuliahan > Daftar Matakuliah (rep-matakuliah, 15 columns + optional xlsx).
+     */
+    public function courseList(Request $request): Response|StreamedResponse
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'curriculum_year' => ['nullable', 'string', 'max:20'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'course_type' => ['nullable', 'integer'],
+            'course_type_id' => ['nullable', 'integer'],
+            'course_group' => ['nullable', 'integer'],
+            'course_group_id' => ['nullable', 'integer'],
+            'coordinator_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf,xlsx'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildCourseListReportData(array_merge($request->query(), $validated));
+
+        if (strtolower((string) $request->query('format', 'html')) === 'xlsx') {
+            return $this->classReportService->streamExcelExport(
+                (string) $report['title'],
+                (array) ($report['excel_headers'] ?? []),
+                (array) ($report['excel_rows'] ?? []),
+                ((string) ($report['filename_slug'] ?? 'daftar-matakuliah')).'.xlsx',
+            );
+        }
+
+        return $this->respond($request, 'academic.reports.rep_matakuliah', $report);
+    }
+
+    /**
+     * Render Laporan > Perkuliahan > Mahasiswa Tercekal Ujian (rep-cekalujian).
+     */
+    public function examBlockedStudents(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'curriculum_year' => ['nullable', 'string', 'max:20'],
+            'lecture_class_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildExamBlockedStudentsReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_cekalujian', $report);
+    }
+
+    /**
+     * Render Laporan > Perkuliahan > Rekap Edom Mahasiswa (rep-rekapedommhs).
+     */
+    public function edomRecap(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'study_program_id' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'lecture_class_id' => ['nullable', 'integer'],
+            'lecturer_id' => ['nullable', 'integer'],
+            'student_id' => ['nullable', 'integer'],
+            'questionnaire_status' => ['nullable', 'in:all,filled,unfilled,valid,invalid'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildEdomRecapReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_rekapedommhs', $report);
+    }
+
+    /**
      * Stream DomPDF A4 PDF when format=pdf and DomPDF is installed, or render HTML print view.
      *
      * @param  array<string, mixed>  $report

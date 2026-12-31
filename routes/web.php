@@ -278,17 +278,21 @@ Route::middleware(['auth'])->get('/academic/list-mhspa/template-import', [Academ
 // Authenticated SIM Akademik Laporan class, grade, administrasi & dosen output endpoints (HTML, PDF, Excel).
 Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->group(function (): void {
     Route::get('rep-laporan-manual', [AcademicReportController::class, 'manualReport'])->name('manual');
-    Route::get('rep-matakuliah', [AcademicClassReportController::class, 'courses'])->name('courses');
+    Route::get('rep-matakuliah', [AcademicReportController::class, 'courseList'])->name('course-list');
     Route::get('rep-jadwalkuliah', [AcademicReportController::class, 'semesterSchedule'])->name('semester-schedule');
     Route::get('rep-prosentaseabs', [AcademicReportController::class, 'attendancePercentage'])->name('attendance-percentage');
     Route::get('rep-isiabsensi', [AcademicReportController::class, 'attendanceFill'])->name('attendance-fill');
     Route::get('rep-perkuliahan', [AcademicReportController::class, 'lectureExecution'])->name('lecture-execution');
     Route::get('rep-mkmengulang', [AcademicReportController::class, 'repeatingCourses'])->name('repeating-courses');
+    Route::get('rep-mhsmkmengulang', [AcademicReportController::class, 'repeatingCourseStudents'])->name('repeating-course-students');
     Route::get('rep-angket', [AcademicReportController::class, 'questionnaire'])->name('questionnaire');
     Route::get('rep-absensiujian', [AcademicReportController::class, 'examMinutes'])->name('exam-minutes');
     Route::get('rep-kartuujian', [AcademicReportController::class, 'examCard'])->name('exam-card');
     Route::get('rep-kurikulumprodi', [AcademicReportController::class, 'curriculumProgram'])->name('curriculum-program');
     Route::get('rep-silabus', [AcademicReportController::class, 'courseSyllabus'])->name('course-syllabus');
+    Route::get('rep-distribusikrsmhs', [AcademicReportController::class, 'krsDistribution'])->name('krs-distribution');
+    Route::get('rep-cekalujian', [AcademicReportController::class, 'examBlockedStudents'])->name('exam-blocked');
+    Route::get('rep-rekapedommhs', [AcademicReportController::class, 'edomRecap'])->name('edom-recap');
     Route::get('rep-absensi', [AcademicReportController::class, 'attendance'])->name('attendance-sheet');
     Route::get('rep-khsmahasiswa', [AcademicReportController::class, 'khs'])->name('khs');
     Route::get('rep-krsmahasiswa', [AcademicReportController::class, 'krs'])->name('krs');

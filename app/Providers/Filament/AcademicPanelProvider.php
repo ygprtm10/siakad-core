@@ -16,6 +16,8 @@ use App\Filament\Academic\Pages\Reports\ClassJournalReportPage;
 use App\Filament\Academic\Pages\Reports\CollectiveKhsReportPage;
 use App\Filament\Academic\Pages\Reports\CourseSyllabusReportPage;
 use App\Filament\Academic\Pages\Reports\DropoutRiskReportPage;
+use App\Filament\Academic\Pages\Reports\EdomRecapReportPage;
+use App\Filament\Academic\Pages\Reports\ExamBlockedStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\ExamCardReportPage;
 use App\Filament\Academic\Pages\Reports\ExamMinutesReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisExamGradesReportPage;
@@ -31,6 +33,7 @@ use App\Filament\Academic\Pages\Reports\KhsReportPage;
 use App\Filament\Academic\Pages\Reports\KmGradesByClassReportPage;
 use App\Filament\Academic\Pages\Reports\KmGradesByStudentReportPage;
 use App\Filament\Academic\Pages\Reports\KmStudentKrsReportPage;
+use App\Filament\Academic\Pages\Reports\KrsDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\KrsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsStatusReportPage;
 use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
@@ -426,8 +429,11 @@ class AcademicPanelProvider extends PanelProvider
                         || ExamCardReportPage::canAccess()
                         || StudyProgramCurriculumReportPage::canAccess()
                         || CourseSyllabusReportPage::canAccess()
-                        || SupportingActivityReportPage::canAccess()
-                        || CourseReportPage::canAccess()),
+                        || KrsDistributionReportPage::canAccess()
+                        || CourseReportPage::canAccess()
+                        || ExamBlockedStudentsReportPage::canAccess()
+                        || EdomRecapReportPage::canAccess()
+                        || SupportingActivityReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.reports.parents.nilai'))
                     ->key('academic.laporan.nilai')
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))

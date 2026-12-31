@@ -3,6 +3,7 @@
 namespace Tests\Feature\Academic;
 
 use App\Enums\UserRole;
+use App\Filament\Academic\Pages\CourseReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceFillReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceMonitoringReportPage;
 use App\Filament\Academic\Pages\Reports\AttendancePercentageReportPage;
@@ -12,10 +13,13 @@ use App\Filament\Academic\Pages\Reports\ClassJournalReportPage;
 use App\Filament\Academic\Pages\Reports\CollectiveKhsReportPage;
 use App\Filament\Academic\Pages\Reports\CourseSyllabusReportPage;
 use App\Filament\Academic\Pages\Reports\DropoutRiskReportPage;
+use App\Filament\Academic\Pages\Reports\EdomRecapReportPage;
+use App\Filament\Academic\Pages\Reports\ExamBlockedStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\ExamCardReportPage;
 use App\Filament\Academic\Pages\Reports\ExamMinutesReportPage;
 use App\Filament\Academic\Pages\Reports\GradeConversionReportPage;
 use App\Filament\Academic\Pages\Reports\KhsReportPage;
+use App\Filament\Academic\Pages\Reports\KrsDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\KrsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsStatusReportPage;
 use App\Filament\Academic\Pages\Reports\QuestionnaireReportPage;
@@ -1511,8 +1515,8 @@ class AcademicReportsSmokeTest extends TestCase
             ->assertSee('SYN101')
             ->assertSee('Synthetic Software Engineering')
             ->assertSee('Detail')
-            ->assertSee('title="Belum diaktifkan"', false)
-            ->assertSee('disabled', false);
+            ->assertSee('/academic/rep-mhsmkmengulang', false)
+            ->assertSee('target="_blank"', false);
     }
 
     public function test_laporan_sidebar_sevima_ordering_and_perkuliahan_items_six_to_ten_end_to_end(): void
@@ -1704,5 +1708,182 @@ class AcademicReportsSmokeTest extends TestCase
         ]));
         $syllabusPdf->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $syllabusPdf->headers->get('content-type'));
+    }
+
+    public function test_repeating_course_detail_and_perkuliahan_items_eleven_to_fourteen_end_to_end(): void
+    {
+        // 1. Sidebar ordering on GET /academic under Laporan > Perkuliahan contains items 1..14 in exact order
+        $this->get('/academic')
+            ->assertOk()
+            ->assertSeeInOrder([
+                'Jadwal Kuliah Semester Ini',
+                'Presentase Kehadiran Mahasiswa',
+                'Isi Absensi Mahasiswa',
+                'Pelaksanaan Perkuliahan',
+                'MK Mengulang',
+                'Laporan Kuesioner',
+                'Berita Acara Ujian',
+                'Kartu Ujian',
+                'Kurikulum Prodi',
+                'Silabus Mata Kuliah',
+                'Distribusi KRS Mahasiswa',
+                'Daftar Matakuliah',
+                'Mahasiswa Tercekal Ujian',
+                'Rekap Edom Mahasiswa',
+            ]);
+
+        // 2. rep-mkmengulang renders active Detail link -> rep-mhsmkmengulang returns 200 with repeating student
+        $this->get('/academic/rep-mkmengulang?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'format' => 'html',
+        ]))
+            ->assertOk()
+            ->assertSee('/academic/rep-mhsmkmengulang', false)
+            ->assertSee('target="_blank"', false);
+
+        $this->get('/academic/rep-mhsmkmengulang?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'study_program_id' => $this->studyProgram->getKey(),
+            'course_id' => $this->course->getKey(),
+            'curriculum_year' => '2026',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN MAHASISWA MENGULANG MATA KULIAH')
+            ->assertSee('SYN101 - SYNTHETIC SOFTWARE ENGINEERING (TAHUN KURIKULUM 2026)')
+            ->assertSee('NO')
+            ->assertSee('MAHASISWA')
+            ->assertSee('PERIODE MENGULANG')
+            ->assertSee('2026990001 - Synthetic Student One');
+
+        // 3. All 4 filter pages return 200 and dispatch open-report-tab
+        $this->get('/academic/repp-distribusikrsmhs')
+            ->assertOk()
+            ->assertSee('Laporan Distribusi KRS Mahasiswa')
+            ->assertSee('Tampilkan')
+            ->assertSee('Lihat di Tab Baru');
+
+        $this->get('/academic/repp-matakuliah')
+            ->assertOk()
+            ->assertSee('Daftar matakuliah')
+            ->assertSee('Koordinator Mata Kuliah');
+
+        $this->get('/academic/repp-cekalujian')
+            ->assertOk()
+            ->assertSee('Mahasiswa Tercekal Ujian')
+            ->assertSee('Unit Akademik');
+
+        $this->get('/academic/repp-rekapedommhs')
+            ->assertOk()
+            ->assertSee('Laporan Rekap Angket Mahasiswa')
+            ->assertSee('Status Angket');
+
+        foreach ([
+            KrsDistributionReportPage::class,
+            CourseReportPage::class,
+            ExamBlockedStudentsReportPage::class,
+            EdomRecapReportPage::class,
+        ] as $pageClass) {
+            Livewire::test($pageClass)
+                ->call('openInNewTab')
+                ->assertHasNoFormErrors()
+                ->assertDispatched('open-report-tab');
+        }
+
+        // 4. GET /academic/rep-distribusikrsmhs returns 200 + dynamic study system column(s) + PDF stream
+        $this->get('/academic/rep-distribusikrsmhs?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN DISTRIBUSI KRS MAHASISWA')
+            ->assertSee('NIM')
+            ->assertSee('NAMA')
+            ->assertSee('ANGKATAN')
+            ->assertSee('Reguler')
+            ->assertSee('Total')
+            ->assertSee('Synthetic Student One');
+
+        $distPdf = $this->get('/academic/rep-distribusikrsmhs?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'format' => 'pdf',
+        ]));
+        $distPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $distPdf->headers->get('content-type'));
+
+        // 5. GET /academic/rep-matakuliah returns 200 with all 15 headers + yellow empty banner on unmatched year
+        $this->get('/academic/rep-matakuliah?'.http_build_query([
+            'curriculum_year' => '2026',
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN DAFTAR MATA KULIAH')
+            ->assertSee('No.')
+            ->assertSee('Kode')
+            ->assertSee('Nama Matakuliah')
+            ->assertSee('Jumlah SKS')
+            ->assertSee('SKS Tatap Muka')
+            ->assertSee('SKS Praktikum')
+            ->assertSee('SKS Praktek Lapangan')
+            ->assertSee('SKS Simulasi')
+            ->assertSee('Unit/Prodi Pengampu')
+            ->assertSee('Koordinator Matakuliah')
+            ->assertSee('MKU')
+            ->assertSee('SAP')
+            ->assertSee('Silabus')
+            ->assertSee('Bahan Ajar')
+            ->assertSee('Diktat')
+            ->assertSee('SYN101')
+            ->assertSee('Synthetic Software Engineering');
+
+        $this->get('/academic/rep-matakuliah?'.http_build_query([
+            'curriculum_year' => '1999',
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('Tidak ada data yang ditemukan')
+            ->assertSee('Data tidak ditemukan.');
+
+        // 6. GET /academic/rep-cekalujian returns 200 with Cekal UTS, Cekal UAS, Kehadiran kurang for low-attendance student
+        $this->get('/academic/rep-cekalujian?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('MAHASISWA TERCEKAL UJIAN')
+            ->assertSee('Cekal UTS')
+            ->assertSee('Cekal UAS')
+            ->assertSee('Kehadiran kurang')
+            ->assertSee('Synthetic Student Two');
+
+        // 7. GET /academic/rep-rekapedommhs returns 200 with all 9 headers
+        $this->get('/academic/rep-rekapedommhs?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'study_program_id' => $this->studyProgram->getKey(),
+            'questionnaire_status' => 'all',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN REKAP ANGKET MAHASISWA')
+            ->assertSee('No.')
+            ->assertSee('NIM')
+            ->assertSee('Nama')
+            ->assertSee('Program Studi')
+            ->assertSee('Kelas')
+            ->assertSee('Jumlah Dosen')
+            ->assertSee('Mengisi')
+            ->assertSee('Valid')
+            ->assertSee('Belum Valid')
+            ->assertSee('Synthetic Student One');
     }
 }
