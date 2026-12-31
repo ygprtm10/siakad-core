@@ -36,6 +36,11 @@ use App\Filament\Academic\Pages\Reports\KmStudentKrsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\KrsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsStatusReportPage;
+use App\Filament\Academic\Pages\Reports\LecturerAttendanceRecapReportPage;
+use App\Filament\Academic\Pages\Reports\LecturerListReportPage;
+use App\Filament\Academic\Pages\Reports\LecturerRatioReportPage;
+use App\Filament\Academic\Pages\Reports\LecturerSemesterScheduleReportPage;
+use App\Filament\Academic\Pages\Reports\LecturerTeachingSkReportPage;
 use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
 use App\Filament\Academic\Pages\Reports\ManualReportPage;
 use App\Filament\Academic\Pages\Reports\QuestionnaireReportPage;
@@ -434,11 +439,23 @@ class AcademicPanelProvider extends PanelProvider
                         || ExamBlockedStudentsReportPage::canAccess()
                         || EdomRecapReportPage::canAccess()
                         || SupportingActivityReportPage::canAccess()),
+                NavigationItem::make(static fn (): string => __('academic.reports.parents.dosen'))
+                    ->key('academic.laporan.dosen')
+                    ->group(static fn (): string => __('academic.nav_groups.laporan'))
+                    ->icon(Heroicon::OutlinedUserCircle)
+                    ->sort(4)
+                    ->visible(static fn (): bool => LecturerSemesterScheduleReportPage::canAccess()
+                        || LecturerListReportPage::canAccess()
+                        || LecturerRatioReportPage::canAccess()
+                        || LecturerAttendanceRecapReportPage::canAccess()
+                        || LecturerTeachingSkReportPage::canAccess()
+                        || AdvisorStudentsReportPage::canAccess()
+                        || AdvisorDistributionReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.reports.parents.nilai'))
                     ->key('academic.laporan.nilai')
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))
                     ->icon(Heroicon::OutlinedClipboardDocumentList)
-                    ->sort(4)
+                    ->sort(5)
                     ->visible(static fn (): bool => LectureGradesReportPage::canAccess()
                         || StudentGradesReportPage::canAccess()
                         || GradeDistributionReportPage::canAccess()),
@@ -446,17 +463,10 @@ class AcademicPanelProvider extends PanelProvider
                     ->key('academic.laporan.administrasi')
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))
                     ->icon(Heroicon::OutlinedFolderOpen)
-                    ->sort(5)
+                    ->sort(6)
                     ->visible(static fn (): bool => StudentSemesterStatusReportPage::canAccess()
                         || StudentProgramRecapReportPage::canAccess()
                         || StudentAcademicStatusReportPage::canAccess()),
-                NavigationItem::make(static fn (): string => __('academic.reports.parents.dosen'))
-                    ->key('academic.laporan.dosen')
-                    ->group(static fn (): string => __('academic.nav_groups.laporan'))
-                    ->icon(Heroicon::OutlinedUserCircle)
-                    ->sort(6)
-                    ->visible(static fn (): bool => AdvisorStudentsReportPage::canAccess()
-                        || AdvisorDistributionReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.reports.parents.tingkat_akhir'))
                     ->key('academic.laporan.tingkat_akhir')
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))

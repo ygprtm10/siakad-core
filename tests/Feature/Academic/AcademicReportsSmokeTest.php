@@ -22,6 +22,11 @@ use App\Filament\Academic\Pages\Reports\KhsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\KrsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsStatusReportPage;
+use App\Filament\Academic\Pages\Reports\LecturerAttendanceRecapReportPage;
+use App\Filament\Academic\Pages\Reports\LecturerListReportPage;
+use App\Filament\Academic\Pages\Reports\LecturerRatioReportPage;
+use App\Filament\Academic\Pages\Reports\LecturerSemesterScheduleReportPage;
+use App\Filament\Academic\Pages\Reports\LecturerTeachingSkReportPage;
 use App\Filament\Academic\Pages\Reports\QuestionnaireReportPage;
 use App\Filament\Academic\Pages\Reports\RepeatingCoursesReportPage;
 use App\Filament\Academic\Pages\Reports\SemesterScheduleReportPage;
@@ -1885,5 +1890,240 @@ class AcademicReportsSmokeTest extends TestCase
             ->assertSee('Valid')
             ->assertSee('Belum Valid')
             ->assertSee('Synthetic Student One');
+    }
+
+    public function test_laporan_dosen_sidebar_ordering_filter_pages_and_all_five_reports_end_to_end(): void
+    {
+        // Populate synthetic demographic details & completed lecture session for Laporan > Dosen assertions.
+        $this->advisor->update([
+            'gender' => 'L',
+            'birth_place' => 'Synthetic City',
+            'birth_date' => '1980-01-15',
+            'home_address' => 'Jl. Synthetic Lecturer No. 7',
+            'campus_email' => 'synthetic.advisor@campus.test',
+            'phone' => '081200009999',
+        ]);
+
+        $this->session->update([
+            'status' => LectureClassSession::STATUS_COMPLETED,
+        ]);
+
+        // 1. Sidebar ordering on GET /academic under Laporan:
+        // Laporan Manual -> Mahasiswa -> Perkuliahan -> Dosen (items 1..5 in exact order)
+        $dashboardResponse = $this->get('/academic')->assertOk();
+        $html = (string) $dashboardResponse->getContent();
+
+        $laporanSectionPos = strpos($html, 'Laporan Manual');
+        $this->assertNotFalse($laporanSectionPos, 'Laporan Manual group must appear in /academic sidebar.');
+        $laporanHtml = substr($html, $laporanSectionPos);
+
+        $posManual = strpos($laporanHtml, 'Laporan Manual');
+        $posMahasiswa = strpos($laporanHtml, '/academic/repp-absensi');
+        $posPerkuliahan = strpos($laporanHtml, '/academic/repp-jadwalkuliah');
+        $posDosen = strpos($laporanHtml, '/academic/repp-jadwalajar');
+
+        $this->assertNotFalse($posManual);
+        $this->assertNotFalse($posMahasiswa);
+        $this->assertNotFalse($posPerkuliahan);
+        $this->assertNotFalse($posDosen);
+        $this->assertTrue(
+            $posManual < $posMahasiswa && $posMahasiswa < $posPerkuliahan && $posPerkuliahan < $posDosen,
+            'Expected Laporan Manual < Mahasiswa < Perkuliahan < Dosen in /academic sidebar.',
+        );
+
+        $dashboardResponse->assertSeeInOrder([
+            'Jadwal Mengajar Semester Dosen',
+            'Daftar Dosen',
+            'Rasio Dosen',
+            'Rekap Presensi Dosen',
+            'SK Jadwal Mengajar Dosen',
+        ]);
+
+        // 2. All 5 new filter pages return 200 and dispatch open-report-tab cleanly
+        $this->get('/academic/repp-jadwalajar')
+            ->assertOk()
+            ->assertSee('Jadwal Semester Dosen')
+            ->assertSee('Tampilkan')
+            ->assertSee('Lihat di Tab Baru');
+
+        $this->get('/academic/repp-daftardosen')
+            ->assertOk()
+            ->assertSee('Daftar Dosen')
+            ->assertSee('Tampilkan Home Base?')
+            ->assertSee('Tampilkan Jabatan Fungsional?');
+
+        $this->get('/academic/repp-rasiodosenins')
+            ->assertOk()
+            ->assertSee('Rasio Dosen')
+            ->assertSee('Unit Kerja');
+
+        $this->get('/academic/repp-rekapabsendosen')
+            ->assertOk()
+            ->assertSee('Rekap Presensi Dosen')
+            ->assertSee('Ulang KOP');
+
+        $this->get('/academic/repp-jadwalmengajar')
+            ->assertOk()
+            ->assertSee('Jadwal Mengajar Dosen')
+            ->assertSee('Tampilkan Peserta');
+
+        foreach ([
+            LecturerSemesterScheduleReportPage::class,
+            LecturerListReportPage::class,
+            LecturerRatioReportPage::class,
+            LecturerAttendanceRecapReportPage::class,
+            LecturerTeachingSkReportPage::class,
+        ] as $pageClass) {
+            Livewire::test($pageClass)
+                ->call('openInNewTab')
+                ->assertHasNoFormErrors()
+                ->assertDispatched('open-report-tab');
+        }
+
+        // 3. GET /academic/rep-jadwalajar returns 200 with heading + all 7 headers + synthetic schedule row
+        $this->get('/academic/rep-jadwalajar?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'lecturer_id' => $this->advisor->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('JADWAL PERKULIAHAN PERIODE')
+            ->assertSee('No')
+            ->assertSee('Tanggal')
+            ->assertSee('Hari')
+            ->assertSee('Jam Mulai')
+            ->assertSee('Jam Selesai')
+            ->assertSee('Kuliah')
+            ->assertSee('Ruang')
+            ->assertSee('199001012020011099')
+            ->assertSee('Synthetic Advisor Lecturer')
+            ->assertSee('SYN101 - Synthetic Software Engineering (SYN-A)')
+            ->assertSee('07 Sep 2026');
+
+        // 4. GET /academic/rep-daftardosen returns 200 with 11 base headers + toggled extra columns
+        $this->get('/academic/rep-daftardosen?'.http_build_query([
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN DAFTAR DOSEN')
+            ->assertSee('SEMUA GOLONGAN')
+            ->assertSee('SEMUA JENJANG')
+            ->assertSee('SEMUA JABATAN FUNGSIONAL')
+            ->assertSee('SEMUA JABATAN STRUKTURAL')
+            ->assertSee('SEMUA STATUS AKTIF')
+            ->assertSee('No')
+            ->assertSee('NIP')
+            ->assertSee('NIDN')
+            ->assertSee('Nama Pegawai')
+            ->assertSee('JK')
+            ->assertSee('Tempat Lahir')
+            ->assertSee('Tgl. Lahir')
+            ->assertSee('Agama')
+            ->assertSee('Alamat')
+            ->assertSee('Email')
+            ->assertSee('No. HP')
+            ->assertDontSee('<th class="text-left">Home Base</th>', false)
+            ->assertSee('Synthetic Advisor Lecturer')
+            ->assertSee('15 Januari 1980');
+
+        $this->get('/academic/rep-daftardosen?'.http_build_query([
+            'show_homebase' => '1',
+            'show_functional_position' => '1',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('Home Base')
+            ->assertSee('Jabatan Fungsional');
+
+        // 5. GET /academic/rep-rasiodosenins returns 200 with grouped Jumlah -> Dosen / MHS, Persentase, Rasio Dosen, Total, 1 :
+        $this->get('/academic/rep-rasiodosenins?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('Rasio Dosen Periode')
+            ->assertSee('Jumlah')
+            ->assertSee('Dosen')
+            ->assertSee('MHS')
+            ->assertSee('Persentase')
+            ->assertSee('Rasio Dosen')
+            ->assertSee('Total')
+            ->assertSee('1 : ');
+
+        // 6. GET /academic/rep-rekapabsendosen returns 200 with REKAP PRESENSI DOSEN, NIP, Alfa, Hadir, %, Keterangan, Ketua Prodi
+        $this->get('/academic/rep-rekapabsendosen?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'study_program_id' => $this->studyProgram->getKey(),
+            'lecture_class_id' => $this->lectureClass->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+            'repeat_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('REKAP PRESENSI DOSEN')
+            ->assertSee('NIP')
+            ->assertSee('Alfa')
+            ->assertSee('Hadir')
+            ->assertSee('%')
+            ->assertSee('Keterangan')
+            ->assertSee('A : Alfa')
+            ->assertSee('H : Hadir')
+            ->assertSee('Ketua Prodi')
+            ->assertSee('Synthetic Advisor Lecturer')
+            ->assertSee('100.00 %');
+
+        // 7. GET /academic/rep-jadwalmengajar returns 200 with all 10 headers, Total SKS, Ketua Prodi, Peserta toggle, and PDF stream
+        $this->get('/academic/rep-jadwalmengajar?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'lecturer_id' => $this->advisor->getKey(),
+            'show_participants' => '0',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('JADWAL PERKULIAHAN PERIODE')
+            ->assertSee('No')
+            ->assertSee('Kode')
+            ->assertSee('Mata Kuliah')
+            ->assertSee('SKS Ajar')
+            ->assertSee('Smt')
+            ->assertSee('Kelas')
+            ->assertSee('Program Studi')
+            ->assertSee('Hari')
+            ->assertSee('Waktu')
+            ->assertSee('Ruang')
+            ->assertSee('Total SKS')
+            ->assertSee('Ketua Prodi')
+            ->assertDontSee('<th>Peserta</th>', false)
+            ->assertSee('3.00')
+            ->assertSee('SYN101')
+            ->assertSee('Synthetic Software Engineering');
+
+        $this->get('/academic/rep-jadwalmengajar?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'lecturer_id' => $this->advisor->getKey(),
+            'show_participants' => '1',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('Peserta');
+
+        $teachingSkPdf = $this->get('/academic/rep-jadwalmengajar?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'lecturer_id' => $this->advisor->getKey(),
+            'format' => 'pdf',
+            'use_kop' => '1',
+        ]));
+        $teachingSkPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $teachingSkPdf->headers->get('content-type'));
     }
 }

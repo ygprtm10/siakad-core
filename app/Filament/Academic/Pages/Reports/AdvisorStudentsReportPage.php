@@ -30,7 +30,7 @@ class AdvisorStudentsReportPage extends Page implements HasForms
 
     protected static ?string $slug = 'repp-dpa';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 6;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
 

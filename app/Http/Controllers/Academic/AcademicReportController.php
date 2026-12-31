@@ -934,6 +934,136 @@ class AcademicReportController extends Controller
     }
 
     /**
+     * Render Laporan > Dosen > Jadwal Mengajar Semester Dosen (rep-jadwalajar).
+     */
+    public function lecturerSemesterSchedule(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'lecturer_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildLecturerSemesterScheduleData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_jadwalajar', $report);
+    }
+
+    /**
+     * Render Laporan > Dosen > Daftar Dosen (rep-daftardosen).
+     */
+    public function lecturerList(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'employee_type' => ['nullable', 'integer'],
+            'employee_type_id' => ['nullable', 'integer'],
+            'rank_grade' => ['nullable', 'integer'],
+            'rank_id' => ['nullable', 'integer'],
+            'last_education' => ['nullable', 'integer'],
+            'last_education_id' => ['nullable', 'integer'],
+            'functional_position' => ['nullable', 'integer'],
+            'functional_position_id' => ['nullable', 'integer'],
+            'structural_position' => ['nullable', 'integer'],
+            'structural_position_id' => ['nullable', 'integer'],
+            'active_status' => ['nullable', 'string', 'max:40'],
+            'employee_status_id' => ['nullable', 'string', 'max:40'],
+            'show_homebase' => ['nullable'],
+            'show_employee_type' => ['nullable'],
+            'show_rank_grade' => ['nullable'],
+            'show_last_education' => ['nullable'],
+            'show_functional_position' => ['nullable'],
+            'show_structural_position' => ['nullable'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildLecturerListReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_daftardosen', $report);
+    }
+
+    /**
+     * Render Laporan > Dosen > Rasio Dosen (rep-rasiodosenins).
+     */
+    public function lecturerRatio(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildLecturerRatioReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_rasiodosenins', $report);
+    }
+
+    /**
+     * Render Laporan > Dosen > Rekap Presensi Dosen (rep-rekapabsendosen).
+     */
+    public function lecturerAttendanceRecap(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'study_program_id' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'lecture_class_id' => ['nullable', 'integer'],
+            'lecturer_id' => ['nullable', 'integer'],
+            'start_date' => ['nullable', 'string', 'max:30'],
+            'end_date' => ['nullable', 'string', 'max:30'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+            'repeat_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildLecturerAttendanceRecapData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_rekapabsendosen', $report);
+    }
+
+    /**
+     * Render Laporan > Dosen > SK Jadwal Mengajar Dosen (rep-jadwalmengajar).
+     */
+    public function lecturerTeachingSk(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'lecturer_id' => ['nullable', 'integer'],
+            'show_participants' => ['nullable'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildLecturerTeachingSkData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_jadwalmengajar', $report);
+    }
+
+    /**
      * Stream DomPDF A4 PDF when format=pdf and DomPDF is installed, or render HTML print view.
      *
      * @param  array<string, mixed>  $report

@@ -293,6 +293,11 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->grou
     Route::get('rep-distribusikrsmhs', [AcademicReportController::class, 'krsDistribution'])->name('krs-distribution');
     Route::get('rep-cekalujian', [AcademicReportController::class, 'examBlockedStudents'])->name('exam-blocked');
     Route::get('rep-rekapedommhs', [AcademicReportController::class, 'edomRecap'])->name('edom-recap');
+    Route::get('rep-jadwalajar', [AcademicReportController::class, 'lecturerSemesterSchedule'])->name('lecturer-semester-schedule');
+    Route::get('rep-daftardosen', [AcademicReportController::class, 'lecturerList'])->name('lecturer-list');
+    Route::get('rep-rasiodosenins', [AcademicReportController::class, 'lecturerRatio'])->name('lecturer-ratio');
+    Route::get('rep-rekapabsendosen', [AcademicReportController::class, 'lecturerAttendanceRecap'])->name('lecturer-attendance-recap');
+    Route::get('rep-jadwalmengajar', [AcademicReportController::class, 'lecturerTeachingSk'])->name('lecturer-teaching-sk');
     Route::get('rep-absensi', [AcademicReportController::class, 'attendance'])->name('attendance-sheet');
     Route::get('rep-khsmahasiswa', [AcademicReportController::class, 'khs'])->name('khs');
     Route::get('rep-krsmahasiswa', [AcademicReportController::class, 'krs'])->name('krs');
