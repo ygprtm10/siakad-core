@@ -31,6 +31,7 @@ use App\Filament\Academic\Pages\Reports\GraduationYudisiumListReportPage;
 use App\Filament\Academic\Pages\Reports\KhsReportPage;
 use App\Filament\Academic\Pages\Reports\KknGradeReportPage;
 use App\Filament\Academic\Pages\Reports\KrsDistributionReportPage;
+use App\Filament\Academic\Pages\Reports\KrsRecapReportPage;
 use App\Filament\Academic\Pages\Reports\KrsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsStatusReportPage;
 use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
@@ -47,17 +48,20 @@ use App\Filament\Academic\Pages\Reports\LecturerTeachingSkReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerTeachingSksRecapReportPage;
 use App\Filament\Academic\Pages\Reports\ProposalExamScoresReportPage;
 use App\Filament\Academic\Pages\Reports\ProposalRequirementMonitoringReportPage;
+use App\Filament\Academic\Pages\Reports\QuestionnaireRecapReportPage;
 use App\Filament\Academic\Pages\Reports\QuestionnaireReportPage;
 use App\Filament\Academic\Pages\Reports\RepeatingCoursesReportPage;
 use App\Filament\Academic\Pages\Reports\SemesterScheduleReportPage;
 use App\Filament\Academic\Pages\Reports\StudentBlocksReportPage;
 use App\Filament\Academic\Pages\Reports\StudentCardReportPage;
 use App\Filament\Academic\Pages\Reports\StudentCertificateReportPage;
+use App\Filament\Academic\Pages\Reports\StudentCountByStatusReportPage;
 use App\Filament\Academic\Pages\Reports\StudentCurriculumReportPage;
 use App\Filament\Academic\Pages\Reports\StudentDiplomaReportPage;
 use App\Filament\Academic\Pages\Reports\StudentGpaReportPage;
 use App\Filament\Academic\Pages\Reports\StudentGradesReportPage;
 use App\Filament\Academic\Pages\Reports\StudentListReportPage;
+use App\Filament\Academic\Pages\Reports\StudentSemesterStatusReportPage;
 use App\Filament\Academic\Pages\Reports\StudentTranscriptReportPage;
 use App\Filament\Academic\Pages\Reports\StudyDurationReportPage;
 use App\Filament\Academic\Pages\Reports\StudyProgramCurriculumReportPage;
@@ -97,6 +101,7 @@ use App\Models\Academic\LectureClassSessionLecturer;
 use App\Models\Academic\LectureClassSessionStudentAttendance;
 use App\Models\Academic\LectureClassStudentScore;
 use App\Models\Academic\LectureClassWeeklySchedule;
+use App\Models\Academic\QuestionnaireAnswer;
 use App\Models\Academic\QuestionnaireQuestion;
 use App\Models\Academic\Student;
 use App\Models\Academic\StudentConsultationNote;
@@ -118,6 +123,7 @@ use App\Models\Academic\YudisiumPeriod;
 use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\RefGradeComponent;
 use App\Models\Reference\RefLearningSystem;
+use App\Models\Reference\RefUniversityEducationLevel;
 use App\Models\Reference\StudyProgram;
 use App\Models\User;
 use App\Services\Academic\TransferStudentService;
@@ -4839,5 +4845,440 @@ class AcademicReportsSmokeTest extends TestCase
         ]));
         $gradeLockPdf->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $gradeLockPdf->headers->get('content-type'));
+    }
+
+    public function test_laporan_administrasi_sidebar_ordering_filter_pages_and_all_four_reports_end_to_end(): void
+    {
+        // Strictly synthetic records for Laporan > Administrasi items 1..4 (zero real PII)
+        $adminPeriod = AcademicPeriod::query()->create([
+            'code' => '20281',
+            'name' => '2028 Administrasi Sintetik',
+            'academic_year' => '2028/2029',
+            'semester_type' => 1,
+            'is_active' => false,
+        ]);
+
+        $learningSystem = RefLearningSystem::query()->first()
+            ?? RefLearningSystem::query()->create(['code' => 'REG', 'name' => 'Reguler']);
+
+        $curriculum = Curriculum::query()->withoutUnitScope()->firstOrFail();
+
+        // Create an isolated synthetic study program under the existing faculty for exact KRS & status counts
+        $isolatedProgram = StudyProgram::query()->withoutUnitScope()->create([
+            'faculty_id' => $this->studyProgram->faculty_id,
+            'code' => 'SYN-ADM',
+            'name' => 'Synthetic Administration Engineering',
+            'degree_level' => 'S1',
+            'is_active' => true,
+        ]);
+
+        $adminCourse = Course::query()->withoutUnitScope()->create([
+            'study_program_id' => $isolatedProgram->getKey(),
+            'curriculum_year' => '2026',
+            'code' => 'SYN801',
+            'name' => 'Synthetic Administration Seminar',
+            'theory_credits' => 3,
+            'practice_credits' => 0,
+            'total_credits' => 3,
+            'credits' => 3.00,
+            'is_active' => true,
+        ]);
+
+        $adminClass = LectureClass::query()->withoutUnitScope()->create([
+            'ref_academic_period_id' => $adminPeriod->getKey(),
+            'study_program_id' => $isolatedProgram->getKey(),
+            'curriculum_year' => '2026',
+            'course_id' => $adminCourse->getKey(),
+            'name' => 'ADM-A',
+            'lecture_system_id' => $learningSystem->getKey(),
+            'capacity' => 40,
+            'enrolled_count' => 3,
+            'meeting_count' => 16,
+        ]);
+
+        $this->advisor->update([
+            'homebase_program_id' => $isolatedProgram->getKey(),
+            'homebase_type' => Employee::HOMEBASE_TYPE_STUDY_PROGRAM,
+            'homebase_id' => $isolatedProgram->getKey(),
+        ]);
+
+        LectureClassLecturer::query()->create([
+            'lecture_class_id' => $adminClass->getKey(),
+            'employee_id' => $this->advisor->getKey(),
+            'sort_order' => 1,
+        ]);
+
+        // 4 synthetic students in isolatedProgram:
+        // - 2 taken + valid (cohort 2026, 2027)
+        // - 1 taken + unvalid (cohort 2027)
+        // - 1 not taken (cohort 2028)
+        $studentSpecs = [
+            ['nim' => '2028810001', 'name' => 'Synthetic Admin Valid One', 'cohort' => 2026, 'krs' => StudentSemesterStatus::KRS_APPROVED, 'enroll' => true, 'ips' => 3.75, 'sks' => 20, 'passed' => 40],
+            ['nim' => '2028810002', 'name' => 'Synthetic Admin Valid Two', 'cohort' => 2027, 'krs' => StudentSemesterStatus::KRS_APPROVED, 'enroll' => true, 'ips' => 3.50, 'sks' => 18, 'passed' => 36],
+            ['nim' => '2028810003', 'name' => 'Synthetic Admin Pending One', 'cohort' => 2027, 'krs' => StudentSemesterStatus::KRS_PENDING, 'enroll' => true, 'ips' => 3.10, 'sks' => 15, 'passed' => 30],
+            ['nim' => '2028810004', 'name' => 'Synthetic Admin Empty One', 'cohort' => 2028, 'krs' => StudentSemesterStatus::KRS_NOT_SUBMITTED, 'enroll' => false, 'ips' => 0.00, 'sks' => 0, 'passed' => 0],
+        ];
+
+        $firstEnrollment = null;
+
+        foreach ($studentSpecs as $idx => $spec) {
+            $u = User::factory()->create([
+                'name' => $spec['name'],
+                'username' => $spec['nim'],
+                'email' => "synthetic.adm.{$idx}@campus.test",
+                'locale' => 'id',
+                'is_active' => true,
+            ]);
+
+            $stu = Student::query()->withoutUnitScope()->create([
+                'user_id' => $u->getKey(),
+                'study_program_id' => $isolatedProgram->getKey(),
+                'curriculum_id' => $curriculum->getKey(),
+                'entry_period_id' => $adminPeriod->getKey(),
+                'advisor_lecturer_id' => $this->advisor->getKey(),
+                'academic_advisor_id' => $this->advisor->getKey(),
+                'lecture_system_id' => $learningSystem->getKey(),
+                'nim' => $spec['nim'],
+                'full_name' => $spec['name'],
+                'gender' => 'L',
+                'cohort_year' => $spec['cohort'],
+                'curriculum_year' => '2026',
+                'status' => 'active',
+                'status_code' => 'A',
+            ]);
+
+            StudentSemesterStatus::query()->create([
+                'student_id' => $stu->getKey(),
+                'ref_academic_period_id' => $adminPeriod->getKey(),
+                'advisor_employee_id' => $this->advisor->getKey(),
+                'semester_number' => 3,
+                'status' => StudentSemesterStatus::STATUS_ACTIVE,
+                'status_code' => 'A',
+                'krs_status' => $spec['krs'],
+                'semester_credits' => $spec['sks'],
+                'max_credit_limit' => 24,
+                'total_credits' => $spec['passed'] + $spec['sks'],
+                'passed_credits' => $spec['passed'],
+                'ips' => $spec['ips'],
+                'ipk' => $spec['ips'],
+            ]);
+
+            if ($spec['enroll']) {
+                $enrollment = LectureClassEnrollment::query()->create([
+                    'lecture_class_id' => $adminClass->getKey(),
+                    'student_id' => $stu->getKey(),
+                    'student_nim' => $stu->nim,
+                    'student_name' => $stu->full_name,
+                    'study_program_id' => $isolatedProgram->getKey(),
+                    'entry_year' => (string) $spec['cohort'],
+                ]);
+                $firstEnrollment ??= $enrollment;
+            }
+        }
+
+        // Questionnaire scale options, 1 scale question, 1 open question, and synthetic responses + feedback
+        $category = EdomCategory::query()->firstOrCreate(
+            ['name' => 'Synthetic Evaluation Category'],
+            ['sort_order' => 1],
+        );
+
+        $educationLevel = RefUniversityEducationLevel::query()->first()
+            ?? RefUniversityEducationLevel::query()->create([
+                'degree_code' => 'S1',
+                'degree_name' => 'Strata 1',
+            ]);
+
+        foreach ([1 => 'Kurang', 2 => 'Cukup', 3 => 'Baik', 4 => 'Sangat Baik'] as $score => $label) {
+            QuestionnaireAnswer::query()->create([
+                'ref_academic_period_id' => $adminPeriod->getKey(),
+                'education_level_id' => $educationLevel->getKey(),
+                'sort_order' => $score,
+                'label' => $label,
+                'score' => $score,
+            ]);
+        }
+
+        $scaleQuestion = QuestionnaireQuestion::query()->create([
+            'ref_academic_period_id' => $adminPeriod->getKey(),
+            'edom_category_id' => $category->getKey(),
+            'category' => $category->name,
+            'question_type' => QuestionnaireQuestion::TYPE_SCALE,
+            'is_essay' => false,
+            'question_text' => 'Synthetic evaluation clarity question',
+            'sort_order' => 1,
+            'is_active' => true,
+        ]);
+
+        $openQuestion = QuestionnaireQuestion::query()->create([
+            'ref_academic_period_id' => $adminPeriod->getKey(),
+            'edom_category_id' => $category->getKey(),
+            'category' => $category->name,
+            'question_type' => QuestionnaireQuestion::TYPE_OPEN,
+            'is_essay' => true,
+            'question_text' => 'Synthetic open feedback prompt',
+            'sort_order' => 2,
+            'is_active' => true,
+        ]);
+
+        $this->assertNotNull($firstEnrollment);
+
+        LectureClassQuestionnaireAnswer::query()->create([
+            'lecture_class_id' => $adminClass->getKey(),
+            'employee_id' => $this->advisor->getKey(),
+            'lecture_class_enrollment_id' => $firstEnrollment->getKey(),
+            'questionnaire_question_id' => $scaleQuestion->getKey(),
+            'score' => 4,
+            'submitted_at' => now(),
+        ]);
+
+        LectureClassQuestionnaireAnswer::query()->create([
+            'lecture_class_id' => $adminClass->getKey(),
+            'employee_id' => $this->advisor->getKey(),
+            'lecture_class_enrollment_id' => $firstEnrollment->getKey(),
+            'questionnaire_question_id' => $openQuestion->getKey(),
+            'score' => null,
+            'answer_text' => 'Synthetic constructive lecture feedback sample.',
+            'submitted_at' => now(),
+        ]);
+
+        // 1. Sidebar ordering on GET /academic: all 7 top-level Laporan groups + Administrasi items 1..4
+        $sidebarResponse = $this->get('/academic')->assertOk();
+        $sidebarHtml = (string) $sidebarResponse->getContent();
+        $laporanPos = strpos($sidebarHtml, 'Laporan Manual');
+        $this->assertNotFalse($laporanPos, 'Laporan Manual must appear in /academic sidebar.');
+        $laporanHtml = substr($sidebarHtml, $laporanPos);
+
+        $expectedTopGroups = [
+            'Laporan Manual',
+            'Mahasiswa',
+            'Perkuliahan',
+            'Dosen',
+            'Tingkat Akhir',
+            'Nilai',
+            'Administrasi',
+        ];
+        $prevPos = -1;
+        foreach ($expectedTopGroups as $groupLabel) {
+            $pos = strpos($laporanHtml, $groupLabel, max(0, $prevPos + 1));
+            $this->assertNotFalse($pos, "Expected top-level Laporan group [{$groupLabel}] in exact order.");
+            $this->assertGreaterThan($prevPos, $pos, "Expected [{$groupLabel}] after previous Laporan group.");
+            $prevPos = $pos;
+        }
+
+        $sidebarResponse->assertSeeInOrder([
+            'Rekap Kuesioner',
+            'Rekap KRS',
+            'Status Semester Mahasiswa',
+            'Jumlah Mahasiswa Per Status',
+        ]);
+
+        // 2. All 3 new filter pages + upgraded Status Semester Mahasiswa return 200 & validate cohort_end >= cohort_start
+        $this->get('/academic/repp-rekapangket')
+            ->assertOk()
+            ->assertSee('Rekap Kuesioner')
+            ->assertSee('Homebase Dosen')
+            ->assertSee('Periode Akademik')
+            ->assertSee('Dosen')
+            ->assertSee('Tampilkan')
+            ->assertSee('Lihat di Tab Baru');
+
+        Livewire::test(QuestionnaireRecapReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        $this->get('/academic/repp-rekapkrs')
+            ->assertOk()
+            ->assertSee('Rekap KRS')
+            ->assertSee('Periode Akademik')
+            ->assertSee('Program Studi');
+
+        Livewire::test(KrsRecapReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        $this->get('/academic/repp-statussemester')
+            ->assertOk()
+            ->assertSee('Status Semester Mahasiswa')
+            ->assertSee('Tampilkan')
+            ->assertSee('Lihat di Tab Baru');
+
+        Livewire::test(StudentSemesterStatusReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        $this->get('/academic/repp-statusmhs5thn')
+            ->assertOk()
+            ->assertSee('Jumlah Mahasiswa Per Status')
+            ->assertSee('Unit Kerja')
+            ->assertSee('Status Mahasiswa')
+            ->assertSee('Angkatan Mulai')
+            ->assertSee('Angkatan Sampai');
+
+        // Reject cohort_end < cohort_start on repp-statusmhs5thn
+        Livewire::test(StudentCountByStatusReportPage::class)
+            ->fillForm([
+                'cohort_start' => '2028',
+                'cohort_end' => '2026',
+            ])
+            ->call('openInNewTab')
+            ->assertHasFormErrors(['cohort_end']);
+
+        Livewire::test(StudentCountByStatusReportPage::class)
+            ->fillForm([
+                'cohort_start' => '2026',
+                'cohort_end' => '2028',
+            ])
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        // 3. GET /academic/rep-rekapangket returns 200 (HTML + PDF)
+        $this->get('/academic/rep-rekapangket?'.http_build_query([
+            'homebase_unit_key' => 'prodi:'.$isolatedProgram->getKey(),
+            'academic_period_id' => $adminPeriod->getKey(),
+            'lecturer_id' => $this->advisor->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN REKAP KUESIONER')
+            ->assertSee('Synthetic Administration Seminar (ADM-A)')
+            ->assertSee('Total Jawaban')
+            ->assertSee('Total Skor')
+            ->assertSee('Nilai Total')
+            ->assertSee('Rata-Rata Total')
+            ->assertSee('Predikat')
+            ->assertSee('Kritik &amp; Saran', false)
+            ->assertSee('Synthetic constructive lecture feedback sample.');
+
+        $rekapAngketPdf = $this->get('/academic/rep-rekapangket?'.http_build_query([
+            'homebase_unit_key' => 'prodi:'.$isolatedProgram->getKey(),
+            'academic_period_id' => $adminPeriod->getKey(),
+            'lecturer_id' => $this->advisor->getKey(),
+            'format' => 'pdf',
+            'use_kop' => '1',
+        ]));
+        $rekapAngketPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $rekapAngketPdf->headers->get('content-type'));
+
+        // 4. GET /academic/rep-rekapkrs returns 200 (grouped headers + verified synthetic counts & percentages)
+        $this->get('/academic/rep-rekapkrs?'.http_build_query([
+            'academic_period_id' => $adminPeriod->getKey(),
+            'study_program_id' => 'prodi:'.$isolatedProgram->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN REKAP KRS')
+            ->assertSee('SUDAH KRS')
+            ->assertSee('SUDAH VALID')
+            ->assertSee('BELUM VALID')
+            ->assertSee('BELUM KRS')
+            ->assertSee('TOTAL KESELURUHAN')
+            ->assertSee('PERSENTASE (%)')
+            ->assertSee('S1 - Synthetic Administration Engineering')
+            ->assertSee('50%')
+            ->assertSee('25%')
+            ->assertSee('100%');
+
+        $krsRecapData = app(\App\Services\Academic\AcademicReportService::class)->buildKrsRecapReportData([
+            'academic_period_id' => $adminPeriod->getKey(),
+            'study_program_id' => 'prodi:'.$isolatedProgram->getKey(),
+        ]);
+        $this->assertSame(2, $krsRecapData['totals']['sum_taken_valid']);
+        $this->assertSame(1, $krsRecapData['totals']['sum_taken_unvalid']);
+        $this->assertSame(1, $krsRecapData['totals']['sum_not_taken']);
+        $this->assertSame(4, $krsRecapData['totals']['grand_total']);
+        $this->assertSame('50%', $krsRecapData['percentages']['pct_taken_valid']);
+        $this->assertSame('25%', $krsRecapData['percentages']['pct_taken_unvalid']);
+        $this->assertSame('25%', $krsRecapData['percentages']['pct_not_taken']);
+        $this->assertSame('100%', $krsRecapData['percentages']['pct_total']);
+
+        // 5. GET /academic/rep-statussemester returns 200 (all 14 headers + HTML + PDF)
+        $this->get('/academic/rep-statussemester?'.http_build_query([
+            'unit_key' => 'prodi:'.$isolatedProgram->getKey(),
+            'academic_period_id' => $adminPeriod->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN STATUS SEMESTER MAHASISWA')
+            ->assertSeeInOrder([
+                'No.',
+                'NIM',
+                'Nama',
+                'Angkatan',
+                'Sistem Kuliah',
+                'Dosen Wali',
+                'Semester',
+                'Status Semester',
+                'Status KRS',
+                'SKS',
+                'Batas SKS',
+                'SKS Tempuh',
+                'SKS Lulus',
+                'IPS',
+            ])
+            ->assertSee('2028810001')
+            ->assertSee('Synthetic Admin Valid One')
+            ->assertSee('Terisi dan Disetujui')
+            ->assertSee('Terisi Belum Disetujui')
+            ->assertSee('Belum Terisi')
+            ->assertSee('3.75');
+
+        $statusSemPdf = $this->get('/academic/rep-statussemester?'.http_build_query([
+            'unit_key' => 'prodi:'.$isolatedProgram->getKey(),
+            'academic_period_id' => $adminPeriod->getKey(),
+            'format' => 'pdf',
+            'use_kop' => '1',
+        ]));
+        $statusSemPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $statusSemPdf->headers->get('content-type'));
+
+        // 6. GET /academic/rep-statusmhs5thn returns 200 (multi-year ANGKATAN headers + Jumlah Total + PDF)
+        $this->get('/academic/rep-statusmhs5thn?'.http_build_query([
+            'unit_key' => 'prodi:'.$isolatedProgram->getKey(),
+            'academic_period_id' => $adminPeriod->getKey(),
+            'student_status' => 'A',
+            'cohort_start' => '2026',
+            'cohort_end' => '2028',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('REKAP MAHASISWA BERDASARKAN STATUS')
+            ->assertSee('FAKULTAS-JURUSAN')
+            ->assertSee('ANGKATAN')
+            ->assertSeeInOrder(['2026', '2027', '2028'])
+            ->assertSee('Synthetic Administration Engineering')
+            ->assertSee('Jumlah Total');
+
+        $countData = app(\App\Services\Academic\AcademicReportService::class)->buildStudentCountByStatusReportData([
+            'unit_key' => 'prodi:'.$isolatedProgram->getKey(),
+            'academic_period_id' => $adminPeriod->getKey(),
+            'student_status' => 'A',
+            'cohort_start' => '2026',
+            'cohort_end' => '2028',
+        ]);
+        $this->assertSame([2026, 2027, 2028], $countData['cohort_years']);
+        $this->assertCount(1, $countData['rows']);
+        $this->assertSame([1, 2, 1], $countData['rows'][0]['year_counts']);
+        $this->assertSame(4, $countData['rows'][0]['row_total']);
+        $this->assertSame(4, $countData['grand_total']);
+
+        $statusCountPdf = $this->get('/academic/rep-statusmhs5thn?'.http_build_query([
+            'unit_key' => 'prodi:'.$isolatedProgram->getKey(),
+            'academic_period_id' => $adminPeriod->getKey(),
+            'student_status' => 'A',
+            'cohort_start' => '2026',
+            'cohort_end' => '2028',
+            'format' => 'pdf',
+            'use_kop' => '1',
+        ]));
+        $statusCountPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $statusCountPdf->headers->get('content-type'));
     }
 }

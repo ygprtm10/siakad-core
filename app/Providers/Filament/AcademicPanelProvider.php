@@ -42,6 +42,7 @@ use App\Filament\Academic\Pages\Reports\KmGradesByClassReportPage;
 use App\Filament\Academic\Pages\Reports\KmGradesByStudentReportPage;
 use App\Filament\Academic\Pages\Reports\KmStudentKrsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsDistributionReportPage;
+use App\Filament\Academic\Pages\Reports\KrsRecapReportPage;
 use App\Filament\Academic\Pages\Reports\KrsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsStatusReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerAttendanceFillReportPage;
@@ -59,6 +60,7 @@ use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
 use App\Filament\Academic\Pages\Reports\ManualReportPage;
 use App\Filament\Academic\Pages\Reports\ProposalExamScoresReportPage;
 use App\Filament\Academic\Pages\Reports\ProposalRequirementMonitoringReportPage;
+use App\Filament\Academic\Pages\Reports\QuestionnaireRecapReportPage;
 use App\Filament\Academic\Pages\Reports\QuestionnaireReportPage;
 use App\Filament\Academic\Pages\Reports\RepeatingCoursesReportPage;
 use App\Filament\Academic\Pages\Reports\SemesterScheduleReportPage;
@@ -69,6 +71,7 @@ use App\Filament\Academic\Pages\Reports\StudentAchievementRecapReportPage;
 use App\Filament\Academic\Pages\Reports\StudentBlocksReportPage;
 use App\Filament\Academic\Pages\Reports\StudentCardReportPage;
 use App\Filament\Academic\Pages\Reports\StudentCertificateReportPage;
+use App\Filament\Academic\Pages\Reports\StudentCountByStatusReportPage;
 use App\Filament\Academic\Pages\Reports\StudentCurriculumReportPage;
 use App\Filament\Academic\Pages\Reports\StudentDiplomaReportPage;
 use App\Filament\Academic\Pages\Reports\StudentGpaReportPage;
@@ -523,7 +526,10 @@ class AcademicPanelProvider extends PanelProvider
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))
                     ->icon(Heroicon::OutlinedFolderOpen)
                     ->sort(7)
-                    ->visible(static fn (): bool => StudentSemesterStatusReportPage::canAccess()
+                    ->visible(static fn (): bool => QuestionnaireRecapReportPage::canAccess()
+                        || KrsRecapReportPage::canAccess()
+                        || StudentSemesterStatusReportPage::canAccess()
+                        || StudentCountByStatusReportPage::canAccess()
                         || StudentProgramRecapReportPage::canAccess()
                         || StudentAcademicStatusReportPage::canAccess()),
             ])

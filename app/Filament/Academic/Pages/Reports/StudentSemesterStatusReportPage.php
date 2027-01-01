@@ -3,21 +3,20 @@
 namespace App\Filament\Academic\Pages\Reports;
 
 use App\Filament\Academic\Pages\Reports\Concerns\InteractsWithClassReportPage;
-use App\Services\Academic\AcademicAdminReportService;
-use App\Services\Academic\AcademicClassReportService;
+use App\Services\Academic\AcademicReportService;
 use App\Services\Academic\SemesterStatusService;
 use BackedEnum;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Pages\Page;
-use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 
 /**
- * Report filter page for Laporan > Administrasi > Status Semester Mahasiswa (repp-statussemester).
+ * Upgraded report filter page for Laporan > Administrasi > Status Semester Mahasiswa
+ * (slug: repp-statussemester, sort: 3 -> /academic/rep-statussemester).
  *
  * @property-read Schema $form
  */
@@ -27,7 +26,7 @@ class StudentSemesterStatusReportPage extends Page implements HasForms
 
     protected static ?string $slug = 'repp-statussemester';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 3;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
 
@@ -50,36 +49,34 @@ class StudentSemesterStatusReportPage extends Page implements HasForms
 
     public function mount(): void
     {
-        $service = app(SemesterStatusService::class);
-        $periodOptions = $service->getAcademicPeriodOptions();
-        $unitOptions = $service->getUnitFilterOptions();
-        $entryYearOptions = $service->getEntryYearOptions();
+        $reportService = app(AcademicReportService::class);
+        $periodOptions = $reportService->getAcademicPeriodOptions();
+        $unitOptions = $reportService->getHierarchicalUnitOptions();
+        $entryYearOptions = $reportService->getCohortYearOptions();
 
-        $queryPeriod = request()->query('period_id');
+        $queryPeriod = request()->query('academic_period_id') ?? request()->query('period_id');
         $periodId = is_numeric($queryPeriod) && array_key_exists((int) $queryPeriod, $periodOptions)
             ? (int) $queryPeriod
-            : $service->resolveDefaultAcademicPeriodId();
+            : $reportService->resolveDefaultAcademicPeriodId();
 
-        $queryUnit = request()->query('unit');
+        $queryUnit = request()->query('unit_key') ?? request()->query('unit');
         $unitKey = is_string($queryUnit) && array_key_exists($queryUnit, $unitOptions)
             ? $queryUnit
-            : null;
+            : $reportService->resolveDefaultUnitKey();
 
         $queryEntryYear = request()->query('entry_year');
-        $defaultEntryYear = array_key_exists('2026', $entryYearOptions) ? '2026' : null;
         $entryYear = is_string($queryEntryYear) && $queryEntryYear !== '' && array_key_exists($queryEntryYear, $entryYearOptions)
             ? $queryEntryYear
-            : $defaultEntryYear;
+            : null;
 
         $this->form->fill([
-            'period_id' => $periodId,
-            'unit' => $unitKey,
+            'unit_key' => $unitKey,
+            'academic_period_id' => $periodId,
             'entry_year' => $entryYear,
-            'status' => null,
-            'has_krs' => false,
-            'krs_approved' => false,
-            'show_contact' => false,
-            'limit' => 'all',
+            'semester_status' => null,
+            'krs_status' => null,
+            'study_system' => null,
+            'per_page' => '25',
             'format' => 'html',
             'use_kop' => true,
         ]);
@@ -92,59 +89,67 @@ class StudentSemesterStatusReportPage extends Page implements HasForms
             ->inlineLabel()
             ->columns(1)
             ->components([
-                Select::make('period_id')
-                    ->label(__('academic.reports.student_semester_status.fields.period'))
-                    ->options(static fn (): array => app(SemesterStatusService::class)->getAcademicPeriodOptions())
-                    ->searchable()
-                    ->native(false),
-                Select::make('unit')
-                    ->label(__('academic.reports.student_semester_status.fields.unit'))
-                    ->options(static fn (): array => app(SemesterStatusService::class)->getUnitFilterOptions())
-                    ->placeholder(__('academic.reports.student_semester_status.placeholders.unit'))
+                Select::make('unit_key')
+                    ->label(__('academic_reports.student_semester_status.fields.unit'))
+                    ->options(static fn (): array => app(AcademicReportService::class)->getHierarchicalUnitOptions())
                     ->searchable()
                     ->native(false)
                     ->required(),
+
+                Select::make('academic_period_id')
+                    ->label(__('academic_reports.student_semester_status.fields.academic_period'))
+                    ->options(static fn (): array => app(AcademicReportService::class)->getAcademicPeriodOptions())
+                    ->searchable()
+                    ->native(false)
+                    ->required(),
+
                 Select::make('entry_year')
-                    ->label(__('academic.reports.student_semester_status.fields.entry_year'))
-                    ->options(static fn (): array => app(SemesterStatusService::class)->getEntryYearOptions())
-                    ->placeholder(__('academic.reports.student_semester_status.placeholders.entry_year'))
+                    ->label(__('academic_reports.student_semester_status.fields.entry_year'))
+                    ->options(static fn (): array => app(AcademicReportService::class)->getCohortYearOptions())
+                    ->placeholder(__('academic_reports.student_semester_status.placeholders.entry_year'))
                     ->searchable()
                     ->native(false)
                     ->nullable(),
-                Select::make('status')
-                    ->label(__('academic.reports.student_semester_status.fields.status'))
+
+                Select::make('semester_status')
+                    ->label(__('academic_reports.student_semester_status.fields.semester_status'))
                     ->options(static fn (): array => SemesterStatusService::semesterStatusOptions())
-                    ->placeholder(__('academic.reports.student_semester_status.placeholders.status'))
+                    ->placeholder(__('academic_reports.student_semester_status.placeholders.semester_status'))
                     ->searchable()
                     ->native(false)
                     ->nullable(),
-                Checkbox::make('has_krs')
-                    ->label(__('academic.reports.student_semester_status.fields.has_krs'))
-                    ->default(false),
-                Checkbox::make('krs_approved')
-                    ->label(__('academic.reports.student_semester_status.fields.krs_approved'))
-                    ->default(false),
-                Checkbox::make('show_contact')
-                    ->label(__('academic.reports.student_semester_status.fields.show_contact'))
-                    ->default(false),
-                Section::make(__('academic.reports.student_semester_status.sections.student_detail'))
-                    ->compact()
-                    ->schema([
-                        Select::make('limit')
-                            ->label(__('academic.reports.student_semester_status.fields.limit'))
-                            ->options(static fn (): array => AcademicAdminReportService::studentLimitOptions())
-                            ->placeholder(__('academic.reports.student_semester_status.placeholders.limit'))
-                            ->native(false)
-                            ->nullable(),
-                    ]),
+
+                Select::make('krs_status')
+                    ->label(__('academic_reports.student_semester_status.fields.krs_status'))
+                    ->options(static fn (): array => AcademicReportService::studentSemesterKrsStatusOptions())
+                    ->placeholder(__('academic_reports.student_semester_status.placeholders.krs_status'))
+                    ->native(false)
+                    ->nullable(),
+
+                Select::make('study_system')
+                    ->label(__('academic_reports.student_semester_status.fields.study_system'))
+                    ->options(static fn (): array => app(AcademicReportService::class)->getLectureSystemOptions())
+                    ->placeholder(__('academic_reports.student_semester_status.placeholders.study_system'))
+                    ->searchable()
+                    ->native(false)
+                    ->nullable(),
+
+                Select::make('per_page')
+                    ->label(__('academic_reports.student_semester_status.fields.per_page'))
+                    ->options(static fn (): array => AcademicReportService::studentSemesterPerPageOptions())
+                    ->default('25')
+                    ->native(false)
+                    ->required(),
+
                 Select::make('format')
-                    ->label(__('academic.reports.common.fields.format'))
-                    ->options(static fn (): array => AcademicClassReportService::formatOptions())
+                    ->label(__('academic_reports.student_semester_status.fields.format'))
+                    ->options(static fn (): array => AcademicReportService::formatOptions())
                     ->default('html')
                     ->native(false)
                     ->required(),
+
                 Checkbox::make('use_kop')
-                    ->label(__('academic.reports.common.fields.use_kop'))
+                    ->label(__('academic_reports.common.fields.use_kop_checkbox'))
                     ->default(true),
             ]);
     }
@@ -152,18 +157,17 @@ class StudentSemesterStatusReportPage extends Page implements HasForms
     protected function buildReportUrl(array $state): string
     {
         $params = array_filter([
-            'period_id' => $state['period_id'] ?? null,
-            'unit' => $state['unit'] ?? null,
+            'unit_key' => $state['unit_key'] ?? null,
+            'academic_period_id' => $state['academic_period_id'] ?? null,
             'entry_year' => $state['entry_year'] ?? null,
-            'status' => $state['status'] ?? null,
-            'has_krs' => ! empty($state['has_krs']) ? '1' : '0',
-            'krs_approved' => ! empty($state['krs_approved']) ? '1' : '0',
-            'show_contact' => ! empty($state['show_contact']) ? '1' : '0',
-            'limit' => $state['limit'] ?? 'all',
+            'semester_status' => $state['semester_status'] ?? null,
+            'krs_status' => $state['krs_status'] ?? null,
+            'study_system' => $state['study_system'] ?? null,
+            'per_page' => $state['per_page'] ?? '25',
             'format' => $state['format'] ?? 'html',
             'use_kop' => ! empty($state['use_kop']) ? '1' : '0',
         ], static fn (mixed $value): bool => $value !== null && $value !== '');
 
-        return route('academic.reports.semester-status', $params);
+        return route('academic.reports.student-semester-status', $params);
     }
 }

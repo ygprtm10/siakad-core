@@ -25,7 +25,7 @@ class StudentAcademicStatusReportPage extends Page implements HasForms
 
     protected static ?string $slug = 'repp-statusmhs';
 
-    protected static ?int $navigationSort = 3;
+    protected static ?int $navigationSort = 6;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUsers;
 

@@ -2113,6 +2113,120 @@ class AcademicReportController extends Controller
     }
 
     /**
+     * Render Laporan > Administrasi > Rekap Kuesioner (GET /academic/rep-rekapangket).
+     */
+    public function questionnaireRecap(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'homebase_unit_key' => ['nullable', 'string', 'max:100'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'lecturer_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildQuestionnaireRecapReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_rekapangket', $report);
+    }
+
+    /**
+     * Render Laporan > Administrasi > Rekap KRS (GET /academic/rep-rekapkrs).
+     */
+    public function krsRecap(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'study_program_id' => ['nullable', 'string', 'max:100'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildKrsRecapReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_rekapkrs', $report);
+    }
+
+    /**
+     * Render upgraded Laporan > Administrasi > Status Semester Mahasiswa (GET /academic/rep-statussemester).
+     */
+    public function studentSemesterStatus(Request $request): Response|StreamedResponse
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'study_program_id' => ['nullable', 'string', 'max:100'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'semester_status' => ['nullable', 'string', 'max:40'],
+            'status' => ['nullable', 'string', 'max:40'],
+            'krs_status' => ['nullable', 'string', 'max:30'],
+            'has_krs' => ['nullable'],
+            'krs_approved' => ['nullable'],
+            'study_system' => ['nullable', 'integer'],
+            'lecture_system_id' => ['nullable', 'integer'],
+            'per_page' => ['nullable', 'string', 'max:20'],
+            'limit' => ['nullable', 'string', 'max:20'],
+            'format' => ['nullable', 'in:html,pdf,xlsx'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildStudentSemesterStatusReportData(array_merge($request->query(), $validated));
+
+        if (strtolower((string) $request->query('format', 'html')) === 'xlsx') {
+            return $this->classReportService->streamExcelExport(
+                (string) $report['title'],
+                (array) ($report['excel_headers'] ?? []),
+                (array) ($report['excel_rows'] ?? []),
+                ((string) ($report['filename_slug'] ?? 'status-semester-mahasiswa')).'.xlsx',
+            );
+        }
+
+        return $this->respond($request, 'academic.reports.rep_statussemester', $report);
+    }
+
+    /**
+     * Render Laporan > Administrasi > Jumlah Mahasiswa Per Status (GET /academic/rep-statusmhs5thn).
+     */
+    public function studentCountByStatus(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'student_status' => ['nullable', 'string', 'max:50'],
+            'cohort_start' => ['nullable', 'integer', 'min:1990', 'max:2100'],
+            'cohort_end' => ['nullable', 'integer', 'min:1990', 'max:2100', 'gte:cohort_start'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildStudentCountByStatusReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_statusmhs5thn', $report);
+    }
+
+    /**
      * Stream DomPDF A4 PDF when format=pdf and DomPDF is installed, or render HTML print view.
      *
      * @param  array<string, mixed>  $report

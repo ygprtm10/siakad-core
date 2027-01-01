@@ -26,7 +26,7 @@ class StudentProgramRecapReportPage extends Page implements HasForms
 
     protected static ?string $slug = 'repp-rekapmhsprodi';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 5;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChartBar;
 
