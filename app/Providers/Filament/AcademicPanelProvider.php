@@ -30,6 +30,7 @@ use App\Filament\Academic\Pages\Reports\FinalThesisSupervisionReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisTotalStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\GradeConversionReportPage;
 use App\Filament\Academic\Pages\Reports\GradeDistributionReportPage;
+use App\Filament\Academic\Pages\Reports\GraduationBookReportPage;
 use App\Filament\Academic\Pages\Reports\GraduationYudisiumListReportPage;
 use App\Filament\Academic\Pages\Reports\KhsReportPage;
 use App\Filament\Academic\Pages\Reports\KmGradesByClassReportPage;
@@ -51,6 +52,7 @@ use App\Filament\Academic\Pages\Reports\LecturerTeachingSkReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerTeachingSksRecapReportPage;
 use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
 use App\Filament\Academic\Pages\Reports\ManualReportPage;
+use App\Filament\Academic\Pages\Reports\ProposalExamScoresReportPage;
 use App\Filament\Academic\Pages\Reports\QuestionnaireReportPage;
 use App\Filament\Academic\Pages\Reports\RepeatingCoursesReportPage;
 use App\Filament\Academic\Pages\Reports\SemesterScheduleReportPage;
@@ -73,6 +75,7 @@ use App\Filament\Academic\Pages\Reports\StudyProgramCurriculumReportPage;
 use App\Filament\Academic\Pages\Reports\SupportingActivityReportPage;
 use App\Filament\Academic\Pages\Reports\TemporaryTranscriptReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisAdvisorRecapReportPage;
+use App\Filament\Academic\Pages\Reports\ThesisLecturerDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisProposalListReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisProposalMinutesReportPage;
 use App\Filament\Academic\Pages\Reports\TransferStudentsReportPage;
@@ -482,8 +485,11 @@ class AcademicPanelProvider extends PanelProvider
                         || GraduationYudisiumListReportPage::canAccess()
                         || YudisiumListReportPage::canAccess()
                         || ThesisAdvisorRecapReportPage::canAccess()
+                        || FinalThesisMinutesReportPage::canAccess()
                         || ThesisProposalMinutesReportPage::canAccess()
-                        || FinalThesisMinutesReportPage::canAccess()),
+                        || GraduationBookReportPage::canAccess()
+                        || ThesisLecturerDistributionReportPage::canAccess()
+                        || ProposalExamScoresReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.reports.parents.nilai'))
                     ->key('academic.laporan.nilai')
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))

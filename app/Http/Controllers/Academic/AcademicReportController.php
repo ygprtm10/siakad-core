@@ -1577,6 +1577,176 @@ class AcademicReportController extends Controller
     }
 
     /**
+     * Render Laporan > Tingkat Akhir > Rekap Bimbingan TA (rep-rekappembimbingta).
+     */
+    public function thesisAdvisorRecap(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'cohort_year' => ['nullable', 'string', 'max:10'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildThesisAdvisorRecapReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_rekappembimbingta', $report);
+    }
+
+    /**
+     * Render Laporan > Tingkat Akhir > Berita Acara TA (rep-beritaacarata).
+     */
+    public function thesisDefenseMinutes(Request $request): Response|StreamedResponse
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'thesis_type' => ['nullable', 'string', 'max:40'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'status' => ['nullable', 'string', 'max:40'],
+            'stage' => ['nullable', 'string', 'max:120'],
+            'exam_date' => ['nullable', 'date'],
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date'],
+            'student_id' => ['nullable', 'integer'],
+            'final_thesis_id' => ['nullable', 'integer'],
+            'student_query' => ['nullable', 'string', 'max:150'],
+            'format' => ['nullable', 'in:html,pdf,xlsx'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildThesisDefenseMinutesData(array_merge($request->query(), $validated));
+
+        if (strtolower((string) $request->query('format', 'html')) === 'xlsx') {
+            return $this->classReportService->streamExcelExport(
+                (string) $report['title'],
+                (array) ($report['excel_headers'] ?? []),
+                (array) ($report['excel_rows'] ?? []),
+                ((string) ($report['filename_slug'] ?? 'berita-acara-tugas-akhir')).'.xlsx',
+            );
+        }
+
+        return $this->respond($request, 'academic.reports.rep_beritaacarata', $report);
+    }
+
+    /**
+     * Render Laporan > Tingkat Akhir > Berita Acara Proposal TA (rep-beritaacaraajuta).
+     */
+    public function proposalDefenseMinutes(Request $request): Response|StreamedResponse
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'thesis_type' => ['nullable', 'string', 'max:40'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'status' => ['nullable', 'string', 'max:40'],
+            'exam_date' => ['nullable', 'date'],
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date'],
+            'student_id' => ['nullable', 'integer'],
+            'student_query' => ['nullable', 'string', 'max:150'],
+            'format' => ['nullable', 'in:html,pdf,xlsx'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildProposalDefenseMinutesData(array_merge($request->query(), $validated));
+
+        if (strtolower((string) $request->query('format', 'html')) === 'xlsx') {
+            return $this->classReportService->streamExcelExport(
+                (string) $report['title'],
+                (array) ($report['excel_headers'] ?? []),
+                (array) ($report['excel_rows'] ?? []),
+                ((string) ($report['filename_slug'] ?? 'berita-acara-proposal-ta')).'.xlsx',
+            );
+        }
+
+        return $this->respond($request, 'academic.reports.rep_beritaacaraajuta', $report);
+    }
+
+    /**
+     * Render Laporan > Tingkat Akhir > Buku Wisuda (rep-bukuwisuda).
+     */
+    public function graduationBook(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'graduation_period_id' => ['nullable', 'integer'],
+            'report_type' => ['nullable', 'in:book,photo'],
+            'per_page' => ['nullable', 'integer', 'in:4,6,8,9,12'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildGraduationBookReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_bukuwisuda', $report);
+    }
+
+    /**
+     * Render Laporan > Tingkat Akhir > Distribusi Dosen Tugas Akhir (rep-distgsakhir).
+     */
+    public function thesisLecturerDistribution(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'lecturer_id' => ['nullable', 'integer'],
+            'thesis_status' => ['nullable', 'string', 'max:40'],
+            'status' => ['nullable', 'string', 'max:40'],
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildThesisLecturerDistributionData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_distgsakhir', $report);
+    }
+
+    /**
+     * Render Laporan > Tingkat Akhir > Nilai Uji Proposal Tugas Akhir (rep-nilaiproposalta).
+     */
+    public function proposalExamScores(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'cohort_year' => ['nullable', 'string', 'max:10'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildProposalExamScoresReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_nilaiproposalta', $report);
+    }
+
+    /**
      * Stream DomPDF A4 PDF when format=pdf and DomPDF is installed, or render HTML print view.
      *
      * @param  array<string, mixed>  $report

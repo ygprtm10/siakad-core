@@ -14,9 +14,8 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 
 /**
- * Filter-only placeholder page for SIM Akademik
+ * Report filter page for SIM Akademik
  * Laporan > Tingkat Akhir > Rekap Bimbingan TA (slug: repp-rekappembimbingta, sort: 10).
- * Report preview buttons remain intentionally disabled until the report layout spec is provided.
  *
  * @property-read Schema $form
  */
@@ -30,7 +29,7 @@ class ThesisAdvisorRecapReportPage extends Page implements HasForms
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentList;
 
-    protected string $view = 'filament.academic.pages.reports.disabled-report-filter';
+    protected string $view = 'filament.academic.pages.reports.class-report-filter';
 
     public static function getNavigationParentItem(): ?string
     {
@@ -109,6 +108,13 @@ class ThesisAdvisorRecapReportPage extends Page implements HasForms
 
     protected function buildReportUrl(array $state): string
     {
-        return '';
+        $params = array_filter([
+            'unit_key' => $state['unit_key'] ?? null,
+            'entry_year' => $state['entry_year'] ?? null,
+            'format' => $state['format'] ?? 'html',
+            'use_kop' => ! empty($state['use_kop']) ? '1' : '0',
+        ], static fn (mixed $v): bool => $v !== null && $v !== '');
+
+        return route('academic.reports.thesis-advisor-recap', $params);
     }
 }

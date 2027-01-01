@@ -29,7 +29,7 @@ class FinalThesisMinutesReportPage extends Page implements HasForms
 
     protected static ?string $slug = 'repp-beritaacarata';
 
-    protected static ?int $navigationSort = 12;
+    protected static ?int $navigationSort = 11;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
 
@@ -158,6 +158,6 @@ class FinalThesisMinutesReportPage extends Page implements HasForms
             'use_kop' => ! empty($state['use_kop']) ? '1' : '0',
         ], static fn (mixed $value): bool => $value !== null && $value !== '');
 
-        return route('academic.reports.final-thesis-minutes', $params);
+        return route('academic.reports.thesis-defense-minutes', $params);
     }
 }

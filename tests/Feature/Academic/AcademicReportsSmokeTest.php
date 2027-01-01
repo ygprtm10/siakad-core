@@ -21,6 +21,7 @@ use App\Filament\Academic\Pages\Reports\ExamBlockedStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\ExamCardReportPage;
 use App\Filament\Academic\Pages\Reports\ExamMinutesReportPage;
 use App\Filament\Academic\Pages\Reports\GradeConversionReportPage;
+use App\Filament\Academic\Pages\Reports\GraduationBookReportPage;
 use App\Filament\Academic\Pages\Reports\GraduationYudisiumListReportPage;
 use App\Filament\Academic\Pages\Reports\KhsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsDistributionReportPage;
@@ -37,6 +38,7 @@ use App\Filament\Academic\Pages\Reports\LecturerScheduleRecapReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerSemesterScheduleReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerTeachingSkReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerTeachingSksRecapReportPage;
+use App\Filament\Academic\Pages\Reports\ProposalExamScoresReportPage;
 use App\Filament\Academic\Pages\Reports\QuestionnaireReportPage;
 use App\Filament\Academic\Pages\Reports\RepeatingCoursesReportPage;
 use App\Filament\Academic\Pages\Reports\SemesterScheduleReportPage;
@@ -50,6 +52,8 @@ use App\Filament\Academic\Pages\Reports\StudentTranscriptReportPage;
 use App\Filament\Academic\Pages\Reports\StudyDurationReportPage;
 use App\Filament\Academic\Pages\Reports\StudyProgramCurriculumReportPage;
 use App\Filament\Academic\Pages\Reports\TemporaryTranscriptReportPage;
+use App\Filament\Academic\Pages\Reports\ThesisAdvisorRecapReportPage;
+use App\Filament\Academic\Pages\Reports\ThesisLecturerDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\TransferStudentsReportPage;
 use App\Models\Academic\AcademicAppSetting;
 use App\Models\Academic\Course;
@@ -76,6 +80,11 @@ use App\Models\Academic\Student;
 use App\Models\Academic\StudentConsultationNote;
 use App\Models\Academic\StudentSemesterStatus;
 use App\Models\Academic\ThesisProposal;
+use App\Models\Academic\ThesisProposalExam;
+use App\Models\Academic\ThesisProposalExamExaminer;
+use App\Models\Academic\ThesisProposalGradeComponent;
+use App\Models\Academic\ThesisProposalScore;
+use App\Models\Academic\ThesisProposalStage;
 use App\Models\Academic\ThesisProposalSupervisor;
 use App\Models\Academic\YudisiumApplication;
 use App\Models\Academic\YudisiumPeriod;
@@ -2879,8 +2888,12 @@ class AcademicReportsSmokeTest extends TestCase
             ->assertSee('Laporan Rekap Pembimbing TA')
             ->assertSee('Unit Kerja')
             ->assertSee('Mahasiswa')
-            ->assertSee('Tampilan laporan akan diaktifkan pada tahap berikutnya')
-            ->assertSee('disabled', false);
+            ->assertDontSee('Tampilan laporan akan diaktifkan pada tahap berikutnya');
+
+        Livewire::test(ThesisAdvisorRecapReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
 
         // 3a. rep-proposalskripsi
         $this->get('/academic/rep-proposalskripsi?'.http_build_query([
@@ -3054,5 +3067,452 @@ class AcademicReportsSmokeTest extends TestCase
         ]));
         $yudisiumPdf->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $yudisiumPdf->headers->get('content-type'));
+    }
+
+    public function test_laporan_tingkat_akhir_items_10_to_15_sidebar_pages_and_six_reports(): void
+    {
+        // Strictly synthetic final-level data (zero real PII)
+        $coSupervisor = Employee::query()->withoutUnitScope()->create([
+            'homebase_program_id' => $this->studyProgram->getKey(),
+            'nip' => '199005052019011005',
+            'nidn' => '0505900005',
+            'full_name' => 'Synthetic Advisor Delta',
+            'back_title' => 'M.T.',
+            'is_active' => true,
+        ]);
+
+        $examinerOne = Employee::query()->withoutUnitScope()->create([
+            'homebase_program_id' => $this->studyProgram->getKey(),
+            'nip' => '198806062019011006',
+            'nidn' => '0606880006',
+            'full_name' => 'Synthetic Examiner Epsilon',
+            'front_title' => 'Dr.',
+            'back_title' => 'M.Kom.',
+            'is_active' => true,
+        ]);
+
+        $examinerTwo = Employee::query()->withoutUnitScope()->create([
+            'homebase_program_id' => $this->studyProgram->getKey(),
+            'nip' => '198907072019011007',
+            'nidn' => '0707890007',
+            'full_name' => 'Synthetic Examiner Zeta',
+            'back_title' => 'M.Sc.',
+            'is_active' => true,
+        ]);
+
+        $proposalStage = ThesisProposalStage::query()->create([
+            'name' => 'Seminar Proposal Sintetik',
+            'sort_order' => 1,
+        ]);
+
+        $proposalComp = ThesisProposalGradeComponent::query()->create([
+            'thesis_type' => ThesisProposal::TYPE_SKRIPSI,
+            'code' => 'PROP-SYN-01',
+            'name' => 'Komponen Sintetik Proposal',
+            'weight' => 100.00,
+            'sort_order' => 1,
+            'is_active' => true,
+        ]);
+
+        $proposal = ThesisProposal::query()->create([
+            'student_id' => $this->student->getKey(),
+            'thesis_type' => ThesisProposal::TYPE_SKRIPSI,
+            'submission_date' => '2026-10-10',
+            'topic' => 'Synthetic Cloud Architecture',
+            'title' => 'Synthetic Proposal on Fault Tolerant Event Streams',
+            'status' => ThesisProposal::STATUS_APPROVED,
+            'start_academic_period_id' => $this->period->getKey(),
+            'exam_date' => '2026-10-18',
+        ]);
+
+        ThesisProposalSupervisor::query()->create([
+            'thesis_proposal_id' => $proposal->getKey(),
+            'employee_id' => $this->advisor->getKey(),
+            'sort_order' => 1,
+        ]);
+
+        $proposalExam = ThesisProposalExam::query()->create([
+            'thesis_proposal_id' => $proposal->getKey(),
+            'thesis_proposal_stage_id' => $proposalStage->getKey(),
+            'exam_date' => '2026-10-18',
+            'start_time' => '10:00',
+            'end_time' => '11:30',
+        ]);
+
+        ThesisProposalExamExaminer::query()->create([
+            'thesis_proposal_exam_id' => $proposalExam->getKey(),
+            'employee_id' => $examinerOne->getKey(),
+            'sort_order' => 1,
+        ]);
+
+        ThesisProposalExamExaminer::query()->create([
+            'thesis_proposal_exam_id' => $proposalExam->getKey(),
+            'employee_id' => $examinerTwo->getKey(),
+            'sort_order' => 2,
+        ]);
+
+        ThesisProposalScore::query()->create([
+            'thesis_proposal_id' => $proposal->getKey(),
+            'thesis_proposal_exam_id' => $proposalExam->getKey(),
+            'scorer_role' => ThesisProposalScore::ROLE_EXAMINER,
+            'employee_id' => $examinerOne->getKey(),
+            'thesis_proposal_grade_component_id' => $proposalComp->getKey(),
+            'score' => 84.50,
+        ]);
+
+        ThesisProposalScore::query()->create([
+            'thesis_proposal_id' => $proposal->getKey(),
+            'thesis_proposal_exam_id' => null,
+            'scorer_role' => ThesisProposalScore::ROLE_SUPERVISOR,
+            'employee_id' => $this->advisor->getKey(),
+            'thesis_proposal_grade_component_id' => $proposalComp->getKey(),
+            'score' => 86.00,
+        ]);
+
+        $thesis = FinalThesis::query()->create([
+            'student_id' => $this->student->getKey(),
+            'thesis_proposal_id' => $proposal->getKey(),
+            'thesis_type' => FinalThesis::TYPE_SKRIPSI,
+            'title' => 'Synthetic Thesis on Fault Tolerant Event Streams',
+            'topic' => 'Synthetic Cloud Architecture',
+            'submission_date' => '2026-10-12',
+            'start_date' => '2026-10-12',
+            'start_academic_period_id' => $this->period->getKey(),
+            'current_stage_name' => 'Sidang Skripsi',
+            'status' => FinalThesis::STATUS_COMPLETED,
+            'exam_date' => '2026-10-25',
+            'exam_start_time' => '08:30',
+            'exam_end_time' => '10:30',
+        ]);
+
+        FinalThesisMember::query()->create([
+            'final_thesis_id' => $thesis->getKey(),
+            'employee_id' => $this->advisor->getKey(),
+            'role' => FinalThesisMember::ROLE_SUPERVISOR,
+            'sort_order' => 1,
+        ]);
+
+        FinalThesisMember::query()->create([
+            'final_thesis_id' => $thesis->getKey(),
+            'employee_id' => $coSupervisor->getKey(),
+            'role' => FinalThesisMember::ROLE_SUPERVISOR,
+            'sort_order' => 2,
+        ]);
+
+        $thesisExam = FinalThesisExam::query()->create([
+            'final_thesis_id' => $thesis->getKey(),
+            'stage_name' => 'Sidang Skripsi',
+            'attempt_number' => 1,
+            'exam_date' => '2026-10-25',
+            'start_time' => '08:30',
+            'end_time' => '10:30',
+        ]);
+
+        FinalThesisExamExaminer::query()->create([
+            'final_thesis_exam_id' => $thesisExam->getKey(),
+            'employee_id' => $examinerOne->getKey(),
+            'sort_order' => 1,
+        ]);
+
+        FinalThesisExamExaminer::query()->create([
+            'final_thesis_exam_id' => $thesisExam->getKey(),
+            'employee_id' => $examinerTwo->getKey(),
+            'sort_order' => 2,
+        ]);
+
+        FinalThesisStageScore::query()->create([
+            'final_thesis_id' => $thesis->getKey(),
+            'stage_key' => 'Sidang Skripsi',
+            'final_thesis_exam_id' => $thesisExam->getKey(),
+            'scorer_role' => FinalThesisStageScore::ROLE_SUPERVISOR,
+            'employee_id' => $this->advisor->getKey(),
+            'component_key' => FinalThesisStageScore::COMPONENT_KEY_DIRECT,
+            'score' => 75.00,
+        ]);
+
+        FinalThesisStageScore::query()->create([
+            'final_thesis_id' => $thesis->getKey(),
+            'stage_key' => 'Sidang Skripsi',
+            'final_thesis_exam_id' => $thesisExam->getKey(),
+            'scorer_role' => FinalThesisStageScore::ROLE_EXAMINER,
+            'employee_id' => $examinerOne->getKey(),
+            'component_key' => FinalThesisStageScore::COMPONENT_KEY_DIRECT,
+            'score' => 74.00,
+        ]);
+
+        $yudisiumPeriod = YudisiumPeriod::query()->create([
+            'code' => 'YUD-SYN-2026B',
+            'name' => 'Yudisium Sintetik II 2026',
+            'ref_academic_period_id' => $this->period->getKey(),
+            'registration_start_date' => '2026-10-01',
+            'registration_end_date' => '2026-11-05',
+            'yudisium_date' => '2026-11-12',
+            'is_active' => true,
+        ]);
+
+        $yudisiumApp = YudisiumApplication::query()->create([
+            'student_id' => $this->student->getKey(),
+            'yudisium_period_id' => $yudisiumPeriod->getKey(),
+            'verification_status' => YudisiumApplication::STATUS_APPROVED,
+            'is_participant' => true,
+            'graduation_date' => '2026-11-12',
+            'graduation_predicate' => 'Dengan Pujian',
+        ]);
+
+        $graduationPeriod = GraduationPeriod::query()->create([
+            'name' => 'WISUDA SINTETIK VI',
+            'ref_academic_period_id' => $this->period->getKey(),
+        ]);
+
+        $emptyGraduationPeriod = GraduationPeriod::query()->create([
+            'name' => 'WISUDA SINTETIK KOSONG',
+            'ref_academic_period_id' => $this->period->getKey(),
+        ]);
+
+        GraduationParticipant::query()->create([
+            'graduation_period_id' => $graduationPeriod->getKey(),
+            'yudisium_application_id' => $yudisiumApp->getKey(),
+            'student_id' => $this->student->getKey(),
+            'agrees_to_attend' => true,
+            'is_validated' => true,
+        ]);
+
+        // 1. Sidebar ordering on GET /academic under Laporan > Tingkat Akhir includes items 1..15 in exact order
+        $this->get('/academic')
+            ->assertOk()
+            ->assertSeeInOrder([
+                'Proposal Tugas Akhir',
+                'Daftar Tugas Akhir',
+                'Jadwal Ujian Tugas Akhir',
+                'Jumlah Mahasiswa Tugas Akhir',
+                'Bimbingan TA',
+                'Rekap Mahasiswa Tugas Akhir',
+                'Nilai Ujian Tugas Akhir',
+                'Daftar Wisuda / Yudisium',
+                'Daftar Yudisium',
+                'Rekap Bimbingan TA',
+                'Berita Acara TA',
+                'Berita Acara Proposal TA',
+                'Buku Wisuda',
+                'Distribusi Dosen Tugas Akhir',
+                'Nilai Uji Proposal Tugas Akhir',
+            ]);
+
+        // 2. repp-rekappembimbingta buttons enabled + all 3 new filter pages return 200 and dispatch open-report-tab
+        $this->get('/academic/repp-rekappembimbingta')
+            ->assertOk()
+            ->assertSee('Laporan Rekap Pembimbing TA')
+            ->assertSee('Tampilkan')
+            ->assertSee('Lihat di Tab Baru')
+            ->assertDontSee('disabled="disabled"', false);
+
+        Livewire::test(ThesisAdvisorRecapReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        $this->get('/academic/repp-bukuwisuda')
+            ->assertOk()
+            ->assertSee('Buku Wisuda')
+            ->assertSee('Program Studi')
+            ->assertSee('Periode Wisuda')
+            ->assertSee('Jenis Laporan')
+            ->assertSee('Jumlah Mahasiswa per Halaman');
+
+        Livewire::test(GraduationBookReportPage::class)
+            ->set('data.graduation_period_id', $graduationPeriod->getKey())
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        $this->get('/academic/repp-distgsakhir')
+            ->assertOk()
+            ->assertSee('Distribusi Dosen Tugas Akhir')
+            ->assertSee('Nama Dosen')
+            ->assertSee('Status Tugas Akhir')
+            ->assertSee('Tanggal Awal')
+            ->assertSee('Tanggal Selesai');
+
+        Livewire::test(ThesisLecturerDistributionReportPage::class)
+            ->set('data.start_date', '2026-10-01')
+            ->set('data.end_date', '2026-10-31')
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        $this->get('/academic/repp-nilaiproposalta')
+            ->assertOk()
+            ->assertSee('Nilai Uji Proposal Tugas Akhir')
+            ->assertSee('Unit Kerja')
+            ->assertSee('Angkatan');
+
+        Livewire::test(ProposalExamScoresReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        // 3a. rep-rekappembimbingta (LAPORAN REKAP PEMBIMBING TA, 5 headers including Jumlah Mahasiswa Bimbingan)
+        $this->get('/academic/rep-rekappembimbingta?'.http_build_query([
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN REKAP PEMBIMBING TA')
+            ->assertSee('No.')
+            ->assertSee('NIP')
+            ->assertSee('Nama')
+            ->assertSee('Program Studi')
+            ->assertSee('Jumlah Mahasiswa Bimbingan')
+            ->assertSee('Synthetic Advisor Delta');
+
+        // 3b. rep-beritaacarata (BERITA ACARA SIDANG, items 1..6, Nilai Sidang:, Porsi (%), Nilai Tahap, Tanda Tangan, PDF)
+        $this->get('/academic/rep-beritaacarata?'.http_build_query([
+            'unit' => 'prodi:'.$this->studyProgram->getKey(),
+            'thesis_type' => FinalThesis::TYPE_SKRIPSI,
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('BERITA ACARA SIDANG')
+            ->assertSee('Kami pengawas Sidang')
+            ->assertSee('Hari / Tanggal')
+            ->assertSee('Waktu')
+            ->assertSee('NIM / Nama Mahasiswa')
+            ->assertSee('Program Studi / Angkatan')
+            ->assertSee('Judul')
+            ->assertSee('Tahap Ujian')
+            ->assertSee('Hal-hal yang perlu dilaporkan selama Sidang berlangsung:')
+            ->assertSee('Nilai Sidang:')
+            ->assertSee('Peran')
+            ->assertSee('Dosen')
+            ->assertSee('Porsi (%)')
+            ->assertSee('Nilai Tahap')
+            ->assertSee('74,50')
+            ->assertSee('Tanda Tangan')
+            ->assertSee('Dosen Pembimbing 1')
+            ->assertSee('Dosen Penguji 1');
+
+        $thesisMinutesPdf = $this->get('/academic/rep-beritaacarata?'.http_build_query([
+            'unit' => 'prodi:'.$this->studyProgram->getKey(),
+            'thesis_type' => FinalThesis::TYPE_SKRIPSI,
+            'format' => 'pdf',
+            'use_kop' => '1',
+        ]));
+        $thesisMinutesPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $thesisMinutesPdf->headers->get('content-type'));
+
+        // 3c. rep-beritaacaraajuta (BERITA ACARA SIDANG PROPOSAL, items 1..5, Dosen Penguji, no Nilai Sidang)
+        $this->get('/academic/rep-beritaacaraajuta?'.http_build_query([
+            'unit' => 'prodi:'.$this->studyProgram->getKey(),
+            'thesis_type' => ThesisProposal::TYPE_SKRIPSI,
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('BERITA ACARA SIDANG PROPOSAL')
+            ->assertSee('Kami pengawas Sidang Proposal')
+            ->assertSee('Hari / Tanggal')
+            ->assertSee('Waktu')
+            ->assertSee('NIM / Nama Mahasiswa')
+            ->assertSee('Program Studi / Angkatan')
+            ->assertSee('Judul')
+            ->assertSee('Hal-hal yang perlu dilaporkan selama Sidang Proposal berlangsung:')
+            ->assertSee('Dosen Penguji 1')
+            ->assertSee('Synthetic Examiner Epsilon')
+            ->assertDontSee('Nilai Sidang:');
+
+        // 3d. rep-bukuwisuda (report_type=book, report_type=photo, empty banner, proportional photo CSS, PDF)
+        $this->get('/academic/rep-bukuwisuda?'.http_build_query([
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'graduation_period_id' => $graduationPeriod->getKey(),
+            'report_type' => 'book',
+            'per_page' => 6,
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('BUKU WISUDA')
+            ->assertSee('WISUDA SINTETIK VI')
+            ->assertSee('Synthetic Student One')
+            ->assertSee('max-width: 22mm', false)
+            ->assertSee('height: auto', false);
+
+        $this->get('/academic/rep-bukuwisuda?'.http_build_query([
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'graduation_period_id' => $graduationPeriod->getKey(),
+            'report_type' => 'photo',
+            'per_page' => 6,
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('FOTO PESERTA WISUDA')
+            ->assertSee('Synthetic Student One')
+            ->assertSee('max-width: 22mm', false);
+
+        $this->get('/academic/rep-bukuwisuda?'.http_build_query([
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'graduation_period_id' => $emptyGraduationPeriod->getKey(),
+            'report_type' => 'book',
+            'per_page' => 6,
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('Tidak ada data yang ditemukan');
+
+        $gradBookPdf = $this->get('/academic/rep-bukuwisuda?'.http_build_query([
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'graduation_period_id' => $graduationPeriod->getKey(),
+            'report_type' => 'book',
+            'per_page' => 6,
+            'format' => 'pdf',
+            'use_kop' => '1',
+        ]));
+        $gradBookPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $gradBookPdf->headers->get('content-type'));
+
+        // 3e. rep-distgsakhir (LAPORAN DISTRIBUSI DOSEN TUGAS AKHIR, grouped Dosen Pembimbing 1/2/3 & Dosen Penguji 1/2/3)
+        $this->get('/academic/rep-distgsakhir?'.http_build_query([
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'start_date' => '2026-10-01',
+            'end_date' => '2026-10-31',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN DISTRIBUSI DOSEN TUGAS AKHIR')
+            ->assertSee('Nama Dosen')
+            ->assertSee('Dosen Pembimbing')
+            ->assertSee('Dosen Penguji')
+            ->assertSee('Synthetic Advisor Delta')
+            ->assertSee('Synthetic Examiner Epsilon');
+
+        // 3f. rep-nilaiproposalta (Laporan Nilai Uji Proposal Tugas Akhir, grouped Penguji & Pembimbing Nama/Nilai, rowspan, empty banner)
+        $this->get('/academic/rep-nilaiproposalta?'.http_build_query([
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('Laporan Nilai Uji Proposal Tugas Akhir')
+            ->assertSee('Penguji')
+            ->assertSee('Pembimbing')
+            ->assertSee('Nama')
+            ->assertSee('Nilai')
+            ->assertSee('Synthetic Proposal on Fault Tolerant Event Streams')
+            ->assertSee('84,50')
+            ->assertSee('86,00')
+            ->assertSee('rowspan="2"', false);
+
+        $this->get('/academic/rep-nilaiproposalta?'.http_build_query([
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'entry_year' => '1999',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('Tidak ada data yang ditemukan');
     }
 }
