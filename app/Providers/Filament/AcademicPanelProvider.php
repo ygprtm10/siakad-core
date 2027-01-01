@@ -53,6 +53,7 @@ use App\Filament\Academic\Pages\Reports\LecturerTeachingSksRecapReportPage;
 use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
 use App\Filament\Academic\Pages\Reports\ManualReportPage;
 use App\Filament\Academic\Pages\Reports\ProposalExamScoresReportPage;
+use App\Filament\Academic\Pages\Reports\ProposalRequirementMonitoringReportPage;
 use App\Filament\Academic\Pages\Reports\QuestionnaireReportPage;
 use App\Filament\Academic\Pages\Reports\RepeatingCoursesReportPage;
 use App\Filament\Academic\Pages\Reports\SemesterScheduleReportPage;
@@ -75,9 +76,12 @@ use App\Filament\Academic\Pages\Reports\StudyProgramCurriculumReportPage;
 use App\Filament\Academic\Pages\Reports\SupportingActivityReportPage;
 use App\Filament\Academic\Pages\Reports\TemporaryTranscriptReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisAdvisorRecapReportPage;
+use App\Filament\Academic\Pages\Reports\ThesisAdvisorSkReportPage;
+use App\Filament\Academic\Pages\Reports\ThesisExaminerSkReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisLecturerDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisProposalListReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisProposalMinutesReportPage;
+use App\Filament\Academic\Pages\Reports\ThesisRequirementMonitoringReportPage;
 use App\Filament\Academic\Pages\Reports\TransferStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\YudisiumListReportPage;
 use App\Filament\Academic\Pages\RoomMonitoringPage;
@@ -489,7 +493,11 @@ class AcademicPanelProvider extends PanelProvider
                         || ThesisProposalMinutesReportPage::canAccess()
                         || GraduationBookReportPage::canAccess()
                         || ThesisLecturerDistributionReportPage::canAccess()
-                        || ProposalExamScoresReportPage::canAccess()),
+                        || ProposalExamScoresReportPage::canAccess()
+                        || ThesisAdvisorSkReportPage::canAccess()
+                        || ThesisExaminerSkReportPage::canAccess()
+                        || ThesisRequirementMonitoringReportPage::canAccess()
+                        || ProposalRequirementMonitoringReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.reports.parents.nilai'))
                     ->key('academic.laporan.nilai')
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))

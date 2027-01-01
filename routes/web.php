@@ -346,6 +346,10 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->grou
     Route::get('rep-bukuwisuda', [AcademicReportController::class, 'graduationBook'])->name('graduation-book');
     Route::get('rep-distgsakhir', [AcademicReportController::class, 'thesisLecturerDistribution'])->name('thesis-lecturer-distribution');
     Route::get('rep-nilaiproposalta', [AcademicReportController::class, 'proposalExamScores'])->name('proposal-exam-scores');
+    Route::get('rep-skpembimbingta', [AcademicReportController::class, 'thesisAdvisorSk'])->name('thesis-advisor-sk');
+    Route::get('rep-skpengujita', [AcademicReportController::class, 'thesisExaminerSk'])->name('thesis-examiner-sk');
+    Route::get('rep-monitoringsyaratta', [AcademicReportController::class, 'thesisRequirementMonitoring'])->name('thesis-requirement-monitoring');
+    Route::get('rep-monitoringproposalta', [AcademicReportController::class, 'proposalRequirementMonitoring'])->name('proposal-requirement-monitoring');
     Route::get('rep-transkrip', [AcademicReportController::class, 'transcript'])->name('student-transcript');
     Route::get('rep-ijazah', [AcademicReportController::class, 'diploma'])->name('student-diploma');
     Route::get('rep-kegiatanpendukung', [SupportingActivityController::class, 'report'])->name('supporting-activities');

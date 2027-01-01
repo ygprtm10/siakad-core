@@ -47,6 +47,7 @@ use App\Filament\Academic\Pages\Reports\LecturerTeachingSkReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerTeachingSksRecapReportPage;
 use App\Filament\Academic\Pages\Reports\ManualReportPage;
 use App\Filament\Academic\Pages\Reports\ProposalExamScoresReportPage;
+use App\Filament\Academic\Pages\Reports\ProposalRequirementMonitoringReportPage;
 use App\Filament\Academic\Pages\Reports\QuestionnaireReportPage;
 use App\Filament\Academic\Pages\Reports\RepeatingCoursesReportPage;
 use App\Filament\Academic\Pages\Reports\SemesterScheduleReportPage;
@@ -61,9 +62,12 @@ use App\Filament\Academic\Pages\Reports\StudyDurationReportPage;
 use App\Filament\Academic\Pages\Reports\StudyProgramCurriculumReportPage;
 use App\Filament\Academic\Pages\Reports\TemporaryTranscriptReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisAdvisorRecapReportPage;
+use App\Filament\Academic\Pages\Reports\ThesisAdvisorSkReportPage;
+use App\Filament\Academic\Pages\Reports\ThesisExaminerSkReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisLecturerDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisProposalListReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisProposalMinutesReportPage;
+use App\Filament\Academic\Pages\Reports\ThesisRequirementMonitoringReportPage;
 use App\Filament\Academic\Pages\Reports\TransferStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\YudisiumListReportPage;
 use App\Models\Academic\AcademicAppSetting;
@@ -80,8 +84,13 @@ use App\Models\Academic\FinalProject;
 use App\Models\Academic\FinalThesis;
 use App\Models\Academic\FinalThesisExam;
 use App\Models\Academic\FinalThesisExamExaminer;
+use App\Models\Academic\FinalThesisExamRequirement;
 use App\Models\Academic\FinalThesisMember;
+use App\Models\Academic\FinalThesisRequirementCheck;
+use App\Models\Academic\FinalThesisStage;
 use App\Models\Academic\FinalThesisStageComposition;
+use App\Models\Academic\FinalThesisStageRule;
+use App\Models\Academic\FinalThesisStageRuleRequirement;
 use App\Models\Academic\FinalThesisStageScore;
 use App\Models\Academic\FinalThesisSupervision;
 use App\Models\Academic\GraduationParticipant;
@@ -110,7 +119,12 @@ use App\Models\Academic\StudyProgramCurriculumCourse;
 use App\Models\Academic\TeachingSchedule;
 use App\Models\Academic\ThesisProposal;
 use App\Models\Academic\ThesisProposalExam;
+use App\Models\Academic\ThesisProposalExamRequirement;
+use App\Models\Academic\ThesisProposalRequirementCheck;
 use App\Models\Academic\ThesisProposalScore;
+use App\Models\Academic\ThesisProposalStage;
+use App\Models\Academic\ThesisProposalStageRule;
+use App\Models\Academic\ThesisProposalStageRuleRequirement;
 use App\Models\Academic\ThesisProposalSupervision;
 use App\Models\Academic\ThesisProposalSupervisor;
 use App\Models\Academic\UniversityProfile;
@@ -15810,5 +15824,1363 @@ class AcademicReportService
         }
 
         return number_format(round((float) $matching->avg('score'), 2), 2, ',', '.');
+    }
+
+    /**
+     * Return stage dropdown options for thesis or proposal requirement monitoring filters.
+     *
+     * @return array<int|string, string>
+     */
+    public function getThesisStageFilterOptions(string $scope = 'thesis'): array
+    {
+        $options = [];
+
+        if ($scope === 'proposal') {
+            if (Schema::hasTable('thesis_proposal_stages')) {
+                foreach (ThesisProposalStage::query()->orderBy('sort_order')->orderBy('name')->get() as $stage) {
+                    $name = trim((string) $stage->name);
+                    if ($name !== '') {
+                        $options[(int) $stage->getKey()] = $name;
+                    }
+                }
+            }
+
+            return $options;
+        }
+
+        if (Schema::hasTable('final_thesis_stages')) {
+            foreach (FinalThesisStage::query()->orderBy('sort_order')->orderBy('name')->get() as $stage) {
+                $name = trim((string) $stage->name);
+                if ($name !== '') {
+                    $options[(int) $stage->getKey()] = $name;
+                }
+            }
+        }
+
+        if ($options === [] && Schema::hasTable('final_theses')) {
+            foreach (FinalThesis::query()
+                ->whereNotNull('current_stage_name')
+                ->where('current_stage_name', '!=', '')
+                ->distinct()
+                ->orderBy('current_stage_name')
+                ->pluck('current_stage_name') as $name) {
+                $trimmed = trim((string) $name);
+                if ($trimmed !== '') {
+                    $options[$trimmed] = $trimmed;
+                }
+            }
+        }
+
+        return $options;
+    }
+
+    /**
+     * Format a Carbon date as zero-padded Indonesian long date (e.g. "01 Januari 2027"), or blank if null.
+     */
+    public function formatIndonesianLongDatePadded(?Carbon $date): string
+    {
+        if (! $date instanceof Carbon) {
+            return '';
+        }
+
+        $months = [
+            1 => 'Januari',
+            2 => 'Februari',
+            3 => 'Maret',
+            4 => 'April',
+            5 => 'Mei',
+            6 => 'Juni',
+            7 => 'Juli',
+            8 => 'Agustus',
+            9 => 'September',
+            10 => 'Oktober',
+            11 => 'November',
+            12 => 'Desember',
+        ];
+
+        $monthName = $months[$date->month] ?? $date->format('F');
+
+        return sprintf('%02d %s %d', $date->day, $monthName, $date->year);
+    }
+
+    /**
+     * 16. Build payload for Laporan > Tingkat Akhir > SK Penetapan Pembimbing (rep-skpembimbingta).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildThesisAdvisorSkData(array $filters): array
+    {
+        $studentId = is_numeric($filters['student_id'] ?? null) && (int) $filters['student_id'] > 0
+            ? (int) $filters['student_id']
+            : null;
+        $periodId = is_numeric($filters['academic_period_id'] ?? null) && (int) $filters['academic_period_id'] > 0
+            ? (int) $filters['academic_period_id']
+            : (is_numeric($filters['period_id'] ?? null) && (int) $filters['period_id'] > 0
+                ? (int) $filters['period_id']
+                : null);
+        $unitKey = filled($filters['unit_key'] ?? null)
+            ? trim((string) $filters['unit_key'])
+            : (filled($filters['unit'] ?? null) ? trim((string) $filters['unit']) : $this->resolveDefaultUnitKey());
+        $skType = in_array((string) ($filters['sk_type'] ?? 'proposal'), ['proposal', 'thesis'], true)
+            ? (string) $filters['sk_type']
+            : 'proposal';
+        $useKop = $this->resolveBooleanFilter($filters, 'use_kop', 'show_kop', true);
+
+        $kop = $this->buildInstitutionKop();
+        $programIds = $studentId === null ? $this->resolveStudyProgramIdsFlexible($unitKey) : [];
+
+        $period = null;
+        $periodUpper = '';
+        if ($periodId !== null && Schema::hasTable('ref_academic_periods')) {
+            $period = AcademicPeriod::query()->find($periodId);
+            if ($period instanceof AcademicPeriod) {
+                $periodUpper = mb_strtoupper(trim((string) $period->name));
+            }
+        }
+
+        $headingPrefix = $skType === 'proposal'
+            ? __('academic_reports.thesis_advisor_sk.heading_proposal')
+            : __('academic_reports.thesis_advisor_sk.heading_thesis');
+        $heading = trim($headingPrefix.($periodUpper !== '' ? ' '.$periodUpper : ''));
+
+        $city = trim((string) ($kop['city'] ?? ''));
+        if ($city === '') {
+            $city = $this->resolveInstitutionCity((string) ($kop['address'] ?? ''));
+        }
+        $printDateLabel = $this->formatIndonesianLongDatePadded(Carbon::now());
+
+        $items = [];
+
+        if ($skType === 'proposal' && Schema::hasTable('thesis_proposals') && Schema::hasTable('academic_students')) {
+            $hasSupervisorsTable = Schema::hasTable('thesis_proposal_supervisors');
+            $relations = ['student.studyProgram'];
+            if ($hasSupervisorsTable) {
+                $relations[] = 'supervisors.lecturer';
+            }
+
+            $proposals = ThesisProposal::query()
+                ->with($relations)
+                ->when($studentId !== null, static fn (Builder $q): Builder => $q->where('student_id', $studentId))
+                ->when($studentId === null, static function (Builder $q) use ($programIds): void {
+                    $q->whereHas('student', static function (Builder $sq) use ($programIds): void {
+                        $sq->withoutUnitScope()
+                            ->when($programIds !== [], static fn (Builder $b): Builder => $b->whereIn('study_program_id', $programIds))
+                            ->when($programIds === [], static fn (Builder $b): Builder => $b->whereRaw('1 = 0'));
+                    });
+                })
+                ->when($periodId !== null && Schema::hasColumn('thesis_proposals', 'start_academic_period_id'), static function (Builder $q) use ($periodId, $period): void {
+                    $q->where(static function (Builder $pq) use ($periodId, $period): void {
+                        $pq->where('start_academic_period_id', $periodId);
+                        if ($period instanceof AcademicPeriod && $period->start_date !== null && $period->end_date !== null) {
+                            $pq->orWhere(static function (Builder $dq) use ($period): void {
+                                $dq->whereNull('start_academic_period_id')
+                                    ->whereBetween('submission_date', [
+                                        $period->start_date->toDateString(),
+                                        $period->end_date->toDateString(),
+                                    ]);
+                            });
+                        }
+                    });
+                })
+                ->get()
+                ->sortBy(static fn (ThesisProposal $p): string => (string) ($p->student?->nim ?? ''))
+                ->values();
+
+            foreach ($proposals as $proposal) {
+                $student = $proposal->student;
+                if (! $student instanceof Student) {
+                    continue;
+                }
+
+                $rows = [];
+                if ($hasSupervisorsTable) {
+                    foreach ($proposal->supervisors->values() as $idx => $sup) {
+                        $lec = $sup->lecturer;
+                        if (! $lec instanceof Lecturer) {
+                            continue;
+                        }
+                        $rows[] = [
+                            'no' => count($rows) + 1,
+                            'nip' => (string) ($lec->nip ?: ($lec->nidn ?: '-')),
+                            'lecturer_name' => trim((string) $lec->full_name_with_titles) ?: (string) $lec->full_name,
+                            'advisor_order' => (int) ($sup->sort_order ?: ($idx + 1)),
+                        ];
+                    }
+                }
+
+                $items[] = [
+                    'name' => (string) $student->full_name,
+                    'nim' => (string) $student->nim,
+                    'title' => $this->sanitizeThesisPlainText($proposal->title),
+                    'unit_name' => (string) ($student->studyProgram?->formatted_name ?: ($student->studyProgram?->name ?: '-')),
+                    'rows' => $rows,
+                    'is_last' => false,
+                ];
+            }
+        } elseif ($skType === 'thesis' && Schema::hasTable('final_theses') && Schema::hasTable('academic_students')) {
+            $hasMembersTable = Schema::hasTable('final_thesis_members');
+            $relations = ['student.studyProgram'];
+            if ($hasMembersTable) {
+                $relations[] = 'advisors.lecturer';
+            }
+
+            $theses = FinalThesis::query()
+                ->with($relations)
+                ->when($studentId !== null, static fn (Builder $q): Builder => $q->where('student_id', $studentId))
+                ->when($studentId === null, static function (Builder $q) use ($programIds): void {
+                    $q->whereHas('student', static function (Builder $sq) use ($programIds): void {
+                        $sq->withoutUnitScope()
+                            ->when($programIds !== [], static fn (Builder $b): Builder => $b->whereIn('study_program_id', $programIds))
+                            ->when($programIds === [], static fn (Builder $b): Builder => $b->whereRaw('1 = 0'));
+                    });
+                })
+                ->when($periodId !== null, static function (Builder $q) use ($periodId): void {
+                    $hasStart = Schema::hasColumn('final_theses', 'start_academic_period_id');
+                    $hasEnd = Schema::hasColumn('final_theses', 'end_academic_period_id');
+                    if ($hasStart || $hasEnd) {
+                        $q->where(static function (Builder $pq) use ($periodId, $hasStart, $hasEnd): void {
+                            if ($hasStart) {
+                                $pq->where('start_academic_period_id', $periodId);
+                            }
+                            if ($hasEnd) {
+                                $hasStart
+                                    ? $pq->orWhere('end_academic_period_id', $periodId)
+                                    : $pq->where('end_academic_period_id', $periodId);
+                            }
+                        });
+                    }
+                })
+                ->get()
+                ->sortBy(static fn (FinalThesis $t): string => (string) ($t->student?->nim ?? ''))
+                ->values();
+
+            foreach ($theses as $thesis) {
+                $student = $thesis->student;
+                if (! $student instanceof Student) {
+                    continue;
+                }
+
+                $rows = [];
+                if ($hasMembersTable) {
+                    foreach ($thesis->advisors->values() as $idx => $adv) {
+                        $lec = $adv->lecturer;
+                        if (! $lec instanceof Lecturer) {
+                            continue;
+                        }
+                        $rows[] = [
+                            'no' => count($rows) + 1,
+                            'nip' => (string) ($lec->nip ?: ($lec->nidn ?: '-')),
+                            'lecturer_name' => trim((string) $lec->full_name_with_titles) ?: (string) $lec->full_name,
+                            'advisor_order' => (int) ($adv->sort_order ?: ($idx + 1)),
+                        ];
+                    }
+                }
+
+                $items[] = [
+                    'name' => (string) $student->full_name,
+                    'nim' => (string) $student->nim,
+                    'title' => $this->sanitizeThesisPlainText($thesis->title),
+                    'unit_name' => (string) ($student->studyProgram?->formatted_name ?: ($student->studyProgram?->name ?: '-')),
+                    'rows' => $rows,
+                    'is_last' => false,
+                ];
+            }
+        }
+
+        if ($items !== []) {
+            $items[count($items) - 1]['is_last'] = true;
+        }
+
+        return [
+            'title' => __('academic_reports.thesis_advisor_sk.toolbar_title'),
+            'heading' => $heading,
+            'orientation' => 'portrait',
+            'use_kop' => $useKop,
+            'show_kop' => $useKop,
+            'kop' => $kop,
+            'city' => $city,
+            'print_date_label' => $printDateLabel,
+            'sk_type' => $skType,
+            'items' => $items,
+            'has_data' => $items !== [],
+            'back_url' => ThesisAdvisorSkReportPage::getUrl([], panel: 'academic'),
+            'filename_slug' => 'sk-penetapan-pembimbing-'.$skType,
+        ];
+    }
+
+    /**
+     * 17. Build payload for Laporan > Tingkat Akhir > SK Penguji Tugas Akhir (rep-skpengujita).
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildThesisExaminerSkData(array $filters): array
+    {
+        $studentId = is_numeric($filters['student_id'] ?? null) && (int) $filters['student_id'] > 0
+            ? (int) $filters['student_id']
+            : null;
+        $periodId = is_numeric($filters['academic_period_id'] ?? null) && (int) $filters['academic_period_id'] > 0
+            ? (int) $filters['academic_period_id']
+            : (is_numeric($filters['period_id'] ?? null) && (int) $filters['period_id'] > 0
+                ? (int) $filters['period_id']
+                : null);
+        $unitKey = filled($filters['unit_key'] ?? null)
+            ? trim((string) $filters['unit_key'])
+            : (filled($filters['unit'] ?? null) ? trim((string) $filters['unit']) : $this->resolveDefaultUnitKey());
+        $skType = in_array((string) ($filters['sk_type'] ?? 'proposal'), ['proposal', 'thesis'], true)
+            ? (string) $filters['sk_type']
+            : 'proposal';
+        $useKop = $this->resolveBooleanFilter($filters, 'use_kop', 'show_kop', true);
+
+        $kop = $this->buildInstitutionKop();
+        $programIds = $studentId === null ? $this->resolveStudyProgramIdsFlexible($unitKey) : [];
+
+        $period = null;
+        $periodUpper = '';
+        if ($periodId !== null && Schema::hasTable('ref_academic_periods')) {
+            $period = AcademicPeriod::query()->find($periodId);
+            if ($period instanceof AcademicPeriod) {
+                $periodUpper = mb_strtoupper(trim((string) $period->name));
+            }
+        }
+
+        $headingPrefix = __('academic_reports.thesis_examiner_sk.heading');
+        $heading = trim($headingPrefix.($periodUpper !== '' ? ' '.$periodUpper : ''));
+
+        $city = trim((string) ($kop['city'] ?? ''));
+        if ($city === '') {
+            $city = $this->resolveInstitutionCity((string) ($kop['address'] ?? ''));
+        }
+        $printDateLabel = $this->formatIndonesianLongDatePadded(Carbon::now());
+
+        $items = [];
+
+        if ($skType === 'proposal' && Schema::hasTable('thesis_proposals') && Schema::hasTable('academic_students')) {
+            $hasExamsTable = Schema::hasTable('thesis_proposal_exams');
+            $hasExamExaminersTable = Schema::hasTable('thesis_proposal_exam_examiners');
+            $relations = ['student.studyProgram'];
+            if ($hasExamsTable && $hasExamExaminersTable) {
+                $relations[] = 'exams.examExaminers.lecturer';
+            }
+
+            $proposals = ThesisProposal::query()
+                ->with($relations)
+                ->when($studentId !== null, static fn (Builder $q): Builder => $q->where('student_id', $studentId))
+                ->when($studentId === null, static function (Builder $q) use ($programIds): void {
+                    $q->whereHas('student', static function (Builder $sq) use ($programIds): void {
+                        $sq->withoutUnitScope()
+                            ->when($programIds !== [], static fn (Builder $b): Builder => $b->whereIn('study_program_id', $programIds))
+                            ->when($programIds === [], static fn (Builder $b): Builder => $b->whereRaw('1 = 0'));
+                    });
+                })
+                ->when($periodId !== null && Schema::hasColumn('thesis_proposals', 'start_academic_period_id'), static function (Builder $q) use ($periodId, $period): void {
+                    $q->where(static function (Builder $pq) use ($periodId, $period): void {
+                        $pq->where('start_academic_period_id', $periodId);
+                        if ($period instanceof AcademicPeriod && $period->start_date !== null && $period->end_date !== null) {
+                            $pq->orWhere(static function (Builder $dq) use ($period): void {
+                                $dq->whereNull('start_academic_period_id')
+                                    ->whereBetween('submission_date', [
+                                        $period->start_date->toDateString(),
+                                        $period->end_date->toDateString(),
+                                    ]);
+                            });
+                        }
+                    });
+                })
+                ->get()
+                ->sortBy(static fn (ThesisProposal $p): string => (string) ($p->student?->nim ?? ''))
+                ->values();
+
+            foreach ($proposals as $proposal) {
+                $student = $proposal->student;
+                if (! $student instanceof Student) {
+                    continue;
+                }
+
+                $rows = [];
+                if ($hasExamsTable && $hasExamExaminersTable) {
+                    foreach ($proposal->exams as $exam) {
+                        $examDateCarbon = $exam->exam_date instanceof Carbon
+                            ? $exam->exam_date
+                            : (filled($exam->exam_date) ? Carbon::parse((string) $exam->exam_date) : null);
+                        $examDateLabel = $this->formatIndonesianLongDatePadded($examDateCarbon);
+                        $notesList = is_array($exam->examiner_notes) ? $exam->examiner_notes : [];
+
+                        foreach ($exam->examExaminers->values() as $idx => $exm) {
+                            $lec = $exm->lecturer;
+                            if (! $lec instanceof Lecturer) {
+                                continue;
+                            }
+                            $lecturerName = trim((string) $lec->full_name_with_titles) ?: (string) $lec->full_name;
+                            $rows[] = [
+                                'no' => count($rows) + 1,
+                                'nip' => (string) ($lec->nip ?: ($lec->nidn ?: '-')),
+                                'lecturer_name' => $lecturerName,
+                                'examiner_order' => (int) ($exm->sort_order ?: ($idx + 1)),
+                                'exam_date_label' => $examDateLabel,
+                                'notes' => $this->resolveExaminerNoteText($notesList, (int) $lec->getKey(), $lecturerName),
+                            ];
+                        }
+                    }
+                }
+
+                $items[] = [
+                    'name' => (string) $student->full_name,
+                    'nim' => (string) $student->nim,
+                    'title' => $this->sanitizeThesisPlainText($proposal->title),
+                    'unit_name' => (string) ($student->studyProgram?->formatted_name ?: ($student->studyProgram?->name ?: '-')),
+                    'rows' => $rows,
+                    'is_last' => false,
+                ];
+            }
+        } elseif ($skType === 'thesis' && Schema::hasTable('final_theses') && Schema::hasTable('academic_students')) {
+            $hasMembersTable = Schema::hasTable('final_thesis_members');
+            $hasExamsTable = Schema::hasTable('final_thesis_exams');
+            $hasExamExaminersTable = Schema::hasTable('final_thesis_exam_examiners');
+            $relations = ['student.studyProgram'];
+            if ($hasMembersTable) {
+                $relations[] = 'examiners.lecturer';
+            }
+            if ($hasExamsTable && $hasExamExaminersTable) {
+                $relations[] = 'exams.examExaminers.lecturer';
+            }
+
+            $theses = FinalThesis::query()
+                ->with($relations)
+                ->when($studentId !== null, static fn (Builder $q): Builder => $q->where('student_id', $studentId))
+                ->when($studentId === null, static function (Builder $q) use ($programIds): void {
+                    $q->whereHas('student', static function (Builder $sq) use ($programIds): void {
+                        $sq->withoutUnitScope()
+                            ->when($programIds !== [], static fn (Builder $b): Builder => $b->whereIn('study_program_id', $programIds))
+                            ->when($programIds === [], static fn (Builder $b): Builder => $b->whereRaw('1 = 0'));
+                    });
+                })
+                ->when($periodId !== null, static function (Builder $q) use ($periodId): void {
+                    $hasStart = Schema::hasColumn('final_theses', 'start_academic_period_id');
+                    $hasEnd = Schema::hasColumn('final_theses', 'end_academic_period_id');
+                    if ($hasStart || $hasEnd) {
+                        $q->where(static function (Builder $pq) use ($periodId, $hasStart, $hasEnd): void {
+                            if ($hasStart) {
+                                $pq->where('start_academic_period_id', $periodId);
+                            }
+                            if ($hasEnd) {
+                                $hasStart
+                                    ? $pq->orWhere('end_academic_period_id', $periodId)
+                                    : $pq->where('end_academic_period_id', $periodId);
+                            }
+                        });
+                    }
+                })
+                ->get()
+                ->sortBy(static fn (FinalThesis $t): string => (string) ($t->student?->nim ?? ''))
+                ->values();
+
+            foreach ($theses as $thesis) {
+                $student = $thesis->student;
+                if (! $student instanceof Student) {
+                    continue;
+                }
+
+                $rows = [];
+                $seenLecturerIds = [];
+
+                if ($hasExamsTable && $hasExamExaminersTable) {
+                    foreach ($thesis->exams as $exam) {
+                        $examDateCarbon = $exam->exam_date instanceof Carbon
+                            ? $exam->exam_date
+                            : (filled($exam->exam_date) ? Carbon::parse((string) $exam->exam_date) : null);
+                        $examDateLabel = $this->formatIndonesianLongDatePadded($examDateCarbon);
+                        $notesList = is_array($exam->examiner_notes) ? $exam->examiner_notes : [];
+
+                        foreach ($exam->examExaminers->values() as $idx => $exm) {
+                            $lec = $exm->lecturer;
+                            if (! $lec instanceof Lecturer) {
+                                continue;
+                            }
+                            $lecturerName = trim((string) $lec->full_name_with_titles) ?: (string) $lec->full_name;
+                            $seenLecturerIds[(int) $lec->getKey()] = true;
+                            $rows[] = [
+                                'no' => count($rows) + 1,
+                                'nip' => (string) ($lec->nip ?: ($lec->nidn ?: '-')),
+                                'lecturer_name' => $lecturerName,
+                                'examiner_order' => (int) ($exm->sort_order ?: ($idx + 1)),
+                                'exam_date_label' => $examDateLabel,
+                                'notes' => $this->resolveExaminerNoteText($notesList, (int) $lec->getKey(), $lecturerName),
+                            ];
+                        }
+                    }
+                }
+
+                if ($hasMembersTable) {
+                    $thesisExamDateCarbon = $thesis->exam_date instanceof Carbon
+                        ? $thesis->exam_date
+                        : (filled($thesis->exam_date) ? Carbon::parse((string) $thesis->exam_date) : null);
+                    $thesisExamDateLabel = $this->formatIndonesianLongDatePadded($thesisExamDateCarbon);
+
+                    foreach ($thesis->examiners->values() as $idx => $exm) {
+                        $lec = $exm->lecturer;
+                        if (! $lec instanceof Lecturer || isset($seenLecturerIds[(int) $lec->getKey()])) {
+                            continue;
+                        }
+                        $lecturerName = trim((string) $lec->full_name_with_titles) ?: (string) $lec->full_name;
+                        $rows[] = [
+                            'no' => count($rows) + 1,
+                            'nip' => (string) ($lec->nip ?: ($lec->nidn ?: '-')),
+                            'lecturer_name' => $lecturerName,
+                            'examiner_order' => (int) ($exm->sort_order ?: ($idx + 1)),
+                            'exam_date_label' => $thesisExamDateLabel,
+                            'notes' => '',
+                        ];
+                    }
+                }
+
+                $items[] = [
+                    'name' => (string) $student->full_name,
+                    'nim' => (string) $student->nim,
+                    'title' => $this->sanitizeThesisPlainText($thesis->title),
+                    'unit_name' => (string) ($student->studyProgram?->formatted_name ?: ($student->studyProgram?->name ?: '-')),
+                    'rows' => $rows,
+                    'is_last' => false,
+                ];
+            }
+        }
+
+        if ($items !== []) {
+            $items[count($items) - 1]['is_last'] = true;
+        }
+
+        return [
+            'title' => __('academic_reports.thesis_examiner_sk.toolbar_title'),
+            'heading' => $heading,
+            'orientation' => 'portrait',
+            'use_kop' => $useKop,
+            'show_kop' => $useKop,
+            'kop' => $kop,
+            'city' => $city,
+            'print_date_label' => $printDateLabel,
+            'sk_type' => $skType,
+            'items' => $items,
+            'has_data' => $items !== [],
+            'back_url' => ThesisExaminerSkReportPage::getUrl([], panel: 'academic'),
+            'filename_slug' => 'sk-penetapan-penguji-'.$skType,
+        ];
+    }
+
+    /**
+     * 18 & 19. Shared builder for:
+     * - Monitoring Syarat dan Validasi Syarat TA ($scope = 'thesis', rep-monitoringsyaratta)
+     * - Monitoring Syarat Validasi Proposal Tugas Akhir ($scope = 'proposal', rep-monitoringproposalta)
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function buildThesisRequirementMonitoringData(array $filters, string $scope = 'thesis'): array
+    {
+        $isProposal = $scope === 'proposal';
+        $allLabel = __('academic_reports.thesis_requirement_monitoring.meta.all');
+
+        $studentId = is_numeric($filters['student_id'] ?? null) && (int) $filters['student_id'] > 0
+            ? (int) $filters['student_id']
+            : null;
+
+        $startPeriodIds = [];
+        if (! $isProposal && isset($filters['start_period_ids'])) {
+            $rawPeriods = is_array($filters['start_period_ids'])
+                ? $filters['start_period_ids']
+                : [$filters['start_period_ids']];
+            $startPeriodIds = array_values(array_slice(
+                array_unique(array_filter(array_map('intval', $rawPeriods), static fn (int $id): bool => $id > 0)),
+                0,
+                2,
+            ));
+        }
+
+        $studyProgramIds = [];
+        if (isset($filters['study_program_ids'])) {
+            $rawPrograms = is_array($filters['study_program_ids'])
+                ? $filters['study_program_ids']
+                : [$filters['study_program_ids']];
+            $studyProgramIds = array_values(array_unique(array_filter(
+                array_map('intval', $rawPrograms),
+                static fn (int $id): bool => $id > 0,
+            )));
+        }
+
+        $entryYear = filled($filters['entry_year'] ?? null)
+            ? trim((string) $filters['entry_year'])
+            : (filled($filters['cohort_year'] ?? null) ? trim((string) $filters['cohort_year']) : null);
+
+        $requirementStatusRaw = strtolower(trim((string) ($filters['requirement_status'] ?? 'all')));
+        $requirementStatus = in_array($requirementStatusRaw, ['complete', 'incomplete'], true)
+            ? $requirementStatusRaw
+            : 'all';
+
+        $thesisType = filled($filters['thesis_type'] ?? null) ? trim((string) $filters['thesis_type']) : null;
+        $thesisStatus = filled($filters['thesis_status'] ?? null) ? trim((string) $filters['thesis_status']) : null;
+        $stageFilterRaw = filled($filters['stage_id'] ?? null) ? trim((string) $filters['stage_id']) : null;
+        $useKop = $this->resolveBooleanFilter($filters, 'use_kop', 'show_kop', true);
+
+        $kop = $this->buildInstitutionKop();
+
+        // Resolve human-readable meta labels
+        $startPeriodLabel = $allLabel;
+        if (! $isProposal && $startPeriodIds !== [] && Schema::hasTable('ref_academic_periods')) {
+            $names = AcademicPeriod::query()
+                ->whereIn('id', $startPeriodIds)
+                ->orderByDesc('code')
+                ->pluck('name')
+                ->map(static fn (mixed $v): string => trim((string) $v))
+                ->filter()
+                ->all();
+            if ($names !== []) {
+                $startPeriodLabel = implode(', ', $names);
+            }
+        }
+
+        $studyProgramLabel = $allLabel;
+        if ($studyProgramIds !== [] && Schema::hasTable('ref_study_programs')) {
+            $names = StudyProgram::query()
+                ->whereIn('id', $studyProgramIds)
+                ->orderBy('degree_level')
+                ->orderBy('name')
+                ->get()
+                ->map(static fn (StudyProgram $p): string => (string) ($p->formatted_name ?: $p->name))
+                ->all();
+            if ($names !== []) {
+                $studyProgramLabel = implode(', ', $names);
+            }
+        }
+
+        $entryYearLabel = $entryYear !== null ? $entryYear : $allLabel;
+
+        $statusLabel = $allLabel;
+        if ($thesisStatus !== null) {
+            $statusLabel = $isProposal
+                ? ThesisProposalService::proposalStatusLabel($thesisStatus)
+                : FinalThesisService::statusLabel($thesisStatus);
+        }
+
+        $requirementStatusLabel = match ($requirementStatus) {
+            'complete' => __('academic_reports.thesis_requirement_monitoring.requirement_statuses.complete'),
+            'incomplete' => __('academic_reports.thesis_requirement_monitoring.requirement_statuses.incomplete'),
+            default => $allLabel,
+        };
+
+        $thesisTypeLabel = $allLabel;
+        if ($thesisType !== null) {
+            $thesisTypeLabel = $isProposal
+                ? ThesisProposalService::thesisTypeLabel($thesisType)
+                : FinalThesisService::thesisTypeLabel($thesisType);
+        }
+
+        $stageFilterId = null;
+        $stageFilterName = null;
+        if ($stageFilterRaw !== null) {
+            if ($isProposal && Schema::hasTable('thesis_proposal_stages')) {
+                $stage = is_numeric($stageFilterRaw)
+                    ? ThesisProposalStage::query()->find((int) $stageFilterRaw)
+                    : ThesisProposalStage::query()->where('name', $stageFilterRaw)->first();
+                if ($stage instanceof ThesisProposalStage) {
+                    $stageFilterId = (int) $stage->getKey();
+                    $stageFilterName = trim((string) $stage->name);
+                } else {
+                    $stageFilterName = $stageFilterRaw;
+                }
+            } elseif (! $isProposal && Schema::hasTable('final_thesis_stages')) {
+                $stage = is_numeric($stageFilterRaw)
+                    ? FinalThesisStage::query()->find((int) $stageFilterRaw)
+                    : FinalThesisStage::query()->where('name', $stageFilterRaw)->first();
+                if ($stage instanceof FinalThesisStage) {
+                    $stageFilterId = (int) $stage->getKey();
+                    $stageFilterName = trim((string) $stage->name);
+                } else {
+                    $stageFilterName = $stageFilterRaw;
+                }
+            } else {
+                $stageFilterName = $stageFilterRaw;
+            }
+        }
+        $stageLabel = $stageFilterName !== null ? $stageFilterName : $allLabel;
+
+        $rows = $isProposal
+            ? $this->collectProposalRequirementMonitoringRows(
+                studentId: $studentId,
+                studyProgramIds: $studyProgramIds,
+                entryYear: $entryYear,
+                requirementStatus: $requirementStatus,
+                thesisType: $thesisType,
+                thesisStatus: $thesisStatus,
+                stageFilterId: $stageFilterId,
+                stageFilterName: $stageFilterName,
+            )
+            : $this->collectFinalThesisRequirementMonitoringRows(
+                studentId: $studentId,
+                startPeriodIds: $startPeriodIds,
+                studyProgramIds: $studyProgramIds,
+                entryYear: $entryYear,
+                requirementStatus: $requirementStatus,
+                thesisType: $thesisType,
+                thesisStatus: $thesisStatus,
+                stageFilterName: $stageFilterName,
+            );
+
+        $reportTitle = $isProposal
+            ? __('academic_reports.proposal_requirement_monitoring.report_title')
+            : __('academic_reports.thesis_requirement_monitoring.report_title');
+
+        return [
+            'title' => $isProposal
+                ? __('academic_reports.proposal_requirement_monitoring.toolbar_title')
+                : __('academic_reports.thesis_requirement_monitoring.toolbar_title'),
+            'report_title' => $reportTitle,
+            'heading' => $reportTitle,
+            'scope' => $scope,
+            'orientation' => 'landscape',
+            'use_kop' => $useKop,
+            'show_kop' => $useKop,
+            'kop' => $kop,
+            'meta' => [
+                'start_period_label' => $startPeriodLabel,
+                'study_program_label' => $studyProgramLabel,
+                'entry_year_label' => $entryYearLabel,
+                'status_label' => $statusLabel,
+                'status_meta_heading' => $isProposal
+                    ? __('academic_reports.thesis_requirement_monitoring.meta.status_proposal')
+                    : __('academic_reports.thesis_requirement_monitoring.meta.status_thesis'),
+                'requirement_status_label' => $requirementStatusLabel,
+                'thesis_type_label' => $thesisTypeLabel,
+                'stage_label' => $stageLabel,
+            ],
+            'rows' => $rows,
+            'has_data' => $rows !== [],
+            'back_url' => $isProposal
+                ? ProposalRequirementMonitoringReportPage::getUrl([], panel: 'academic')
+                : ThesisRequirementMonitoringReportPage::getUrl([], panel: 'academic'),
+            'back_label' => __('academic_reports.thesis_requirement_monitoring.back_to_list'),
+            'filename_slug' => $isProposal
+                ? 'monitoring-syarat-validasi-proposal-ta'
+                : 'monitoring-syarat-validasi-ta',
+        ];
+    }
+
+    /**
+     * Collect and evaluate monitoring rows for FinalThesis records.
+     *
+     * @param  list<int>  $startPeriodIds
+     * @param  list<int>  $studyProgramIds
+     * @return list<array<string, mixed>>
+     */
+    private function collectFinalThesisRequirementMonitoringRows(
+        ?int $studentId,
+        array $startPeriodIds,
+        array $studyProgramIds,
+        ?string $entryYear,
+        string $requirementStatus,
+        ?string $thesisType,
+        ?string $thesisStatus,
+        ?string $stageFilterName,
+    ): array {
+        if (! Schema::hasTable('final_theses') || ! Schema::hasTable('academic_students')) {
+            return [];
+        }
+
+        $hasMembers = Schema::hasTable('final_thesis_members');
+        $hasExams = Schema::hasTable('final_thesis_exams');
+        $hasExamExaminers = Schema::hasTable('final_thesis_exam_examiners');
+        $hasExamReqs = Schema::hasTable('final_thesis_exam_requirements');
+        $hasReqChecks = Schema::hasTable('final_thesis_requirement_checks');
+        $hasStageRules = Schema::hasTable('final_thesis_stage_rules')
+            && Schema::hasTable('final_thesis_stage_rule_items')
+            && Schema::hasTable('final_thesis_stage_rule_requirements')
+            && Schema::hasTable('final_thesis_stages');
+
+        $relations = ['student.studyProgram', 'startAcademicPeriod', 'endAcademicPeriod'];
+        if ($hasMembers) {
+            $relations[] = 'advisors.lecturer';
+            $relations[] = 'examiners.lecturer';
+        }
+        if ($hasExams) {
+            $relations[] = $hasExamExaminers ? 'exams.examExaminers.lecturer' : 'exams';
+        }
+        if ($hasReqChecks) {
+            $relations[] = 'requirementChecks';
+        }
+
+        $theses = FinalThesis::query()
+            ->with($relations)
+            ->when($studentId !== null, static fn (Builder $q): Builder => $q->where('student_id', $studentId))
+            ->when($startPeriodIds !== [] && Schema::hasColumn('final_theses', 'start_academic_period_id'), static fn (Builder $q): Builder => $q->whereIn('start_academic_period_id', $startPeriodIds))
+            ->when($thesisType !== null, static fn (Builder $q): Builder => $q->where('thesis_type', $thesisType))
+            ->when($thesisStatus !== null, static fn (Builder $q): Builder => $q->where('status', $thesisStatus))
+            ->whereHas('student', static function (Builder $sq) use ($studyProgramIds, $entryYear): void {
+                $sq->withoutUnitScope()
+                    ->when($studyProgramIds !== [], static fn (Builder $b): Builder => $b->whereIn('study_program_id', $studyProgramIds))
+                    ->when($entryYear !== null, static function (Builder $b) use ($entryYear): void {
+                        $yearInt = (int) $entryYear;
+                        $b->where(static function (Builder $yr) use ($entryYear, $yearInt): void {
+                            if (Schema::hasColumn('academic_students', 'cohort_year')) {
+                                $yr->where('cohort_year', $yearInt);
+                            }
+                            if (Schema::hasColumn('academic_students', 'entry_period_code')) {
+                                Schema::hasColumn('academic_students', 'cohort_year')
+                                    ? $yr->orWhere('entry_period_code', 'like', $entryYear.'%')
+                                    : $yr->where('entry_period_code', 'like', $entryYear.'%');
+                            }
+                        });
+                    });
+            })
+            ->get()
+            ->sortBy(static fn (FinalThesis $t): string => (string) ($t->student?->nim ?? ''))
+            ->values();
+
+        // Preload master exam requirements grouped by lowercase stage_name
+        $examReqsByStage = collect();
+        if ($hasExamReqs) {
+            $examReqsByStage = FinalThesisExamRequirement::query()
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get()
+                ->groupBy(static fn (FinalThesisExamRequirement $req): string => mb_strtolower(trim((string) $req->stage_name)));
+        }
+
+        // Preload stage rules with items, stages, and active requirements
+        $stageRules = $hasStageRules
+            ? FinalThesisStageRule::query()
+                ->with(['items.stage', 'items.requirements' => static fn ($q) => $q->where('is_active', true)->orderBy('sort_order')->orderBy('id')])
+                ->get()
+            : collect();
+
+        $rows = [];
+
+        foreach ($theses as $thesis) {
+            $student = $thesis->student;
+            if (! $student instanceof Student) {
+                continue;
+            }
+
+            $stageName = trim((string) ($thesis->current_stage_name ?? ''));
+            if ($stageName === '' && $hasExams) {
+                $stageName = trim((string) ($thesis->exams->last()?->stage_name ?? ''));
+            }
+
+            if ($stageFilterName !== null && strcasecmp($stageName, $stageFilterName) !== 0) {
+                continue;
+            }
+
+            $stageKey = mb_strtolower($stageName);
+            /** @var Collection<int, FinalThesisExamRequirement> $stageExamReqs */
+            $stageExamReqs = $stageKey !== '' ? $examReqsByStage->get($stageKey, collect()) : collect();
+
+            // Resolve matching stage rule requirements (for upload vs non-upload classification & unlinked rules)
+            $ruleReqs = $this->resolveMatchingFinalThesisRuleRequirements($stageRules, $thesis, $stageKey);
+            $ruleReqsByName = $ruleReqs->keyBy(static fn (FinalThesisStageRuleRequirement $r): string => mb_strtolower(trim((string) $r->name)));
+
+            $checksByReqId = $hasReqChecks
+                ? $thesis->requirementChecks->keyBy('final_thesis_exam_requirement_id')
+                : collect();
+
+            $totalCount = 0;
+            $uploadCount = 0;
+            $nonUploadCount = 0;
+            $validatedCount = 0;
+            $seenNames = [];
+
+            foreach ($stageExamReqs as $req) {
+                $normName = mb_strtolower(trim((string) $req->name));
+                $seenNames[$normName] = true;
+                $totalCount++;
+
+                /** @var FinalThesisRequirementCheck|null $check */
+                $check = $checksByReqId->get((int) $req->getKey());
+                if ($check !== null && (bool) $check->is_validated) {
+                    $validatedCount++;
+                }
+
+                /** @var FinalThesisStageRuleRequirement|null $matchedRuleReq */
+                $matchedRuleReq = $ruleReqsByName->get($normName);
+                $isUpload = $matchedRuleReq !== null
+                    ? $matchedRuleReq->requirement_type === FinalThesisStageRuleRequirement::TYPE_UPLOAD_FILE
+                    : (filled($check?->file_path) || (bool) $req->is_required);
+
+                if ($isUpload) {
+                    $uploadCount++;
+                } else {
+                    $nonUploadCount++;
+                }
+            }
+
+            foreach ($ruleReqs as $ruleReq) {
+                $normName = mb_strtolower(trim((string) $ruleReq->name));
+                if (isset($seenNames[$normName])) {
+                    continue;
+                }
+                $seenNames[$normName] = true;
+                $totalCount++;
+
+                if ($ruleReq->requirement_type === FinalThesisStageRuleRequirement::TYPE_UPLOAD_FILE) {
+                    $uploadCount++;
+                } else {
+                    $nonUploadCount++;
+                }
+            }
+
+            $isAllValidated = $totalCount > 0 && $validatedCount >= $totalCount;
+
+            if ($requirementStatus === 'complete' && ! $isAllValidated) {
+                continue;
+            }
+            if ($requirementStatus === 'incomplete' && $isAllValidated) {
+                continue;
+            }
+
+            $examiners = [];
+            $seenExaminerIds = [];
+            if ($hasExams && $hasExamExaminers) {
+                foreach ($thesis->exams as $exam) {
+                    foreach ($exam->examExaminers as $exm) {
+                        $lec = $exm->lecturer;
+                        if ($lec instanceof Lecturer && ! isset($seenExaminerIds[(int) $lec->getKey()])) {
+                            $seenExaminerIds[(int) $lec->getKey()] = true;
+                            $examiners[] = trim((string) $lec->full_name_with_titles) ?: (string) $lec->full_name;
+                        }
+                    }
+                }
+            }
+            if ($hasMembers) {
+                foreach ($thesis->examiners as $exm) {
+                    $lec = $exm->lecturer;
+                    if ($lec instanceof Lecturer && ! isset($seenExaminerIds[(int) $lec->getKey()])) {
+                        $seenExaminerIds[(int) $lec->getKey()] = true;
+                        $examiners[] = trim((string) $lec->full_name_with_titles) ?: (string) $lec->full_name;
+                    }
+                }
+            }
+
+            $advisors = [];
+            if ($hasMembers) {
+                foreach ($thesis->advisors as $adv) {
+                    $lec = $adv->lecturer;
+                    if ($lec instanceof Lecturer) {
+                        $advisors[] = trim((string) $lec->full_name_with_titles) ?: (string) $lec->full_name;
+                    }
+                }
+            }
+
+            $studentCohort = filled($student->cohort_year)
+                ? (string) $student->cohort_year
+                : (filled($student->entry_period_code) ? substr((string) $student->entry_period_code, 0, 4) : '-');
+
+            $rows[] = [
+                'no' => count($rows) + 1,
+                'entry_year' => $studentCohort !== '' ? $studentCohort : '-',
+                'start_period' => (string) ($thesis->startAcademicPeriod?->name ?: '-'),
+                'end_period' => (string) ($thesis->endAcademicPeriod?->name ?: '-'),
+                'nim' => (string) $student->nim,
+                'name' => (string) $student->full_name,
+                'study_program' => (string) ($student->studyProgram?->formatted_name ?: ($student->studyProgram?->name ?: '-')),
+                'thesis_type' => FinalThesisService::thesisTypeLabel($thesis->thesis_type),
+                'thesis_status' => FinalThesisService::statusLabel($thesis->status),
+                'stage' => $stageName !== '' ? $stageName : '-',
+                'total_requirements' => $totalCount,
+                'upload_requirements_count' => $uploadCount,
+                'non_upload_requirements_count' => $nonUploadCount,
+                'validated_count' => $validatedCount,
+                'validated_ratio_label' => sprintf('%d / %d', $validatedCount, $totalCount),
+                'is_all_validated' => $isAllValidated,
+                'is_all_validated_label' => $isAllValidated
+                    ? __('academic_reports.thesis_requirement_monitoring.yes')
+                    : __('academic_reports.thesis_requirement_monitoring.no'),
+                'examiners' => $examiners,
+                'advisors' => $advisors,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Collect and evaluate monitoring rows for ThesisProposal records.
+     *
+     * @param  list<int>  $studyProgramIds
+     * @return list<array<string, mixed>>
+     */
+    private function collectProposalRequirementMonitoringRows(
+        ?int $studentId,
+        array $studyProgramIds,
+        ?string $entryYear,
+        string $requirementStatus,
+        ?string $thesisType,
+        ?string $thesisStatus,
+        ?int $stageFilterId,
+        ?string $stageFilterName,
+    ): array {
+        if (! Schema::hasTable('thesis_proposals') || ! Schema::hasTable('academic_students')) {
+            return [];
+        }
+
+        $hasSupervisors = Schema::hasTable('thesis_proposal_supervisors');
+        $hasExams = Schema::hasTable('thesis_proposal_exams');
+        $hasExamExaminers = Schema::hasTable('thesis_proposal_exam_examiners');
+        $hasStages = Schema::hasTable('thesis_proposal_stages');
+        $hasExamReqs = Schema::hasTable('thesis_proposal_exam_requirements');
+        $hasReqChecks = Schema::hasTable('thesis_proposal_requirement_checks');
+        $hasStageRules = Schema::hasTable('thesis_proposal_stage_rules')
+            && Schema::hasTable('thesis_proposal_stage_rule_items')
+            && Schema::hasTable('thesis_proposal_stage_rule_requirements')
+            && $hasStages;
+
+        $relations = ['student.studyProgram', 'startAcademicPeriod'];
+        if ($hasSupervisors) {
+            $relations[] = 'supervisors.lecturer';
+        }
+        if ($hasExams) {
+            $relations[] = $hasStages ? 'exams.stage' : 'exams';
+            if ($hasExamExaminers) {
+                $relations[] = 'exams.examExaminers.lecturer';
+            }
+        }
+        if ($hasReqChecks) {
+            $relations[] = $hasExamReqs ? 'requirementChecks.requirement.stage' : 'requirementChecks';
+        }
+
+        $proposals = ThesisProposal::query()
+            ->with($relations)
+            ->when($studentId !== null, static fn (Builder $q): Builder => $q->where('student_id', $studentId))
+            ->when($thesisType !== null, static fn (Builder $q): Builder => $q->where('thesis_type', $thesisType))
+            ->when($thesisStatus !== null, static fn (Builder $q): Builder => $q->where('status', $thesisStatus))
+            ->whereHas('student', static function (Builder $sq) use ($studyProgramIds, $entryYear): void {
+                $sq->withoutUnitScope()
+                    ->when($studyProgramIds !== [], static fn (Builder $b): Builder => $b->whereIn('study_program_id', $studyProgramIds))
+                    ->when($entryYear !== null, static function (Builder $b) use ($entryYear): void {
+                        $yearInt = (int) $entryYear;
+                        $b->where(static function (Builder $yr) use ($entryYear, $yearInt): void {
+                            if (Schema::hasColumn('academic_students', 'cohort_year')) {
+                                $yr->where('cohort_year', $yearInt);
+                            }
+                            if (Schema::hasColumn('academic_students', 'entry_period_code')) {
+                                Schema::hasColumn('academic_students', 'cohort_year')
+                                    ? $yr->orWhere('entry_period_code', 'like', $entryYear.'%')
+                                    : $yr->where('entry_period_code', 'like', $entryYear.'%');
+                            }
+                        });
+                    });
+            })
+            ->get()
+            ->sortBy(static fn (ThesisProposal $p): string => (string) ($p->student?->nim ?? ''))
+            ->values();
+
+        $defaultStage = $hasStages
+            ? ThesisProposalStage::query()->orderBy('sort_order')->orderBy('id')->first()
+            : null;
+
+        $examReqsByStageId = collect();
+        if ($hasExamReqs) {
+            $examReqsByStageId = ThesisProposalExamRequirement::query()
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get()
+                ->groupBy('thesis_proposal_stage_id');
+        }
+
+        $stageRules = $hasStageRules
+            ? ThesisProposalStageRule::query()
+                ->with(['items.stage', 'items.requirements' => static fn ($q) => $q->where('is_active', true)->orderBy('sort_order')->orderBy('id')])
+                ->get()
+            : collect();
+
+        $rows = [];
+
+        foreach ($proposals as $proposal) {
+            $student = $proposal->student;
+            if (! $student instanceof Student) {
+                continue;
+            }
+
+            // Resolve proposal's active stage (latest exam stage -> checked requirement stage -> first configured stage)
+            $resolvedStageId = null;
+            $resolvedStageName = '';
+
+            if ($hasExams && $proposal->exams->isNotEmpty()) {
+                $latestExam = $proposal->exams->last();
+                if ($latestExam instanceof ThesisProposalExam) {
+                    $resolvedStageId = (int) $latestExam->thesis_proposal_stage_id;
+                    $resolvedStageName = trim((string) ($latestExam->stage?->name ?? ''));
+                }
+            }
+
+            if ($resolvedStageId === null && $hasReqChecks && $hasExamReqs && $proposal->requirementChecks->isNotEmpty()) {
+                foreach ($proposal->requirementChecks as $chk) {
+                    $reqStage = $chk->requirement?->stage;
+                    if ($reqStage instanceof ThesisProposalStage) {
+                        $resolvedStageId = (int) $reqStage->getKey();
+                        $resolvedStageName = trim((string) $reqStage->name);
+                        break;
+                    }
+                }
+            }
+
+            if ($resolvedStageId === null && $defaultStage instanceof ThesisProposalStage) {
+                $resolvedStageId = (int) $defaultStage->getKey();
+                $resolvedStageName = trim((string) $defaultStage->name);
+            }
+
+            if ($stageFilterId !== null && $resolvedStageId !== $stageFilterId) {
+                continue;
+            }
+            if ($stageFilterId === null && $stageFilterName !== null && strcasecmp($resolvedStageName, $stageFilterName) !== 0) {
+                continue;
+            }
+
+            /** @var Collection<int, ThesisProposalExamRequirement> $stageExamReqs */
+            $stageExamReqs = $resolvedStageId !== null
+                ? $examReqsByStageId->get($resolvedStageId, collect())
+                : collect();
+
+            $ruleReqs = $this->resolveMatchingProposalRuleRequirements($stageRules, $proposal, $resolvedStageId);
+            $ruleReqsByName = $ruleReqs->keyBy(static fn (ThesisProposalStageRuleRequirement $r): string => mb_strtolower(trim((string) $r->name)));
+
+            $checksByReqId = $hasReqChecks
+                ? $proposal->requirementChecks->keyBy('thesis_proposal_exam_requirement_id')
+                : collect();
+
+            $totalCount = 0;
+            $uploadCount = 0;
+            $nonUploadCount = 0;
+            $validatedCount = 0;
+            $seenNames = [];
+
+            foreach ($stageExamReqs as $req) {
+                $normName = mb_strtolower(trim((string) $req->name));
+                $seenNames[$normName] = true;
+                $totalCount++;
+
+                /** @var ThesisProposalRequirementCheck|null $check */
+                $check = $checksByReqId->get((int) $req->getKey());
+                if ($check !== null && (bool) $check->is_validated) {
+                    $validatedCount++;
+                }
+
+                /** @var ThesisProposalStageRuleRequirement|null $matchedRuleReq */
+                $matchedRuleReq = $ruleReqsByName->get($normName);
+                $isUpload = $matchedRuleReq !== null
+                    ? $matchedRuleReq->requirement_type === ThesisProposalStageRuleRequirement::TYPE_UPLOAD_FILE
+                    : (filled($check?->file_path) || (bool) $req->is_required);
+
+                if ($isUpload) {
+                    $uploadCount++;
+                } else {
+                    $nonUploadCount++;
+                }
+            }
+
+            foreach ($ruleReqs as $ruleReq) {
+                $normName = mb_strtolower(trim((string) $ruleReq->name));
+                if (isset($seenNames[$normName])) {
+                    continue;
+                }
+                $seenNames[$normName] = true;
+                $totalCount++;
+
+                if ($ruleReq->requirement_type === ThesisProposalStageRuleRequirement::TYPE_UPLOAD_FILE) {
+                    $uploadCount++;
+                } else {
+                    $nonUploadCount++;
+                }
+            }
+
+            $isAllValidated = $totalCount > 0 && $validatedCount >= $totalCount;
+
+            if ($requirementStatus === 'complete' && ! $isAllValidated) {
+                continue;
+            }
+            if ($requirementStatus === 'incomplete' && $isAllValidated) {
+                continue;
+            }
+
+            $examiners = [];
+            $seenExaminerIds = [];
+            if ($hasExams && $hasExamExaminers) {
+                foreach ($proposal->exams as $exam) {
+                    foreach ($exam->examExaminers as $exm) {
+                        $lec = $exm->lecturer;
+                        if ($lec instanceof Lecturer && ! isset($seenExaminerIds[(int) $lec->getKey()])) {
+                            $seenExaminerIds[(int) $lec->getKey()] = true;
+                            $examiners[] = trim((string) $lec->full_name_with_titles) ?: (string) $lec->full_name;
+                        }
+                    }
+                }
+            }
+
+            $advisors = [];
+            if ($hasSupervisors) {
+                foreach ($proposal->supervisors as $sup) {
+                    $lec = $sup->lecturer;
+                    if ($lec instanceof Lecturer) {
+                        $advisors[] = trim((string) $lec->full_name_with_titles) ?: (string) $lec->full_name;
+                    }
+                }
+            }
+
+            $studentCohort = filled($student->cohort_year)
+                ? (string) $student->cohort_year
+                : (filled($student->entry_period_code) ? substr((string) $student->entry_period_code, 0, 4) : '-');
+
+            $rows[] = [
+                'no' => count($rows) + 1,
+                'entry_year' => $studentCohort !== '' ? $studentCohort : '-',
+                'start_period' => (string) ($proposal->startAcademicPeriod?->name ?: '-'),
+                'end_period' => '-',
+                'nim' => (string) $student->nim,
+                'name' => (string) $student->full_name,
+                'study_program' => (string) ($student->studyProgram?->formatted_name ?: ($student->studyProgram?->name ?: '-')),
+                'thesis_type' => ThesisProposalService::thesisTypeLabel($proposal->thesis_type),
+                'thesis_status' => ThesisProposalService::proposalStatusLabel($proposal->status),
+                'stage' => $resolvedStageName !== '' ? $resolvedStageName : '-',
+                'total_requirements' => $totalCount,
+                'upload_requirements_count' => $uploadCount,
+                'non_upload_requirements_count' => $nonUploadCount,
+                'validated_count' => $validatedCount,
+                'validated_ratio_label' => sprintf('%d / %d', $validatedCount, $totalCount),
+                'is_all_validated' => $isAllValidated,
+                'is_all_validated_label' => $isAllValidated
+                    ? __('academic_reports.thesis_requirement_monitoring.yes')
+                    : __('academic_reports.thesis_requirement_monitoring.no'),
+                'examiners' => $examiners,
+                'advisors' => $advisors,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Resolve examiner note text from an exam's examiner_notes JSON payload by lecturer ID or name.
+     *
+     * @param  array<int, mixed>  $notesList
+     */
+    private function resolveExaminerNoteText(array $notesList, int $employeeId, string $lecturerName): string
+    {
+        foreach ($notesList as $entry) {
+            if (! is_array($entry)) {
+                continue;
+            }
+            $note = trim((string) ($entry['note'] ?? ''));
+            if ($note === '') {
+                continue;
+            }
+            if (is_numeric($entry['employee_id'] ?? null) && (int) $entry['employee_id'] === $employeeId) {
+                return $note;
+            }
+            if (filled($entry['lecturer_name'] ?? null) && strcasecmp(trim((string) $entry['lecturer_name']), $lecturerName) === 0) {
+                return $note;
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Resolve active FinalThesisStageRuleRequirement rows matching a thesis's unit hierarchy, type, and stage.
+     *
+     * @param  Collection<int, FinalThesisStageRule>  $rules
+     * @return Collection<int, FinalThesisStageRuleRequirement>
+     */
+    private function resolveMatchingFinalThesisRuleRequirements(
+        Collection $rules,
+        FinalThesis $thesis,
+        string $stageKey,
+    ): Collection {
+        if ($rules->isEmpty() || $stageKey === '') {
+            return collect();
+        }
+
+        $candidateUnits = $this->candidateUnitKeysForStudent($thesis->student);
+        $typedRules = $rules->where('thesis_type', $thesis->thesis_type);
+
+        $matchedRule = null;
+        foreach ($candidateUnits as $uk) {
+            $found = $typedRules->firstWhere('unit_key', $uk);
+            if ($found instanceof FinalThesisStageRule) {
+                $matchedRule = $found;
+                break;
+            }
+        }
+        $matchedRule ??= $typedRules->first();
+
+        if (! $matchedRule instanceof FinalThesisStageRule) {
+            return collect();
+        }
+
+        foreach ($matchedRule->items as $item) {
+            $itemStageName = mb_strtolower(trim((string) ($item->stage?->name ?? '')));
+            if ($itemStageName === $stageKey) {
+                return $item->requirements;
+            }
+        }
+
+        return collect();
+    }
+
+    /**
+     * Resolve active ThesisProposalStageRuleRequirement rows matching a proposal's unit hierarchy, type, and stage.
+     *
+     * @param  Collection<int, ThesisProposalStageRule>  $rules
+     * @return Collection<int, ThesisProposalStageRuleRequirement>
+     */
+    private function resolveMatchingProposalRuleRequirements(
+        Collection $rules,
+        ThesisProposal $proposal,
+        ?int $stageId,
+    ): Collection {
+        if ($rules->isEmpty() || $stageId === null) {
+            return collect();
+        }
+
+        $candidateUnits = $this->candidateUnitKeysForStudent($proposal->student);
+        $typedRules = $rules->where('thesis_type', $proposal->thesis_type);
+
+        $matchedRule = null;
+        foreach ($candidateUnits as $uk) {
+            $found = $typedRules->firstWhere('unit_key', $uk);
+            if ($found instanceof ThesisProposalStageRule) {
+                $matchedRule = $found;
+                break;
+            }
+        }
+        $matchedRule ??= $typedRules->first();
+
+        if (! $matchedRule instanceof ThesisProposalStageRule) {
+            return collect();
+        }
+
+        foreach ($matchedRule->items as $item) {
+            if ((int) $item->thesis_proposal_stage_id === $stageId) {
+                return $item->requirements;
+            }
+        }
+
+        return collect();
+    }
+
+    /**
+     * Ordered unit keys from most specific (study program) to broadest (university).
+     *
+     * @return list<string>
+     */
+    private function candidateUnitKeysForStudent(?Student $student): array
+    {
+        $keys = [];
+        $prodi = $student?->studyProgram;
+        if ($prodi instanceof StudyProgram) {
+            $keys[] = 'study_program:'.$prodi->getKey();
+            $keys[] = 'prodi:'.$prodi->getKey();
+            if ($prodi->faculty_id !== null) {
+                $keys[] = 'faculty:'.$prodi->faculty_id;
+            }
+        }
+        $keys[] = 'university:1';
+
+        return $keys;
     }
 }

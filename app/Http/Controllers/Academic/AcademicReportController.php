@@ -1747,6 +1747,116 @@ class AcademicReportController extends Controller
     }
 
     /**
+     * Render Laporan > Tingkat Akhir > SK Penetapan Pembimbing (rep-skpembimbingta).
+     */
+    public function thesisAdvisorSk(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'student_id' => ['nullable', 'integer'],
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'sk_type' => ['nullable', 'in:proposal,thesis'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildThesisAdvisorSkData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_skpembimbingta', $report);
+    }
+
+    /**
+     * Render Laporan > Tingkat Akhir > SK Penguji Tugas Akhir (rep-skpengujita).
+     */
+    public function thesisExaminerSk(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'student_id' => ['nullable', 'integer'],
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'sk_type' => ['nullable', 'in:proposal,thesis'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildThesisExaminerSkData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_skpengujita', $report);
+    }
+
+    /**
+     * Render Laporan > Tingkat Akhir > Monitoring Syarat dan Validasi Syarat TA (rep-monitoringsyaratta).
+     */
+    public function thesisRequirementMonitoring(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'student_id' => ['nullable', 'integer'],
+            'start_period_ids' => ['nullable', 'array', 'max:2'],
+            'start_period_ids.*' => ['integer'],
+            'study_program_ids' => ['nullable', 'array'],
+            'study_program_ids.*' => ['integer'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'cohort_year' => ['nullable', 'string', 'max:10'],
+            'requirement_status' => ['nullable', 'in:all,complete,incomplete'],
+            'thesis_type' => ['nullable', 'string', 'max:40'],
+            'thesis_status' => ['nullable', 'string', 'max:40'],
+            'stage_id' => ['nullable', 'string', 'max:120'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildThesisRequirementMonitoringData(
+            array_merge($request->query(), $validated),
+            'thesis',
+        );
+
+        return $this->respond($request, 'academic.reports.rep_monitoring_syarat', $report);
+    }
+
+    /**
+     * Render Laporan > Tingkat Akhir > Monitoring Syarat Validasi Proposal Tugas Akhir (rep-monitoringproposalta).
+     */
+    public function proposalRequirementMonitoring(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'student_id' => ['nullable', 'integer'],
+            'study_program_ids' => ['nullable', 'array'],
+            'study_program_ids.*' => ['integer'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'cohort_year' => ['nullable', 'string', 'max:10'],
+            'requirement_status' => ['nullable', 'in:all,complete,incomplete'],
+            'thesis_type' => ['nullable', 'string', 'max:40'],
+            'thesis_status' => ['nullable', 'string', 'max:40'],
+            'stage_id' => ['nullable', 'string', 'max:120'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildThesisRequirementMonitoringData(
+            array_merge($request->query(), $validated),
+            'proposal',
+        );
+
+        return $this->respond($request, 'academic.reports.rep_monitoring_syarat', $report);
+    }
+
+    /**
      * Stream DomPDF A4 PDF when format=pdf and DomPDF is installed, or render HTML print view.
      *
      * @param  array<string, mixed>  $report

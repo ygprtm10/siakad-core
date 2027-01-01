@@ -39,6 +39,7 @@ use App\Filament\Academic\Pages\Reports\LecturerSemesterScheduleReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerTeachingSkReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerTeachingSksRecapReportPage;
 use App\Filament\Academic\Pages\Reports\ProposalExamScoresReportPage;
+use App\Filament\Academic\Pages\Reports\ProposalRequirementMonitoringReportPage;
 use App\Filament\Academic\Pages\Reports\QuestionnaireReportPage;
 use App\Filament\Academic\Pages\Reports\RepeatingCoursesReportPage;
 use App\Filament\Academic\Pages\Reports\SemesterScheduleReportPage;
@@ -53,7 +54,10 @@ use App\Filament\Academic\Pages\Reports\StudyDurationReportPage;
 use App\Filament\Academic\Pages\Reports\StudyProgramCurriculumReportPage;
 use App\Filament\Academic\Pages\Reports\TemporaryTranscriptReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisAdvisorRecapReportPage;
+use App\Filament\Academic\Pages\Reports\ThesisAdvisorSkReportPage;
+use App\Filament\Academic\Pages\Reports\ThesisExaminerSkReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisLecturerDistributionReportPage;
+use App\Filament\Academic\Pages\Reports\ThesisRequirementMonitoringReportPage;
 use App\Filament\Academic\Pages\Reports\TransferStudentsReportPage;
 use App\Models\Academic\AcademicAppSetting;
 use App\Models\Academic\Course;
@@ -63,7 +67,13 @@ use App\Models\Academic\Employee;
 use App\Models\Academic\FinalThesis;
 use App\Models\Academic\FinalThesisExam;
 use App\Models\Academic\FinalThesisExamExaminer;
+use App\Models\Academic\FinalThesisExamRequirement;
 use App\Models\Academic\FinalThesisMember;
+use App\Models\Academic\FinalThesisRequirementCheck;
+use App\Models\Academic\FinalThesisStage;
+use App\Models\Academic\FinalThesisStageRule;
+use App\Models\Academic\FinalThesisStageRuleItem;
+use App\Models\Academic\FinalThesisStageRuleRequirement;
 use App\Models\Academic\FinalThesisStageScore;
 use App\Models\Academic\GraduationParticipant;
 use App\Models\Academic\GraduationPeriod;
@@ -82,9 +92,14 @@ use App\Models\Academic\StudentSemesterStatus;
 use App\Models\Academic\ThesisProposal;
 use App\Models\Academic\ThesisProposalExam;
 use App\Models\Academic\ThesisProposalExamExaminer;
+use App\Models\Academic\ThesisProposalExamRequirement;
 use App\Models\Academic\ThesisProposalGradeComponent;
+use App\Models\Academic\ThesisProposalRequirementCheck;
 use App\Models\Academic\ThesisProposalScore;
 use App\Models\Academic\ThesisProposalStage;
+use App\Models\Academic\ThesisProposalStageRule;
+use App\Models\Academic\ThesisProposalStageRuleItem;
+use App\Models\Academic\ThesisProposalStageRuleRequirement;
 use App\Models\Academic\ThesisProposalSupervisor;
 use App\Models\Academic\YudisiumApplication;
 use App\Models\Academic\YudisiumPeriod;
@@ -3514,5 +3529,492 @@ class AcademicReportsSmokeTest extends TestCase
         ]))
             ->assertOk()
             ->assertSee('Tidak ada data yang ditemukan');
+    }
+
+    public function test_laporan_tingkat_akhir_items_16_to_19_sidebar_pages_and_four_reports(): void
+    {
+        // Strictly synthetic final-level SK & requirement monitoring records (zero real PII)
+        $periodTwo = AcademicPeriod::query()->firstOrCreate(
+            ['code' => '20262'],
+            [
+                'name' => '2026 Genap',
+                'short_name' => '2026/2027 Genap',
+                'academic_year' => '2026/2027',
+                'semester_type' => 2,
+                'is_active' => false,
+            ],
+        );
+
+        $periodThree = AcademicPeriod::query()->firstOrCreate(
+            ['code' => '20251'],
+            [
+                'name' => '2025 Ganjil',
+                'short_name' => '2025/2026 Ganjil',
+                'academic_year' => '2025/2026',
+                'semester_type' => 1,
+                'is_active' => false,
+            ],
+        );
+
+        $coAdvisor = Employee::query()->withoutUnitScope()->create([
+            'homebase_program_id' => $this->studyProgram->getKey(),
+            'nip' => '199108082020011008',
+            'nidn' => '0808910008',
+            'full_name' => 'Synthetic Supervisor Eta',
+            'back_title' => 'M.Kom.',
+            'is_active' => true,
+        ]);
+
+        $examinerAlpha = Employee::query()->withoutUnitScope()->create([
+            'homebase_program_id' => $this->studyProgram->getKey(),
+            'nip' => '198709092018011009',
+            'nidn' => '0909870009',
+            'full_name' => 'Synthetic Examiner Theta',
+            'front_title' => 'Dr.',
+            'back_title' => 'M.T.',
+            'is_active' => true,
+        ]);
+
+        // Proposal stage, rule, exam requirements & checks (student 1 complete -> Ya, student 2 incomplete -> Tidak)
+        $proposalStage = ThesisProposalStage::query()->create([
+            'name' => 'Sidang Proposal Sintetik',
+            'sort_order' => 1,
+        ]);
+
+        $proposalRule = ThesisProposalStageRule::query()->create([
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'unit_label' => (string) $this->studyProgram->name,
+            'thesis_type' => ThesisProposal::TYPE_SKRIPSI,
+            'stage_count' => 1,
+        ]);
+
+        $proposalRuleItem = ThesisProposalStageRuleItem::query()->create([
+            'thesis_proposal_stage_rule_id' => $proposalRule->getKey(),
+            'thesis_proposal_stage_id' => $proposalStage->getKey(),
+            'sort_order' => 1,
+            'stage_type' => ThesisProposalStageRuleItem::STAGE_TYPE_WITH_EXAM,
+        ]);
+
+        ThesisProposalStageRuleRequirement::query()->create([
+            'thesis_proposal_stage_rule_item_id' => $proposalRuleItem->getKey(),
+            'name' => 'Naskah Proposal PDF',
+            'requirement_type' => ThesisProposalStageRuleRequirement::TYPE_UPLOAD_FILE,
+            'is_active' => true,
+            'sort_order' => 1,
+        ]);
+
+        ThesisProposalStageRuleRequirement::query()->create([
+            'thesis_proposal_stage_rule_item_id' => $proposalRuleItem->getKey(),
+            'name' => 'Persetujuan Pembimbing',
+            'requirement_type' => ThesisProposalStageRuleRequirement::TYPE_NO_UPLOAD,
+            'is_active' => true,
+            'sort_order' => 2,
+        ]);
+
+        $propReqUpload = ThesisProposalExamRequirement::query()->create([
+            'thesis_proposal_stage_id' => $proposalStage->getKey(),
+            'name' => 'Naskah Proposal PDF',
+            'is_required' => true,
+            'sort_order' => 1,
+        ]);
+
+        $propReqNonUpload = ThesisProposalExamRequirement::query()->create([
+            'thesis_proposal_stage_id' => $proposalStage->getKey(),
+            'name' => 'Persetujuan Pembimbing',
+            'is_required' => true,
+            'sort_order' => 2,
+        ]);
+
+        $proposalComplete = ThesisProposal::query()->create([
+            'student_id' => $this->student->getKey(),
+            'thesis_type' => ThesisProposal::TYPE_SKRIPSI,
+            'submission_date' => '2026-10-05',
+            'topic' => 'Synthetic Distributed Consensus',
+            'title' => 'Synthetic Proposal Complete Validation',
+            'status' => ThesisProposal::STATUS_ACTIVE,
+            'start_academic_period_id' => $this->period->getKey(),
+            'exam_date' => '2026-10-20',
+        ]);
+
+        ThesisProposalSupervisor::query()->create([
+            'thesis_proposal_id' => $proposalComplete->getKey(),
+            'employee_id' => $this->advisor->getKey(),
+            'sort_order' => 1,
+        ]);
+
+        ThesisProposalSupervisor::query()->create([
+            'thesis_proposal_id' => $proposalComplete->getKey(),
+            'employee_id' => $coAdvisor->getKey(),
+            'sort_order' => 2,
+        ]);
+
+        $proposalExam = ThesisProposalExam::query()->create([
+            'thesis_proposal_id' => $proposalComplete->getKey(),
+            'thesis_proposal_stage_id' => $proposalStage->getKey(),
+            'exam_date' => '2026-10-20',
+            'start_time' => '09:00',
+            'end_time' => '10:30',
+            'examiner_notes' => [
+                [
+                    'employee_id' => $examinerAlpha->getKey(),
+                    'lecturer_name' => $examinerAlpha->full_name_with_titles,
+                    'role_label' => 'Penguji 1',
+                    'note' => 'Synthetic revision note on methodology.',
+                ],
+            ],
+        ]);
+
+        ThesisProposalExamExaminer::query()->create([
+            'thesis_proposal_exam_id' => $proposalExam->getKey(),
+            'employee_id' => $examinerAlpha->getKey(),
+            'sort_order' => 1,
+        ]);
+
+        ThesisProposalRequirementCheck::query()->create([
+            'thesis_proposal_id' => $proposalComplete->getKey(),
+            'thesis_proposal_exam_requirement_id' => $propReqUpload->getKey(),
+            'file_path' => 'proposals/synthetic-doc.pdf',
+            'is_validated' => true,
+            'validated_at' => '2026-10-12',
+        ]);
+
+        ThesisProposalRequirementCheck::query()->create([
+            'thesis_proposal_id' => $proposalComplete->getKey(),
+            'thesis_proposal_exam_requirement_id' => $propReqNonUpload->getKey(),
+            'is_validated' => true,
+            'validated_at' => '2026-10-12',
+        ]);
+
+        // Second student proposal: NO examiners (tests 'Tidak ada data' on SK Penguji) & only 1/2 validated (red 'Tidak')
+        $proposalIncomplete = ThesisProposal::query()->create([
+            'student_id' => $this->studentTwo->getKey(),
+            'thesis_type' => ThesisProposal::TYPE_SKRIPSI,
+            'submission_date' => '2026-10-08',
+            'topic' => 'Synthetic Edge Analytics',
+            'title' => 'Synthetic Proposal Incomplete Validation',
+            'status' => ThesisProposal::STATUS_ACTIVE,
+            'start_academic_period_id' => $this->period->getKey(),
+        ]);
+
+        ThesisProposalRequirementCheck::query()->create([
+            'thesis_proposal_id' => $proposalIncomplete->getKey(),
+            'thesis_proposal_exam_requirement_id' => $propReqUpload->getKey(),
+            'file_path' => 'proposals/synthetic-doc-2.pdf',
+            'is_validated' => true,
+            'validated_at' => '2026-10-14',
+        ]);
+
+        // Final Thesis stage, rule, exam requirements & checks
+        $thesisStage = FinalThesisStage::query()->firstOrCreate(
+            ['name' => 'Sidang Skripsi'],
+            ['sort_order' => 2],
+        );
+
+        $thesisRule = FinalThesisStageRule::query()->create([
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'unit_label' => (string) $this->studyProgram->name,
+            'thesis_type' => FinalThesis::TYPE_SKRIPSI,
+            'effective_period_id' => $this->period->getKey(),
+            'stage_count' => 1,
+            'total_weight' => 100.00,
+        ]);
+
+        $thesisRuleItem = FinalThesisStageRuleItem::query()->create([
+            'final_thesis_stage_rule_id' => $thesisRule->getKey(),
+            'final_thesis_stage_id' => $thesisStage->getKey(),
+            'sort_order' => 1,
+            'stage_type' => FinalThesisStageRuleItem::STAGE_TYPE_WITH_EXAM,
+            'weight' => 100.00,
+        ]);
+
+        FinalThesisStageRuleRequirement::query()->create([
+            'final_thesis_stage_rule_item_id' => $thesisRuleItem->getKey(),
+            'name' => 'Draft Skripsi Lengkap',
+            'requirement_type' => FinalThesisStageRuleRequirement::TYPE_UPLOAD_FILE,
+            'is_active' => true,
+            'sort_order' => 1,
+        ]);
+
+        FinalThesisStageRuleRequirement::query()->create([
+            'final_thesis_stage_rule_item_id' => $thesisRuleItem->getKey(),
+            'name' => 'Bebas Pustaka Fisik',
+            'requirement_type' => FinalThesisStageRuleRequirement::TYPE_NO_UPLOAD,
+            'is_active' => true,
+            'sort_order' => 2,
+        ]);
+
+        $thesisReqUpload = FinalThesisExamRequirement::query()->create([
+            'stage_name' => 'Sidang Skripsi',
+            'name' => 'Draft Skripsi Lengkap',
+            'is_required' => true,
+            'sort_order' => 1,
+        ]);
+
+        $thesisReqNonUpload = FinalThesisExamRequirement::query()->create([
+            'stage_name' => 'Sidang Skripsi',
+            'name' => 'Bebas Pustaka Fisik',
+            'is_required' => true,
+            'sort_order' => 2,
+        ]);
+
+        $finalThesis = FinalThesis::query()->create([
+            'student_id' => $this->student->getKey(),
+            'thesis_proposal_id' => $proposalComplete->getKey(),
+            'thesis_type' => FinalThesis::TYPE_SKRIPSI,
+            'title' => 'Synthetic Thesis Requirement Monitoring Study',
+            'topic' => 'Synthetic Distributed Consensus',
+            'submission_date' => '2026-10-15',
+            'start_date' => '2026-10-15',
+            'start_academic_period_id' => $this->period->getKey(),
+            'end_academic_period_id' => $periodTwo->getKey(),
+            'current_stage_name' => 'Sidang Skripsi',
+            'status' => FinalThesis::STATUS_ACTIVE,
+        ]);
+
+        FinalThesisMember::query()->create([
+            'final_thesis_id' => $finalThesis->getKey(),
+            'employee_id' => $this->advisor->getKey(),
+            'role' => FinalThesisMember::ROLE_SUPERVISOR,
+            'sort_order' => 1,
+        ]);
+
+        $thesisExam = FinalThesisExam::query()->create([
+            'final_thesis_id' => $finalThesis->getKey(),
+            'stage_name' => 'Sidang Skripsi',
+            'attempt_number' => 1,
+            'exam_date' => '2026-11-02',
+            'start_time' => '09:00',
+            'end_time' => '11:00',
+        ]);
+
+        FinalThesisExamExaminer::query()->create([
+            'final_thesis_exam_id' => $thesisExam->getKey(),
+            'employee_id' => $examinerAlpha->getKey(),
+            'sort_order' => 1,
+        ]);
+
+        FinalThesisRequirementCheck::query()->create([
+            'final_thesis_id' => $finalThesis->getKey(),
+            'final_thesis_exam_requirement_id' => $thesisReqUpload->getKey(),
+            'file_path' => 'theses/synthetic-draft.pdf',
+            'is_validated' => true,
+            'validated_at' => '2026-10-25',
+        ]);
+
+        FinalThesisRequirementCheck::query()->create([
+            'final_thesis_id' => $finalThesis->getKey(),
+            'final_thesis_exam_requirement_id' => $thesisReqNonUpload->getKey(),
+            'is_validated' => true,
+            'validated_at' => '2026-10-25',
+        ]);
+
+        // 1. Sidebar ordering on GET /academic under Laporan > Tingkat Akhir includes items 1..19 in exact order
+        $this->get('/academic')
+            ->assertOk()
+            ->assertSeeInOrder([
+                'Proposal Tugas Akhir',
+                'Daftar Tugas Akhir',
+                'Jadwal Ujian Tugas Akhir',
+                'Jumlah Mahasiswa Tugas Akhir',
+                'Bimbingan TA',
+                'Rekap Mahasiswa Tugas Akhir',
+                'Nilai Ujian Tugas Akhir',
+                'Daftar Wisuda / Yudisium',
+                'Daftar Yudisium',
+                'Rekap Bimbingan TA',
+                'Berita Acara TA',
+                'Berita Acara Proposal TA',
+                'Buku Wisuda',
+                'Distribusi Dosen Tugas Akhir',
+                'Nilai Uji Proposal Tugas Akhir',
+                'SK Penetapan Pembimbing',
+                'SK Penguji Tugas Akhir',
+                'Monitoring Syarat dan Validasi Syarat TA',
+                'Monitoring Syarat Validasi Proposal Tugas Akhir',
+            ]);
+
+        // 2. All 4 new filter pages return 200 & repp-monitoringsyaratta validates Periode Awal* max 2 items
+        $this->get('/academic/repp-skpembimbingta')
+            ->assertOk()
+            ->assertSee('SK Penetapan Pembimbing')
+            ->assertSee('Isi Jika hanya ingin menampilkan 1 mahasiswa yang dipilih')
+            ->assertSee('Jenis SK')
+            ->assertSee('Tampilkan')
+            ->assertSee('Lihat di Tab Baru');
+
+        Livewire::test(ThesisAdvisorSkReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        $this->get('/academic/repp-skpengujita')
+            ->assertOk()
+            ->assertSee('SK Penetapan Penguji')
+            ->assertSee('Jenis SK');
+
+        Livewire::test(ThesisExaminerSkReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        $this->get('/academic/repp-monitoringsyaratta')
+            ->assertOk()
+            ->assertSee('Monitoring Syarat dan Validasi Syarat Tugas Akhir')
+            ->assertSee('Maksimal memilih 2 periode')
+            ->assertSee('Kelengkapan Syarat');
+
+        Livewire::test(ThesisRequirementMonitoringReportPage::class)
+            ->set('data.start_period_ids', [
+                $this->period->getKey(),
+                $periodTwo->getKey(),
+                $periodThree->getKey(),
+            ])
+            ->set('data.thesis_status', FinalThesis::STATUS_ACTIVE)
+            ->call('openInNewTab')
+            ->assertHasFormErrors(['start_period_ids']);
+
+        Livewire::test(ThesisRequirementMonitoringReportPage::class)
+            ->set('data.start_period_ids', [
+                $this->period->getKey(),
+                $periodTwo->getKey(),
+            ])
+            ->set('data.thesis_status', FinalThesis::STATUS_ACTIVE)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        $this->get('/academic/repp-monitoringproposalta')
+            ->assertOk()
+            ->assertSee('Monitoring Syarat dan Validasi Proposal Tugas Akhir')
+            ->assertSee('Kelengkapan Syarat');
+
+        Livewire::test(ProposalRequirementMonitoringReportPage::class)
+            ->set('data.thesis_status', ThesisProposal::STATUS_ACTIVE)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        // 3. GET /academic/rep-skpembimbingta (HTML + PDF)
+        $this->get('/academic/rep-skpembimbingta?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'sk_type' => 'proposal',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('PEMBIMBING PROPOSAL')
+            ->assertSee('No')
+            ->assertSee('NIP')
+            ->assertSee('Nama Dosen')
+            ->assertSee('Urutan Pembimbing')
+            ->assertSee('Synthetic Supervisor Eta');
+
+        $advisorSkPdf = $this->get('/academic/rep-skpembimbingta?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'sk_type' => 'proposal',
+            'format' => 'pdf',
+            'use_kop' => '1',
+        ]));
+        $advisorSkPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $advisorSkPdf->headers->get('content-type'));
+
+        // 4. GET /academic/rep-skpengujita (6 headers + 'Tidak ada data' for student without examiners)
+        $this->get('/academic/rep-skpengujita?'.http_build_query([
+            'academic_period_id' => $this->period->getKey(),
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'sk_type' => 'proposal',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('PENGUJI')
+            ->assertSee('No')
+            ->assertSee('NIP')
+            ->assertSee('Nama Dosen')
+            ->assertSee('Urutan Penguji')
+            ->assertSee('Tgl Ujian')
+            ->assertSee('Catatan')
+            ->assertSee('Synthetic Examiner Theta')
+            ->assertSee('Synthetic revision note on methodology.')
+            ->assertSee('Tidak ada data');
+
+        // 5. GET /academic/rep-monitoringsyaratta (17 headers, Kembali ke Daftar, PDF)
+        $this->get('/academic/rep-monitoringsyaratta?'.http_build_query([
+            'start_period_ids' => [$this->period->getKey()],
+            'thesis_status' => FinalThesis::STATUS_ACTIVE,
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN MONITORING SYARAT DAN VALIDASI SYARAT TA')
+            ->assertSee('Kembali ke Daftar')
+            ->assertSeeInOrder([
+                'No',
+                'Angkatan',
+                'Periode Awal',
+                'Periode Akhir',
+                'NIM',
+                'Nama',
+                'Jenjang - Prodi',
+                'Jenis Tugas Akhir',
+                'Status TA',
+                'Tahapan',
+                'Total Semua Syarat',
+                'Jumlah Syarat Upload File',
+                'Jumlah Syarat Tanpa Upload File',
+                'Jumlah Syarat Tervalidasi',
+                'Sudah Tervalidasi Semua?',
+                'Dosen Penguji',
+                'Dosen Pembimbing TA',
+            ])
+            ->assertSee('2 / 2')
+            ->assertSee('status-badge-yes', false)
+            ->assertSee('Synthetic Examiner Theta');
+
+        $monitoringTaPdf = $this->get('/academic/rep-monitoringsyaratta?'.http_build_query([
+            'start_period_ids' => [$this->period->getKey()],
+            'thesis_status' => FinalThesis::STATUS_ACTIVE,
+            'format' => 'pdf',
+            'use_kop' => '1',
+        ]));
+        $monitoringTaPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $monitoringTaPdf->headers->get('content-type'));
+
+        // 6. GET /academic/rep-monitoringproposalta (17 headers, green Ya & red Tidak)
+        $this->get('/academic/rep-monitoringproposalta?'.http_build_query([
+            'thesis_status' => ThesisProposal::STATUS_ACTIVE,
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN MONITORING SYARAT DAN VALIDASI PROPOSAL TUGAS AKHIR')
+            ->assertSee('Kembali ke Daftar')
+            ->assertSeeInOrder([
+                'No',
+                'Angkatan',
+                'Periode Awal',
+                'Periode Akhir',
+                'NIM',
+                'Nama',
+                'Jenjang - Prodi',
+                'Jenis Tugas Akhir',
+                'Status TA',
+                'Tahapan',
+                'Total Semua Syarat',
+                'Jumlah Syarat Upload File',
+                'Jumlah Syarat Tanpa Upload File',
+                'Jumlah Syarat Tervalidasi',
+                'Sudah Tervalidasi Semua?',
+                'Dosen Penguji',
+                'Dosen Pembimbing TA',
+            ])
+            ->assertSee('2 / 2')
+            ->assertSee('1 / 2')
+            ->assertSee('status-badge-yes', false)
+            ->assertSee('status-badge-no', false)
+            ->assertSee('>Ya<', false)
+            ->assertSee('>Tidak<', false);
     }
 }
