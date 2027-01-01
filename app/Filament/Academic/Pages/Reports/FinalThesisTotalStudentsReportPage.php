@@ -26,7 +26,7 @@ class FinalThesisTotalStudentsReportPage extends Page implements HasForms
 
     protected static ?string $slug = 'repp-totalmhsskripsi';
 
-    protected static ?int $navigationSort = 9;
+    protected static ?int $navigationSort = 4;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
 
@@ -99,6 +99,6 @@ class FinalThesisTotalStudentsReportPage extends Page implements HasForms
             'use_kop' => ! empty($state['use_kop']) ? '1' : '0',
         ], static fn (mixed $value): bool => $value !== null && $value !== '');
 
-        return route('academic.reports.final-thesis-total-students', $params);
+        return route('academic.reports.thesis-student-count', $params);
     }
 }

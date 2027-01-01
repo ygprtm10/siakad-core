@@ -27,7 +27,7 @@ class FinalThesisExamScheduleReportPage extends Page implements HasForms
 
     protected static ?string $slug = 'repp-jadwalujita';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 3;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCalendarDays;
 
@@ -117,6 +117,6 @@ class FinalThesisExamScheduleReportPage extends Page implements HasForms
             'use_kop' => ! empty($state['use_kop']) ? '1' : '0',
         ], static fn (mixed $value): bool => $value !== null && $value !== '');
 
-        return route('academic.reports.final-thesis-exam-schedules', $params);
+        return route('academic.reports.thesis-exam-schedule', $params);
     }
 }

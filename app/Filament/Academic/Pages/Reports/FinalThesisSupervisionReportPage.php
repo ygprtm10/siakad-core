@@ -29,7 +29,7 @@ class FinalThesisSupervisionReportPage extends Page implements HasForms
 
     protected static ?string $slug = 'repp-bimbinganta';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 5;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChatBubbleLeftRight;
 
@@ -153,6 +153,6 @@ class FinalThesisSupervisionReportPage extends Page implements HasForms
             'use_kop' => ! empty($state['use_kop']) ? '1' : '0',
         ], static fn (mixed $value): bool => $value !== null && $value !== '');
 
-        return route('academic.reports.final-thesis-supervisions', $params);
+        return route('academic.reports.thesis-guidance', $params);
     }
 }

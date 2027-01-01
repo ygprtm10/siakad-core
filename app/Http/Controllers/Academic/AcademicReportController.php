@@ -1307,6 +1307,276 @@ class AcademicReportController extends Controller
     }
 
     /**
+     * Render Laporan > Tingkat Akhir > Proposal Tugas Akhir (rep-proposalskripsi).
+     */
+    public function thesisProposals(Request $request): Response|StreamedResponse
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'study_program_id' => ['nullable', 'integer'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'status' => ['nullable', 'string', 'max:40'],
+            'supervisor_status' => ['nullable', 'string', 'max:40'],
+            'thesis_type' => ['nullable', 'string', 'max:40'],
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date'],
+            'format' => ['nullable', 'in:html,pdf,xlsx'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildThesisProposalReportData(array_merge($request->query(), $validated));
+
+        if (strtolower((string) $request->query('format', 'html')) === 'xlsx') {
+            return $this->classReportService->streamExcelExport(
+                (string) $report['title'],
+                (array) ($report['excel_headers'] ?? []),
+                (array) ($report['excel_rows'] ?? []),
+                ((string) ($report['filename_slug'] ?? 'daftar-proposal-tugas-akhir')).'.xlsx',
+            );
+        }
+
+        return $this->respond($request, 'academic.reports.rep_proposalskripsi', $report);
+    }
+
+    /**
+     * Render Laporan > Tingkat Akhir > Jadwal Ujian Tugas Akhir (rep-jadwalujita).
+     */
+    public function thesisExamSchedule(Request $request): Response|StreamedResponse
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date'],
+            'stage' => ['nullable', 'string', 'max:120'],
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf,xlsx'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildThesisExamScheduleReportData(array_merge($request->query(), $validated));
+
+        if (strtolower((string) $request->query('format', 'html')) === 'xlsx') {
+            return $this->classReportService->streamExcelExport(
+                (string) $report['title'],
+                (array) ($report['excel_headers'] ?? []),
+                (array) ($report['excel_rows'] ?? []),
+                ((string) ($report['filename_slug'] ?? 'jadwal-ujian-tugas-akhir')).'.xlsx',
+            );
+        }
+
+        return $this->respond($request, 'academic.reports.rep_jadwalujita', $report);
+    }
+
+    /**
+     * Render Laporan > Tingkat Akhir > Jumlah Mahasiswa Tugas Akhir (rep-totalmhsskripsi).
+     */
+    public function thesisStudentCount(Request $request): Response|StreamedResponse
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'start_academic_period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'format' => ['nullable', 'in:html,pdf,xlsx'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildThesisStudentCountReportData(array_merge($request->query(), $validated));
+
+        if (strtolower((string) $request->query('format', 'html')) === 'xlsx') {
+            return $this->classReportService->streamExcelExport(
+                (string) $report['title'],
+                (array) ($report['excel_headers'] ?? []),
+                (array) ($report['excel_rows'] ?? []),
+                ((string) ($report['filename_slug'] ?? 'jumlah-mahasiswa-tugas-akhir')).'.xlsx',
+            );
+        }
+
+        return $this->respond($request, 'academic.reports.rep_totalmhsskripsi', $report);
+    }
+
+    /**
+     * Render Laporan > Tingkat Akhir > Bimbingan TA (rep-bimbinganta).
+     */
+    public function thesisGuidance(Request $request): Response|StreamedResponse
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'report_type' => ['nullable', 'in:proposal,thesis'],
+            'type' => ['nullable', 'in:proposal,thesis'],
+            'stage' => ['nullable', 'string', 'max:40'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'study_program_id' => ['nullable', 'integer'],
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'status' => ['nullable', 'string', 'max:40'],
+            'student_id' => ['nullable', 'integer'],
+            'student_query' => ['nullable', 'string', 'max:150'],
+            'advisor_id' => ['nullable', 'integer'],
+            'lecturer_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf,xlsx'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildThesisGuidanceReportData(array_merge($request->query(), $validated));
+
+        if (strtolower((string) $request->query('format', 'html')) === 'xlsx') {
+            return $this->classReportService->streamExcelExport(
+                (string) $report['title'],
+                (array) ($report['excel_headers'] ?? []),
+                (array) ($report['excel_rows'] ?? []),
+                ((string) ($report['filename_slug'] ?? 'bimbingan-tugas-akhir')).'.xlsx',
+            );
+        }
+
+        return $this->respond($request, 'academic.reports.rep_bimbinganta', $report);
+    }
+
+    /**
+     * Render Laporan > Tingkat Akhir > Rekap Mahasiswa Tugas Akhir (rep-mhsskripsi).
+     */
+    public function thesisStudentRecap(Request $request): Response|StreamedResponse
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'thesis_type' => ['nullable', 'string', 'max:40'],
+            'thesis_stage' => ['nullable', 'string', 'max:120'],
+            'stage' => ['nullable', 'string', 'max:120'],
+            'format' => ['nullable', 'in:html,pdf,xlsx'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildThesisStudentRecapReportData(array_merge($request->query(), $validated));
+
+        if (strtolower((string) $request->query('format', 'html')) === 'xlsx') {
+            return $this->classReportService->streamExcelExport(
+                (string) $report['title'],
+                (array) ($report['excel_headers'] ?? []),
+                (array) ($report['excel_rows'] ?? []),
+                ((string) ($report['filename_slug'] ?? 'rekap-mahasiswa-tugas-akhir')).'.xlsx',
+            );
+        }
+
+        return $this->respond($request, 'academic.reports.rep_mhsskripsi', $report);
+    }
+
+    /**
+     * Render Laporan > Tingkat Akhir > Nilai Ujian Tugas Akhir (rep-nilaiujiskripsi).
+     */
+    public function thesisExamScores(Request $request): Response|StreamedResponse
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'start_academic_period_id' => ['nullable', 'integer'],
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'entry_period' => ['nullable', 'string', 'max:30'],
+            'stage' => ['nullable', 'string', 'max:120'],
+            'status' => ['nullable', 'string', 'max:40'],
+            'format' => ['nullable', 'in:html,pdf,xlsx'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildThesisExamScoresReportData(array_merge($request->query(), $validated));
+
+        if (strtolower((string) $request->query('format', 'html')) === 'xlsx') {
+            return $this->classReportService->streamExcelExport(
+                (string) $report['title'],
+                (array) ($report['excel_headers'] ?? []),
+                (array) ($report['excel_rows'] ?? []),
+                ((string) ($report['filename_slug'] ?? 'nilai-ujian-tugas-akhir')).'.xlsx',
+            );
+        }
+
+        return $this->respond($request, 'academic.reports.rep_nilaiujiskripsi', $report);
+    }
+
+    /**
+     * Render Laporan > Tingkat Akhir > Daftar Wisuda / Yudisium (rep-daftarwisuda).
+     */
+    public function graduationYudisiumList(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'yudisium_period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'is_graduation_only' => ['nullable'],
+            'graduation_only' => ['nullable'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildGraduationYudisiumListData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_daftarwisuda', $report);
+    }
+
+    /**
+     * Render Laporan > Tingkat Akhir > Daftar Yudisium (rep-yudisium).
+     */
+    public function yudisiumParticipants(Request $request): Response|StreamedResponse
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'yudisium_period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'diploma_collection_status' => ['nullable', 'string', 'max:30'],
+            'format' => ['nullable', 'in:html,pdf,xlsx'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildYudisiumParticipantsReportData(array_merge($request->query(), $validated));
+
+        if (strtolower((string) $request->query('format', 'html')) === 'xlsx') {
+            return $this->classReportService->streamExcelExport(
+                (string) $report['title'],
+                (array) ($report['excel_headers'] ?? []),
+                (array) ($report['excel_rows'] ?? []),
+                ((string) ($report['filename_slug'] ?? 'daftar-yudisium')).'.xlsx',
+            );
+        }
+
+        return $this->respond($request, 'academic.reports.rep_yudisium', $report);
+    }
+
+    /**
      * Stream DomPDF A4 PDF when format=pdf and DomPDF is installed, or render HTML print view.
      *
      * @param  array<string, mixed>  $report

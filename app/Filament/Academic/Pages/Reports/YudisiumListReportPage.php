@@ -31,7 +31,7 @@ class YudisiumListReportPage extends Page implements HasForms
 
     protected static ?string $slug = 'repp-yudisium';
 
-    protected static ?int $navigationSort = 10;
+    protected static ?int $navigationSort = 9;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTrophy;
 
@@ -147,6 +147,6 @@ class YudisiumListReportPage extends Page implements HasForms
             'use_kop' => ! empty($state['use_kop']) ? '1' : '0',
         ], static fn (mixed $v): bool => $v !== null && $v !== '');
 
-        return route('academic.reports.yudisium-list', $params);
+        return route('academic.reports.yudisium-participants', $params);
     }
 }

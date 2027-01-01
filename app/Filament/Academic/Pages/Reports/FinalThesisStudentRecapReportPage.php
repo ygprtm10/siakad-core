@@ -156,6 +156,6 @@ class FinalThesisStudentRecapReportPage extends Page implements HasForms
             'use_kop' => ! empty($state['use_kop']) ? '1' : '0',
         ], static fn (mixed $value): bool => $value !== null && $value !== '');
 
-        return route('academic.reports.final-thesis-student-recap', $params);
+        return route('academic.reports.thesis-student-recap', $params);
     }
 }

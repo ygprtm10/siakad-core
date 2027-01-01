@@ -29,7 +29,7 @@ class ThesisProposalMinutesReportPage extends Page implements HasForms
 
     protected static ?string $slug = 'repp-beritaacaraajuta';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 11;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
 

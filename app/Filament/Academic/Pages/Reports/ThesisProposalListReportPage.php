@@ -26,7 +26,7 @@ class ThesisProposalListReportPage extends Page implements HasForms
 
     protected static ?string $slug = 'repp-proposalskripsi';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 1;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTableCells;
 
@@ -138,6 +138,6 @@ class ThesisProposalListReportPage extends Page implements HasForms
             'use_kop' => ! empty($state['use_kop']) ? '1' : '0',
         ], static fn (mixed $value): bool => $value !== null && $value !== '');
 
-        return route('academic.reports.thesis-proposal-list', $params);
+        return route('academic.reports.thesis-proposals', $params);
     }
 }

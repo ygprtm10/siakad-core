@@ -26,7 +26,7 @@ class FinalThesisExamGradesReportPage extends Page implements HasForms
 
     protected static ?string $slug = 'repp-nilaiujiskripsi';
 
-    protected static ?int $navigationSort = 8;
+    protected static ?int $navigationSort = 7;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;
 
@@ -39,7 +39,7 @@ class FinalThesisExamGradesReportPage extends Page implements HasForms
 
     public static function getNavigationLabel(): string
     {
-        return __('academic.reports_final_level.final_thesis_exam_grades.nav_label');
+        return __('academic_reports.thesis_exam_scores.nav_label');
     }
 
     public function getTitle(): string|Htmlable
@@ -161,6 +161,6 @@ class FinalThesisExamGradesReportPage extends Page implements HasForms
             'use_kop' => ! empty($state['use_kop']) ? '1' : '0',
         ], static fn (mixed $value): bool => $value !== null && $value !== '');
 
-        return route('academic.reports.final-thesis-exam-grades', $params);
+        return route('academic.reports.thesis-exam-scores', $params);
     }
 }

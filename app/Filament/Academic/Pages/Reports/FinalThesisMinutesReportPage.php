@@ -29,7 +29,7 @@ class FinalThesisMinutesReportPage extends Page implements HasForms
 
     protected static ?string $slug = 'repp-beritaacarata';
 
-    protected static ?int $navigationSort = 7;
+    protected static ?int $navigationSort = 12;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentText;
 

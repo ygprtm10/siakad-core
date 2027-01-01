@@ -30,6 +30,7 @@ use App\Filament\Academic\Pages\Reports\FinalThesisSupervisionReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisTotalStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\GradeConversionReportPage;
 use App\Filament\Academic\Pages\Reports\GradeDistributionReportPage;
+use App\Filament\Academic\Pages\Reports\GraduationYudisiumListReportPage;
 use App\Filament\Academic\Pages\Reports\KhsReportPage;
 use App\Filament\Academic\Pages\Reports\KmGradesByClassReportPage;
 use App\Filament\Academic\Pages\Reports\KmGradesByStudentReportPage;
@@ -71,6 +72,7 @@ use App\Filament\Academic\Pages\Reports\StudyDurationReportPage;
 use App\Filament\Academic\Pages\Reports\StudyProgramCurriculumReportPage;
 use App\Filament\Academic\Pages\Reports\SupportingActivityReportPage;
 use App\Filament\Academic\Pages\Reports\TemporaryTranscriptReportPage;
+use App\Filament\Academic\Pages\Reports\ThesisAdvisorRecapReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisProposalListReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisProposalMinutesReportPage;
 use App\Filament\Academic\Pages\Reports\TransferStudentsReportPage;
@@ -465,11 +467,28 @@ class AcademicPanelProvider extends PanelProvider
                         || LecturerAttendanceFillReportPage::canAccess()
                         || LecturerEdomReportPage::canAccess()
                         || LecturerTeachingSksRecapReportPage::canAccess()),
+                NavigationItem::make(static fn (): string => __('academic.reports.parents.tingkat_akhir'))
+                    ->key('academic.laporan.tingkat_akhir')
+                    ->group(static fn (): string => __('academic.nav_groups.laporan'))
+                    ->icon(Heroicon::OutlinedDocumentCheck)
+                    ->sort(5)
+                    ->visible(static fn (): bool => ThesisProposalListReportPage::canAccess()
+                        || FinalThesisListReportPage::canAccess()
+                        || FinalThesisExamScheduleReportPage::canAccess()
+                        || FinalThesisTotalStudentsReportPage::canAccess()
+                        || FinalThesisSupervisionReportPage::canAccess()
+                        || FinalThesisStudentRecapReportPage::canAccess()
+                        || FinalThesisExamGradesReportPage::canAccess()
+                        || GraduationYudisiumListReportPage::canAccess()
+                        || YudisiumListReportPage::canAccess()
+                        || ThesisAdvisorRecapReportPage::canAccess()
+                        || ThesisProposalMinutesReportPage::canAccess()
+                        || FinalThesisMinutesReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.reports.parents.nilai'))
                     ->key('academic.laporan.nilai')
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))
                     ->icon(Heroicon::OutlinedClipboardDocumentList)
-                    ->sort(5)
+                    ->sort(6)
                     ->visible(static fn (): bool => LectureGradesReportPage::canAccess()
                         || StudentGradesReportPage::canAccess()
                         || GradeDistributionReportPage::canAccess()),
@@ -477,25 +496,10 @@ class AcademicPanelProvider extends PanelProvider
                     ->key('academic.laporan.administrasi')
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))
                     ->icon(Heroicon::OutlinedFolderOpen)
-                    ->sort(6)
+                    ->sort(7)
                     ->visible(static fn (): bool => StudentSemesterStatusReportPage::canAccess()
                         || StudentProgramRecapReportPage::canAccess()
                         || StudentAcademicStatusReportPage::canAccess()),
-                NavigationItem::make(static fn (): string => __('academic.reports.parents.tingkat_akhir'))
-                    ->key('academic.laporan.tingkat_akhir')
-                    ->group(static fn (): string => __('academic.nav_groups.laporan'))
-                    ->icon(Heroicon::OutlinedDocumentCheck)
-                    ->sort(7)
-                    ->visible(static fn (): bool => ThesisProposalMinutesReportPage::canAccess()
-                        || ThesisProposalListReportPage::canAccess()
-                        || FinalThesisListReportPage::canAccess()
-                        || FinalThesisSupervisionReportPage::canAccess()
-                        || FinalThesisExamScheduleReportPage::canAccess()
-                        || FinalThesisStudentRecapReportPage::canAccess()
-                        || FinalThesisMinutesReportPage::canAccess()
-                        || FinalThesisExamGradesReportPage::canAccess()
-                        || FinalThesisTotalStudentsReportPage::canAccess()
-                        || YudisiumListReportPage::canAccess()),
             ])
             ->discoverClusters(in: app_path('Filament/Academic/Clusters'), for: 'App\Filament\Academic\Clusters')
             ->discoverResources(in: app_path('Filament/Academic/Resources'), for: 'App\Filament\Academic\Resources')
