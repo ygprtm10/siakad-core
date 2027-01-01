@@ -4,22 +4,44 @@ namespace App\Filament\Academic;
 
 use App\Enums\StudyPlanStatus;
 use App\Enums\UserRole;
+use App\Filament\Academic\Widgets\Dashboard\AcademicActionItemsWidget;
+use App\Filament\Academic\Widgets\Dashboard\AcademicStatsOverviewWidget;
+use App\Filament\Academic\Widgets\Dashboard\AcademicStudentStatisticsWidget;
 use App\Models\Academic\CourseClass;
 use App\Models\Academic\EvaluationQuestion;
 use App\Models\Academic\LectureClass;
 use App\Models\Reference\AcademicPeriod;
 use App\Models\Reference\RefAcademicCalendar;
 use App\Services\Academic\AcademicCalendarGridService;
+use App\Services\Academic\AcademicDashboardService;
+use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
 use Filament\Livewire\Concerns\HasUserMenu;
 use Filament\Pages\Dashboard as BaseDashboard;
+use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
+use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Support\Components\Attributes\Unexposed;
+use Filament\Support\Enums\Alignment;
+use Filament\Support\Enums\VerticalAlignment;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 
 class Dashboard extends BaseDashboard
 {
+    use HasFiltersForm;
     use HasUserMenu;
+
+    #[Unexposed]
+    public function persistsFiltersInSession(): bool
+    {
+        return false;
+    }
 
     #[Locked]
     public bool $showModules = false;
@@ -48,6 +70,56 @@ class Dashboard extends BaseDashboard
     #[Locked]
     public ?int $semester = null;
 
+    #[Unexposed]
+    public static function getNavigationLabel(): string|Htmlable
+    {
+        return __('academic_dashboard.nav_label');
+    }
+
+    #[Unexposed]
+    public function getTitle(): string|Htmlable
+    {
+        return __('academic_dashboard.title');
+    }
+
+    #[Unexposed]
+    public function getSubheading(): string|Htmlable|null
+    {
+        return $this->lecturerHome() ? null : __('academic_dashboard.subheading');
+    }
+
+    /**
+     * @return int|array<string, ?int>
+     */
+    #[Unexposed]
+    public function getColumns(): int|array
+    {
+        return [
+            'default' => 1,
+            'lg' => 12,
+        ];
+    }
+
+    /**
+     * Explicitly declare ONLY the Beranda dashboard widgets so Filament does not render
+     * AccountWidget, Berita/AnnouncementFeed, or auto-discovered tab child widgets outside tabs.
+     *
+     * @return array<class-string<\Filament\Widgets\Widget>|\Filament\Widgets\WidgetConfiguration>
+     */
+    #[Unexposed]
+    public function getWidgets(): array
+    {
+        if ($this->lecturerHome()) {
+            return [];
+        }
+
+        return [
+            AcademicStatsOverviewWidget::class,
+            AcademicActionItemsWidget::class,
+            AcademicStudentStatisticsWidget::class,
+        ];
+    }
+
     public function mount(): void
     {
         $this->semester = request()->integer('semester') ?: null;
@@ -64,6 +136,199 @@ class Dashboard extends BaseDashboard
             abort_unless(request()->integer('section') > 0, 404);
             $this->section = request()->integer('section');
         }
+
+        if (! $this->lecturerHome()) {
+            $this->filters = app(AcademicDashboardService::class)->normalizeFilters($this->filters);
+        }
+    }
+
+    #[Unexposed]
+    public function filtersForm(Schema $schema): Schema
+    {
+        if ($this->lecturerHome()) {
+            return $schema->components([]);
+        }
+
+        return $schema
+            ->columns(1)
+            ->components([
+                Section::make()
+                    ->compact()
+                    ->columnSpanFull()
+                    ->extraAttributes(['class' => 'beranda-filter-bar'])
+                    ->schema([
+                        Grid::make(1)
+                            ->extraAttributes(['class' => 'beranda-filter-grid'])
+                            ->schema([
+                                Select::make('academic_period_id')
+                                    ->label(__('academic_dashboard.filters.academic_period'))
+                                    ->options(static fn (): array => app(AcademicDashboardService::class)->getPeriodOptions())
+                                    ->selectablePlaceholder(false)
+                                    ->searchable()
+                                    ->native(false)
+                                    ->live(),
+
+                                Select::make('unit_key')
+                                    ->label(__('academic_dashboard.filters.unit'))
+                                    ->options(static fn (): array => app(AcademicDashboardService::class)->getUnitFilterOptions())
+                                    ->selectablePlaceholder(false)
+                                    ->searchable()
+                                    ->native(false)
+                                    ->live(),
+
+                                Actions::make([
+                                    $this->moreFiltersAction(),
+                                ])
+                                    ->alignment(Alignment::End)
+                                    ->verticalAlignment(VerticalAlignment::End)
+                                    ->extraAttributes(['class' => 'beranda-filter-actions']),
+                            ]),
+                    ]),
+            ]);
+    }
+
+    /**
+     * Header actions kept clean (Filter Lainnya lives in the full-width top filter bar).
+     *
+     * @return array<Action>
+     */
+    protected function getHeaderActions(): array
+    {
+        return [];
+    }
+
+    /**
+     * Build the SEVIMA-aligned amber "Filter Lainnya" button & "Filter Lanjutan" modal action
+     * with exact 4 fields (Jenjang Pendidikan, Jalur Pendaftaran, Gelombang, Sistem Kuliah),
+     * amber "Batal" (X), green "Terapkan" (funnel), and subtle "Reset Filter".
+     */
+    public function moreFiltersAction(): Action
+    {
+        return Action::make('moreFilters')
+            ->label(function (): string {
+                $count = $this->countActiveAdvancedFilters();
+                $base = __('academic_dashboard.filters.more_filters');
+
+                return $count > 0 ? sprintf('%s (%d)', $base, $count) : $base;
+            })
+            ->icon(Heroicon::OutlinedFunnel)
+            ->color('warning')
+            ->modalHeading(__('academic_dashboard.filters.more_filters_heading'))
+            ->modalWidth('md')
+            ->modalCancelAction(static fn (Action $action): Action => $action
+                ->label(__('academic_dashboard.filters.cancel'))
+                ->color('warning')
+                ->icon(Heroicon::OutlinedXMark))
+            ->modalSubmitAction(static fn (Action $action): Action => $action
+                ->label(__('academic_dashboard.filters.apply'))
+                ->color('success')
+                ->icon(Heroicon::OutlinedFunnel))
+            ->fillForm(fn (): array => [
+                'education_level_id' => $this->filters['education_level_id'] ?? null,
+                'admission_path' => $this->filters['admission_path'] ?? null,
+                'admission_wave' => $this->filters['admission_wave'] ?? null,
+                'study_system' => $this->filters['study_system'] ?? null,
+            ])
+            ->schema([
+                Select::make('education_level_id')
+                    ->label(__('academic_dashboard.filters.education_level'))
+                    ->options(static fn (): array => app(AcademicDashboardService::class)->getEducationLevelOptions())
+                    ->placeholder(__('academic_dashboard.filters.all_education_levels'))
+                    ->searchable()
+                    ->native(false)
+                    ->nullable(),
+
+                Select::make('admission_path')
+                    ->label(__('academic_dashboard.filters.admission_path'))
+                    ->options(static fn (): array => app(AcademicDashboardService::class)->getAdmissionPathOptions())
+                    ->placeholder(__('academic_dashboard.filters.all_admission_paths'))
+                    ->searchable()
+                    ->native(false)
+                    ->nullable(),
+
+                Select::make('admission_wave')
+                    ->label(__('academic_dashboard.filters.admission_wave'))
+                    ->options(static fn (): array => app(AcademicDashboardService::class)->getAdmissionWaveOptions())
+                    ->placeholder(__('academic_dashboard.filters.all_admission_waves'))
+                    ->searchable()
+                    ->native(false)
+                    ->nullable(),
+
+                Select::make('study_system')
+                    ->label(__('academic_dashboard.filters.study_system'))
+                    ->options(static fn (): array => app(AcademicDashboardService::class)->getStudySystemOptions())
+                    ->placeholder(__('academic_dashboard.filters.all_study_systems'))
+                    ->searchable()
+                    ->native(false)
+                    ->nullable(),
+            ])
+            ->extraModalFooterActions([
+                Action::make('resetAdvancedFilters')
+                    ->label(__('academic_dashboard.filters.reset'))
+                    ->color('gray')
+                    ->link()
+                    ->action(function (): void {
+                        $this->resetAdvancedDashboardFilters();
+                    })
+                    ->cancelParentActions(),
+            ])
+            ->action(function (array $data): void {
+                $this->filters = app(AcademicDashboardService::class)->normalizeFilters(array_merge(
+                    $this->filters ?? [],
+                    [
+                        'education_level_id' => $data['education_level_id'] ?? null,
+                        'admission_path' => $data['admission_path'] ?? null,
+                        'admission_wave' => $data['admission_wave'] ?? null,
+                        'study_system' => $data['study_system'] ?? null,
+                    ],
+                ));
+            });
+    }
+
+    public function resetAdvancedDashboardFilters(): void
+    {
+        $this->filters = app(AcademicDashboardService::class)->normalizeFilters(array_merge(
+            $this->filters ?? [],
+            [
+                'education_level_id' => null,
+                'admission_path' => null,
+                'admission_wave' => null,
+                'study_system' => null,
+            ],
+        ));
+    }
+
+    public function resetDashboardFilters(): void
+    {
+        $defaults = app(AcademicDashboardService::class)->resolveDefaultFilters();
+        $this->filters = $defaults;
+        $this->getFiltersForm()->fill($defaults);
+    }
+
+    private function countActiveAdvancedFilters(): int
+    {
+        $count = 0;
+
+        foreach (['education_level_id', 'admission_path', 'admission_wave', 'study_system'] as $key) {
+            if (filled($this->filters[$key] ?? null)) {
+                $count++;
+            }
+        }
+
+        return $count;
+    }
+
+    private function hasNonDefaultFilters(): bool
+    {
+        if ($this->countActiveAdvancedFilters() > 0) {
+            return true;
+        }
+
+        $defaults = app(AcademicDashboardService::class)->resolveDefaultFilters();
+        $current = app(AcademicDashboardService::class)->normalizeFilters($this->filters);
+
+        return $current['academic_period_id'] !== $defaults['academic_period_id']
+            || $current['unit_key'] !== $defaults['unit_key'];
     }
 
     private function lecturerHome(): bool

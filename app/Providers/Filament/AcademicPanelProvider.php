@@ -224,6 +224,11 @@ class AcademicPanelProvider extends PanelProvider
                 static fn (): View => view('filament.academic.components.sub-navigation-overflow-fix'),
             )
             ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                static fn (): View => view('filament.academic.components.dashboard-styles'),
+                scopes: Dashboard::class,
+            )
+            ->renderHook(
                 PanelsRenderHook::USER_MENU_BEFORE,
                 static fn (): View => view('filament.components.admin-impersonation-return-action', [
                     'isImpersonating' => app(AdminImpersonationService::class)->isImpersonating(),
