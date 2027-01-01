@@ -15,6 +15,7 @@ use App\Filament\Academic\Pages\Reports\AttendanceRecapReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceSheetReportPage;
 use App\Filament\Academic\Pages\Reports\ClassJournalReportPage;
 use App\Filament\Academic\Pages\Reports\CollectiveKhsReportPage;
+use App\Filament\Academic\Pages\Reports\CoursePeriodGradesReportPage;
 use App\Filament\Academic\Pages\Reports\CourseSyllabusReportPage;
 use App\Filament\Academic\Pages\Reports\DropoutRiskReportPage;
 use App\Filament\Academic\Pages\Reports\EdomRecapReportPage;
@@ -28,9 +29,11 @@ use App\Filament\Academic\Pages\Reports\FinalThesisMinutesReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisStudentRecapReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisSupervisionReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisTotalStudentsReportPage;
+use App\Filament\Academic\Pages\Reports\GpaRankingReportPage;
 use App\Filament\Academic\Pages\Reports\GpaRecapReportPage;
 use App\Filament\Academic\Pages\Reports\GradeConversionReportPage;
 use App\Filament\Academic\Pages\Reports\GradeDistributionReportPage;
+use App\Filament\Academic\Pages\Reports\GradeLockReportPage;
 use App\Filament\Academic\Pages\Reports\GraduationBookReportPage;
 use App\Filament\Academic\Pages\Reports\GraduationYudisiumListReportPage;
 use App\Filament\Academic\Pages\Reports\KhsReportPage;
@@ -510,7 +513,11 @@ class AcademicPanelProvider extends PanelProvider
                         || GpaRecapReportPage::canAccess()
                         || GradeDistributionReportPage::canAccess()
                         || KknGradeReportPage::canAccess()
-                        || LectureGradesReportPage::canAccess()),
+                        || LectureGradesReportPage::canAccess()
+                        || StudentGradesReportPage::canAccess()
+                        || GpaRankingReportPage::canAccess()
+                        || CoursePeriodGradesReportPage::canAccess()
+                        || GradeLockReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.reports.parents.administrasi'))
                     ->key('academic.laporan.administrasi')
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))

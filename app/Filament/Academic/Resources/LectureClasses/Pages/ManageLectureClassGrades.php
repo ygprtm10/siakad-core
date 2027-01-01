@@ -359,7 +359,7 @@ class ManageLectureClassGrades extends Page
                 Action::make('printStudentGrades')
                     ->label(__('academic.class_data.class_grades.actions.print_student_grades'))
                     ->icon(Heroicon::OutlinedDocumentText)
-                    ->url(fn (): string => route('academic.reports.student-grades', [
+                    ->url(fn (): string => route('academic.reports.student-grade-list', [
                         'period_id' => $this->record instanceof LectureClass ? $this->record->ref_academic_period_id : null,
                         'class_id' => $this->record instanceof LectureClass ? $this->record->getKey() : null,
                         'use_kop' => 1,
