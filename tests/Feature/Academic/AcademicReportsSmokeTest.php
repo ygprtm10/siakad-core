@@ -4,6 +4,7 @@ namespace Tests\Feature\Academic;
 
 use App\Enums\UserRole;
 use App\Filament\Academic\Pages\CourseReportPage;
+use App\Filament\Academic\Pages\Reports\AcademicCalendarReportPage;
 use App\Filament\Academic\Pages\Reports\AdvisingJournalReportPage;
 use App\Filament\Academic\Pages\Reports\AdvisorDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\AdvisorStudentsReportPage;
@@ -12,12 +13,15 @@ use App\Filament\Academic\Pages\Reports\AttendanceMonitoringReportPage;
 use App\Filament\Academic\Pages\Reports\AttendancePercentageReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceRecapReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceSheetReportPage;
+use App\Filament\Academic\Pages\Reports\ClassCapacityReportPage;
 use App\Filament\Academic\Pages\Reports\ClassJournalReportPage;
+use App\Filament\Academic\Pages\Reports\ClassMonitoringReportPage;
 use App\Filament\Academic\Pages\Reports\CollectiveKhsReportPage;
 use App\Filament\Academic\Pages\Reports\CoursePeriodGradesReportPage;
 use App\Filament\Academic\Pages\Reports\CourseSyllabusReportPage;
 use App\Filament\Academic\Pages\Reports\DropoutRiskReportPage;
 use App\Filament\Academic\Pages\Reports\EdomRecapReportPage;
+use App\Filament\Academic\Pages\Reports\EmployeeListReportPage;
 use App\Filament\Academic\Pages\Reports\ExamBlockedStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\ExamCardReportPage;
 use App\Filament\Academic\Pages\Reports\ExamMinutesReportPage;
@@ -52,6 +56,7 @@ use App\Filament\Academic\Pages\Reports\QuestionnaireRecapReportPage;
 use App\Filament\Academic\Pages\Reports\QuestionnaireReportPage;
 use App\Filament\Academic\Pages\Reports\RepeatingCoursesReportPage;
 use App\Filament\Academic\Pages\Reports\SemesterScheduleReportPage;
+use App\Filament\Academic\Pages\Reports\StudentAcademicStatusReportPage;
 use App\Filament\Academic\Pages\Reports\StudentBlocksReportPage;
 use App\Filament\Academic\Pages\Reports\StudentCardReportPage;
 use App\Filament\Academic\Pages\Reports\StudentCertificateReportPage;
@@ -72,6 +77,7 @@ use App\Filament\Academic\Pages\Reports\ThesisExaminerSkReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisLecturerDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisRequirementMonitoringReportPage;
 use App\Filament\Academic\Pages\Reports\TransferStudentsReportPage;
+use App\Filament\Academic\Pages\Reports\WeeklyProgramScheduleReportPage;
 use App\Models\Academic\AcademicAppSetting;
 use App\Models\Academic\Course;
 use App\Models\Academic\Curriculum;
@@ -121,6 +127,10 @@ use App\Models\Academic\ThesisProposalSupervisor;
 use App\Models\Academic\YudisiumApplication;
 use App\Models\Academic\YudisiumPeriod;
 use App\Models\Reference\AcademicPeriod;
+use App\Models\Reference\RefAcademicActivity;
+use App\Models\Reference\RefAcademicCalendar;
+use App\Models\Reference\RefClassroom;
+use App\Models\Reference\RefEmployeeType;
 use App\Models\Reference\RefGradeComponent;
 use App\Models\Reference\RefLearningSystem;
 use App\Models\Reference\RefUniversityEducationLevel;
@@ -5280,5 +5290,448 @@ class AcademicReportsSmokeTest extends TestCase
         ]));
         $statusCountPdf->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $statusCountPdf->headers->get('content-type'));
+    }
+
+    public function test_laporan_administrasi_items_5_to_10_sidebar_order_filter_pages_reports_and_ms_kalender_integrity(): void
+    {
+        // Strictly synthetic records for Laporan > Administrasi items 5..10 (zero real PII)
+        $reportPeriod = AcademicPeriod::query()->create([
+            'code' => '20291',
+            'name' => '2029 Ganjil Sintetik',
+            'academic_year' => '2029/2030',
+            'semester_type' => 1,
+            'is_active' => false,
+        ]);
+
+        $emptyCalendarPeriod = AcademicPeriod::query()->create([
+            'code' => '20292',
+            'name' => '2029 Genap Kosong Sintetik',
+            'academic_year' => '2029/2030',
+            'semester_type' => 2,
+            'is_active' => false,
+        ]);
+
+        $learningSystem = RefLearningSystem::query()->first()
+            ?? RefLearningSystem::query()->create(['code' => 'REG', 'name' => 'Reguler']);
+        $curriculum = Curriculum::query()->withoutUnitScope()->firstOrFail();
+
+        $program = StudyProgram::query()->withoutUnitScope()->create([
+            'faculty_id' => $this->studyProgram->faculty_id,
+            'code' => 'SYN-AD2',
+            'name' => 'Synthetic Systems Management',
+            'degree_level' => 'S1',
+            'is_active' => true,
+        ]);
+
+        // Synthetic students for rep-statusmhs
+        foreach ([
+            ['nim' => '2029910001', 'name' => 'Synthetic Status Alpha', 'cohort' => 2027, 'status' => StudentSemesterStatus::STATUS_ACTIVE, 'code' => 'A'],
+            ['nim' => '2029910002', 'name' => 'Synthetic Status Beta', 'cohort' => 2027, 'status' => StudentSemesterStatus::STATUS_ACTIVE, 'code' => 'A'],
+            ['nim' => '2029910003', 'name' => 'Synthetic Status Gamma', 'cohort' => 2028, 'status' => StudentSemesterStatus::STATUS_LEAVE, 'code' => 'C'],
+        ] as $idx => $spec) {
+            $u = User::factory()->create([
+                'name' => $spec['name'],
+                'username' => $spec['nim'],
+                'email' => "synthetic.adm2.{$idx}@campus.test",
+                'locale' => 'id',
+                'is_active' => true,
+            ]);
+
+            $stu = Student::query()->withoutUnitScope()->create([
+                'user_id' => $u->getKey(),
+                'study_program_id' => $program->getKey(),
+                'curriculum_id' => $curriculum->getKey(),
+                'entry_period_id' => $reportPeriod->getKey(),
+                'advisor_lecturer_id' => $this->advisor->getKey(),
+                'academic_advisor_id' => $this->advisor->getKey(),
+                'lecture_system_id' => $learningSystem->getKey(),
+                'nim' => $spec['nim'],
+                'full_name' => $spec['name'],
+                'gender' => 'L',
+                'cohort_year' => $spec['cohort'],
+                'curriculum_year' => '2026',
+                'status' => $spec['status'],
+                'status_code' => $spec['code'],
+            ]);
+
+            StudentSemesterStatus::query()->create([
+                'student_id' => $stu->getKey(),
+                'ref_academic_period_id' => $reportPeriod->getKey(),
+                'advisor_employee_id' => $this->advisor->getKey(),
+                'semester_number' => 2,
+                'status' => $spec['status'],
+                'status_code' => $spec['code'],
+                'krs_status' => StudentSemesterStatus::KRS_APPROVED,
+                'semester_credits' => 18,
+                'max_credit_limit' => 24,
+                'total_credits' => 36,
+                'passed_credits' => 18,
+                'ips' => 3.60,
+                'ipk' => 3.60,
+            ]);
+        }
+
+        // Synthetic calendar event for rep-kalender
+        $activity = RefAcademicActivity::query()->firstOrCreate(
+            ['code' => 'SYN-KAL'],
+            [
+                'name' => 'Synthetic Orientation Week',
+                'background_color' => '#2563EB',
+                'is_active' => true,
+            ],
+        );
+
+        RefAcademicCalendar::query()->create([
+            'ref_academic_period_id' => $reportPeriod->getKey(),
+            'ref_academic_activity_id' => $activity->getKey(),
+            'start_date' => '2029-09-01',
+            'end_date' => '2029-09-05',
+            'description' => 'Synthetic campus orientation schedule.',
+            'notes' => 'Synthetic campus orientation schedule.',
+            'is_holiday' => false,
+            'is_active' => true,
+        ]);
+
+        // Synthetic classroom, courses, lecture classes, schedules & enrollments for rep-kapasitaskelas, rep-monitoringkelas & rep-jadwalmingguanprodi
+        $room = RefClassroom::query()->firstOrCreate(
+            ['code' => 'SYN-R101'],
+            [
+                'name' => 'Synthetic Room 101',
+                'location' => 'Synthetic Building A',
+                'capacity' => 45,
+                'is_active' => true,
+            ],
+        );
+
+        $courseMon = Course::query()->withoutUnitScope()->create([
+            'study_program_id' => $program->getKey(),
+            'curriculum_year' => '2026',
+            'code' => 'SYN901',
+            'name' => 'Synthetic Data Modeling',
+            'theory_credits' => 3,
+            'practice_credits' => 0,
+            'total_credits' => 3,
+            'credits' => 3.00,
+            'default_semester' => 3,
+            'is_active' => true,
+        ]);
+
+        $courseWed = Course::query()->withoutUnitScope()->create([
+            'study_program_id' => $program->getKey(),
+            'curriculum_year' => '2026',
+            'code' => 'SYN902',
+            'name' => 'Synthetic Software Architecture',
+            'theory_credits' => 2,
+            'practice_credits' => 0,
+            'total_credits' => 2,
+            'credits' => 2.00,
+            'default_semester' => 5,
+            'is_active' => true,
+        ]);
+
+        $classMon = LectureClass::query()->withoutUnitScope()->create([
+            'ref_academic_period_id' => $reportPeriod->getKey(),
+            'study_program_id' => $program->getKey(),
+            'curriculum_year' => '2026',
+            'course_id' => $courseMon->getKey(),
+            'name' => 'MON-A',
+            'lecture_system_id' => $learningSystem->getKey(),
+            'capacity' => 40,
+            'enrolled_count' => 2,
+            'meeting_count' => 16,
+        ]);
+
+        $classWed = LectureClass::query()->withoutUnitScope()->create([
+            'ref_academic_period_id' => $reportPeriod->getKey(),
+            'study_program_id' => $program->getKey(),
+            'curriculum_year' => '2026',
+            'course_id' => $courseWed->getKey(),
+            'name' => 'WED-B',
+            'lecture_system_id' => $learningSystem->getKey(),
+            'capacity' => 35,
+            'enrolled_count' => 1,
+            'meeting_count' => 16,
+        ]);
+
+        LectureClassLecturer::query()->create([
+            'lecture_class_id' => $classMon->getKey(),
+            'employee_id' => $this->advisor->getKey(),
+            'sort_order' => 1,
+        ]);
+        LectureClassLecturer::query()->create([
+            'lecture_class_id' => $classWed->getKey(),
+            'employee_id' => $this->advisor->getKey(),
+            'sort_order' => 1,
+        ]);
+
+        // Insert Wednesday first, Monday second to verify strict weekday chronological sorting (Senin before Rabu)
+        LectureClassWeeklySchedule::query()->create([
+            'lecture_class_id' => $classWed->getKey(),
+            'day_of_week' => 3,
+            'start_time' => '10:00:00',
+            'end_time' => '11:40:00',
+            'room_id' => $room->getKey(),
+            'sort_order' => 1,
+        ]);
+        LectureClassWeeklySchedule::query()->create([
+            'lecture_class_id' => $classMon->getKey(),
+            'day_of_week' => 1,
+            'start_time' => '08:00:00',
+            'end_time' => '10:30:00',
+            'room_id' => $room->getKey(),
+            'sort_order' => 1,
+        ]);
+
+        $enrolledStudent = Student::query()->withoutUnitScope()->where('nim', '2029910001')->firstOrFail();
+        LectureClassEnrollment::query()->create([
+            'lecture_class_id' => $classMon->getKey(),
+            'student_id' => $enrolledStudent->getKey(),
+            'student_nim' => $enrolledStudent->nim,
+            'student_name' => $enrolledStudent->full_name,
+            'study_program_id' => $program->getKey(),
+            'entry_year' => '2027',
+        ]);
+
+        // Non-lecturer synthetic staff record for rep-daftarpeg
+        $staffType = RefEmployeeType::query()->firstOrCreate(
+            ['code' => 'SYN-TENDIK'],
+            [
+                'position_type' => RefEmployeeType::POSITION_TYPE_STAFF,
+                'name' => 'Tenaga Kependidikan Sintetik',
+            ],
+        );
+
+        Employee::query()->withoutUnitScope()->create([
+            'homebase_type' => Employee::HOMEBASE_TYPE_UNIVERSITY,
+            'homebase_id' => 1,
+            'homebase_program_id' => null,
+            'nip' => '199901012029011001',
+            'nidn' => null,
+            'full_name' => 'Synthetic Staff Operator',
+            'gender' => Employee::GENDER_MALE,
+            'birth_place' => 'Synthetic City',
+            'birth_date' => '1990-03-03',
+            'phone' => '080000000123',
+            'campus_email' => 'synthetic.staff@campus.test',
+            'employee_type_id' => $staffType->getKey(),
+            'is_active' => true,
+        ]);
+
+        // 1. Sidebar ordering on GET /academic under Laporan > Administrasi includes items 1..10 in exact order
+        $sidebarResponse = $this->get('/academic')->assertOk();
+        $sidebarResponse->assertSeeInOrder([
+            'Rekap Kuesioner',
+            'Rekap KRS',
+            'Status Semester Mahasiswa',
+            'Jumlah Mahasiswa Per Status',
+            'Status Mahasiswa',
+            'Kalender Akademik',
+            'Kapasitas Kelas',
+            'Monitoring Kelas',
+            'Daftar Pegawai',
+            'Jadwal Mingguan Prodi',
+        ]);
+
+        // 2. All 5 new filter pages + upgraded Status Mahasiswa return 200
+        $this->get('/academic/repp-statusmhs')
+            ->assertOk()
+            ->assertSee('Rekap Status Akademik')
+            ->assertSee('Tampilkan')
+            ->assertSee('Lihat di Tab Baru');
+
+        Livewire::test(StudentAcademicStatusReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        $this->get('/academic/repp-kalender')
+            ->assertOk()
+            ->assertSee('Laporan Kalender Akademik')
+            ->assertSee('Periode Akademik');
+
+        Livewire::test(AcademicCalendarReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        $this->get('/academic/repp-kapasitaskelas')
+            ->assertOk()
+            ->assertSee('Laporan Kapasitas Kelas')
+            ->assertSee('Unit Kerja')
+            ->assertSee('Dosen Pengajar');
+
+        Livewire::test(ClassCapacityReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        $this->get('/academic/repp-monitoringkelas')
+            ->assertOk()
+            ->assertSee('Monitoring Kelas')
+            ->assertSee('Tahun Kurikulum')
+            ->assertSee('Program Studi')
+            ->assertSee('Kelas Mahasiswa')
+            ->assertSee('Nama Dosen');
+
+        Livewire::test(ClassMonitoringReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        $this->get('/academic/repp-daftarpeg')
+            ->assertOk()
+            ->assertSee('Daftar Pegawai')
+            ->assertSee('Home base')
+            ->assertSee('Jenis Pegawai')
+            ->assertSee('Jenis Kelamin')
+            ->assertSee('Status Aktif');
+
+        Livewire::test(EmployeeListReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        $this->get('/academic/repp-jadwalmingguanprodi')
+            ->assertOk()
+            ->assertSee('Jadwal Mingguan Prodi')
+            ->assertSee('Periode Akademik')
+            ->assertSee('Program Studi')
+            ->assertSee('Dosen')
+            ->assertSee('Tahun Kurikulum')
+            ->assertSee('Semester');
+
+        Livewire::test(WeeklyProgramScheduleReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        // 3. GET /academic/rep-statusmhs returns 200 (5 headers, TOTAL, synthetic counts)
+        $this->get('/academic/rep-statusmhs?'.http_build_query([
+            'academic_period_id' => $reportPeriod->getKey(),
+            'unit_key' => 'study_program:'.$program->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('REKAPITULASI MAHASISWA BERDASARKAN STATUS AKADEMIK PERIODE')
+            ->assertSeeInOrder(['No.', 'Program Studi', 'Angkatan', 'Status Mahasiswa', 'Jumlah'])
+            ->assertSee('Synthetic Systems Management')
+            ->assertSee('TOTAL');
+
+        $statusMhsPdf = $this->get('/academic/rep-statusmhs?'.http_build_query([
+            'academic_period_id' => $reportPeriod->getKey(),
+            'unit_key' => 'study_program:'.$program->getKey(),
+            'format' => 'pdf',
+            'use_kop' => '1',
+        ]));
+        $statusMhsPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $statusMhsPdf->headers->get('content-type'));
+
+        // 4. GET /academic/rep-kalender returns 200 (populated event + empty banner + PDF)
+        $this->get('/academic/rep-kalender?'.http_build_query([
+            'academic_period_id' => $reportPeriod->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN KALENDER AKADEMIK')
+            ->assertSeeInOrder(['No.', 'Kode', 'Kegiatan Akademik', 'Tanggal Mulai', 'Tanggal Selesai', 'Keterangan', 'Status'])
+            ->assertSee('SYN-KAL')
+            ->assertSee('Synthetic Orientation Week')
+            ->assertSee('01 September 2029')
+            ->assertSee('Aktif')
+            ->assertDontSee('Tidak ada data yang ditemukan');
+
+        $this->get('/academic/rep-kalender?'.http_build_query([
+            'academic_period_id' => $emptyCalendarPeriod->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN KALENDER AKADEMIK')
+            ->assertSee('Tidak ada data yang ditemukan');
+
+        $kalenderPdf = $this->get('/academic/rep-kalender?'.http_build_query([
+            'academic_period_id' => $reportPeriod->getKey(),
+            'format' => 'pdf',
+            'use_kop' => '1',
+        ]));
+        $kalenderPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $kalenderPdf->headers->get('content-type'));
+
+        // 5. GET /academic/rep-kapasitaskelas returns 200 (8 headers, neutral header, counts)
+        $this->get('/academic/rep-kapasitaskelas?'.http_build_query([
+            'academic_period_id' => $reportPeriod->getKey(),
+            'unit_key' => 'study_program:'.$program->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN KAPASITAS KELAS')
+            ->assertSeeInOrder(['No', 'Tahun Kurikulum', 'Kode Matakuliah', 'Nama Matakuliah', 'Kelas', 'Ruang', 'Daya Tampung', 'Jumlah Peserta'])
+            ->assertSee('SYN901')
+            ->assertSee('Synthetic Data Modeling')
+            ->assertSee('SYN-R101 - Synthetic Room 101');
+
+        // 6. GET /academic/rep-monitoringkelas returns 200 (9 headers including Pengajar & Jadwal)
+        $this->get('/academic/rep-monitoringkelas?'.http_build_query([
+            'academic_period_id' => $reportPeriod->getKey(),
+            'unit_key' => 'study_program:'.$program->getKey(),
+            'curriculum_year' => '2026',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN MONITORING KELAS')
+            ->assertSeeInOrder(['No', 'Tahun Kurikulum', 'Kode Matakuliah', 'Nama Matakuliah', 'Kelas', 'Pengajar', 'Jadwal', 'Daya Tampung', 'Jumlah Peserta'])
+            ->assertSee('SYN901')
+            ->assertSee('Senin, 08:00 s.d 10:30 @ Synthetic Room 101');
+
+        // 7. GET /academic/rep-daftarpeg returns 200 (9 headers + includes non-lecturer synthetic staff)
+        $this->get('/academic/rep-daftarpeg?'.http_build_query([
+            'homebase_unit_key' => app(\App\Services\Academic\AcademicReportService::class)->resolveDefaultUnitKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN DAFTAR PEGAWAI')
+            ->assertSeeInOrder(['NO.', 'NIP', 'NIDN', 'NAMA', 'HOME BASE', 'TEMPAT LAHIR', 'TGL LAHIR', 'TELEPON', 'EMAIL'])
+            ->assertSee('199901012029011001')
+            ->assertSee('Synthetic Staff Operator')
+            ->assertSee('03 Maret 1990')
+            ->assertSee('synthetic.staff@campus.test');
+
+        // 8. GET /academic/rep-jadwalmingguanprodi returns 200 (11 headers, chronological weekday order, dynamic today footer, PDF)
+        $expectedTodayLabel = app(\App\Services\Academic\AcademicReportService::class)
+            ->formatIndonesianLongDatePadded(\Illuminate\Support\Carbon::now('Asia/Jakarta'));
+
+        $this->get('/academic/rep-jadwalmingguanprodi?'.http_build_query([
+            'academic_period_id' => $reportPeriod->getKey(),
+            'study_program_id' => $program->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN JADWAL MINGGUAN PRODI PERIODE')
+            ->assertSeeInOrder(['No', 'Hari', 'Nama MK', 'Nama Kelas', 'Kurikulum', 'SKS MK', 'SEM MK', 'Jam Mulai', 'Jam Akhir', 'Nama Ruangan', 'Dosen'])
+            ->assertSeeInOrder(['Senin', 'SYN901 - Synthetic Data Modeling', 'Rabu', 'SYN902 - Synthetic Software Architecture'])
+            ->assertSee('08:00')
+            ->assertSee('10:30')
+            ->assertSee('Synthetic Room 101')
+            ->assertSee($expectedTodayLabel);
+
+        $weeklySchedulePdf = $this->get('/academic/rep-jadwalmingguanprodi?'.http_build_query([
+            'academic_period_id' => $reportPeriod->getKey(),
+            'study_program_id' => $program->getKey(),
+            'format' => 'pdf',
+            'use_kop' => '1',
+        ]));
+        $weeklySchedulePdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $weeklySchedulePdf->headers->get('content-type'));
+
+        // 9. Confirm Portal > Kegiatan > Kalender Akademik (ms-kalender) remains untouched & reachable
+        $this->get('/academic/activities/ms-kalender')
+            ->assertOk()
+            ->assertSee('Kalender Akademik');
     }
 }

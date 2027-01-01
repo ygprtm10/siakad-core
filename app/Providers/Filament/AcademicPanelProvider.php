@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Filament\Academic\Pages\CoursePackagePage;
 use App\Filament\Academic\Pages\CourseReportPage;
 use App\Filament\Academic\Pages\GradeAssignments;
+use App\Filament\Academic\Pages\Reports\AcademicCalendarReportPage;
 use App\Filament\Academic\Pages\Reports\AdvisingJournalReportPage;
 use App\Filament\Academic\Pages\Reports\AdvisorDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\AdvisorStudentsReportPage;
@@ -13,12 +14,15 @@ use App\Filament\Academic\Pages\Reports\AttendanceMonitoringReportPage;
 use App\Filament\Academic\Pages\Reports\AttendancePercentageReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceRecapReportPage;
 use App\Filament\Academic\Pages\Reports\AttendanceSheetReportPage;
+use App\Filament\Academic\Pages\Reports\ClassCapacityReportPage;
 use App\Filament\Academic\Pages\Reports\ClassJournalReportPage;
+use App\Filament\Academic\Pages\Reports\ClassMonitoringReportPage;
 use App\Filament\Academic\Pages\Reports\CollectiveKhsReportPage;
 use App\Filament\Academic\Pages\Reports\CoursePeriodGradesReportPage;
 use App\Filament\Academic\Pages\Reports\CourseSyllabusReportPage;
 use App\Filament\Academic\Pages\Reports\DropoutRiskReportPage;
 use App\Filament\Academic\Pages\Reports\EdomRecapReportPage;
+use App\Filament\Academic\Pages\Reports\EmployeeListReportPage;
 use App\Filament\Academic\Pages\Reports\ExamBlockedStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\ExamCardReportPage;
 use App\Filament\Academic\Pages\Reports\ExamMinutesReportPage;
@@ -92,6 +96,7 @@ use App\Filament\Academic\Pages\Reports\ThesisProposalListReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisProposalMinutesReportPage;
 use App\Filament\Academic\Pages\Reports\ThesisRequirementMonitoringReportPage;
 use App\Filament\Academic\Pages\Reports\TransferStudentsReportPage;
+use App\Filament\Academic\Pages\Reports\WeeklyProgramScheduleReportPage;
 use App\Filament\Academic\Pages\Reports\YudisiumListReportPage;
 use App\Filament\Academic\Pages\RoomMonitoringPage;
 use App\Filament\Academic\Pages\RoomUsageRecapPage;
@@ -530,8 +535,13 @@ class AcademicPanelProvider extends PanelProvider
                         || KrsRecapReportPage::canAccess()
                         || StudentSemesterStatusReportPage::canAccess()
                         || StudentCountByStatusReportPage::canAccess()
-                        || StudentProgramRecapReportPage::canAccess()
-                        || StudentAcademicStatusReportPage::canAccess()),
+                        || StudentAcademicStatusReportPage::canAccess()
+                        || AcademicCalendarReportPage::canAccess()
+                        || ClassCapacityReportPage::canAccess()
+                        || ClassMonitoringReportPage::canAccess()
+                        || EmployeeListReportPage::canAccess()
+                        || WeeklyProgramScheduleReportPage::canAccess()
+                        || StudentProgramRecapReportPage::canAccess()),
             ])
             ->discoverClusters(in: app_path('Filament/Academic/Clusters'), for: 'App\Filament\Academic\Clusters')
             ->discoverResources(in: app_path('Filament/Academic/Resources'), for: 'App\Filament\Academic\Resources')

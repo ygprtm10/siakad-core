@@ -2227,6 +2227,156 @@ class AcademicReportController extends Controller
     }
 
     /**
+     * Render upgraded Laporan > Administrasi > Status Mahasiswa (GET /academic/rep-statusmhs).
+     */
+    public function studentStatusRecap(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'study_program_id' => ['nullable', 'string', 'max:100'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'cohort_year' => ['nullable', 'string', 'max:10'],
+            'student_status' => ['nullable', 'string', 'max:50'],
+            'status' => ['nullable', 'string', 'max:50'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildStudentStatusRecapReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_statusmhs', $report);
+    }
+
+    /**
+     * Render Laporan > Administrasi > Kalender Akademik (GET /academic/rep-kalender).
+     */
+    public function academicCalendar(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildAcademicCalendarReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_kalender', $report);
+    }
+
+    /**
+     * Render Laporan > Administrasi > Kapasitas Kelas (GET /academic/rep-kapasitaskelas).
+     */
+    public function classCapacity(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'study_program_id' => ['nullable', 'string', 'max:100'],
+            'lecturer_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildClassCapacityAndMonitoringData(array_merge($request->query(), $validated), 'capacity');
+
+        return $this->respond($request, 'academic.reports.rep_kapasitaskelas', $report);
+    }
+
+    /**
+     * Render Laporan > Administrasi > Monitoring Kelas (GET /academic/rep-monitoringkelas).
+     */
+    public function classMonitoring(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'curriculum_year' => ['nullable', 'string', 'max:10'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'study_program_id' => ['nullable', 'string', 'max:100'],
+            'class_group' => ['nullable', 'string', 'max:100'],
+            'student_class_id' => ['nullable', 'integer'],
+            'lecturer_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildClassCapacityAndMonitoringData(array_merge($request->query(), $validated), 'monitoring');
+
+        return $this->respond($request, 'academic.reports.rep_monitoringkelas', $report);
+    }
+
+    /**
+     * Render Laporan > Administrasi > Daftar Pegawai (GET /academic/rep-daftarpeg).
+     */
+    public function employeeList(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'homebase_unit_key' => ['nullable', 'string', 'max:100'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'employee_type' => ['nullable', 'string', 'max:50'],
+            'employee_type_id' => ['nullable', 'integer'],
+            'gender' => ['nullable', 'string', 'max:20'],
+            'active_status' => ['nullable', 'string', 'max:50'],
+            'employee_status_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildEmployeeListReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_daftarpeg', $report);
+    }
+
+    /**
+     * Render Laporan > Administrasi > Jadwal Mingguan Prodi (GET /academic/rep-jadwalmingguanprodi).
+     */
+    public function weeklyProgramSchedule(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'study_program_id' => ['nullable', 'string', 'max:100'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'lecturer_id' => ['nullable', 'integer'],
+            'curriculum_year' => ['nullable', 'string', 'max:10'],
+            'semester' => ['nullable', 'integer', 'min:1', 'max:14'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildWeeklyProgramScheduleReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_jadwalmingguanprodi', $report);
+    }
+
+    /**
      * Stream DomPDF A4 PDF when format=pdf and DomPDF is installed, or render HTML print view.
      *
      * @param  array<string, mixed>  $report

@@ -334,8 +334,13 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->grou
     Route::get('rep-rekapkrs', [AcademicReportController::class, 'krsRecap'])->name('krs-recap');
     Route::get('rep-statussemester', [AcademicReportController::class, 'studentSemesterStatus'])->name('student-semester-status');
     Route::get('rep-statusmhs5thn', [AcademicReportController::class, 'studentCountByStatus'])->name('student-count-by-status');
+    Route::get('rep-statusmhs', [AcademicReportController::class, 'studentStatusRecap'])->name('student-status-recap');
+    Route::get('rep-kalender', [AcademicReportController::class, 'academicCalendar'])->name('academic-calendar');
+    Route::get('rep-kapasitaskelas', [AcademicReportController::class, 'classCapacity'])->name('class-capacity');
+    Route::get('rep-monitoringkelas', [AcademicReportController::class, 'classMonitoring'])->name('class-monitoring');
+    Route::get('rep-daftarpeg', [AcademicReportController::class, 'employeeList'])->name('employee-list');
+    Route::get('rep-jadwalmingguanprodi', [AcademicReportController::class, 'weeklyProgramSchedule'])->name('weekly-program-schedule');
     Route::get('rep-rekapmhsprodi', [AcademicAdminReportController::class, 'studentProgramRecap'])->name('student-program-recap');
-    Route::get('rep-statusmhs', [AcademicAdminReportController::class, 'studentAcademicStatus'])->name('student-academic-status');
     Route::get('rep-mhspa', [AcademicAdvisorReportController::class, 'advisorList'])->name('advisor-list');
     Route::get('rep-dpa', [AcademicReportController::class, 'supervisorStudents'])->name('advisor-students');
     Route::get('rep-distribusidosenwali', [AcademicReportController::class, 'advisorDistribution'])->name('advisor-distribution');
