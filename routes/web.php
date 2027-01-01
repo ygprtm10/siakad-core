@@ -321,9 +321,12 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->grou
     Route::get('rep-nilaikonversi', [AcademicReportController::class, 'gradeConversion'])->name('grade-conversion');
     Route::get('rep-kurikulummhs', [AcademicReportController::class, 'studentCurriculum'])->name('student-curriculum');
     Route::get('rep-surataktif', [AcademicReportController::class, 'studentCertificate'])->name('student-certificate');
-    Route::get('rep-nilaikuliah', [AcademicClassReportController::class, 'lectureGrades'])->name('lecture-grades');
+    Route::get('rep-ipk', [AcademicReportController::class, 'studentGpa'])->name('student-gpa');
+    Route::get('rep-rekapipk', [AcademicReportController::class, 'gpaRecap'])->name('gpa-recap');
+    Route::get('rep-distribusinilai', [AcademicReportController::class, 'gradeDistribution'])->name('grade-distribution');
+    Route::get('rep-nilaikkn', [AcademicReportController::class, 'kknGrades'])->name('kkn-grades');
+    Route::get('rep-nilaikuliah', [AcademicReportController::class, 'lectureGrades'])->name('lecture-grades');
     Route::get('rep-nilaimhs', [AcademicClassReportController::class, 'studentGrades'])->name('student-grades');
-    Route::get('rep-distribusinilai', [AcademicClassReportController::class, 'gradeDistribution'])->name('grade-distribution');
     Route::get('rep-statussemester', [AcademicAdminReportController::class, 'studentSemesterStatus'])->name('semester-status');
     Route::get('rep-rekapmhsprodi', [AcademicAdminReportController::class, 'studentProgramRecap'])->name('student-program-recap');
     Route::get('rep-statusmhs', [AcademicAdminReportController::class, 'studentAcademicStatus'])->name('student-academic-status');

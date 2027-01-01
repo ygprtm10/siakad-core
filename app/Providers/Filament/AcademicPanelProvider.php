@@ -28,11 +28,13 @@ use App\Filament\Academic\Pages\Reports\FinalThesisMinutesReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisStudentRecapReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisSupervisionReportPage;
 use App\Filament\Academic\Pages\Reports\FinalThesisTotalStudentsReportPage;
+use App\Filament\Academic\Pages\Reports\GpaRecapReportPage;
 use App\Filament\Academic\Pages\Reports\GradeConversionReportPage;
 use App\Filament\Academic\Pages\Reports\GradeDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\GraduationBookReportPage;
 use App\Filament\Academic\Pages\Reports\GraduationYudisiumListReportPage;
 use App\Filament\Academic\Pages\Reports\KhsReportPage;
+use App\Filament\Academic\Pages\Reports\KknGradeReportPage;
 use App\Filament\Academic\Pages\Reports\KmGradesByClassReportPage;
 use App\Filament\Academic\Pages\Reports\KmGradesByStudentReportPage;
 use App\Filament\Academic\Pages\Reports\KmStudentKrsReportPage;
@@ -66,6 +68,7 @@ use App\Filament\Academic\Pages\Reports\StudentCardReportPage;
 use App\Filament\Academic\Pages\Reports\StudentCertificateReportPage;
 use App\Filament\Academic\Pages\Reports\StudentCurriculumReportPage;
 use App\Filament\Academic\Pages\Reports\StudentDiplomaReportPage;
+use App\Filament\Academic\Pages\Reports\StudentGpaReportPage;
 use App\Filament\Academic\Pages\Reports\StudentGradesReportPage;
 use App\Filament\Academic\Pages\Reports\StudentListReportPage;
 use App\Filament\Academic\Pages\Reports\StudentProgramRecapReportPage;
@@ -503,9 +506,11 @@ class AcademicPanelProvider extends PanelProvider
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))
                     ->icon(Heroicon::OutlinedClipboardDocumentList)
                     ->sort(6)
-                    ->visible(static fn (): bool => LectureGradesReportPage::canAccess()
-                        || StudentGradesReportPage::canAccess()
-                        || GradeDistributionReportPage::canAccess()),
+                    ->visible(static fn (): bool => StudentGpaReportPage::canAccess()
+                        || GpaRecapReportPage::canAccess()
+                        || GradeDistributionReportPage::canAccess()
+                        || KknGradeReportPage::canAccess()
+                        || LectureGradesReportPage::canAccess()),
                 NavigationItem::make(static fn (): string => __('academic.reports.parents.administrasi'))
                     ->key('academic.laporan.administrasi')
                     ->group(static fn (): string => __('academic.nav_groups.laporan'))

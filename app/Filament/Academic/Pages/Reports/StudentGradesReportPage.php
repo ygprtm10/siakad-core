@@ -26,7 +26,9 @@ class StudentGradesReportPage extends Page implements HasForms
 
     protected static ?string $slug = 'repp-nilaimhs';
 
-    protected static ?int $navigationSort = 2;
+    protected static bool $shouldRegisterNavigation = false;
+
+    protected static ?int $navigationSort = 6;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedAcademicCap;
 

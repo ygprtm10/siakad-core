@@ -20,13 +20,17 @@ use App\Filament\Academic\Pages\Reports\EdomRecapReportPage;
 use App\Filament\Academic\Pages\Reports\ExamBlockedStudentsReportPage;
 use App\Filament\Academic\Pages\Reports\ExamCardReportPage;
 use App\Filament\Academic\Pages\Reports\ExamMinutesReportPage;
+use App\Filament\Academic\Pages\Reports\GpaRecapReportPage;
 use App\Filament\Academic\Pages\Reports\GradeConversionReportPage;
+use App\Filament\Academic\Pages\Reports\GradeDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\GraduationBookReportPage;
 use App\Filament\Academic\Pages\Reports\GraduationYudisiumListReportPage;
 use App\Filament\Academic\Pages\Reports\KhsReportPage;
+use App\Filament\Academic\Pages\Reports\KknGradeReportPage;
 use App\Filament\Academic\Pages\Reports\KrsDistributionReportPage;
 use App\Filament\Academic\Pages\Reports\KrsReportPage;
 use App\Filament\Academic\Pages\Reports\KrsStatusReportPage;
+use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerAttendanceFillReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerAttendanceRecapReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerBiodataCompletenessReportPage;
@@ -48,6 +52,7 @@ use App\Filament\Academic\Pages\Reports\StudentCardReportPage;
 use App\Filament\Academic\Pages\Reports\StudentCertificateReportPage;
 use App\Filament\Academic\Pages\Reports\StudentCurriculumReportPage;
 use App\Filament\Academic\Pages\Reports\StudentDiplomaReportPage;
+use App\Filament\Academic\Pages\Reports\StudentGpaReportPage;
 use App\Filament\Academic\Pages\Reports\StudentListReportPage;
 use App\Filament\Academic\Pages\Reports\StudentTranscriptReportPage;
 use App\Filament\Academic\Pages\Reports\StudyDurationReportPage;
@@ -79,11 +84,13 @@ use App\Models\Academic\GraduationParticipant;
 use App\Models\Academic\GraduationPeriod;
 use App\Models\Academic\LectureClass;
 use App\Models\Academic\LectureClassEnrollment;
+use App\Models\Academic\LectureClassEvaluationComponent;
 use App\Models\Academic\LectureClassLecturer;
 use App\Models\Academic\LectureClassQuestionnaireAnswer;
 use App\Models\Academic\LectureClassSession;
 use App\Models\Academic\LectureClassSessionLecturer;
 use App\Models\Academic\LectureClassSessionStudentAttendance;
+use App\Models\Academic\LectureClassStudentScore;
 use App\Models\Academic\LectureClassWeeklySchedule;
 use App\Models\Academic\QuestionnaireQuestion;
 use App\Models\Academic\Student;
@@ -104,6 +111,7 @@ use App\Models\Academic\ThesisProposalSupervisor;
 use App\Models\Academic\YudisiumApplication;
 use App\Models\Academic\YudisiumPeriod;
 use App\Models\Reference\AcademicPeriod;
+use App\Models\Reference\RefGradeComponent;
 use App\Models\Reference\RefLearningSystem;
 use App\Models\Reference\StudyProgram;
 use App\Models\User;
@@ -4016,5 +4024,437 @@ class AcademicReportsSmokeTest extends TestCase
             ->assertSee('status-badge-no', false)
             ->assertSee('>Ya<', false)
             ->assertSee('>Tidak<', false);
+    }
+
+    public function test_laporan_nilai_sidebar_ordering_filter_pages_and_all_five_reports_end_to_end(): void
+    {
+        // Strictly synthetic records for Laporan > Nilai (zero real PII)
+        $nilaiPeriod = AcademicPeriod::query()->create([
+            'code' => '20268',
+            'name' => '2026 Nilai Sintetik',
+            'academic_year' => '2026/2027',
+            'semester_type' => 1,
+            'is_active' => false,
+        ]);
+
+        $emptyPeriod = AcademicPeriod::query()->create([
+            'code' => '20269',
+            'name' => '2026 Kosong Sintetik',
+            'academic_year' => '2026/2027',
+            'semester_type' => 2,
+            'is_active' => false,
+        ]);
+
+        $learningSystem = RefLearningSystem::query()->first()
+            ?? RefLearningSystem::query()->create(['code' => 'REG', 'name' => 'Reguler']);
+
+        $curriculum = Curriculum::query()->withoutUnitScope()->firstOrFail();
+
+        // Create 4 synthetic students spanning all 4 GPA buckets (b1<=2.00, b2<=3.00, b3<=3.50, b4<=4.00)
+        $bucketSpecs = [
+            ['nim' => '2026980001', 'name' => 'Synthetic Nilai Student B1', 'ipk' => 1.85, 'ips' => 1.80, 'passed_ipk' => 1.85],
+            ['nim' => '2026980002', 'name' => 'Synthetic Nilai Student B2', 'ipk' => 2.75, 'ips' => 2.70, 'passed_ipk' => 2.75],
+            ['nim' => '2026980003', 'name' => 'Synthetic Nilai Student B3', 'ipk' => 3.25, 'ips' => 3.20, 'passed_ipk' => 3.25],
+            ['nim' => '2026980004', 'name' => 'Synthetic Nilai Student B4', 'ipk' => 3.85, 'ips' => 3.90, 'passed_ipk' => 3.85],
+        ];
+
+        $nilaiStudents = [];
+        foreach ($bucketSpecs as $idx => $spec) {
+            $u = User::factory()->create([
+                'name' => $spec['name'],
+                'username' => $spec['nim'],
+                'email' => "synthetic.nilai.{$idx}@campus.test",
+                'locale' => 'id',
+                'is_active' => true,
+            ]);
+
+            $stu = Student::query()->withoutUnitScope()->create([
+                'user_id' => $u->getKey(),
+                'study_program_id' => $this->studyProgram->getKey(),
+                'curriculum_id' => $curriculum->getKey(),
+                'entry_period_id' => $nilaiPeriod->getKey(),
+                'lecture_system_id' => $learningSystem->getKey(),
+                'nim' => $spec['nim'],
+                'full_name' => $spec['name'],
+                'gender' => 'L',
+                'cohort_year' => 2026,
+                'curriculum_year' => '2026',
+                'gpa' => $spec['ipk'],
+                'status' => 'active',
+                'status_code' => 'A',
+            ]);
+
+            StudentSemesterStatus::query()->create([
+                'student_id' => $stu->getKey(),
+                'ref_academic_period_id' => $nilaiPeriod->getKey(),
+                'semester_number' => 3,
+                'status' => StudentSemesterStatus::STATUS_ACTIVE,
+                'status_code' => 'A',
+                'ips' => $spec['ips'],
+                'ipk' => $spec['ipk'],
+                'total_ipk' => $spec['ipk'],
+                'passed_ipk' => $spec['passed_ipk'],
+            ]);
+
+            $nilaiStudents[] = $stu;
+        }
+
+        // Dynamic grade components for Cetak Nilai Perkuliahan + Distribusi Nilai
+        $compTugas = RefGradeComponent::query()->firstOrCreate(['code' => 'TGS'], ['name' => 'TUGAS INDIVIDU']);
+        $compUts = RefGradeComponent::query()->firstOrCreate(['code' => 'UTS'], ['name' => 'UTS']);
+        $compUas = RefGradeComponent::query()->firstOrCreate(['code' => 'UAS'], ['name' => 'UAS']);
+        $compHadir = RefGradeComponent::query()->firstOrCreate(['code' => 'KHD'], ['name' => 'KEHADIRAN']);
+
+        $gradedClass = LectureClass::query()->withoutUnitScope()->create([
+            'ref_academic_period_id' => $nilaiPeriod->getKey(),
+            'study_program_id' => $this->studyProgram->getKey(),
+            'curriculum_year' => '2026',
+            'course_id' => $this->course->getKey(),
+            'name' => 'NILAI-1A',
+            'lecture_system_id' => $learningSystem->getKey(),
+            'capacity' => 40,
+            'enrolled_count' => 2,
+            'meeting_count' => 16,
+            'is_grade_locked' => true,
+            'is_grade_published' => true,
+        ]);
+
+        LectureClassLecturer::query()->create([
+            'lecture_class_id' => $gradedClass->getKey(),
+            'employee_id' => $this->advisor->getKey(),
+            'sort_order' => 1,
+        ]);
+
+        $ecTugas = LectureClassEvaluationComponent::query()->create([
+            'lecture_class_id' => $gradedClass->getKey(),
+            'grade_element_id' => $compTugas->getKey(),
+            'weight' => 20.00,
+            'sort_order' => 1,
+        ]);
+        $ecUts = LectureClassEvaluationComponent::query()->create([
+            'lecture_class_id' => $gradedClass->getKey(),
+            'grade_element_id' => $compUts->getKey(),
+            'weight' => 30.00,
+            'sort_order' => 2,
+        ]);
+        $ecUas = LectureClassEvaluationComponent::query()->create([
+            'lecture_class_id' => $gradedClass->getKey(),
+            'grade_element_id' => $compUas->getKey(),
+            'weight' => 40.00,
+            'sort_order' => 3,
+        ]);
+        $ecHadir = LectureClassEvaluationComponent::query()->create([
+            'lecture_class_id' => $gradedClass->getKey(),
+            'grade_element_id' => $compHadir->getKey(),
+            'weight' => 10.00,
+            'sort_order' => 4,
+        ]);
+
+        $enrollmentGraded = LectureClassEnrollment::query()->create([
+            'lecture_class_id' => $gradedClass->getKey(),
+            'student_id' => $nilaiStudents[3]->getKey(),
+            'student_nim' => $nilaiStudents[3]->nim,
+            'student_name' => $nilaiStudents[3]->full_name,
+            'study_program_id' => $this->studyProgram->getKey(),
+            'entry_year' => '2026',
+            'final_score' => 88.50,
+            'grade_letter' => 'A',
+            'grade_point' => 4.00,
+            'is_passed' => true,
+            'is_krs_edited' => true,
+        ]);
+
+        LectureClassStudentScore::query()->create([
+            'lecture_class_enrollment_id' => $enrollmentGraded->getKey(),
+            'lecture_class_evaluation_component_id' => $ecTugas->getKey(),
+            'score' => 90.00,
+        ]);
+        LectureClassStudentScore::query()->create([
+            'lecture_class_enrollment_id' => $enrollmentGraded->getKey(),
+            'lecture_class_evaluation_component_id' => $ecUts->getKey(),
+            'score' => 85.00,
+        ]);
+        LectureClassStudentScore::query()->create([
+            'lecture_class_enrollment_id' => $enrollmentGraded->getKey(),
+            'lecture_class_evaluation_component_id' => $ecUas->getKey(),
+            'score' => 90.00,
+        ]);
+        LectureClassStudentScore::query()->create([
+            'lecture_class_enrollment_id' => $enrollmentGraded->getKey(),
+            'lecture_class_evaluation_component_id' => $ecHadir->getKey(),
+            'score' => 90.00,
+        ]);
+
+        // Second ungraded unlocked class for Distribusi Nilai filter verification
+        $ungradedClass = LectureClass::query()->withoutUnitScope()->create([
+            'ref_academic_period_id' => $nilaiPeriod->getKey(),
+            'study_program_id' => $this->studyProgram->getKey(),
+            'curriculum_year' => '2026',
+            'course_id' => $this->failedCourse->getKey(),
+            'name' => 'NILAI-1B',
+            'lecture_system_id' => $learningSystem->getKey(),
+            'capacity' => 40,
+            'enrolled_count' => 1,
+            'meeting_count' => 16,
+            'is_grade_locked' => false,
+            'is_grade_published' => false,
+        ]);
+
+        LectureClassEnrollment::query()->create([
+            'lecture_class_id' => $ungradedClass->getKey(),
+            'student_id' => $nilaiStudents[0]->getKey(),
+            'student_nim' => $nilaiStudents[0]->nim,
+            'student_name' => $nilaiStudents[0]->full_name,
+            'study_program_id' => $this->studyProgram->getKey(),
+            'entry_year' => '2026',
+            'final_score' => null,
+            'grade_letter' => null,
+            'grade_point' => null,
+        ]);
+
+        // Synthetic KKN course & enrollment
+        $kknCourse = Course::query()->withoutUnitScope()->create([
+            'study_program_id' => $this->studyProgram->getKey(),
+            'curriculum_year' => '2026',
+            'code' => 'KKN401',
+            'name' => 'Kuliah Kerja Nyata Tematik Sintetik',
+            'theory_credits' => 0,
+            'practice_credits' => 4,
+            'total_credits' => 4,
+            'credits' => 4.00,
+            'is_active' => true,
+        ]);
+
+        $kknClass = LectureClass::query()->withoutUnitScope()->create([
+            'ref_academic_period_id' => $nilaiPeriod->getKey(),
+            'study_program_id' => $this->studyProgram->getKey(),
+            'curriculum_year' => '2026',
+            'course_id' => $kknCourse->getKey(),
+            'name' => 'KKN-A',
+            'lecture_system_id' => $learningSystem->getKey(),
+            'capacity' => 50,
+            'enrolled_count' => 1,
+            'meeting_count' => 16,
+            'is_grade_locked' => true,
+        ]);
+
+        LectureClassEnrollment::query()->create([
+            'lecture_class_id' => $kknClass->getKey(),
+            'student_id' => $nilaiStudents[2]->getKey(),
+            'student_nim' => $nilaiStudents[2]->nim,
+            'student_name' => $nilaiStudents[2]->full_name,
+            'study_program_id' => $this->studyProgram->getKey(),
+            'entry_year' => '2026',
+            'final_score' => 91.25,
+            'grade_letter' => 'A',
+            'grade_point' => 4.00,
+            'is_passed' => true,
+        ]);
+
+        // 1. Sidebar ordering on GET /academic: level-2 Laporan groups AND exact 1..5 under Nilai
+        $this->get('/academic')
+            ->assertOk()
+            ->assertSeeInOrder([
+                'Laporan Manual',
+                'Mahasiswa',
+                'Perkuliahan',
+                'Dosen',
+                'Tingkat Akhir',
+                'Nilai',
+            ])
+            ->assertSeeInOrder([
+                'IPK Mahasiswa',
+                'Rekap Laporan IPK',
+                'Distribusi Nilai',
+                'Nilai KKN',
+                'Cetak Nilai Perkuliahan',
+            ]);
+
+        // 2. All 3 new filter pages + 2 upgraded pages return 200 and dispatch open-report-tab
+        $this->get('/academic/repp-ipk')
+            ->assertOk()
+            ->assertSee('Laporan IPK')
+            ->assertSee('IPK Terendah')
+            ->assertSee('IPK Tertinggi')
+            ->assertSee('IPK ditampilkan')
+            ->assertSee('Tampilkan')
+            ->assertSee('Lihat di Tab Baru');
+
+        Livewire::test(StudentGpaReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        $this->get('/academic/repp-rekapipk')
+            ->assertOk()
+            ->assertSee('Laporan IPK')
+            ->assertSee('Unit Kerja')
+            ->assertSee('Kurikulum')
+            ->assertSee('Jenjang');
+
+        Livewire::test(GpaRecapReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        $this->get('/academic/repp-nilaikkn')
+            ->assertOk()
+            ->assertSee('Laporan Nilai KKN')
+            ->assertSee('Program Studi')
+            ->assertSee('Periode Akademik');
+
+        Livewire::test(KknGradeReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        $this->get('/academic/repp-distribusinilai')
+            ->assertOk()
+            ->assertSee('Laporan Distribusi Nilai');
+
+        Livewire::test(GradeDistributionReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        $this->get('/academic/repp-nilaikuliah')
+            ->assertOk()
+            ->assertSee('Laporan Nilai Perkuliahan');
+
+        Livewire::test(LectureGradesReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        // 3. GET /academic/rep-ipk (7 headers, min_gpa/max_gpa filter, and PDF)
+        $this->get('/academic/rep-ipk?'.http_build_query([
+            'academic_period_id' => $nilaiPeriod->getKey(),
+            'study_program_id' => $this->studyProgram->getKey(),
+            'min_gpa' => '3.00',
+            'max_gpa' => '3.60',
+            'gpa_type' => 'ipk_lulus',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('IPK MAHASISWA PERIODE')
+            ->assertSeeInOrder(['No', 'NIM', 'Nama', 'Jalur', 'Gelombang', 'Sistem Kuliah', 'IPK Lulus'])
+            ->assertSee('2026980003')
+            ->assertSee('3.25')
+            ->assertDontSee('2026980001')
+            ->assertDontSee('2026980004');
+
+        $ipkPdf = $this->get('/academic/rep-ipk?'.http_build_query([
+            'academic_period_id' => $nilaiPeriod->getKey(),
+            'study_program_id' => $this->studyProgram->getKey(),
+            'gpa_type' => 'ipk_lulus',
+            'format' => 'pdf',
+            'use_kop' => '1',
+        ]));
+        $ipkPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $ipkPdf->headers->get('content-type'));
+
+        // 4. GET /academic/rep-rekapipk (2-row grouped headers, exact bucket counts, and empty banner)
+        $this->get('/academic/rep-rekapipk?'.http_build_query([
+            'academic_period_id' => $nilaiPeriod->getKey(),
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('IPK MAHASISWA PERIODE')
+            ->assertSee('Range IPK')
+            ->assertSee('0.00 - 2.00')
+            ->assertSee('2.01 - 3.00')
+            ->assertSee('3.01 - 3.50')
+            ->assertSee('3.51 - 4.00')
+            ->assertSee('Total Mahasiswa')
+            ->assertSee('Rata-Rata IPK')
+            ->assertSee('2.93')
+            ->assertDontSee('Tidak ada data yang ditemukan');
+
+        $this->get('/academic/rep-rekapipk?'.http_build_query([
+            'academic_period_id' => $emptyPeriod->getKey(),
+            'unit_key' => 'prodi:'.$this->studyProgram->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('Tidak ada data yang ditemukan');
+
+        // 5. GET /academic/rep-distribusinilai (8 headers, filled/locked checks & filters)
+        $this->get('/academic/rep-distribusinilai?'.http_build_query([
+            'period_id' => $nilaiPeriod->getKey(),
+            'unit' => 'prodi:'.$this->studyProgram->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN DISTRIBUSI NILAI')
+            ->assertSeeInOrder(['No', 'Kur.', 'Mata Kuliah', 'Nama Kelas', 'Pengajar', 'Isi Nilai', 'Presentase', 'Kunci Nilai'])
+            ->assertSee('NILAI-1A')
+            ->assertSee('100%')
+            ->assertSee('NILAI-1B')
+            ->assertSee('0%');
+
+        $this->get('/academic/rep-distribusinilai?'.http_build_query([
+            'period_id' => $nilaiPeriod->getKey(),
+            'unit' => 'prodi:'.$this->studyProgram->getKey(),
+            'is_filled' => 'filled',
+            'is_locked' => 'locked',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('NILAI-1A')
+            ->assertDontSee('NILAI-1B');
+
+        // 6. GET /academic/rep-nilaikkn (7 headers + synthetic KKN enrollment match)
+        $this->get('/academic/rep-nilaikkn?'.http_build_query([
+            'study_program_id' => $this->studyProgram->getKey(),
+            'academic_period_id' => $nilaiPeriod->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('Laporan Nilai KKN')
+            ->assertSeeInOrder(['No', 'NIM', 'Nama', 'SKS', 'Nilai Numerik', 'Nilai Huruf', 'Nilai Angka'])
+            ->assertSee('2026980003')
+            ->assertSee('Synthetic Nilai Student B3')
+            ->assertSee('91.25')
+            ->assertSee('4.00');
+
+        // 7. GET /academic/rep-nilaikuliah (dynamic grade components, Sunting KRS?, Tanggal Cetak, Paraf Dosen :, PDF)
+        $this->get('/academic/rep-nilaikuliah?'.http_build_query([
+            'period_id' => $nilaiPeriod->getKey(),
+            'lecture_class_id' => $gradedClass->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('LAPORAN NILAI PERKULIAHAN MAHASISWA')
+            ->assertSee('TUGAS INDIVIDU')
+            ->assertSee('(20,00%)')
+            ->assertSee('UTS')
+            ->assertSee('(30,00%)')
+            ->assertSee('UAS')
+            ->assertSee('(40,00%)')
+            ->assertSee('KEHADIRAN')
+            ->assertSee('(10,00%)')
+            ->assertSee('Sunting KRS?')
+            ->assertSee('Tanggal Cetak')
+            ->assertSee('Paraf Dosen :')
+            ->assertSee('2026980004')
+            ->assertSee('88.50')
+            ->assertSee('Synthetic Advisor Lecturer');
+
+        $lectureGradesPdf = $this->get('/academic/rep-nilaikuliah?'.http_build_query([
+            'period_id' => $nilaiPeriod->getKey(),
+            'lecture_class_id' => $gradedClass->getKey(),
+            'format' => 'pdf',
+            'use_kop' => '1',
+        ]));
+        $lectureGradesPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $lectureGradesPdf->headers->get('content-type'));
     }
 }

@@ -3,7 +3,7 @@
 namespace App\Filament\Academic\Pages\Reports;
 
 use App\Filament\Academic\Pages\Reports\Concerns\InteractsWithClassReportPage;
-use App\Services\Academic\AcademicClassReportService;
+use App\Services\Academic\AcademicReportService;
 use App\Services\Academic\LectureClassService;
 use BackedEnum;
 use Filament\Forms\Components\Checkbox;
@@ -38,12 +38,12 @@ class GradeDistributionReportPage extends Page implements HasForms
 
     public static function getNavigationLabel(): string
     {
-        return __('academic.reports.grade_distribution.nav_label');
+        return __('academic_reports.grade_distribution.nav_label');
     }
 
     public function getTitle(): string|Htmlable
     {
-        return __('academic.reports.grade_distribution.title');
+        return __('academic_reports.grade_distribution.title');
     }
 
     public function mount(): void
@@ -101,22 +101,22 @@ class GradeDistributionReportPage extends Page implements HasForms
                     ->nullable(),
                 Select::make('filled_status')
                     ->label(__('academic.reports.grade_distribution.fields.filled_status'))
-                    ->options(static fn (): array => AcademicClassReportService::filledGradeOptions())
+                    ->options(static fn (): array => AcademicReportService::gradeFilledStatusOptions())
                     ->default('')
                     ->native(false),
                 Select::make('lock_status')
                     ->label(__('academic.reports.grade_distribution.fields.lock_status'))
-                    ->options(static fn (): array => AcademicClassReportService::lockGradeOptions())
+                    ->options(static fn (): array => AcademicReportService::gradeLockStatusOptions())
                     ->default('')
                     ->native(false),
                 Select::make('format')
                     ->label(__('academic.reports.common.fields.format'))
-                    ->options(static fn (): array => AcademicClassReportService::formatOptions())
+                    ->options(static fn (): array => AcademicReportService::formatOptions())
                     ->default('html')
                     ->native(false)
                     ->required(),
                 Checkbox::make('use_kop')
-                    ->label(__('academic.reports.common.fields.use_kop'))
+                    ->label(__('academic_reports.common.fields.use_kop_checkbox'))
                     ->default(true),
             ]);
     }

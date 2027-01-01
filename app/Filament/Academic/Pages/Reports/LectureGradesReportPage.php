@@ -4,6 +4,7 @@ namespace App\Filament\Academic\Pages\Reports;
 
 use App\Filament\Academic\Pages\Reports\Concerns\InteractsWithClassReportPage;
 use App\Services\Academic\AcademicClassReportService;
+use App\Services\Academic\AcademicReportService;
 use App\Services\Academic\LectureClassService;
 use BackedEnum;
 use Filament\Forms\Components\Checkbox;
@@ -26,7 +27,7 @@ class LectureGradesReportPage extends Page implements HasForms
 
     protected static ?string $slug = 'repp-nilaikuliah';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 5;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentChartBar;
 
@@ -39,12 +40,12 @@ class LectureGradesReportPage extends Page implements HasForms
 
     public static function getNavigationLabel(): string
     {
-        return __('academic.reports.lecture_grades.nav_label');
+        return __('academic_reports.lecture_grades.nav_label');
     }
 
     public function getTitle(): string|Htmlable
     {
-        return __('academic.reports.lecture_grades.title');
+        return __('academic_reports.lecture_grades.title');
     }
 
     public function mount(): void
@@ -73,10 +74,11 @@ class LectureGradesReportPage extends Page implements HasForms
             'period_id' => $periodId,
             'unit' => $unitKey,
             'lecture_class_id' => null,
+            'lecturer_id' => null,
             'student_class_id' => $studentClassId,
             'grade_status' => 'all',
             'pass_status' => 'all',
-            'orientation' => 'landscape',
+            'orientation' => 'portrait',
             'use_signature' => false,
             'format' => 'html',
             'use_kop' => true,
@@ -112,6 +114,13 @@ class LectureGradesReportPage extends Page implements HasForms
                     ->searchable()
                     ->native(false)
                     ->nullable(),
+                Select::make('lecturer_id')
+                    ->label(__('academic.reports.grade_distribution.fields.lecturer'))
+                    ->options(static fn (): array => app(LectureClassService::class)->getEmployeeOptions())
+                    ->placeholder(__('academic.reports.grade_distribution.placeholders.lecturer'))
+                    ->searchable()
+                    ->native(false)
+                    ->nullable(),
                 Select::make('student_class_id')
                     ->label(__('academic.class_data.lecture_classes.filters.student_class'))
                     ->options(static fn (): array => app(LectureClassService::class)->getStudentClassOptions())
@@ -131,8 +140,8 @@ class LectureGradesReportPage extends Page implements HasForms
                     ->native(false),
                 Select::make('orientation')
                     ->label(__('academic.reports.common.fields.orientation'))
-                    ->options(static fn (): array => AcademicClassReportService::paperSizeOptions())
-                    ->default('landscape')
+                    ->options(static fn (): array => AcademicReportService::orientationOptions())
+                    ->default('portrait')
                     ->native(false)
                     ->required(),
                 Checkbox::make('use_signature')
@@ -140,12 +149,12 @@ class LectureGradesReportPage extends Page implements HasForms
                     ->default(false),
                 Select::make('format')
                     ->label(__('academic.reports.common.fields.format'))
-                    ->options(static fn (): array => AcademicClassReportService::formatOptions())
+                    ->options(static fn (): array => AcademicReportService::formatOptions())
                     ->default('html')
                     ->native(false)
                     ->required(),
                 Checkbox::make('use_kop')
-                    ->label(__('academic.reports.common.fields.use_kop'))
+                    ->label(__('academic_reports.common.fields.use_kop_checkbox'))
                     ->default(true),
             ]);
     }
@@ -156,10 +165,11 @@ class LectureGradesReportPage extends Page implements HasForms
             'period_id' => $state['period_id'] ?? null,
             'unit' => $state['unit'] ?? null,
             'lecture_class_id' => $state['lecture_class_id'] ?? null,
+            'lecturer_id' => $state['lecturer_id'] ?? null,
             'student_class_id' => $state['student_class_id'] ?? null,
             'grade_status' => $state['grade_status'] ?? 'all',
             'pass_status' => $state['pass_status'] ?? 'all',
-            'orientation' => $state['orientation'] ?? 'landscape',
+            'orientation' => $state['orientation'] ?? 'portrait',
             'use_signature' => ! empty($state['use_signature']) ? '1' : '0',
             'format' => $state['format'] ?? 'html',
             'use_kop' => ! empty($state['use_kop']) ? '1' : '0',

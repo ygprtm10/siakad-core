@@ -1857,6 +1857,150 @@ class AcademicReportController extends Controller
     }
 
     /**
+     * Render Laporan > Nilai > IPK Mahasiswa (GET /academic/rep-ipk).
+     */
+    public function studentGpa(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'study_program_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'entry_period_id' => ['nullable', 'integer'],
+            'admission_path' => ['nullable', 'string', 'max:80'],
+            'admission_wave' => ['nullable', 'string', 'max:80'],
+            'study_system' => ['nullable', 'string', 'max:80'],
+            'min_gpa' => ['nullable', 'numeric', 'min:0', 'max:4'],
+            'max_gpa' => ['nullable', 'numeric', 'min:0', 'max:4'],
+            'target' => ['nullable', 'string', 'max:40'],
+            'student_status' => ['nullable', 'string', 'max:40'],
+            'semester_status' => ['nullable', 'string', 'max:40'],
+            'gpa_type' => ['nullable', 'in:ipk_lulus,ipk,ips'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildStudentGpaReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_ipk', $report);
+    }
+
+    /**
+     * Render Laporan > Nilai > Rekap Laporan IPK (GET /academic/rep-rekapipk).
+     */
+    public function gpaRecap(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'study_program_id' => ['nullable', 'integer'],
+            'curriculum_year' => ['nullable', 'string', 'max:20'],
+            'education_level_id' => ['nullable', 'string', 'max:40'],
+            'entry_period_id' => ['nullable', 'integer'],
+            'admission_path' => ['nullable', 'string', 'max:80'],
+            'admission_wave' => ['nullable', 'string', 'max:80'],
+            'study_system' => ['nullable', 'string', 'max:80'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildGpaRecapReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_rekapipk', $report);
+    }
+
+    /**
+     * Render Laporan > Nilai > Distribusi Nilai (GET /academic/rep-distribusinilai).
+     */
+    public function gradeDistribution(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'study_program_id' => ['nullable', 'integer'],
+            'lecturer_id' => ['nullable', 'integer'],
+            'is_filled' => ['nullable', 'string', 'max:20'],
+            'filled_status' => ['nullable', 'string', 'max:20'],
+            'is_locked' => ['nullable', 'string', 'max:20'],
+            'lock_status' => ['nullable', 'string', 'max:20'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildGradeDistributionReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_distribusinilai', $report);
+    }
+
+    /**
+     * Render Laporan > Nilai > Nilai KKN (GET /academic/rep-nilaikkn).
+     */
+    public function kknGrades(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'study_program_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildKknGradeReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_nilaikkn', $report);
+    }
+
+    /**
+     * Render Laporan > Nilai > Cetak Nilai Perkuliahan (GET /academic/rep-nilaikuliah).
+     */
+    public function lectureGrades(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'study_program_id' => ['nullable', 'integer'],
+            'lecture_class_id' => ['nullable', 'integer'],
+            'class_id' => ['nullable', 'integer'],
+            'lecturer_id' => ['nullable', 'integer'],
+            'student_class_id' => ['nullable', 'integer'],
+            'grade_status' => ['nullable', 'string', 'max:30'],
+            'pass_status' => ['nullable', 'string', 'max:30'],
+            'orientation' => ['nullable', 'in:portrait,landscape'],
+            'use_signature' => ['nullable'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildLectureGradesReportData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_nilaikuliah', $report);
+    }
+
+    /**
      * Stream DomPDF A4 PDF when format=pdf and DomPDF is installed, or render HTML print view.
      *
      * @param  array<string, mixed>  $report
