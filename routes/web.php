@@ -340,7 +340,10 @@ Route::middleware(['auth'])->prefix('academic')->name('academic.reports.')->grou
     Route::get('rep-monitoringkelas', [AcademicReportController::class, 'classMonitoring'])->name('class-monitoring');
     Route::get('rep-daftarpeg', [AcademicReportController::class, 'employeeList'])->name('employee-list');
     Route::get('rep-jadwalmingguanprodi', [AcademicReportController::class, 'weeklyProgramSchedule'])->name('weekly-program-schedule');
-    Route::get('rep-rekapmhsprodi', [AcademicAdminReportController::class, 'studentProgramRecap'])->name('student-program-recap');
+    Route::get('rep-rekapmhsprodi', [AcademicReportController::class, 'studentRecapByProgram'])->name('student-recap-by-program');
+    Route::get('rep-rekapangketperpertanyaan', [AcademicReportController::class, 'questionnairePerQuestion'])->name('questionnaire-per-question');
+    Route::get('rep-rekapbiodata', [AcademicReportController::class, 'studentBiodataRecap'])->name('student-biodata-recap');
+    Route::get('rep-kuesionerlayanan', [AcademicReportController::class, 'serviceQuestionnaireRecap'])->name('service-questionnaire-recap');
     Route::get('rep-mhspa', [AcademicAdvisorReportController::class, 'advisorList'])->name('advisor-list');
     Route::get('rep-dpa', [AcademicReportController::class, 'supervisorStudents'])->name('advisor-students');
     Route::get('rep-distribusidosenwali', [AcademicReportController::class, 'advisorDistribution'])->name('advisor-distribution');

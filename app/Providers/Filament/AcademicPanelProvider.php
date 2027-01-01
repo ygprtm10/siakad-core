@@ -64,14 +64,17 @@ use App\Filament\Academic\Pages\Reports\LectureGradesReportPage;
 use App\Filament\Academic\Pages\Reports\ManualReportPage;
 use App\Filament\Academic\Pages\Reports\ProposalExamScoresReportPage;
 use App\Filament\Academic\Pages\Reports\ProposalRequirementMonitoringReportPage;
+use App\Filament\Academic\Pages\Reports\QuestionnairePerQuestionReportPage;
 use App\Filament\Academic\Pages\Reports\QuestionnaireRecapReportPage;
 use App\Filament\Academic\Pages\Reports\QuestionnaireReportPage;
 use App\Filament\Academic\Pages\Reports\RepeatingCoursesReportPage;
 use App\Filament\Academic\Pages\Reports\SemesterScheduleReportPage;
+use App\Filament\Academic\Pages\Reports\ServiceQuestionnaireRecapReportPage;
 use App\Filament\Academic\Pages\Reports\SkkmReportPage;
 use App\Filament\Academic\Pages\Reports\SkpiListReportPage;
 use App\Filament\Academic\Pages\Reports\StudentAcademicStatusReportPage;
 use App\Filament\Academic\Pages\Reports\StudentAchievementRecapReportPage;
+use App\Filament\Academic\Pages\Reports\StudentBiodataRecapReportPage;
 use App\Filament\Academic\Pages\Reports\StudentBlocksReportPage;
 use App\Filament\Academic\Pages\Reports\StudentCardReportPage;
 use App\Filament\Academic\Pages\Reports\StudentCertificateReportPage;
@@ -541,7 +544,10 @@ class AcademicPanelProvider extends PanelProvider
                         || ClassMonitoringReportPage::canAccess()
                         || EmployeeListReportPage::canAccess()
                         || WeeklyProgramScheduleReportPage::canAccess()
-                        || StudentProgramRecapReportPage::canAccess()),
+                        || StudentProgramRecapReportPage::canAccess()
+                        || QuestionnairePerQuestionReportPage::canAccess()
+                        || StudentBiodataRecapReportPage::canAccess()
+                        || ServiceQuestionnaireRecapReportPage::canAccess()),
             ])
             ->discoverClusters(in: app_path('Filament/Academic/Clusters'), for: 'App\Filament\Academic\Clusters')
             ->discoverResources(in: app_path('Filament/Academic/Resources'), for: 'App\Filament\Academic\Resources')

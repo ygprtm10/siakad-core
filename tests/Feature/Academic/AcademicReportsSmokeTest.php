@@ -52,11 +52,14 @@ use App\Filament\Academic\Pages\Reports\LecturerTeachingSkReportPage;
 use App\Filament\Academic\Pages\Reports\LecturerTeachingSksRecapReportPage;
 use App\Filament\Academic\Pages\Reports\ProposalExamScoresReportPage;
 use App\Filament\Academic\Pages\Reports\ProposalRequirementMonitoringReportPage;
+use App\Filament\Academic\Pages\Reports\QuestionnairePerQuestionReportPage;
 use App\Filament\Academic\Pages\Reports\QuestionnaireRecapReportPage;
 use App\Filament\Academic\Pages\Reports\QuestionnaireReportPage;
 use App\Filament\Academic\Pages\Reports\RepeatingCoursesReportPage;
 use App\Filament\Academic\Pages\Reports\SemesterScheduleReportPage;
+use App\Filament\Academic\Pages\Reports\ServiceQuestionnaireRecapReportPage;
 use App\Filament\Academic\Pages\Reports\StudentAcademicStatusReportPage;
+use App\Filament\Academic\Pages\Reports\StudentBiodataRecapReportPage;
 use App\Filament\Academic\Pages\Reports\StudentBlocksReportPage;
 use App\Filament\Academic\Pages\Reports\StudentCardReportPage;
 use App\Filament\Academic\Pages\Reports\StudentCertificateReportPage;
@@ -66,6 +69,7 @@ use App\Filament\Academic\Pages\Reports\StudentDiplomaReportPage;
 use App\Filament\Academic\Pages\Reports\StudentGpaReportPage;
 use App\Filament\Academic\Pages\Reports\StudentGradesReportPage;
 use App\Filament\Academic\Pages\Reports\StudentListReportPage;
+use App\Filament\Academic\Pages\Reports\StudentProgramRecapReportPage;
 use App\Filament\Academic\Pages\Reports\StudentSemesterStatusReportPage;
 use App\Filament\Academic\Pages\Reports\StudentTranscriptReportPage;
 use App\Filament\Academic\Pages\Reports\StudyDurationReportPage;
@@ -109,6 +113,11 @@ use App\Models\Academic\LectureClassStudentScore;
 use App\Models\Academic\LectureClassWeeklySchedule;
 use App\Models\Academic\QuestionnaireAnswer;
 use App\Models\Academic\QuestionnaireQuestion;
+use App\Models\Academic\ServiceQuestionnaire;
+use App\Models\Academic\ServiceQuestionnaireAnswerOption;
+use App\Models\Academic\ServiceQuestionnaireAnswerType;
+use App\Models\Academic\ServiceQuestionnaireCategory;
+use App\Models\Academic\ServiceQuestionnaireQuestion;
 use App\Models\Academic\Student;
 use App\Models\Academic\StudentConsultationNote;
 use App\Models\Academic\StudentSemesterStatus;
@@ -5733,5 +5742,543 @@ class AcademicReportsSmokeTest extends TestCase
         $this->get('/academic/activities/ms-kalender')
             ->assertOk()
             ->assertSee('Kalender Akademik');
+    }
+
+    public function test_laporan_administrasi_items_11_to_14_sidebar_order_filter_pages_reports_and_rollups(): void
+    {
+        // Strictly synthetic test data (zero real student names, feedback, or PII)
+        $reportPeriod = AcademicPeriod::query()->create([
+            'code' => '20301',
+            'name' => '2030 Ganjil Sintetik',
+            'academic_year' => '2030/2031',
+            'semester_type' => 1,
+            'is_active' => false,
+        ]);
+
+        $emptyServicePeriod = AcademicPeriod::query()->create([
+            'code' => '20302',
+            'name' => '2030 Genap Tanpa Layanan Sintetik',
+            'academic_year' => '2030/2031',
+            'semester_type' => 2,
+            'is_active' => false,
+            'service_questionnaire_id' => null,
+        ]);
+
+        $faculty = \App\Models\Reference\Faculty::query()->create([
+            'code' => 'SYN-FK14',
+            'name' => 'Synthetic Faculty Fourteen',
+            'is_active' => true,
+        ]);
+
+        $programA = StudyProgram::query()->withoutUnitScope()->create([
+            'faculty_id' => $faculty->getKey(),
+            'code' => 'SYN-P14A',
+            'name' => 'Synthetic Informatics Alpha',
+            'degree_level' => 'S1',
+            'is_active' => true,
+        ]);
+
+        $programB = StudyProgram::query()->withoutUnitScope()->create([
+            'faculty_id' => $faculty->getKey(),
+            'code' => 'SYN-P14B',
+            'name' => 'Synthetic Nursing Beta',
+            'degree_level' => 'S1',
+            'is_active' => true,
+        ]);
+
+        $curriculum = Curriculum::query()->withoutUnitScope()->firstOrFail();
+        $learningSystem = RefLearningSystem::query()->first()
+            ?? RefLearningSystem::query()->create(['code' => 'REG', 'name' => 'Reguler']);
+
+        $yudisiumPeriod = YudisiumPeriod::query()->create([
+            'code' => 'SYN-YUD-20301',
+            'name' => 'Yudisium Sintetik 20301',
+            'ref_academic_period_id' => $reportPeriod->getKey(),
+            'registration_start_date' => '2030-10-01',
+            'registration_end_date' => '2030-11-05',
+            'yudisium_date' => '2030-11-10',
+            'is_active' => true,
+        ]);
+
+        // Program A: 2 new students (1 L, 1 P), 1 graduated (P), 2 current AKM (1 L, 1 P), full biodata on 1 student
+        $studentSpecs = [
+            [
+                'program' => $programA,
+                'nim' => '2030140001',
+                'name' => 'Synthetic Student One',
+                'gender' => 'L',
+                'entry_period_id' => $reportPeriod->getKey(),
+                'is_grad' => false,
+                'address' => 'Synthetic Street 10',
+                'campus_email' => 'syn.one@campus.test',
+                'phone' => '08110000001',
+                'nik' => '3201010101010001',
+                'is_biodata_valid' => true,
+            ],
+            [
+                'program' => $programA,
+                'nim' => '2030140002',
+                'name' => 'Synthetic Student Two',
+                'gender' => 'P',
+                'entry_period_id' => $reportPeriod->getKey(),
+                'is_grad' => true,
+                'address' => 'Synthetic Street 20',
+                'campus_email' => '',
+                'phone' => '',
+                'nik' => '3201010101010002',
+                'is_biodata_valid' => false,
+            ],
+            // Program B: 1 new student (1 L), 0 graduated, 1 current AKM (1 L), partial biodata
+            [
+                'program' => $programB,
+                'nim' => '2030140003',
+                'name' => 'Synthetic Student Three',
+                'gender' => 'L',
+                'entry_period_id' => $reportPeriod->getKey(),
+                'is_grad' => false,
+                'address' => '',
+                'campus_email' => 'syn.three@campus.test',
+                'phone' => '08110000003',
+                'nik' => '',
+                'is_biodata_valid' => true,
+            ],
+        ];
+
+        $createdStudents = [];
+        foreach ($studentSpecs as $idx => $spec) {
+            $u = User::factory()->create([
+                'name' => $spec['name'],
+                'username' => $spec['nim'],
+                'email' => "synthetic.adm14.{$idx}@campus.test",
+                'locale' => 'id',
+                'is_active' => true,
+            ]);
+
+            $stu = Student::query()->withoutUnitScope()->create([
+                'user_id' => $u->getKey(),
+                'study_program_id' => $spec['program']->getKey(),
+                'curriculum_id' => $curriculum->getKey(),
+                'entry_period_id' => $spec['entry_period_id'],
+                'advisor_lecturer_id' => $this->advisor->getKey(),
+                'academic_advisor_id' => $this->advisor->getKey(),
+                'lecture_system_id' => $learningSystem->getKey(),
+                'nim' => $spec['nim'],
+                'full_name' => $spec['name'],
+                'gender' => $spec['gender'],
+                'cohort_year' => 2030,
+                'address' => $spec['address'],
+                'campus_email' => $spec['campus_email'],
+                'personal_email' => null,
+                'email' => $spec['campus_email'] !== '' ? $spec['campus_email'] : null,
+                'phone' => $spec['phone'],
+                'nik' => $spec['nik'],
+                'is_biodata_valid' => $spec['is_biodata_valid'],
+                'status' => 'active',
+                'status_code' => 'A',
+            ]);
+
+            StudentSemesterStatus::query()->create([
+                'student_id' => $stu->getKey(),
+                'ref_academic_period_id' => $reportPeriod->getKey(),
+                'advisor_employee_id' => $this->advisor->getKey(),
+                'semester_number' => 1,
+                'status' => StudentSemesterStatus::STATUS_ACTIVE,
+                'status_code' => 'A',
+                'krs_status' => StudentSemesterStatus::KRS_APPROVED,
+                'semester_credits' => 18,
+                'max_credit_limit' => 24,
+                'total_credits' => 18,
+                'passed_credits' => 18,
+                'ips' => 3.50,
+                'ipk' => 3.50,
+            ]);
+
+            if ($spec['is_grad']) {
+                YudisiumApplication::query()->create([
+                    'student_id' => $stu->getKey(),
+                    'yudisium_period_id' => $yudisiumPeriod->getKey(),
+                    'verification_status' => YudisiumApplication::STATUS_APPROVED,
+                    'is_participant' => true,
+                ]);
+            }
+
+            $createdStudents[] = $stu;
+        }
+
+        // Synthetic EDOM questions (1 scale + 1 open) & answers for rep-rekapangketperpertanyaan
+        $s1UniLevel = RefUniversityEducationLevel::query()->where('degree_code', 'S1')->first()
+            ?? RefUniversityEducationLevel::query()->create([
+                'degree_code' => 'S1',
+                'degree_name' => 'Strata 1',
+            ]);
+
+        $scaleQuestion = QuestionnaireQuestion::query()->create([
+            'ref_academic_period_id' => $reportPeriod->getKey(),
+            'education_level_id' => $s1UniLevel->getKey(),
+            'question_type' => QuestionnaireQuestion::TYPE_SCALE,
+            'is_essay' => false,
+            'sort_order' => 1,
+            'question_text' => 'Synthetic scale item one',
+            'is_active' => true,
+        ]);
+
+        $openQuestion = QuestionnaireQuestion::query()->create([
+            'ref_academic_period_id' => $reportPeriod->getKey(),
+            'education_level_id' => $s1UniLevel->getKey(),
+            'question_type' => QuestionnaireQuestion::TYPE_OPEN,
+            'is_essay' => true,
+            'sort_order' => 2,
+            'question_text' => 'Synthetic open item one',
+            'is_active' => true,
+        ]);
+
+        $synLecturer = Employee::query()->withoutUnitScope()->create([
+            'homebase_type' => Employee::HOMEBASE_TYPE_STUDY_PROGRAM,
+            'homebase_id' => $programA->getKey(),
+            'homebase_program_id' => $programA->getKey(),
+            'nip' => '198801012030011001',
+            'nidn' => '0430018801',
+            'full_name' => 'Synthetic Lecturer Fourteen',
+            'gender' => Employee::GENDER_MALE,
+            'is_active' => true,
+        ]);
+
+        $synCourse = Course::query()->withoutUnitScope()->create([
+            'study_program_id' => $programA->getKey(),
+            'curriculum_year' => '2026',
+            'code' => 'SYN1401',
+            'name' => 'Synthetic Evaluation Course',
+            'theory_credits' => 3,
+            'practice_credits' => 0,
+            'total_credits' => 3,
+            'credits' => 3.00,
+            'is_active' => true,
+        ]);
+
+        $synClass = LectureClass::query()->withoutUnitScope()->create([
+            'ref_academic_period_id' => $reportPeriod->getKey(),
+            'study_program_id' => $programA->getKey(),
+            'curriculum_year' => '2026',
+            'course_id' => $synCourse->getKey(),
+            'name' => 'A14',
+            'lecture_system_id' => $learningSystem->getKey(),
+            'capacity' => 40,
+            'enrolled_count' => 2,
+            'meeting_count' => 16,
+        ]);
+
+        LectureClassLecturer::query()->create([
+            'lecture_class_id' => $synClass->getKey(),
+            'employee_id' => $synLecturer->getKey(),
+            'sort_order' => 1,
+        ]);
+
+        $enroll1 = LectureClassEnrollment::query()->create([
+            'lecture_class_id' => $synClass->getKey(),
+            'student_id' => $createdStudents[0]->getKey(),
+            'student_nim' => $createdStudents[0]->nim,
+            'student_name' => $createdStudents[0]->full_name,
+            'study_program_id' => $programA->getKey(),
+            'entry_year' => '2030',
+        ]);
+
+        $enroll2 = LectureClassEnrollment::query()->create([
+            'lecture_class_id' => $synClass->getKey(),
+            'student_id' => $createdStudents[1]->getKey(),
+            'student_nim' => $createdStudents[1]->nim,
+            'student_name' => $createdStudents[1]->full_name,
+            'study_program_id' => $programA->getKey(),
+            'entry_year' => '2030',
+        ]);
+
+        // Two scale answers (score 5 and score 1) + two identical synthetic open answers
+        LectureClassQuestionnaireAnswer::query()->create([
+            'lecture_class_id' => $synClass->getKey(),
+            'employee_id' => $synLecturer->getKey(),
+            'lecture_class_enrollment_id' => $enroll1->getKey(),
+            'questionnaire_question_id' => $scaleQuestion->getKey(),
+            'score' => 5,
+        ]);
+        LectureClassQuestionnaireAnswer::query()->create([
+            'lecture_class_id' => $synClass->getKey(),
+            'employee_id' => $synLecturer->getKey(),
+            'lecture_class_enrollment_id' => $enroll2->getKey(),
+            'questionnaire_question_id' => $scaleQuestion->getKey(),
+            'score' => 1,
+        ]);
+        LectureClassQuestionnaireAnswer::query()->create([
+            'lecture_class_id' => $synClass->getKey(),
+            'employee_id' => $synLecturer->getKey(),
+            'lecture_class_enrollment_id' => $enroll1->getKey(),
+            'questionnaire_question_id' => $openQuestion->getKey(),
+            'answer_text' => 'Synthetic dummy feedback alpha',
+        ]);
+        LectureClassQuestionnaireAnswer::query()->create([
+            'lecture_class_id' => $synClass->getKey(),
+            'employee_id' => $synLecturer->getKey(),
+            'lecture_class_enrollment_id' => $enroll2->getKey(),
+            'questionnaire_question_id' => $openQuestion->getKey(),
+            'answer_text' => 'Synthetic dummy feedback alpha',
+        ]);
+
+        // Synthetic Service Questionnaire attached to $reportPeriod (while $emptyServicePeriod remains unpopulated)
+        $svcCategory = ServiceQuestionnaireCategory::query()->firstOrCreate(['name' => 'Synthetic Service Category']);
+        $svcAnswerType = ServiceQuestionnaireAnswerType::query()->firstOrCreate(['name' => 'Synthetic Service Scale']);
+        ServiceQuestionnaireAnswerOption::query()->updateOrCreate(
+            ['answer_type_id' => $svcAnswerType->getKey(), 'sort_order' => 1],
+            ['label' => 'Kurang', 'score' => 1],
+        );
+        ServiceQuestionnaireAnswerOption::query()->updateOrCreate(
+            ['answer_type_id' => $svcAnswerType->getKey(), 'sort_order' => 2],
+            ['label' => 'Baik', 'score' => 4],
+        );
+        $svcQuestionnaire = ServiceQuestionnaire::query()->create([
+            'name' => 'Synthetic Campus Service Survey',
+            'answer_type_id' => $svcAnswerType->getKey(),
+        ]);
+        ServiceQuestionnaireQuestion::query()->create([
+            'questionnaire_id' => $svcQuestionnaire->getKey(),
+            'category_id' => $svcCategory->getKey(),
+            'sort_order' => 1,
+            'question_text' => 'Synthetic service scale question one',
+            'question_type' => ServiceQuestionnaireQuestion::TYPE_CHOICE,
+        ]);
+        ServiceQuestionnaireQuestion::query()->create([
+            'questionnaire_id' => $svcQuestionnaire->getKey(),
+            'category_id' => $svcCategory->getKey(),
+            'sort_order' => 2,
+            'question_text' => 'Synthetic service essay question one',
+            'question_type' => ServiceQuestionnaireQuestion::TYPE_ESSAY,
+        ]);
+        $reportPeriod->update(['service_questionnaire_id' => $svcQuestionnaire->getKey()]);
+
+        // 1. Sidebar ordering on GET /academic under Laporan > Administrasi includes items 1..14 in exact order
+        $this->get('/academic')
+            ->assertOk()
+            ->assertSeeInOrder([
+                'Rekap Kuesioner',
+                'Rekap KRS',
+                'Status Semester Mahasiswa',
+                'Jumlah Mahasiswa Per Status',
+                'Status Mahasiswa',
+                'Kalender Akademik',
+                'Kapasitas Kelas',
+                'Monitoring Kelas',
+                'Daftar Pegawai',
+                'Jadwal Mingguan Prodi',
+                'Rekap Mahasiswa',
+                'Rekap Kuesioner Per Pertanyaan',
+                'Rekap Biodata Mahasiswa',
+                'Rekap Kuesioner Layanan',
+            ]);
+
+        // 2. All 3 new filter pages + upgraded Rekap Mahasiswa return 200 and dispatch open-report-tab
+        $this->get('/academic/repp-rekapmhsprodi')
+            ->assertOk()
+            ->assertSee('Rekap Mahasiswa')
+            ->assertSee('Tampilkan')
+            ->assertSee('Lihat di Tab Baru');
+
+        Livewire::test(StudentProgramRecapReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        $this->get('/academic/repp-rekapangketperpertanyaan')
+            ->assertOk()
+            ->assertSee('Rekap Kuesioner Per Pertanyaan')
+            ->assertSee('Unit (Homebase Dosen)')
+            ->assertSee('Jenjang Pendidikan Kuesioner')
+            ->assertSee('Periode Akademik');
+
+        Livewire::test(QuestionnairePerQuestionReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        $this->get('/academic/repp-rekapbiodata')
+            ->assertOk()
+            ->assertSee('Rekap Biodata Mahasiswa')
+            ->assertSee('Unit Kerja')
+            ->assertSee('Periode Masuk')
+            ->assertSee('Sistem Kuliah')
+            ->assertSee('Status Mahasiswa')
+            ->assertSee('Status Semester');
+
+        Livewire::test(StudentBiodataRecapReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        $this->get('/academic/repp-kuesionerlayanan')
+            ->assertOk()
+            ->assertSee('Rekap Kuesioner Layanan')
+            ->assertSee('Unit Kerja')
+            ->assertSee('Periode Akademik')
+            ->assertSee('Jenis Jawaban')
+            ->assertSee('Skala')
+            ->assertSee('Uraian/Essay');
+
+        Livewire::test(ServiceQuestionnaireRecapReportPage::class)
+            ->call('openInNewTab')
+            ->assertHasNoFormErrors()
+            ->assertDispatched('open-report-tab');
+
+        // 3. rep-rekapmhsprodi returns 200 and rolls up synthetic male/female counts accurately
+        $reportService = app(\App\Services\Academic\AcademicReportService::class);
+        $recapData = $reportService->buildStudentRecapByProgramData([
+            'academic_period_id' => $reportPeriod->getKey(),
+            'unit_key' => 'faculty:'.$faculty->getKey(),
+        ]);
+
+        $this->assertSame(2, $recapData['totals']['new_l']);
+        $this->assertSame(1, $recapData['totals']['new_p']);
+        $this->assertSame(3, $recapData['totals']['new_total']);
+        $this->assertSame(0, $recapData['totals']['grad_l']);
+        $this->assertSame(1, $recapData['totals']['grad_p']);
+        $this->assertSame(1, $recapData['totals']['grad_total']);
+        $this->assertSame(2, $recapData['totals']['cur_l']);
+        $this->assertSame(1, $recapData['totals']['cur_p']);
+        $this->assertSame(3, $recapData['totals']['cur_total']);
+
+        $this->get('/academic/rep-rekapmhsprodi?'.http_build_query([
+            'academic_period_id' => $reportPeriod->getKey(),
+            'unit_key' => 'faculty:'.$faculty->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('REKAP MAHASISWA PERIODE')
+            ->assertSee('Mahasiswa Baru')
+            ->assertSee('Lulusan')
+            ->assertSee('Jumlah Mahasiswa')
+            ->assertSeeInOrder(['L', 'P', 'Total'])
+            ->assertSee('Synthetic Informatics Alpha')
+            ->assertSee('Synthetic Nursing Beta');
+
+        $rekapMhsPdf = $this->get('/academic/rep-rekapmhsprodi?'.http_build_query([
+            'academic_period_id' => $reportPeriod->getKey(),
+            'unit_key' => 'faculty:'.$faculty->getKey(),
+            'format' => 'pdf',
+            'use_kop' => '1',
+        ]));
+        $rekapMhsPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $rekapMhsPdf->headers->get('content-type'));
+
+        // 4. GET /academic/rep-rekapangketperpertanyaan returns 200 (default 5 scale headers, TOTAL, Open Question, PDF)
+        $this->get('/academic/rep-rekapangketperpertanyaan?'.http_build_query([
+            'homebase_unit_key' => 'study_program:'.$programA->getKey(),
+            'education_level_id' => $s1UniLevel->getKey(),
+            'academic_period_id' => $reportPeriod->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('REKAP KUESIONER PERIODE')
+            ->assertSee('Sangat Tidak Setuju')
+            ->assertSee('Sangat Setuju')
+            ->assertSee('TOTAL')
+            ->assertSee('Open Question')
+            ->assertSee('Synthetic scale item one')
+            ->assertSee('(2) Synthetic dummy feedback alpha');
+
+        $perQuestionPdf = $this->get('/academic/rep-rekapangketperpertanyaan?'.http_build_query([
+            'homebase_unit_key' => 'study_program:'.$programA->getKey(),
+            'education_level_id' => $s1UniLevel->getKey(),
+            'academic_period_id' => $reportPeriod->getKey(),
+            'format' => 'pdf',
+            'use_kop' => '1',
+        ]));
+        $perQuestionPdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $perQuestionPdf->headers->get('content-type'));
+
+        // 5. GET /academic/rep-rekapbiodata returns 200 and rolls up bottom-up to Faculty & University rows
+        $biodataData = $reportService->buildStudentBiodataRecapData([
+            'unit_key' => $reportService->resolveDefaultUnitKey(),
+            'entry_period_id' => $reportPeriod->getKey(),
+        ]);
+
+        $universityRow = collect($biodataData['rows'])->firstWhere('level', 0);
+        $facultyRow = collect($biodataData['rows'])->firstWhere('name', 'Synthetic Faculty Fourteen');
+        $prodiARow = collect($biodataData['rows'])->firstWhere('name', 'S1 Synthetic Informatics Alpha');
+
+        $this->assertNotNull($universityRow);
+        $this->assertNotNull($facultyRow);
+        $this->assertNotNull($prodiARow);
+        $this->assertSame(3, $universityRow['total_students']);
+        $this->assertSame(3, $facultyRow['total_students']);
+        $this->assertSame(2, $facultyRow['address_count']);
+        $this->assertSame(2, $facultyRow['email_count']);
+        $this->assertSame(2, $facultyRow['phone_count']);
+        $this->assertSame(2, $facultyRow['nik_count']);
+        $this->assertSame(2, $facultyRow['biodata_update_count']);
+        $this->assertSame(2, $prodiARow['total_students']);
+        $this->assertSame('100%', $prodiARow['address_pct_label']);
+        $this->assertSame('50%', $prodiARow['biodata_update_pct_label']);
+
+        $this->get('/academic/rep-rekapbiodata?'.http_build_query([
+            'unit_key' => $reportService->resolveDefaultUnitKey(),
+            'entry_period_id' => $reportPeriod->getKey(),
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('REKAP BIODATA MAHASISWA')
+            ->assertSee('Alamat')
+            ->assertSee('Email')
+            ->assertSee('No. HP')
+            ->assertSee('NIK')
+            ->assertSee('Proses Pemutakhiran Data')
+            ->assertSeeInOrder(['Jumlah', 'Persen'])
+            ->assertSee('Synthetic Faculty Fourteen')
+            ->assertSee('S1 Synthetic Informatics Alpha');
+
+        // 6. GET /academic/rep-kuesionerlayanan returns 200 (populated scale, essay, and unpopulated empty banner)
+        $this->get('/academic/rep-kuesionerlayanan?'.http_build_query([
+            'unit_key' => 'faculty:'.$faculty->getKey(),
+            'academic_period_id' => $emptyServicePeriod->getKey(),
+            'answer_type' => 'scale',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('REKAP KUESIONER LAYANAN')
+            ->assertSee('Tidak ada data yang ditemukan')
+            ->assertSee('Data tidak ditemukan')
+            ->assertSee('Jumlah Responden')
+            ->assertSee('Prosentase Pengisian')
+            ->assertSee('Skala Nilai (Responden)')
+            ->assertSee('Keterangan')
+            ->assertSee('Prosentase Pengisian = (Jumlah Responden / Jumlah Mahasiswa Aktif) x 100%')
+            ->assertSee('Nilai Per Pertanyaan = Jumlah (Skor Jawaban x Jumlah Responden) / Jumlah Responden')
+            ->assertSee('Rata-rata Nilai = Jumlah Nilai Per Pertanyaan / Jumlah Pertanyaan');
+
+        $this->get('/academic/rep-kuesionerlayanan?'.http_build_query([
+            'unit_key' => 'faculty:'.$faculty->getKey(),
+            'academic_period_id' => $reportPeriod->getKey(),
+            'answer_type' => 'scale',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('REKAP KUESIONER LAYANAN')
+            ->assertSee('Synthetic Campus Service Survey')
+            ->assertSee('Synthetic service scale question one')
+            ->assertSee('0 dari 3 Responden')
+            ->assertSee('0,00%')
+            ->assertDontSee('Tidak ada data yang ditemukan');
+
+        $this->get('/academic/rep-kuesionerlayanan?'.http_build_query([
+            'unit_key' => 'faculty:'.$faculty->getKey(),
+            'academic_period_id' => $reportPeriod->getKey(),
+            'answer_type' => 'essay',
+            'format' => 'html',
+            'use_kop' => '1',
+        ]))
+            ->assertOk()
+            ->assertSee('REKAP KUESIONER LAYANAN')
+            ->assertSee('Uraian/Essay')
+            ->assertSee('Synthetic service essay question one')
+            ->assertDontSee('Tidak ada data yang ditemukan');
     }
 }

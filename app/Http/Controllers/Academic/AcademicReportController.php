@@ -2377,6 +2377,110 @@ class AcademicReportController extends Controller
     }
 
     /**
+     * Render upgraded Laporan > Administrasi > Rekap Mahasiswa (GET /academic/rep-rekapmhsprodi).
+     */
+    public function studentRecapByProgram(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'study_program_id' => ['nullable', 'string', 'max:100'],
+            'entry_year' => ['nullable', 'string', 'max:10'],
+            'admission_wave' => ['nullable', 'string', 'max:100'],
+            'admission_wave_id' => ['nullable', 'integer'],
+            'admission_path' => ['nullable', 'string', 'max:100'],
+            'admission_track_id' => ['nullable', 'integer'],
+            'study_system' => ['nullable', 'string', 'max:100'],
+            'lecture_system_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildStudentRecapByProgramData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_rekapmhsprodi', $report);
+    }
+
+    /**
+     * Render Laporan > Administrasi > Rekap Kuesioner Per Pertanyaan (GET /academic/rep-rekapangketperpertanyaan).
+     */
+    public function questionnairePerQuestion(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'homebase_unit_key' => ['nullable', 'string', 'max:100'],
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'education_level_id' => ['nullable', 'integer'],
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildQuestionnairePerQuestionData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_rekapangketperpertanyaan', $report);
+    }
+
+    /**
+     * Render Laporan > Administrasi > Rekap Biodata Mahasiswa (GET /academic/rep-rekapbiodata).
+     */
+    public function studentBiodataRecap(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'entry_period_id' => ['nullable', 'integer'],
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'study_system' => ['nullable', 'string', 'max:100'],
+            'lecture_system_id' => ['nullable', 'integer'],
+            'student_status' => ['nullable', 'string', 'max:50'],
+            'semester_status' => ['nullable', 'string', 'max:50'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildStudentBiodataRecapData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_rekapbiodata', $report);
+    }
+
+    /**
+     * Render Laporan > Administrasi > Rekap Kuesioner Layanan (GET /academic/rep-kuesionerlayanan).
+     */
+    public function serviceQuestionnaireRecap(Request $request): Response
+    {
+        $this->authorizeAcademic($request);
+
+        $validated = $request->validate([
+            'unit_key' => ['nullable', 'string', 'max:100'],
+            'unit' => ['nullable', 'string', 'max:100'],
+            'academic_period_id' => ['nullable', 'integer'],
+            'period_id' => ['nullable', 'integer'],
+            'answer_type' => ['nullable', 'in:scale,essay'],
+            'format' => ['nullable', 'in:html,pdf'],
+            'use_kop' => ['nullable'],
+            'show_kop' => ['nullable'],
+        ]);
+
+        $report = $this->reportService->buildServiceQuestionnaireRecapData(array_merge($request->query(), $validated));
+
+        return $this->respond($request, 'academic.reports.rep_kuesionerlayanan', $report);
+    }
+
+    /**
      * Stream DomPDF A4 PDF when format=pdf and DomPDF is installed, or render HTML print view.
      *
      * @param  array<string, mixed>  $report
